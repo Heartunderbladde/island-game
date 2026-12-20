@@ -2,6 +2,7 @@
 
 - 项目文件：`C:\Users\1\island-game\index.html`（单文件 HTML/Canvas 游戏，无构建、双击即玩）
 - 仓库：https://github.com/Heartunderbladde/island-game （分支 `main`，tag 管理可回退版本）
+- 在线试玩（GitHub Pages，main 根目录自动部署）：**https://heartunderbladde.github.io/island-game/**
 - 当前最新 tag：**v2.2**（`main` 与 tag 均已推送）
 - 日期：2026-12-20
 - 历史：Kimi 初版 → DeepSeek 接手（装备/货船武装/宝箱分级/美术，见其 HANDOFF 旧版已不保留）→ Kimi 继续（本版）
