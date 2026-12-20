@@ -565,6 +565,7 @@ function load(){
     if(d.stats) Object.assign(state.stats, d.stats);
     if(typeof d.torchMode === 'boolean') state.torchMode = d.torchMode;
     state.won = !!d.won;
+    rescueCaptain(); // 旧档保底：船上不能没人
     state.finalWon = !!d.finalWon;
     // 旧存档如果已经集齐四件战利品，补唤醒最终 Boss
     const bo0 = islands.find(o => o.boss);
@@ -765,6 +766,20 @@ function crewSpd(){ return 26 * (1 + 0.15*(state.relics.boots||0)); }
 function cannonDmg(){ return [0,1,1,2,2,3][state.up.cannon]; }
 function cannonCd(){ return [0,1.6,1.0,0.7,0.55,0.45][state.up.cannon] * (1 - 0.15*(state.relics.heart||0)); }
 function mouths(){ return Math.max(1, activeCrew()); }
+// 减员统一入口：扣人后若船上没人，自动把一名驻守撤回保底（船上永远≥1人）
+function crewDied(n){
+  state.up.crew = Math.max(1, state.up.crew - n);
+  rescueCaptain();
+}
+function rescueCaptain(){
+  if(activeCrew() >= 1 || crewCount() < 1) return;
+  const o = islands.find(x => x.garrison > 0);
+  if(o){
+    o.garrison--;
+    banner('⚠ 人手不足！「' + o.name + '」的驻守船员已撤回船上');
+    if(state.docked) spawnCrew();
+  }
+}
 function totalDocks(){ return islands.filter(o => o.dock).length; }
 
 function addItem(kind){
@@ -1163,7 +1178,7 @@ function sinkShip(s, source){
   const lostCrew = s.crew || 0;
   state.stats.shipsLost = (state.stats.shipsLost || 0) + 1;
   if(lostCrew > 0){
-    state.up.crew = Math.max(1, state.up.crew - lostCrew);
+    crewDied(lostCrew);
     state.stats.crewLost = (state.stats.crewLost || 0) + lostCrew;
   }
   banner('💥 货船「' + s.name + '」在海上失事！' + (source ? source + '击沉了它；' : '') +
@@ -1230,6 +1245,7 @@ function updateShips(dt){
 // ================= 船员 =================
 const crew = [];
 function spawnCrew(){
+  rescueCaptain(); // 保底：船上不能没人
   crew.length = 0;
   const n = activeCrew(); // 不限船上人数，升多少人上多少人
   for(let i=0;i<n;i++){
@@ -1980,7 +1996,7 @@ function strike(){
       lightningBolt = {x: c.x, y: c.y, life: 0.35, seed: rnd(0, 10)};
       flashes.push({x: c.x, y: c.y, r: 8, life: 0.45, color: '255,255,200'});
       if(Math.random() < 0.2 && state.up.crew > 1){
-        state.up.crew--;
+        crewDied(1);
         spawnCrew();
         banner('⚡ 闪电夺走了一名船员！重新招募按前一档价格');
       } else {
