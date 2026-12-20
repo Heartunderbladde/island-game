@@ -486,8 +486,12 @@ const prio = {wood: 'normal', stone: 'normal', fiber: 'normal', food: 'normal', 
 let goal = null;
 let gearSeq = 0;
 const FINAL_BOSS_HP = 1200;
+// 日历/昼夜：day、dayTime 会被 load() 提前引用，必须先于 load() 声明，否则读档会在 TDZ 处中断
+let day = 1, dayTime = 0.25; // dayTime 0..1
 const SAVE_KEY = 'island-boat-save-v5';
+let suppressSave = false; // 重新开局/沉船重开时禁止自动保存，避免 beforeunload 把旧存档又写回去
 function save(){
+  if(suppressSave) return;
   try{
     localStorage.setItem(SAVE_KEY, JSON.stringify({
       res: state.res, up: state.up, items: state.items, gear: state.gear,
@@ -762,7 +766,7 @@ function thirsty(){ return state.res.water <= 0; }
 function gatherTime(){ return 2.4 / (1 + 0.25*(state.up.tools-1)) * ((hungry()||thirsty()) ? 1.8 : 1) * weatherWorkMul(); }
 function carryAmt(){ return 3 + Math.floor((state.up.tools-1)/2) + 2*(state.relics.pack||0); }
 function crewDmg(){ return 1 + Math.floor((state.up.tools-1)/2); }
-function crewSpd(){ return 26 * (1 + 0.15*(state.relics.boots||0)); }
+function crewSpd(){ return 36 * (1 + 0.15*(state.relics.boots||0)); } // 岛变大后提高基础步速
 function cannonDmg(){ return [0,1,1,2,2,3][state.up.cannon]; }
 function cannonCd(){ return [0,1.6,1.0,0.7,0.55,0.45][state.up.cannon] * (1 - 0.15*(state.relics.heart||0)); }
 function mouths(){ return Math.max(1, activeCrew()); }
@@ -1841,6 +1845,7 @@ function breach(){
   boat.hp = 0;
   boat.leak = false;
   over = true;
+  suppressSave = true; // 重开时别让 beforeunload 又把旧存档写回去
   banner('💀 船体被击破！你的船沉没了……3 秒后重新开始');
   SFX.play('breach');
   try{ localStorage.removeItem(SAVE_KEY); }catch(e){}
@@ -2210,7 +2215,7 @@ function finishExplore(c, o){
 
 // ================= 岛屿再生 / 消耗 =================
 // ---- 日历 / 昼夜 ----
-let day = 1, dayTime = 0.25; // dayTime 0..1
+// day / dayTime 已在上方提前声明（load() 会引用）
 const DAY_LEN = 120; // 秒/天
 let dayGained = {wood:0, stone:0, fiber:0, food:0, water:0};
 let dayUpgrades = 0;
@@ -2268,11 +2273,13 @@ function regen(dt){
   }
 }
 let eatAcc = 0, drinkAcc = 0;
+// 岛变大后船员在路上的时间变长：每名船员从 16s/12s 一份饭水放宽到 60s/45s 一份
+const EAT_INTERVAL = 60, DRINK_INTERVAL = 45;
 function consume(dt){
   // 留守船上的船员不活动，消耗减半
   const eff = Math.max(0.5, activeCrew() - 0.5);
-  eatAcc += eff * dt / 16;
-  drinkAcc += eff * dt / 12;
+  eatAcc += eff * dt / EAT_INTERVAL;
+  drinkAcc += eff * dt / DRINK_INTERVAL;
   while(eatAcc >= 1){ eatAcc--; if(state.res.food > 0) state.res.food--; }
   while(drinkAcc >= 1){ drinkAcc--; if(state.res.water > 0) state.res.water--; }
 }
@@ -3920,7 +3927,8 @@ function renderUpPanel(force){
       renderUpPanel(true);
     });
   $('btnReset').onclick = () => {
-    if(confirm('确定要重新开局吗？进度将清空。')){
+    if(confirm('确定要重新开局吗？进度、资源和地图都会清空，并生成一张新地图。')){
+      suppressSave = true; // 先禁用自动保存，防止 beforeunload 把旧存档重新写回来
       localStorage.removeItem(SAVE_KEY);
       localStorage.removeItem(MAP_SEED_KEY);
       location.reload();
