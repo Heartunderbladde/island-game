@@ -795,7 +795,7 @@ function upCost(k){
   const l = state.up[k];
   if(k==='hull')   return l < 5 ? {wood: 16*l, stone: 10*l} : {wood: 24*l, stone: 16*l, fiber: 8*l};
   if(k==='sail')   return l < 5 ? {wood: 8*l,  fiber: 12*l} : {wood: 12*l, fiber: 20*l, food: 8*l};
-  if(k==='crew')   return l < 5 ? {wood: 18*l, fiber: 10*l, food: 6*l}
+  if(k==='crew')   return l < 5 ? {wood: 6*l, fiber: 4*l, food: 3*l} // 前5级便宜，开局顺滑
                    : l < 20 ? {wood: 30*l, fiber: 16*l, food: 10*l, stone: 12*l}
                    : {wood: 45*l, fiber: 20*l, food: 14*l, stone: 18*l};
   if(k==='tools')  return l < 5 ? {wood: 10*l, stone: 8*l} : {wood: 16*l, stone: 14*l, fiber: 6*l};
