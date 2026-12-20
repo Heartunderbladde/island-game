@@ -1,0 +1,2252 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>海岛小船</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html,body{height:100%;background:#0a1a2a;overflow:hidden;
+    font-family:"Courier New",monospace;color:#eaf4ff;}
+  #wrap{width:100vw;height:100vh;display:flex;align-items:center;justify-content:center;}
+  #stage{position:relative;width:min(100vw,177.78vh);height:min(56.25vw,100vh);}
+  #game{width:100%;height:100%;image-rendering:pixelated;display:block;background:#1c6ea8;}
+  .panel{position:absolute;background:rgba(8,24,40,.88);border:3px solid #3a6a96;
+    box-shadow:0 0 0 3px rgba(0,0,0,.35);border-radius:2px;padding:8px 10px;
+    font-size:clamp(10px,1.8vmin,15px);}
+  #hud{top:8px;left:8px;line-height:1.8;pointer-events:none;}
+  #hud b{color:#ffd97a;}
+  #hud .warn{color:#ff7b7b;animation:blink 1s steps(2) infinite;}
+  @keyframes blink{50%{opacity:.4;}}
+  .item{cursor:pointer;pointer-events:auto;border:1px solid #3a6a96;padding:0 3px;}
+  .item:hover{border-color:#ffd97a;}
+  .item.zero{color:#5a6a7a;border-color:#2a3a4a;cursor:default;}
+  #weather{pointer-events:none;}
+  #minimap{position:absolute;top:8px;right:8px;border:3px solid #3a6a96;
+    image-rendering:pixelated;width:15%;height:auto;background:#123c5e;}
+  #prompt{position:absolute;bottom:12%;left:50%;transform:translateX(-50%);
+    background:rgba(8,24,40,.9);border:3px solid #ffd97a;padding:5px 14px;
+    font-size:clamp(11px,2vmin,17px);color:#ffe9a8;display:none;white-space:nowrap;}
+  #help{position:absolute;bottom:8px;left:8px;font-size:clamp(9px,1.5vmin,13px);
+    color:#9fc3e0;pointer-events:none;}
+  #dockPanel{left:8px;top:22%;width:29%;min-width:200px;display:none;max-height:72%;overflow-y:auto;}
+  #dockPanel h3{color:#ffd97a;font-size:1em;margin-bottom:6px;}
+  .row{display:flex;align-items:center;gap:6px;margin:3px 0;}
+  .row span:first-child{width:2.6em;}
+  .row.pick{cursor:pointer;}
+  .row.pick:hover{background:rgba(90,140,190,.18);}
+  .mark{width:1.1em;text-align:center;}
+  .mark.normal{color:#6a8aa8;}
+  .mark.top{color:#ffd94a;}
+  .mark.ban{color:#ff6a6a;}
+  .bar{flex:1;height:8px;background:#12304a;border:1px solid #3a6a96;}
+  .bar i{display:block;height:100%;background:#6fce62;}
+  .btnRow{margin-top:5px;display:flex;gap:6px;flex-wrap:wrap;}
+  .btnRow button{font-size:.8em;padding:2px 8px;}
+  select{background:#12304a;color:#eaf4ff;border:1px solid #3a6a96;font-family:inherit;font-size:.8em;}
+  #upPanel{left:50%;top:50%;transform:translate(-50%,-50%);width:min(88%,430px);display:none;}
+  #upPanel h3{color:#ffd97a;margin-bottom:8px;font-size:1.05em;}
+  .upItem{display:flex;justify-content:space-between;align-items:center;gap:8px;
+    border-top:1px solid #28517a;padding:6px 0;}
+  .upItem .lv{color:#8fd3ff;margin-left:6px;}
+  .upItem.goalRow{background:rgba(255,217,74,.10);box-shadow:inset 2px 0 0 #ffd94a;}
+  .upItem .desc{color:#bcd6ea;font-size:.85em;margin-top:2px;}
+  .upItem .cost{font-size:.85em;margin-top:2px;}
+  .cost .ok{color:#9fe08a;}
+  .cost .lack{color:#ff8f8f;}
+  button{background:#2c6ea8;color:#fff;border:2px solid #6fb3e8;font-family:inherit;
+    font-size:.9em;padding:3px 12px;cursor:pointer;}
+  button:disabled{background:#3a4a5a;border-color:#5a6a7a;color:#8a9aaa;cursor:default;}
+  button:not(:disabled):hover{background:#3a86c8;}
+  .tip{color:#9fc3e0;font-size:.8em;margin-top:6px;line-height:1.5;}
+  .relic{color:#d8b4fe;}
+  #banner{position:absolute;top:18%;left:50%;transform:translateX(-50%);
+    background:rgba(8,24,40,.95);border:3px solid #ffd97a;color:#ffe9a8;
+    padding:10px 22px;font-size:clamp(12px,2.4vmin,20px);display:none;white-space:nowrap;}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="stage">
+    <canvas id="game" width="480" height="270"></canvas>
+    <div id="hud" class="panel">
+      🪵 木材 <b id="rWood">0</b>&nbsp; 🪨 石料 <b id="rStone">0</b>&nbsp; 🌿 纤维 <b id="rFiber">0</b>&nbsp; <span id="weather">☀ 晴朗</span><br>
+      🍖 食物 <b id="rFood">0</b>&nbsp; 💧 水 <b id="rWater">0</b><span id="hungerWarn"></span><br>
+      🎒 <span class="item zero" id="itMed" title="1 · 治疗所有船员">💊×0</span>
+      <span class="item zero" id="itKeg" title="2 · 炸伤附近敌人">💣×0</span>
+      <span class="item zero" id="itFix" title="3 · 修船+堵漏">🔧×0</span>
+      &nbsp;❤ 耐久 <b id="hullHp">40/40</b><span id="leakWarn"></span><br>
+      👥 船员 <b id="crewN">1</b>
+      <button id="btnUp" style="pointer-events:auto;margin-left:8px;">升级 (U)</button>
+    </div>
+    <canvas id="minimap" width="120" height="90"></canvas>
+    <div id="prompt"></div>
+    <div id="dockPanel" class="panel"></div>
+    <div id="upPanel" class="panel"></div>
+    <div id="help">WASD / 方向键 移动 · E 停靠/起航 · U 升级 · 空格/左键 瞄准开炮 · 1/2/3 使用道具</div>
+    <div id="banner"></div>
+  </div>
+</div>
+<script>
+'use strict';
+// ================= 基础 =================
+const VW = 480, VH = 270;
+const WORLD_W = 16000, WORLD_H = 12000;
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+ctx.imageSmoothingEnabled = false;
+const mini = document.getElementById('minimap');
+const mctx = mini.getContext('2d');
+const $ = id => document.getElementById(id);
+const cam = {x:0, y:0};
+
+function rnd(a,b){ return a + Math.random()*(b-a); }
+function ri(a,b){ return Math.floor(rnd(a, b+1)); }
+function hash(x,y){
+  let h = (x*374761393 + y*668265263) | 0;
+  h = Math.imul(h ^ (h>>>13), 1274126177);
+  return ((h ^ (h>>>16)) >>> 0) / 4294967296;
+}
+function angDiff(a,b){
+  let d = b - a;
+  while(d > Math.PI) d -= Math.PI*2;
+  while(d < -Math.PI) d += Math.PI*2;
+  return d;
+}
+// 把实体推出所有岛屿（船/海盗/海怪/货船都不能上岸）
+function collideIslands(ent, margin){
+  for(const o of islands){
+    const dx = ent.x-o.x, dy = ent.y-o.y, d = Math.hypot(dx, dy);
+    const min = o.R + margin;
+    if(d < min && d > 0.01){
+      ent.x = o.x + dx/d*min;
+      ent.y = o.y + dy/d*min;
+    }
+  }
+}
+
+// ================= 音效系统 =================
+// 预留音频替换位：把音频文件放入 audio/ 目录后，在 files 里填上文件名即可用真实音频替换合成音
+// 例如 files: {cannon: 'audio/cannon.mp3', pirate: 'audio/pirate.mp3'}
+const SFX = {
+  ctx: null,
+  files: {},
+  init(){
+    if(!this.ctx){
+      try{ this.ctx = new (window.AudioContext || window.webkitAudioContext)(); }catch(e){}
+    }
+    if(this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+  },
+  tone(freq, dur, type, vol, slide){
+    if(!this.ctx) return;
+    try{
+      const t0 = this.ctx.currentTime;
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = type || 'square';
+      o.frequency.setValueAtTime(freq, t0);
+      if(slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, slide), t0 + dur);
+      g.gain.setValueAtTime(vol || 0.2, t0);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+      o.connect(g); g.connect(this.ctx.destination);
+      o.start(t0); o.stop(t0 + dur + 0.02);
+    }catch(e){}
+  },
+  play(name){
+    const f = this.files[name];
+    if(f){ try{ const a = new Audio(f); a.volume = 0.6; a.play(); }catch(e){} return; }
+    const fn = this['s_' + name];
+    if(fn) fn.call(this);
+  },
+  s_cannon(){ this.tone(160, 0.18, 'square', 0.3, 50); },
+  s_hit(){ this.tone(320, 0.06, 'square', 0.15, 120); },
+  s_pickup(){ this.tone(660, 0.08, 'sine', 0.2, 990); },
+  s_upgrade(){ this.tone(440, 0.1, 'triangle', 0.25, 660); setTimeout(() => this.tone(660, 0.14, 'triangle', 0.2, 880), 90); },
+  s_goal(){ [523,659,784].forEach((f,i) => setTimeout(() => this.tone(f, 0.12, 'triangle', 0.22), i*90)); },
+  s_build(){ this.tone(220, 0.1, 'square', 0.2, 180); },
+  s_dock(){ this.tone(330, 0.12, 'sine', 0.2, 220); },
+  s_open(){ this.tone(500, 0.06, 'sine', 0.12, 700); },
+  s_pirate(){ this.tone(140, 0.3, 'sawtooth', 0.25, 90); },
+  s_monster(){ this.tone(90, 0.5, 'sawtooth', 0.3, 45); },
+  s_strike(){ this.tone(1200, 0.2, 'sawtooth', 0.3, 100); },
+  s_breach(){ this.tone(100, 0.6, 'square', 0.3, 40); },
+  s_leak(){ this.tone(500, 0.1, 'sine', 0.15, 300); },
+  s_explore(){ this.tone(392, 0.1, 'triangle', 0.18, 523); },
+  // Boss 战音乐（简易循环低音，开始/停止由主循环驱动）
+  bossTimer: null,
+  bossMusic(on){
+    if(on && !this.bossTimer && this.ctx){
+      let i = 0;
+      const notes = [55, 55, 82.4, 73.4, 55, 55, 98, 82.4];
+      this.bossTimer = setInterval(() => {
+        this.tone(notes[i % notes.length], 0.22, 'sawtooth', 0.22);
+        i++;
+      }, 240);
+    } else if(!on && this.bossTimer){
+      clearInterval(this.bossTimer);
+      this.bossTimer = null;
+    }
+  }
+};
+addEventListener('keydown', () => SFX.init());
+addEventListener('mousedown', () => SFX.init());
+
+// ================= 岛屿生成 =================
+const NAMES = ['椰风岛','翡翠礁','白沙洲','碎星岛','青苔屿','落日岛','鱼骨礁','风铃屿',
+               '珊瑚岛','迷雾岛','金沙滩','龟背岛','幽灵屿','龙脊岛','沉船湾','秘境岛'];
+const ISLAND_TYPES = ['round','ellipse','blob','crescent','atoll'];
+
+// 判断点是否在岛上（任一瓣叶内）
+function insideIsland(o, x, y){
+  for(const lb of o.lobes){
+    const nx = (x - (o.x+lb.dx)) / Math.max(1, lb.rx-5);
+    const ny = (y - (o.y+lb.dy)) / Math.max(1, lb.ry-5);
+    if(nx*nx + ny*ny <= 1) return true;
+  }
+  return false;
+}
+function sampleOn(o, inset){
+  for(let i=0;i<10;i++){
+    const lb = o.lobes[ri(0, o.lobes.length-1)];
+    const a = rnd(0, Math.PI*2), d = Math.sqrt(Math.random());
+    const px = Math.cos(a)*d*Math.max(3, lb.rx-inset);
+    const py = Math.sin(a)*d*Math.max(3, lb.ry-inset);
+    const p = {x: o.x+lb.dx+px, y: o.y+lb.dy+py};
+    if(o.carve && Math.hypot(p.x-(o.x+o.carve.dx), p.y-(o.y+o.carve.dy)) < o.carve.r+4) continue;
+    if(o.lagoon && Math.hypot(p.x-o.x, p.y-o.y) < o.lagoon.r+4) continue;
+    return p;
+  }
+  return {x: o.x, y: o.y};
+}
+// 在靠近船的岸边取点（小人从沙滩上下船干活）
+function shorePointNear(o){
+  const base = Math.atan2(boat.y-o.y, boat.x-o.x);
+  let best = null, bestD = 1e9;
+  for(let i=0;i<12;i++){
+    const a = base + rnd(-1.2, 1.2);
+    const d = rnd(Math.max(8, o.R*0.35), Math.max(12, o.R-8));
+    const p = {x: o.x + Math.cos(a)*d, y: o.y + Math.sin(a)*d};
+    if(!insideIsland(o, p.x, p.y)) continue;
+    if(o.carve && Math.hypot(p.x-(o.x+o.carve.dx), p.y-(o.y+o.carve.dy)) < o.carve.r+4) continue;
+    if(o.lagoon && Math.hypot(p.x-o.x, p.y-o.y) < o.lagoon.r+4) continue;
+    const bd = Math.hypot(p.x-boat.x, p.y-boat.y);
+    if(bd < bestD){ bestD = bd; best = p; }
+  }
+  if(best) return best;
+  // 兜底：岸边正对船的方向
+  const fb = {x: o.x + Math.cos(base)*Math.max(6, o.R-20), y: o.y + Math.sin(base)*Math.max(6, o.R-20)};
+  return insideIsland(o, fb.x, fb.y) ? fb : sampleOn(o, 12);
+}
+
+function makeIsland(x, y, r, type, name){
+  const o = {x, y, name, type, lobes: [], carve: null, lagoon: null,
+             trees: [], deco: [], beasts: [], max: null, res: null,
+             garrison: 0, stock: {wood:0,stone:0,fiber:0,food:0,water:0},
+             prodT: 0, cave: false, cavePos: null, caveCd: 0, buildings: [],
+             dock: false, boss: null};
+  if(type === 'round'){
+    o.lobes.push({dx: 0, dy: 0, rx: r, ry: r});
+  } else if(type === 'ellipse'){
+    o.lobes.push({dx: 0, dy: 0, rx: r, ry: r*rnd(0.6, 0.8)});
+  } else if(type === 'blob'){
+    o.lobes.push({dx: -r*0.5, dy: rnd(-4,4), rx: r*0.7, ry: r*0.7});
+    o.lobes.push({dx: r*0.45, dy: rnd(-4,4), rx: r*0.55, ry: r*0.55});
+  } else if(type === 'crescent'){
+    o.lobes.push({dx: 0, dy: 0, rx: r, ry: r});
+    o.carve = {dx: r*0.45, dy: -r*0.15, r: r*0.68};
+  } else {
+    o.lobes.push({dx: 0, dy: 0, rx: r, ry: r});
+    o.lagoon = {dx: 0, dy: 0, r: r*0.45};
+  }
+  o.R = Math.max.apply(null, o.lobes.map(l => Math.hypot(l.dx, l.dy) + Math.max(l.rx, l.ry)));
+  const tn = ri(6, 12);
+  for(let i=0;i<tn;i++){ const p = sampleOn(o, 8); o.trees.push({dx: p.x-x, dy: p.y-y}); }
+  const dn = ri(4, 8);
+  for(let i=0;i<dn;i++){ const p = sampleOn(o, 6); o.deco.push({dx: p.x-x, dy: p.y-y, kind: Math.random()<0.5?'rock':'bush'}); }
+  const bn = o.R > 700 ? 6 : o.R > 550 ? 4 : o.R > 420 ? 3 : 2;
+  for(let i=0;i<bn;i++){
+    const p = sampleOn(o, 10);
+    o.beasts.push({x: p.x, y: p.y, tx: p.x, ty: p.y, hp: 3, wt: 0, cool: 0, atkT: 0,
+                   respawnT: 0, aggro: false, flip: 1, seed: Math.random()*10});
+  }
+  if(Math.random() < 0.55){
+    o.cave = true;
+    o.cavePos = sampleOn(o, 7);
+  }
+  o.max = {
+    wood:  ri(200, 420),
+    stone: Math.random()<0.75 ? ri(120, 280) : 0,
+    fiber: Math.random()<0.85 ? ri(110, 260) : 0,
+    food:  ri(140, 300),
+    water: ri(140, 300)
+  };
+  o.res = Object.assign({}, o.max);
+  return o;
+}
+
+function makeIslands(){
+  const arr = [];
+  let guard = 0;
+  while(arr.length < 16 && guard++ < 9000){
+    const x = rnd(1000, WORLD_W-1000), y = rnd(1000, WORLD_H-1000), r = rnd(400, 850);
+    if(Math.hypot(x-WORLD_W/2, y-WORLD_H/2) < 1600) continue;
+    if(arr.some(o => Math.hypot(o.x-x, o.y-y) < o.R + r*1.2 + 1200)) continue;
+    const type = ISLAND_TYPES[arr.length % ISLAND_TYPES.length];
+    arr.push(makeIsland(x, y, r, type, NAMES[arr.length % NAMES.length]));
+  }
+  // 最远的岛变成 Boss 岛
+  let far = arr[0];
+  for(const o of arr) if(Math.hypot(o.x-WORLD_W/2, o.y-WORLD_H/2) > Math.hypot(far.x-WORLD_W/2, far.y-WORLD_H/2)) far = o;
+  far.name = '👑 巨兽岛';
+  far.beasts = [];
+  far.cave = false;
+  const bp = sampleOn(far, 12);
+  far.boss = {x: bp.x, y: bp.y, tx: bp.x, ty: bp.y, hp: 30, maxHp: 30, wt: 0, cool: 0,
+              atkT: 0, respawnT: 0, aggro: false, flip: 1, seed: 0, isBoss: true};
+  // 离出生点最近的岛必定五种资源全有
+  let near0 = arr[0];
+  for(const o of arr) if(Math.hypot(o.x-WORLD_W/2, o.y-WORLD_H/2) < Math.hypot(near0.x-WORLD_W/2, near0.y-WORLD_H/2)) near0 = o;
+  Object.keys(near0.max).forEach(k => { if(near0.max[k] <= 0) near0.max[k] = ri(150, 260); });
+  near0.res = Object.assign({}, near0.max);
+  return arr;
+}
+let islands = makeIslands();
+
+// ================= 状态 =================
+const boat = {x: WORLD_W/2, y: WORLD_H/2, vx: 0, vy: 0, angle: 0, hp: 40, leak: false};
+const state = {
+  res: {wood: 10, stone: 0, fiber: 0, food: 8, water: 8},
+  items: {medkit: 0, keg: 0, fixkit: 0},
+  gear: [], // 装备库 {type:'sword'|'musket'|'armor', rarity:0..3}
+  relics: {},
+  trophies: {},
+  up:  {hull: 1, sail: 1, crew: 1, tools: 1, cannon: 0},
+  docked: null,
+  won: false,
+  finalWon: false,
+  stats: {time: 0, gathered: 0}
+};
+const prio = {wood: 'normal', stone: 'normal', fiber: 'normal', food: 'normal', water: 'normal'};
+let goal = null;
+const SAVE_KEY = 'island-boat-save-v5';
+function save(){
+  try{
+    localStorage.setItem(SAVE_KEY, JSON.stringify({
+      res: state.res, up: state.up, items: state.items, relics: state.relics,
+      trophies: state.trophies, pos: [boat.x, boat.y], hp: boat.hp, leak: boat.leak,
+      day: day, dayTime: dayTime, stats: state.stats,
+      isl: islands.map(i => ({res: i.res, garrison: i.garrison, stock: i.stock, caveCd: i.caveCd,
+        dock: i.dock, buildings: i.buildings.map(b => ({type: b.type, pos: b.pos}))})),
+      ships: ships.map(s => ({a: islands.indexOf(s.a), b: islands.indexOf(s.b),
+        res1: s.res1, res2: s.res2, x: s.x, y: s.y, cargo: s.cargo, leg: s.leg})),
+      prio: prio, goal: goal, won: state.won
+    }));
+  }catch(e){}
+}
+function load(){
+  try{
+    const d = JSON.parse(localStorage.getItem(SAVE_KEY));
+    if(!d) return;
+    Object.keys(state.res).forEach(k => { if(typeof d.res[k] === 'number') state.res[k] = d.res[k]; });
+    Object.keys(state.up).forEach(k => { if(typeof d.up[k] === 'number') state.up[k] = d.up[k]; });
+    if(d.items) Object.keys(state.items).forEach(k => { if(typeof d.items[k] === 'number') state.items[k] = d.items[k]; });
+    if(d.relics) state.relics = d.relics;
+    if(d.trophies) state.trophies = d.trophies;
+    boat.x = d.pos[0]; boat.y = d.pos[1];
+    if(typeof d.hp === 'number') boat.hp = d.hp;
+    boat.leak = !!d.leak;
+    if(d.isl && d.isl.length === islands.length)
+      d.isl.forEach((r,i) => {
+        if(r.res) islands[i].res = r.res;
+        if(typeof r.garrison === 'number') islands[i].garrison = r.garrison;
+        if(r.stock) islands[i].stock = r.stock;
+        if(typeof r.caveCd === 'number') islands[i].caveCd = r.caveCd;
+        if(r.dock) islands[i].dock = true;
+        if(r.buildings) islands[i].buildings = r.buildings.map(b => ({type: b.type, t: 0, pos: b.pos}));
+      });
+    if(d.ships) d.ships.forEach(s => {
+      if(s.a < 0 || s.b < 0 || !islands[s.a] || !islands[s.b]) return;
+      ships.push({x: s.x, y: s.y, angle: 0, a: islands[s.a], b: islands[s.b],
+        res1: s.res1, res2: s.res2, cargo: s.cargo || {}, leg: s.leg || 'toB',
+        state: 'sail', waitT: 0, seed: Math.random()*10});
+    });
+    if(d.prio) Object.keys(prio).forEach(k => { if(d.prio[k]) prio[k] = d.prio[k]; });
+    if(d.goal) goal = d.goal;
+    if(typeof d.day === 'number') day = d.day;
+    if(typeof d.dayTime === 'number') dayTime = d.dayTime;
+    if(d.stats) Object.assign(state.stats, d.stats);
+    state.won = !!d.won;
+  }catch(e){}
+}
+const ships = [];
+load();
+
+// ================= 遗物 =================
+const RELICS = {
+  pack:  {name: '挑夫扁担', icon: '🎽', max: 2, desc: '搬运量+2'},
+  boots: {name: '风行之靴', icon: '👢', max: 2, desc: '船员移速+15%'},
+  charm: {name: '龙骨护符', icon: '🐉', max: 3, desc: '船耐久+15'},
+  chart: {name: '海图残卷', icon: '🗺', max: 2, desc: '航速+10%'},
+  heart: {name: '海妖之心', icon: '💜', max: 2, desc: '炮冷却-15%'}
+};
+function addRelic(){
+  const avail = Object.keys(RELICS).filter(k => (state.relics[k]||0) < RELICS[k].max);
+  if(!avail.length){ addItem('medkit'); return null; }
+  const id = avail[ri(0, avail.length-1)];
+  state.relics[id] = (state.relics[id]||0) + 1;
+  return id;
+}
+
+// ================= 派生数值 =================
+const MAX_UP = {hull: 8, sail: 8, crew: 100, tools: 8, cannon: 5};
+const RES_CN = {wood: '木材', stone: '石料', fiber: '纤维', food: '食物', water: '水'};
+const RES_COLOR = {wood: '#8b5a2b', stone: '#9a9a9a', fiber: '#6fce62', food: '#e05a4a', water: '#4aa8e0'};
+const CREW_COLORS = ['#3f6fd1', '#4fae52', '#e08a3a', '#9a5ad1', '#d14a6a'];
+const HAIR_COLORS = ['#4a3520', '#1a1a1a', '#b8863a', '#a04a2a', '#6a6a72'];
+const CREW_HP = 20;
+function weatherSpeedMul(){ return weather === 'tailwind' ? 1.25 : weather === 'headwind' ? 0.75 : 1; }
+function weatherWorkMul(){ return (weather === 'rain' || weather === 'storm') ? 1.4 : 1; }
+function maxSpeed(){ return 40 * (1 + 0.15*(state.up.sail-1)) * (1 + 0.04*(state.up.hull-1)) * (1 + 0.10*(state.relics.chart||0)) * weatherSpeedMul(); }
+function maxHp(){ return 30 + 10*state.up.hull + 15*(state.relics.charm||0); }
+function itemSlots(){ return 2 + 2*state.up.hull; }
+function itemCount(){ return state.items.medkit + state.items.keg + state.items.fixkit; }
+function crewCount(){ return state.up.crew; }
+function totalGarrison(){ return islands.reduce((s,o) => s+o.garrison, 0); }
+function activeCrew(){ return Math.max(0, crewCount() - totalGarrison()); }
+function hungry(){ return state.res.food <= 0; }
+function thirsty(){ return state.res.water <= 0; }
+function gatherTime(){ return 2.4 / (1 + 0.25*(state.up.tools-1)) * ((hungry()||thirsty()) ? 1.8 : 1) * weatherWorkMul(); }
+function carryAmt(){ return 3 + Math.floor((state.up.tools-1)/2) + 2*(state.relics.pack||0); }
+function crewDmg(){ return 1 + Math.floor((state.up.tools-1)/2); }
+function crewSpd(){ return 26 * (1 + 0.15*(state.relics.boots||0)); }
+function cannonDmg(){ return [0,1,1,2,2,3][state.up.cannon]; }
+function cannonCd(){ return [0,1.6,1.0,0.7,0.55,0.45][state.up.cannon] * (1 - 0.15*(state.relics.heart||0)); }
+function mouths(){ return Math.max(1, Math.min(activeCrew(), 5)); }
+function totalDocks(){ return islands.filter(o => o.dock).length; }
+
+function addItem(kind){
+  if(itemCount() >= itemSlots()){
+    state.res.wood += 5;
+    return false;
+  }
+  state.items[kind]++;
+  return true;
+}
+
+function upCost(k){
+  const l = state.up[k];
+  if(k==='hull')   return l < 5 ? {wood: 16*l, stone: 10*l} : {wood: 24*l, stone: 16*l, fiber: 8*l};
+  if(k==='sail')   return l < 5 ? {wood: 8*l,  fiber: 12*l} : {wood: 12*l, fiber: 20*l, food: 8*l};
+  if(k==='crew')   return l < 5 ? {wood: 18*l, fiber: 10*l, food: 6*l}
+                   : l < 20 ? {wood: 30*l, fiber: 16*l, food: 10*l, stone: 12*l}
+                   : {wood: 45*l, fiber: 20*l, food: 14*l, stone: 18*l};
+  if(k==='tools')  return l < 5 ? {wood: 10*l, stone: 8*l} : {wood: 16*l, stone: 14*l, fiber: 6*l};
+  return [{wood:20,stone:25},{wood:30,stone:40},{wood:40,stone:60},
+          {wood:55,stone:80,fiber:25},{wood:70,stone:100,fiber:40}][l]; // cannon
+}
+function canAfford(c){ return Object.keys(c).every(k => state.res[k] >= c[k]); }
+function pay(c){ Object.keys(c).forEach(k => state.res[k] -= c[k]); }
+
+// ================= 输入 =================
+const keys = {};
+let upOpen = false, upSig = '';
+addEventListener('keydown', e => {
+  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault();
+  keys[e.code] = true;
+  if(e.code === 'KeyE') toggleDock();
+  if(e.code === 'KeyU') toggleUpPanel();
+  if(e.code === 'Space') fireCannon();
+  if(e.code === 'Digit1') useMedkit();
+  if(e.code === 'Digit2') useKeg();
+  if(e.code === 'Digit3') useFixkit();
+});
+addEventListener('keyup', e => keys[e.code] = false);
+$('btnUp').onclick = () => toggleUpPanel();
+$('itMed').onclick = () => useMedkit();
+$('itKeg').onclick = () => useKeg();
+$('itFix').onclick = () => useFixkit();
+
+// ================= 停靠 =================
+let nearIsl = null;
+function findNear(){
+  nearIsl = null;
+  for(const o of islands){
+    // 只有贴近沙滩那一圈才能泊船
+    if(Math.hypot(o.x-boat.x, o.y-boat.y) < o.R + 26){ nearIsl = o; break; }
+  }
+}
+function toggleDock(){
+  if(state.docked){
+    if(crew.some(c => c.st === 'explore')){ banner('🕳 有船员还在洞穴里，等他们回来才能起航！'); return; }
+    undock(); return;
+  }
+  if(!nearIsl) return;
+  const o = nearIsl;
+  const a = Math.atan2(boat.y-o.y, boat.x-o.x);
+  boat.x = o.x + Math.cos(a)*(o.R + 10); // 靠岸停泊
+  boat.y = o.y + Math.sin(a)*(o.R + 10);
+  boat.vx = boat.vy = 0;
+  boat.angle = a;
+  state.docked = o;
+  if(monster){ monster = null; banner('🐙 海怪潜回了深海'); }
+  SFX.play('dock');
+  reclaimStock(o);
+  spawnCrew();
+  $('dockPanel').style.display = 'block';
+  updateDockPanel();
+}
+function undock(){
+  state.docked = null;
+  crew.length = 0;
+  cannonballs.length = 0;
+  SFX.play('dock');
+  $('dockPanel').style.display = 'none';
+  save();
+}
+function reclaimStock(o){
+  const got = Object.keys(o.stock).filter(k => o.stock[k] > 0);
+  if(!got.length) return;
+  const parts = got.map(k => RES_CN[k] + '+' + o.stock[k]);
+  got.forEach(k => { gainRes(k, o.stock[k]); o.stock[k] = 0; });
+  banner('⛺ 收回物资：' + parts.join(' '));
+}
+
+// ================= 道具 =================
+function useMedkit(){
+  if(state.items.medkit <= 0) return;
+  state.items.medkit--;
+  for(const c of crew){
+    c.hp = CREW_HP;
+    if(c.st === 'injured' || c.st === 'down'){ c.st = 'rest'; c.t = 1; }
+  }
+  floatText(boat.x, boat.y - 10, '💊 全员恢复', '#6fce62');
+  save(); updateHUD();
+}
+function useKeg(){
+  if(state.items.keg <= 0) return;
+  state.items.keg--;
+  flashes.push({x: boat.x, y: boat.y, r: 6, life: 0.5, color: '255,200,80'});
+  let hit = 0;
+  if(state.docked){
+    const foes = state.docked.boss && state.docked.boss.hp > 0
+      ? state.docked.beasts.concat([state.docked.boss]) : state.docked.beasts;
+    for(const b of foes){
+      if(b.hp > 0 && Math.hypot(b.x-boat.x, b.y-boat.y) < 70){ b.hp -= 3; hit++;
+        if(b.hp <= 0) beastDeath(state.docked, b); }
+    }
+  }
+  for(const p of pirates.slice()){
+    if(Math.hypot(p.x-boat.x, p.y-boat.y) < 70){ p.hp -= 3; hit++;
+      if(p.hp <= 0) sinkPirate(p); }
+  }
+  if(monster && monster.state === 'active' && Math.hypot(monster.x-boat.x, monster.y-boat.y) < 80){
+    monster.hp -= 3; hit++;
+    if(monster.hp <= 0) killMonster();
+  }
+  if(!hit) floatText(boat.x, boat.y - 10, '轰！（没有炸到目标）', '#ffd94a');
+  save(); updateHUD();
+}
+function useFixkit(){
+  if(state.items.fixkit > 0){
+    state.items.fixkit--;
+    boat.hp = Math.min(maxHp(), boat.hp + 20);
+    boat.leak = false;
+    floatText(boat.x, boat.y - 10, '🔧 船体修复+20', '#6fce62');
+  } else if(boat.leak && state.res.wood >= 10){
+    state.res.wood -= 10;
+    boat.leak = false;
+    floatText(boat.x, boat.y - 10, '🪵 用木材堵住了漏洞', '#6fce62');
+  } else {
+    floatText(boat.x, boat.y - 10, '没有修补工具', '#ff8f8f');
+    return;
+  }
+  save(); updateHUD();
+}
+
+// ================= 目标升级 =================
+function goalPick(){
+  if(!goal || state.up[goal] >= MAX_UP[goal]) return null;
+  const cost = upCost(goal);
+  for(const k of ['wood','stone','fiber','food','water']){
+    if(cost[k] && state.res[k] < cost[k]) return k;
+  }
+  return 'done';
+}
+function checkGoal(){
+  if(goal && goalPick() === 'done'){
+    banner('✅ ' + UP_INFO[goal].name + ' 材料已足够，可以升级了！');
+    SFX.play('goal');
+    goal = null;
+    save();
+    if(upOpen) renderUpPanel(true);
+  }
+}
+
+// ================= 建筑 =================
+const BUILDINGS = {
+  lumber:     {name: '伐木场', cost: {wood: 20, stone: 10}, res: 'wood',  interval: 8,  color: '#8b5a2b'},
+  quarry:     {name: '石材厂', cost: {wood: 25, stone: 15}, res: 'stone', interval: 10, color: '#9a9a9a'},
+  fiberworks: {name: '纤维厂', cost: {wood: 15, stone: 10}, res: 'fiber', interval: 8,  color: '#6fce62'},
+  ranch:      {name: '牧场',   cost: {wood: 20, fiber: 10}, res: 'food',  interval: 10, color: '#e05a4a'},
+  distillery: {name: '蒸馏厂', cost: {wood: 15, stone: 15}, res: 'water', interval: 8,  color: '#4aa8e0'}
+};
+const MAX_BUILD = 3;
+const DOCK_COST = {wood: 40, stone: 30};
+const SHIP_COST = {wood: 80, stone: 40};
+function build(o, type){
+  if(o.buildings.length >= MAX_BUILD) return;
+  const def = BUILDINGS[type];
+  if(!canAfford(def.cost)) return;
+  pay(def.cost);
+  o.buildings.push({type: type, t: 0, pos: shorePointNear(o)});
+  SFX.play('build');
+  save(); updateDockPanel(); updateHUD();
+}
+function buildDock(o){
+  if(o.dock || !canAfford(DOCK_COST)) return;
+  pay(DOCK_COST);
+  o.dock = true;
+  SFX.play('build');
+  save(); updateDockPanel(); updateHUD();
+  banner('⚓ 船坞建成！可以造货船跑航线了');
+}
+function updateBuildings(dt){
+  for(const o of islands){
+    if(!o.buildings.length || o.garrison <= 0) continue;
+    const beastsAlive = o.beasts.some(b => b.hp > 0) || (o.boss && o.boss.hp > 0);
+    const slow = (beastsAlive ? 2 : 1) * weatherWorkMul();
+    for(const b of o.buildings){
+      b.t += dt;
+      const iv = BUILDINGS[b.type].interval * slow;
+      if(b.t >= iv){ b.t = 0; o.stock[BUILDINGS[b.type].res]++; }
+    }
+  }
+}
+
+// ================= 货船航线 =================
+function buildShip(o){
+  if(!o.dock || ships.length >= totalDocks() || !canAfford(SHIP_COST)) return;
+  pay(SHIP_COST);
+  const a = Math.atan2(boat.y-o.y, boat.x-o.x);
+  ships.push({x: o.x + Math.cos(a)*(o.R+18), y: o.y + Math.sin(a)*(o.R+18),
+    angle: 0, a: o, b: null, res1: null, res2: null, cargo: {},
+    leg: 'toB', state: 'idle', waitT: 0, seed: Math.random()*10});
+  SFX.play('build');
+  save(); updateDockPanel(); updateHUD();
+}
+function setRoute(ship, bi, res1, res2){
+  ship.b = islands[bi];
+  ship.res1 = res1;
+  ship.res2 = res2 === 'none' ? null : res2;
+  ship.leg = 'toB';
+  ship.state = 'sail';
+  save(); updateDockPanel();
+}
+function clearRoute(ship){
+  const o = state.docked;
+  ship.state = 'idle';
+  ship.b = null; ship.res1 = null; ship.res2 = null; ship.cargo = {};
+  if(o){
+    ship.a = o;
+    const a = Math.atan2(ship.y-o.y, ship.x-o.x);
+    ship.x = o.x + Math.cos(a)*(o.R+18);
+    ship.y = o.y + Math.sin(a)*(o.R+18);
+  }
+  save(); updateDockPanel();
+}
+function updateShips(dt){
+  for(const s of ships){
+    if(s.state !== 'sail' || !s.b) continue;
+    if(s.waitT > 0){ s.waitT -= dt; continue; }
+    const target = s.leg === 'toB' ? s.b : s.a;
+    const dx = target.x - s.x, dy = target.y - s.y, d = Math.hypot(dx, dy);
+    const stop = target.R + 16;
+    if(d > stop + 0.5){
+      const sp = Math.min(d - stop, 45*dt);
+      s.x += dx/d*sp; s.y += dy/d*sp;
+      s.angle = Math.atan2(dy, dx);
+      collideIslands(s, 6); // 货船也不能上岸
+    } else {
+      // 到达：卸下本程货物，再装上下一程要运的货
+      const port = s.leg === 'toB' ? s.b : s.a;
+      const res = s.leg === 'toB' ? s.res2 : s.res1;
+      Object.keys(s.cargo).forEach(k => {
+        port.stock[k] += s.cargo[k];
+        s.cargo[k] = 0;
+      });
+      let loaded = 0;
+      if(res && port.stock[res] > 0){
+        loaded = Math.min(20, port.stock[res]);
+        port.stock[res] -= loaded;
+        s.cargo[res] = loaded;
+      }
+      s.leg = s.leg === 'toB' ? 'toA' : 'toB';
+      if(!loaded) s.waitT = 3;
+    }
+  }
+}
+
+// ================= 船员 =================
+const crew = [];
+function spawnCrew(){
+  crew.length = 0;
+  const n = Math.min(activeCrew(), 5); // 船上同时工作最多5人
+  for(let i=0;i<n;i++){
+    const c = {x: boat.x, y: boat.y, st: 'shore', tx: 0, ty: 0, t: 0,
+               carry: null, pick: null, delay: i*0.6, idx: i, phase: rnd(0, 6),
+               hp: CREW_HP, atkT: 0, target: null, hidden: false};
+    newShoreTarget(c);
+    crew.push(c);
+  }
+}
+function newShoreTarget(c){
+  const pk = nearestPickup(c, 220);
+  if(pk){ c.tx = pk.x; c.ty = pk.y; c.st = 'toPickup'; c.pk = pk; return; }
+  // 靠岸下船，在船附近的沙滩上活动
+  const p = shorePointNear(state.docked);
+  c.tx = p.x; c.ty = p.y;
+  c.st = 'shore';
+}
+function nearestPickup(c, maxD){
+  if(!state.docked) return null;
+  let best = null, bestD = maxD;
+  for(const pk of pickups){
+    if(pk.isl !== state.docked) continue;
+    const d = Math.hypot(pk.x-c.x, pk.y-c.y);
+    if(d < bestD){ bestD = d; best = pk; }
+  }
+  return best;
+}
+function pickRes(o){
+  let avail = Object.keys(o.res).filter(k => o.res[k] > 0 && prio[k] !== 'ban');
+  if(!avail.length) return null;
+  // 生存意识：食物/水不足时优先自救
+  const mouths = Math.max(1, activeCrew());
+  const need = ['food','water'].filter(k => state.res[k] < mouths*5 && avail.indexOf(k) >= 0);
+  if(need.length){
+    need.sort((a,b) => state.res[a] - state.res[b]);
+    return need[0];
+  }
+  const g = goalPick();
+  if(g && g !== 'done' && avail.indexOf(g) >= 0) return g;
+  const top = avail.find(k => prio[k] === 'top');
+  if(top) return top;
+  avail.sort((a,b) => o.res[b] - o.res[a]);
+  return Math.random() < 0.7 ? avail[0] : avail[ri(0, avail.length-1)];
+}
+function moveTo(c, tx, ty, sp, dt){
+  const dx = tx-c.x, dy = ty-c.y, d = Math.hypot(dx,dy);
+  if(d < 1.5) return true;
+  const s = Math.min(d, sp*dt);
+  c.x += dx/d*s; c.y += dy/d*s;
+  return d - s < 1.5;
+}
+function updateCrew(dt){
+  if(!state.docked) return;
+  const o = state.docked;
+  for(const c of crew){
+    if(c.delay > 0){ c.delay -= dt; continue; }
+    if(c.st === 'shore'){
+      if(moveTo(c, c.tx, c.ty, crewSpd(), dt)){
+        if(isNight() && state.res.wood <= 0){
+          // 黑夜没有火把无法劳作
+          c.st = 'wait'; c.t = 3;
+        } else {
+          c.pick = pickRes(o);
+          if(!c.pick){ c.st = 'wait'; c.t = 3; }
+          else { c.st = 'gather'; c.t = gatherTime(); }
+        }
+      }
+    } else if(c.st === 'gather'){
+      c.t -= dt;
+      if(c.t <= 0){
+        const take = Math.min(carryAmt(), o.res[c.pick] || 0);
+        if(take > 0){
+          o.res[c.pick] -= take;
+          if(isNight()) state.res.wood = Math.max(0, state.res.wood - 1); // 火把消耗
+          c.carry = {k: c.pick, n: take};
+          c.st = 'boat';
+        } else {
+          c.pick = pickRes(o);
+          if(!c.pick){ c.st = 'wait'; c.t = 3; }
+          else c.t = gatherTime() * 0.5;
+        }
+      }
+    } else if(c.st === 'toPickup'){
+      if(!c.pk || pickups.indexOf(c.pk) < 0){ c.st = 'shore'; newShoreTarget(c); }
+      else if(moveTo(c, c.pk.x, c.pk.y, crewSpd()*1.1, dt)){
+        collectPickup(c.pk);
+        c.pk = null;
+        c.st = 'shore'; newShoreTarget(c);
+      }
+    } else if(c.st === 'boat'){
+      if(moveTo(c, boat.x, boat.y, crewSpd(), dt)){
+        if(c.carry){
+          gainRes(c.carry.k, c.carry.n);
+          c.carry = null;
+        }
+        c.st = 'shore'; newShoreTarget(c);
+      }
+    } else if(c.st === 'wait'){
+      c.t -= dt;
+      if(c.t <= 0){ c.st = 'shore'; newShoreTarget(c); }
+    } else if(c.st === 'fight'){
+      const b = c.target;
+      if(!b || b.hp <= 0){ c.target = null; c.st = 'shore'; newShoreTarget(c); }
+      else if(c.hp <= 5){ c.st = 'flee'; }
+      else {
+        const d = Math.hypot(b.x-c.x, b.y-c.y);
+        if(d > 30){ c.target = null; c.st = 'shore'; newShoreTarget(c); }
+        else {
+          if(d > 3) moveTo(c, b.x, b.y, crewSpd(), dt);
+          c.atkT -= dt;
+          if(c.atkT <= 0 && d < 5){
+            c.atkT = 0.8;
+            b.hp -= crewDmg();
+            flashes.push({x: b.x, y: b.y, r: 3, life: 0.2, color: '255,220,120'});
+            if(b.hp <= 0) beastDeath(o, b);
+          }
+        }
+      }
+    } else if(c.st === 'flee'){
+      if(moveTo(c, boat.x, boat.y, crewSpd()*1.8, dt)){ c.st = 'rest'; c.t = 2; }
+    } else if(c.st === 'down'){
+      if(moveTo(c, boat.x, boat.y, 18, dt)){ c.st = 'injured'; c.t = 15; }
+    } else if(c.st === 'injured'){
+      c.t -= dt;
+      if(c.t <= 0){ c.hp = 10; c.st = 'rest'; c.t = 2; }
+    } else if(c.st === 'rest'){
+      c.hp = Math.min(CREW_HP, c.hp + dt*2);
+      c.t -= dt;
+      if(c.t <= 0 && c.hp >= 12){ c.st = 'shore'; newShoreTarget(c); }
+    } else if(c.st === 'explore'){
+      if(!c.hidden){
+        if(moveTo(c, o.cavePos.x, o.cavePos.y, crewSpd(), dt)){
+          c.hidden = true;
+          c.t = rnd(12, 20);
+        }
+      } else {
+        c.t -= dt;
+        if(c.t <= 0) finishExplore(c, o);
+      }
+    }
+  }
+}
+
+// ================= 掉落物 =================
+const pickups = [];
+function dropPickup(isl, x, y, kind, amount){
+  pickups.push({x: x+rnd(-3,3), y: y+rnd(-3,3), kind: kind, amount: amount || 2, isl: isl});
+}
+function collectPickup(pk){
+  const i = pickups.indexOf(pk);
+  if(i < 0) return;
+  pickups.splice(i, 1);
+  SFX.play('pickup');
+  if(pk.kind === 'meat'){
+    gainRes('food', pk.amount);
+    floatText(pk.x, pk.y, '食物+' + pk.amount, '#e05a4a');
+  } else if(pk.kind === 'relic'){
+    const id = addRelic();
+    if(id) floatText(pk.x, pk.y, RELICS[id].icon + ' ' + RELICS[id].name, '#d8b4fe');
+    else floatText(pk.x, pk.y, '💊 修理包', '#ffd94a');
+  } else {
+    const kinds = ['medkit', 'keg', 'fixkit'];
+    const kind = kinds[ri(0, 2)];
+    const icon = kind === 'medkit' ? '💊 修理包' : kind === 'keg' ? '💣 火药桶' : '🔧 修补工具';
+    if(addItem(kind)) floatText(pk.x, pk.y, icon, '#ffd94a');
+    else floatText(pk.x, pk.y, '道具栏满 → 木材+5', '#8fd3ff');
+  }
+  updateHUD();
+}
+function beastDeath(o, b){
+  if(b.isFinal){
+    b.respawnT = 600;
+    b.aggro = false;
+    b.hp = 0;
+    for(let i=0;i<3;i++) dropPickup(o, b.x+rnd(-8,8), b.y+rnd(-8,8), 'relic', 1);
+    for(let i=0;i<5;i++) dropPickup(o, b.x+rnd(-8,8), b.y+rnd(-8,8), 'item', 1);
+    for(let i=0;i<8;i++) dropPickup(o, b.x+rnd(-10,10), b.y+rnd(-10,10), 'meat', ri(3, 6));
+    state.finalWon = true;
+    banner('🏆 你击败了深渊之主，成为海洋霸主！历时 ' + fmtTime(state.stats.time) +
+           ' · 总采集 ' + state.stats.gathered);
+    SFX.play('goal');
+    save();
+    return;
+  }
+  if(b.isBoss){
+    b.respawnT = 300;
+    b.aggro = false;
+    b.hp = 0;
+    dropPickup(o, b.x, b.y, 'relic', 1);
+    dropPickup(o, b.x, b.y, 'item', 1);
+    dropPickup(o, b.x, b.y, 'item', 1);
+    for(let i=0;i<4;i++) dropPickup(o, b.x+rnd(-6,6), b.y+rnd(-6,6), 'meat', ri(3, 5));
+    banner('👑 击败了巨兽！岛上掉落了遗物和宝藏！');
+    return;
+  }
+  b.respawnT = 60;
+  b.aggro = false;
+  dropPickup(o, b.x, b.y, 'meat', ri(2, 3));
+  if(Math.random() < 0.3) dropPickup(o, b.x, b.y, 'item', 1);
+}
+
+// ================= 野兽 / Boss =================
+function updateBeasts(dt){
+  if(!state.docked) return;
+  const o = state.docked;
+  const foes = o.boss && o.boss.hp > 0 ? o.beasts.concat([o.boss]) : o.beasts;
+  for(const b of foes){
+    const boss = !!b.isBoss;
+    const finalBoss = !!b.isFinal;
+    const aggroR = boss ? 18 : 14;
+    const chaseSp = boss ? (finalBoss ? 18 : 16) : 18;
+    const biteDmg = boss ? (finalBoss ? 6 : 4) : 2;
+    if(b.hp <= 0){
+      b.respawnT -= dt;
+      if(b.respawnT <= 0){
+        const p = sampleOn(o, 10);
+        b.x = p.x; b.y = p.y; b.tx = p.x; b.ty = p.y;
+        b.hp = boss ? b.maxHp : 3; b.aggro = false; b.wt = 0; b.cool = 0;
+        if(boss) banner('👑 巨兽回来了！');
+      }
+      continue;
+    }
+    b.cool -= dt;
+    let target = null, best = aggroR;
+    if(b.cool <= 0){
+      for(const c of crew){
+        if(c.delay > 0 || c.hidden) continue;
+        if(c.st !== 'shore' && c.st !== 'gather' && c.st !== 'fight' && c.st !== 'toPickup') continue;
+        const d = Math.hypot(c.x-b.x, c.y-b.y);
+        if(d < best){ best = d; target = c; }
+      }
+    }
+    if(target){
+      b.aggro = true;
+      b.flip = target.x < b.x ? -1 : 1;
+      const d = Math.hypot(target.x-b.x, target.y-b.y);
+      if(d > 0.5){
+        const s = Math.min(d, chaseSp*dt);
+        b.x += (target.x-b.x)/d*s; b.y += (target.y-b.y)/d*s;
+      }
+      if(target.st === 'shore' || target.st === 'gather' || target.st === 'toPickup'){
+        target.target = b;
+        target.st = 'fight';
+      }
+      b.atkT -= dt;
+      if(d < (boss ? 6 : 4) && b.atkT <= 0){
+        b.atkT = boss ? 1.4 : 1.0;
+        target.hp -= biteDmg;
+        flashes.push({x: target.x, y: target.y, r: 2, life: 0.15, color: '255,80,80'});
+        if(target.hp <= 0){ target.st = 'down'; target.carry = null; target.target = null; }
+      }
+    } else {
+      b.aggro = false;
+      b.wt -= dt;
+      if(b.wt <= 0){
+        const p = sampleOn(o, 10);
+        b.tx = p.x; b.ty = p.y; b.wt = rnd(2, 5);
+      }
+      const d = Math.hypot(b.tx-b.x, b.ty-b.y);
+      if(d > 2){
+        b.flip = b.tx < b.x ? -1 : 1;
+        const s = Math.min(d, 12*dt);
+        b.x += (b.tx-b.x)/d*s; b.y += (b.ty-b.y)/d*s;
+      }
+    }
+  }
+}
+
+// ================= 船炮 / 海盗 / 海怪 =================
+const cannonballs = [];
+const pballs = [];
+const pirates = [];
+let cannonT = 0, pirateT = 40, lastFireT = 0;
+let monster = null, monsterT = 100;
+const mouse = {x: VW/2, y: VH/2, wx: WORLD_W/2, wy: WORLD_H/2};
+canvas.addEventListener('mousemove', e => {
+  const r = canvas.getBoundingClientRect();
+  mouse.x = (e.clientX - r.left) * VW / r.width;
+  mouse.y = (e.clientY - r.top) * VH / r.height;
+  mouse.wx = mouse.x + cam.x;
+  mouse.wy = mouse.y + cam.y;
+});
+canvas.addEventListener('mousedown', e => { if(e.button === 0) fireCannon(); });
+function fireCannon(){
+  if(!state.up.cannon || cannonT > 0) return;
+  // 手动瞄准：朝鼠标指针方向发射
+  const a = Math.atan2(mouse.wy - boat.y, mouse.wx - boat.x);
+  cannonT = cannonCd();
+  lastFireT = 0.12;
+  cannonballs.push({x: boat.x, y: boat.y, dx: Math.cos(a), dy: Math.sin(a),
+                    speed: 110, traveled: 0, range: 150});
+  SFX.play('cannon');
+}
+function updateCannonballs(dt){
+  cannonT = Math.max(0, cannonT - dt);
+  lastFireT = Math.max(0, lastFireT - dt);
+  for(let i=cannonballs.length-1; i>=0; i--){
+    const ball = cannonballs[i];
+    const s = ball.speed * dt;
+    ball.x += ball.dx * s; ball.y += ball.dy * s;
+    ball.traveled += s;
+    // 直线飞行，碰到敌人才爆炸
+    let hit = null;
+    if(state.docked){
+      const foes = state.docked.boss && state.docked.boss.hp > 0
+        ? state.docked.beasts.concat([state.docked.boss]) : state.docked.beasts;
+      for(const b of foes){
+        if(b.hp > 0 && Math.hypot(b.x-ball.x, b.y-ball.y) < (b.isBoss ? 10 : 6)){ hit = b; break; }
+      }
+    } else {
+      for(const p of pirates){
+        if(p.hp > 0 && Math.hypot(p.x-ball.x, p.y-ball.y) < 8){ hit = p; break; }
+      }
+      if(!hit && monster && monster.state === 'active' &&
+         Math.hypot(monster.x-ball.x, monster.y-ball.y) < 9) hit = monster;
+    }
+    if(hit){
+      hit.hp -= cannonDmg();
+      flashes.push({x: ball.x, y: ball.y, r: 3, life: 0.2, color: '255,220,120'});
+      SFX.play('hit');
+      if(hit.hp <= 0){
+        if(hit.isPirate) sinkPirate(hit);
+        else if(hit.isMonster) killMonster();
+        else beastDeath(state.docked, hit);
+      }
+      cannonballs.splice(i, 1);
+      continue;
+    }
+    if(ball.traveled >= ball.range){
+      flashes.push({x: ball.x, y: ball.y, r: 2, life: 0.15, color: '200,220,255'});
+      cannonballs.splice(i, 1);
+    }
+  }
+}
+function sinkPirate(p){
+  const i = pirates.indexOf(p);
+  if(i >= 0) pirates.splice(i, 1);
+  spawnCrate(p.x, p.y, true);
+  floatText(p.x, p.y - 8, '击沉海盗船！', '#ffd94a');
+}
+function spawnPirate(){
+  const a = rnd(0, Math.PI*2);
+  const d = rnd(320, 420);
+  const x = Math.max(40, Math.min(WORLD_W-40, boat.x + Math.cos(a)*d));
+  const y = Math.max(40, Math.min(WORLD_H-40, boat.y + Math.sin(a)*d));
+  pirates.push({x, y, hp: 8, angle: 0, fireT: 2.5, seed: Math.random()*10, isPirate: true});
+  banner('☠ 发现海盗船！用船炮（空格/左键）迎战');
+  SFX.play('pirate');
+}
+function updatePirates(dt){
+  if(!state.docked){
+    pirateT -= dt;
+    if(pirateT <= 0 && pirates.length < 1){
+      pirateT = rnd(50, 80);
+      spawnPirate();
+    }
+  }
+  for(const p of pirates){
+    const dx = boat.x-p.x, dy = boat.y-p.y, d = Math.hypot(dx, dy);
+    const cur = Math.atan2(dy, dx);
+    const des = d > 90 ? cur : cur + 0.35;
+    const td = 70;
+    const tx = boat.x - Math.cos(des)*td, ty = boat.y - Math.sin(des)*td;
+    const tdx = tx-p.x, tdy = ty-p.y, tdd = Math.hypot(tdx, tdy);
+    if(tdd > 3){
+      const s = Math.min(tdd, 24*dt);
+      p.x += tdx/tdd*s; p.y += tdy/tdd*s;
+      p.angle = Math.atan2(tdy, tdx);
+    }
+    collideIslands(p, 8); // 海盗船也不能上岸
+    p.fireT -= dt;
+    if(d < 110 && p.fireT <= 0){
+      p.fireT = 3;
+      // 瞄的是开炮瞬间的船位，可以扭开
+      pballs.push({x: p.x, y: p.y, tx: boat.x, ty: boat.y});
+    }
+  }
+  for(let i=pballs.length-1; i>=0; i--){
+    const b = pballs[i];
+    const d = Math.hypot(b.tx-b.x, b.ty-b.y);
+    const s = 85*dt;
+    if(d <= Math.max(3, s)){
+      pballs.splice(i, 1);
+      if(Math.hypot(b.tx-boat.x, b.ty-boat.y) < 9){
+        // 命中才扣血
+        boat.hp -= 4;
+        flashes.push({x: boat.x, y: boat.y, r: 4, life: 0.25, color: '255,80,80'});
+        floatText(boat.x, boat.y - 10, '耐久-4', '#ff6a6a');
+        if(!boat.leak && Math.random() < 0.25){
+          boat.leak = true;
+          banner('⚠ 船体漏水！按 3 用修补工具或消耗 10 木材堵漏');
+          SFX.play('leak');
+        }
+        if(boat.hp <= 0) breach();
+      } else {
+        flashes.push({x: b.tx, y: b.ty, r: 3, life: 0.2, color: '200,220,255'});
+      }
+      continue;
+    }
+    b.x += (b.tx-b.x)/d*s;
+    b.y += (b.ty-b.y)/d*s;
+  }
+}
+let over = false;
+function breach(){
+  // 沉船 = 直接死亡，重开
+  boat.hp = 0;
+  boat.leak = false;
+  over = true;
+  banner('💀 船体被击破！你的船沉没了……3 秒后重新开始');
+  SFX.play('breach');
+  try{ localStorage.removeItem(SAVE_KEY); }catch(e){}
+  setTimeout(() => location.reload(), 3000);
+}
+
+// ---- 海怪（四种命名海怪，分海域刷新） ----
+const MONSTER_TYPES = [
+  {id: 'kraken',    name: '深海巨章', trophy: '巨章吸盘',   hp: 16, color: '#2a6a4a'},
+  {id: 'leviathan', name: '利维坦',   trophy: '利维坦之牙', hp: 18, color: '#3a5a8a'},
+  {id: 'serpent',   name: '幽灵海蛇', trophy: '海蛇毒牙',   hp: 14, color: '#6a4a9a'},
+  {id: 'crab',      name: '远古巨蟹', trophy: '巨蟹巨螯',   hp: 14, color: '#a05a3a'}
+];
+function trophyCount(){ return MONSTER_TYPES.filter(m => state.trophies[m.id]).length; }
+function pickMonsterType(){
+  const region = boat.x > WORLD_W/2 ? (boat.y > WORLD_H/2 ? 3 : 1) : (boat.y > WORLD_H/2 ? 2 : 0);
+  const t = MONSTER_TYPES[region];
+  if(!state.trophies[t.id]) return t;
+  const left = MONSTER_TYPES.filter(m => !state.trophies[m.id]);
+  if(left.length) return left[ri(0, left.length-1)];
+  return MONSTER_TYPES[ri(0, 3)];
+}
+function spawnMonster(){
+  const type = pickMonsterType();
+  const a = rnd(0, Math.PI*2);
+  monster = {x: boat.x + Math.cos(a)*260, y: boat.y + Math.sin(a)*260,
+             hp: type.hp, maxHp: type.hp, type: type, state: 'warn', t: 5,
+             atkT: 2.5, life: 60, seed: Math.random()*10, isMonster: true};
+  banner('⚠ ' + type.name + '在附近游动……');
+  SFX.play('monster');
+}
+function updateMonster(dt){
+  if(!state.docked && !monster){
+    monsterT -= dt;
+    if(monsterT <= 0){
+      monsterT = rnd(120, 180);
+      spawnMonster();
+    }
+  }
+  if(!monster) return;
+  const m = monster;
+  const dx = boat.x-m.x, dy = boat.y-m.y, d = Math.hypot(dx, dy);
+  if(m.state === 'warn'){
+    m.t -= dt;
+    if(d > 60){
+      m.x += dx/d*14*dt; m.y += dy/d*14*dt;
+    }
+    if(m.t <= 0){
+      m.state = 'active';
+      banner('🐙 ' + m.type.name + '钻出水面！快用船炮（空格/左键）击退它！');
+    }
+    return;
+  }
+  // active：环绕并拍打
+  m.life -= dt;
+  if(m.life <= 0){
+    monster = null;
+    banner('🐙 ' + m.type.name + '放弃了，潜回深海');
+    return;
+  }
+  const des = Math.atan2(dy, dx) + 0.5;
+  const td = 26;
+  const tx = boat.x - Math.cos(des)*td, ty = boat.y - Math.sin(des)*td;
+  const tdx = tx-m.x, tdy = ty-m.y, tdd = Math.hypot(tdx, tdy);
+  if(tdd > 2){
+    const s = Math.min(tdd, 20*dt);
+    m.x += tdx/tdd*s; m.y += tdy/tdd*s;
+  }
+  collideIslands(m, 10); // 海怪也不能上岸
+  m.atkT -= dt;
+  if(d < 34 && m.atkT <= 0){
+    m.atkT = 2.5;
+    boat.hp -= 3;
+    flashes.push({x: boat.x, y: boat.y, r: 6, life: 0.3, color: '120,220,120'});
+    floatText(boat.x, boat.y - 10, '海怪重击 耐久-3', '#6fce62');
+    if(boat.hp <= 0) breach();
+  }
+}
+function killMonster(){
+  const m = monster;
+  floatText(m.x, m.y - 8, '击退' + m.type.name + '！', '#ffd94a');
+  spawnCrate(m.x, m.y, true);
+  spawnCrate(m.x + 14, m.y + 8, true);
+  if(!state.trophies[m.type.id]){
+    state.trophies[m.type.id] = true;
+    const n = trophyCount();
+    banner('🏆 获得战利品【' + m.type.trophy + '】（' + n + '/4）');
+    if(n >= 4) awakenFinalBoss();
+  } else if(Math.random() < 0.3){
+    const id = addRelic();
+    if(id) banner('🐙 掉落遗物：' + RELICS[id].icon + ' ' + RELICS[id].name);
+  }
+  monster = null;
+  save();
+}
+function awakenFinalBoss(){
+  const bo = islands.find(o => o.boss);
+  if(!bo || bo.boss.isFinal) return;
+  bo.boss.isFinal = true;
+  bo.boss.maxHp = 60;
+  bo.boss.hp = 60;
+  bo.boss.respawnT = 0;
+  bo.name = '👑 深渊之主';
+  banner('👑 集齐四件战利品！深渊之主在巨兽岛苏醒了！');
+  SFX.play('monster');
+  save();
+}
+
+// ================= 天气 =================
+let weather = 'sunny'; // sunny|tailwind|headwind|rain|storm
+let weatherT = 45, lightningT = 0;
+const WEATHER_CN = {sunny: '☀ 晴朗', tailwind: '🌬 顺风', headwind: '💨 逆风', rain: '🌧 下雨', storm: '⛈ 雷暴'};
+const WEATHER_NEXT = {
+  sunny: ['tailwind', 'headwind', 'rain', 'sunny'],
+  tailwind: ['sunny', 'rain', 'sunny'],
+  headwind: ['sunny', 'rain', 'sunny'],
+  rain: ['sunny', 'storm', 'sunny', 'rain'],
+  storm: ['rain', 'sunny']
+};
+function updateWeather(dt){
+  weatherT -= dt;
+  if(weatherT <= 0){
+    const next = WEATHER_NEXT[weather];
+    weather = next[ri(0, next.length-1)];
+    weatherT = rnd(40, 85);
+    if(weather === 'storm') banner('⛈ 雷暴来临！让船员小心闪电！');
+  }
+  if(weather === 'storm'){
+    lightningT -= dt;
+    if(lightningT <= 0){
+      lightningT = 7;
+      strike();
+    }
+  }
+}
+function strike(){
+  SFX.play('strike');
+  if(state.docked){
+    const cands = crew.filter(c => !c.hidden &&
+      c.st !== 'down' && c.st !== 'injured' && c.st !== 'rest' && c.st !== 'boat');
+    if(cands.length){
+      const c = cands[ri(0, cands.length-1)];
+      flashes.push({x: c.x, y: c.y, r: 8, life: 0.45, color: '255,255,200'});
+      if(Math.random() < 0.2 && state.up.crew > 1){
+        state.up.crew--;
+        spawnCrew();
+        banner('⚡ 闪电夺走了一名船员！重新招募按前一档价格');
+      } else {
+        c.hp = 0; c.st = 'down'; c.carry = null; c.target = null;
+        banner('⚡ 闪电击中了一名船员！');
+      }
+      return;
+    }
+  }
+  flashes.push({x: boat.x+rnd(-30,30), y: boat.y+rnd(-30,30), r: 6, life: 0.3, color: '255,255,200'});
+}
+
+// ================= 漂流补给箱 =================
+const crates = [];
+let crateT = 25;
+function spawnCrate(x, y, rich){
+  const loot = {};
+  const total = rich ? ri(12, 22) : ri(5, 12);
+  const ks = Object.keys(state.res);
+  for(let i=0;i<total;i++){ const k = ks[ri(0,4)]; loot[k] = (loot[k] || 0) + 1; }
+  crates.push({
+    x: x !== undefined ? x : Math.max(30, Math.min(WORLD_W-30, boat.x + rnd(-1,1)*rnd(200, 500))),
+    y: y !== undefined ? y : Math.max(30, Math.min(WORLD_H-30, boat.y + rnd(-1,1)*rnd(200, 500))),
+    vx: rnd(-2, 2), vy: rnd(-2, 2),
+    life: 120, loot: loot,
+    item: rich ? (Math.random()<0.35 ? 'relic' : Math.random()<0.6 ? 'item' : null)
+               : (Math.random()<0.22 ? 'item' : null),
+    seed: Math.random()*10
+  });
+}
+function updateCrates(dt){
+  crateT -= dt;
+  if(crateT <= 0 && crates.length < 2){
+    crateT = rnd(25, 45);
+    spawnCrate();
+  }
+  for(let i=crates.length-1; i>=0; i--){
+    const c = crates[i];
+    c.life -= dt;
+    c.x += c.vx*dt; c.y += c.vy*dt;
+    if(c.life <= 0){ crates.splice(i, 1); continue; }
+    if(Math.hypot(c.x-boat.x, c.y-boat.y) < 12){
+      const parts = [];
+      Object.keys(c.loot).forEach(k => { gainRes(k, c.loot[k]); parts.push(RES_CN[k] + '+' + c.loot[k]); });
+      if(c.item === 'relic'){
+        const id = addRelic();
+        if(id) parts.push(RELICS[id].icon + RELICS[id].name);
+      } else if(c.item === 'item'){
+        const kinds = ['medkit', 'keg', 'fixkit'];
+        const kind = kinds[ri(0, 2)];
+        if(addItem(kind)) parts.push(kind === 'medkit' ? '💊' : kind === 'keg' ? '💣' : '🔧');
+        else parts.push('木材+5');
+      }
+      floatText(c.x, c.y - 8, '📦 ' + parts.join(' '), '#ffd94a');
+      SFX.play('pickup');
+      crates.splice(i, 1);
+      updateHUD();
+    }
+  }
+}
+
+// ================= 驻守采集 =================
+function updateGarrison(dt){
+  for(const o of islands){
+    if(o.garrison <= 0) continue;
+    const beastsAlive = o.beasts.some(b => b.hp > 0) || (o.boss && o.boss.hp > 0);
+    const interval = (beastsAlive ? 14 : 7) * weatherWorkMul();
+    o.prodT += dt;
+    if(o.prodT >= interval){
+      o.prodT = 0;
+      for(let i=0;i<o.garrison;i++){
+        const pick = pickRes(o);
+        if(pick){ o.res[pick]--; o.stock[pick]++; }
+      }
+    }
+  }
+}
+function leaveGarrison(){
+  const o = state.docked;
+  if(!o) return;
+  if(activeCrew() < 2){ banner('⛺ 至少保留 1 名船员在船上'); return; }
+  o.garrison++;
+  spawnCrew();
+  save(); updateDockPanel(); updateHUD();
+}
+function withdrawGarrison(){
+  const o = state.docked;
+  if(!o || o.garrison <= 0) return;
+  o.garrison--;
+  spawnCrew();
+  save(); updateDockPanel(); updateHUD();
+}
+
+// ================= 洞穴探索 =================
+function exploreCave(){
+  const o = state.docked;
+  if(!o || !o.cave || o.caveCd > 0) return;
+  const c = crew.find(c => c.hp > 10 && !c.hidden &&
+    c.st !== 'explore' && c.st !== 'injured' && c.st !== 'down');
+  if(!c){ banner('🕳 没有健康的船员可以探索'); return; }
+  c.st = 'explore';
+  c.carry = null;
+  o.caveCd = 120;
+  SFX.play('explore');
+  updateDockPanel();
+}
+function finishExplore(c, o){
+  c.hidden = false;
+  c.x = boat.x; c.y = boat.y;
+  if(Math.random() < 0.7){
+    const total = ri(10, 20);
+    const ks = Object.keys(state.res);
+    const cnt = {};
+    for(let i=0;i<total;i++){
+      const k = ks[ri(0,4)];
+      gainRes(k, 1);
+      cnt[k] = (cnt[k]||0)+1;
+    }
+    let msg = '🕳 探索成功：' + Object.keys(cnt).map(k => RES_CN[k] + '+' + cnt[k]).join(' ');
+    const roll = Math.random();
+    if(roll < 0.25){
+      const id = addRelic();
+      if(id) msg += ' ' + RELICS[id].icon + RELICS[id].name;
+    } else if(roll < 0.55){
+      const kinds = ['medkit', 'keg', 'fixkit'];
+      const kind = kinds[ri(0, 2)];
+      if(addItem(kind)) msg += ' ' + (kind === 'medkit' ? '💊' : kind === 'keg' ? '💣' : '🔧');
+    }
+    banner(msg);
+    c.st = 'rest'; c.t = 1;
+  } else {
+    c.hp = 4;
+    banner('🕳 洞穴里有野兽！船员受伤逃回');
+    c.st = 'rest'; c.t = 3;
+  }
+  save();
+  updateDockPanel();
+}
+
+// ================= 岛屿再生 / 消耗 =================
+// ---- 日历 / 昼夜 ----
+let day = 1, dayTime = 0.25; // dayTime 0..1
+const DAY_LEN = 120; // 秒/天
+let dayGained = {wood:0, stone:0, fiber:0, food:0, water:0};
+let dayUpgrades = 0;
+function isNight(){ return dayTime > 0.58 || dayTime < 0.05; }
+function gainRes(k, n){
+  state.res[k] += n;
+  dayGained[k] += n;
+  state.stats.gathered += n;
+}
+function dayRollover(){
+  const parts = Object.keys(dayGained).filter(k => dayGained[k] > 0)
+    .map(k => RES_CN[k] + '+' + dayGained[k]);
+  let msg = '📅 第' + day + '天开始了';
+  if(parts.length) msg += ' · 昨日收获 ' + parts.join(' ');
+  if(dayUpgrades > 0){
+    const bonus = dayUpgrades * 5;
+    state.res.wood += bonus; state.res.stone += bonus; state.res.fiber += bonus;
+    state.stats.gathered += bonus * 3;
+    msg += ' · 昨日升级×' + dayUpgrades + ' 奖励 木/石/纤维 各+' + bonus;
+  }
+  banner(msg);
+  dayGained = {wood:0, stone:0, fiber:0, food:0, water:0};
+  dayUpgrades = 0;
+  save();
+}
+function updateTime(dt){
+  state.stats.time += dt;
+  dayTime += dt / DAY_LEN;
+  if(dayTime >= 1){
+    dayTime -= 1;
+    day++;
+    dayRollover();
+  }
+}
+function fmtTime(sec){
+  const h = Math.floor(sec/3600), m = Math.floor(sec%3600/60), s = Math.floor(sec%60);
+  return h > 0 ? h + '时' + m + '分' + s + '秒' : m + '分' + s + '秒';
+}
+let regenT = 0;
+function regen(dt){
+  regenT += dt;
+  if(regenT < 8) return;
+  regenT = 0;
+  for(const o of islands){
+    const ks = Object.keys(o.res).filter(k => o.res[k] < o.max[k]);
+    if(ks.length) o.res[ks[ri(0, ks.length-1)]]++;
+  }
+}
+let eatT = 0, drinkT = 0;
+function consume(dt){
+  eatT += dt; drinkT += dt;
+  const mouths = Math.max(1, activeCrew());
+  if(eatT > 16){
+    eatT = 0;
+    for(let i=0;i<mouths;i++) if(state.res.food > 0) state.res.food--;
+  }
+  if(drinkT > 12){
+    drinkT = 0;
+    for(let i=0;i<mouths;i++) if(state.res.water > 0) state.res.water--;
+  }
+}
+
+// ================= 船只移动 =================
+const wake = [];
+let wakeT = 0;
+function updateBoat(dt){
+  if(state.docked) return;
+  let ix = 0, iy = 0;
+  if(keys.KeyW || keys.ArrowUp)    iy -= 1;
+  if(keys.KeyS || keys.ArrowDown)  iy += 1;
+  if(keys.KeyA || keys.ArrowLeft)  ix -= 1;
+  if(keys.KeyD || keys.ArrowRight) ix += 1;
+  const l = Math.hypot(ix, iy) || 1;
+  ix /= l; iy /= l;
+  const sp = maxSpeed();
+  const k = Math.min(1, dt*2.5);
+  boat.vx += (ix*sp - boat.vx) * k;
+  boat.vy += (iy*sp - boat.vy) * k;
+  boat.x += boat.vx * dt;
+  boat.y += boat.vy * dt;
+  boat.x = Math.max(14, Math.min(WORLD_W-14, boat.x));
+  boat.y = Math.max(14, Math.min(WORLD_H-14, boat.y));
+  // 岛屿碰撞：不能开上陆地
+  collideIslands(boat, 10);
+  const s = Math.hypot(boat.vx, boat.vy);
+  if(s > 4){
+    const ta = Math.atan2(boat.vy, boat.vx);
+    boat.angle += angDiff(boat.angle, ta) * Math.min(1, dt*8);
+  }
+  if(s > 12){
+    wakeT -= dt;
+    if(wakeT <= 0){
+      wakeT = 0.09;
+      wake.push({x: boat.x - Math.cos(boat.angle)*9,
+                 y: boat.y - Math.sin(boat.angle)*9, life: 0.7});
+    }
+  }
+  // 漏水
+  if(boat.leak){
+    boat.hp = Math.max(1, boat.hp - dt*0.6);
+  } else if(!pirates.length && (!monster || monster.state !== 'active')){
+    boat.hp = Math.min(maxHp(), boat.hp + dt*0.5);
+  }
+}
+
+// ================= 漂浮文字 / 闪光 =================
+const floaters = [];
+const flashes = [];
+function floatText(x, y, text, color){
+  floaters.push({x, y, text, color: color || '#fff', life: 2});
+}
+
+// ================= 渲染 =================
+function ell(x, y, rx, ry){
+  ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI*2); ctx.fill();
+}
+function drawWaves(t){
+  const gs = 22;
+  const gx0 = Math.floor(cam.x/gs), gy0 = Math.floor(cam.y/gs);
+  for(let gy = gy0; gy <= gy0 + Math.ceil(VH/gs) + 1; gy++){
+    for(let gx = gx0; gx <= gx0 + Math.ceil(VW/gs) + 1; gx++){
+      const h = hash(gx, gy);
+      if(h >= 0.42) continue;
+      if(Math.sin(t*1.6 + h*12) <= 0.2) continue;
+      const wx = gx*gs + h*gs*0.8, wy = gy*gs + (h*7) % gs;
+      ctx.fillStyle = h < 0.2 ? '#5ab8e2' : '#3f97cc';
+      ctx.fillRect(Math.round(wx-cam.x), Math.round(wy-cam.y), 3, 1);
+    }
+  }
+}
+function drawRain(t){
+  ctx.fillStyle = 'rgba(180,210,240,0.45)';
+  for(let i=0;i<45;i++){
+    const h = hash(i*13, Math.floor(t*8));
+    const h2 = hash(i*29, Math.floor(t*8)+7);
+    const x = Math.round(h*VW), y = Math.round(h2*VH);
+    ctx.fillRect(x, y, 1, 4);
+  }
+  if(weather === 'storm'){
+    ctx.fillStyle = 'rgba(10,20,40,0.25)';
+    ctx.fillRect(0, 0, VW, VH);
+  }
+}
+function drawIsland(o, t){
+  const x = Math.round(o.x - cam.x), y = Math.round(o.y - cam.y);
+  if(x < -o.R-30 || y < -o.R-30 || x > VW+o.R+30 || y > VH+o.R+30) return;
+  ctx.fillStyle = '#3a9bc9';
+  for(const lb of o.lobes) ell(x+lb.dx, y+lb.dy, lb.rx+13, lb.ry+13);
+  ctx.fillStyle = 'rgba(255,255,255,0.55)';
+  let fi = 0;
+  for(const lb of o.lobes){
+    for(let i=0;i<6;i++){
+      if(Math.sin(t*2 + (fi++)*1.7) <= 0) continue;
+      const a = (i + lb.dx*0.1)/6 * Math.PI*2 + t*0.4;
+      ctx.fillRect(Math.round(x+lb.dx + Math.cos(a)*(lb.rx+9)),
+                   Math.round(y+lb.dy + Math.sin(a)*(lb.ry+9)), 2, 1);
+    }
+  }
+  ctx.fillStyle = '#e6cf8d';
+  for(const lb of o.lobes) ell(x+lb.dx, y+lb.dy, lb.rx+3, lb.ry+3);
+  ctx.fillStyle = '#4fae52';
+  for(const lb of o.lobes) ell(x+lb.dx, y+lb.dy, lb.rx-4, lb.ry-4);
+  if(o.carve){
+    ctx.fillStyle = '#3a9bc9'; ell(x+o.carve.dx, y+o.carve.dy, o.carve.r+3, o.carve.r+3);
+    ctx.fillStyle = '#1c6ea8'; ell(x+o.carve.dx, y+o.carve.dy, o.carve.r, o.carve.r);
+  }
+  if(o.lagoon){
+    ctx.fillStyle = '#3a9bc9'; ell(x+o.lagoon.dx, y+o.lagoon.dy, o.lagoon.r+2, o.lagoon.r+2);
+    ctx.fillStyle = '#2a86b8'; ell(x+o.lagoon.dx, y+o.lagoon.dy, o.lagoon.r, o.lagoon.r);
+  }
+  for(const dc of o.deco){
+    const dx = Math.round(x+dc.dx), dy = Math.round(y+dc.dy);
+    if(dc.kind === 'rock'){
+      ctx.fillStyle = '#8a8a8a'; ctx.fillRect(dx-1, dy-1, 3, 2);
+      ctx.fillStyle = '#6a6a6a'; ctx.fillRect(dx, dy, 2, 1);
+    } else {
+      ctx.fillStyle = '#2e8b3d'; ctx.fillRect(dx-1, dy-1, 3, 3);
+      ctx.fillStyle = '#e05a4a'; ctx.fillRect(dx, dy, 1, 1);
+      ctx.fillRect(dx+1, dy-1, 1, 1);
+    }
+  }
+  for(const tr of o.trees){
+    const tx = Math.round(x+tr.dx), ty = Math.round(y+tr.dy);
+    ctx.fillStyle = '#2e8b3d'; ctx.fillRect(tx-2, ty-2, 5, 5);
+    ctx.fillStyle = '#5ec96a'; ctx.fillRect(tx-1, ty-1, 3, 3);
+    ctx.fillStyle = '#7a5230'; ctx.fillRect(tx, ty, 1, 1);
+  }
+  if(o.cave){
+    const cx = Math.round(x + o.cavePos.x - o.x), cy = Math.round(y + o.cavePos.y - o.y);
+    ctx.fillStyle = '#4a3a2a'; ctx.fillRect(cx-4, cy-2, 8, 5);
+    ctx.fillStyle = '#14100c'; ctx.fillRect(cx-2, cy-1, 5, 4);
+  }
+  for(const bd of o.buildings){
+    const def = BUILDINGS[bd.type];
+    const bx = Math.round(bd.pos.x - cam.x), by = Math.round(bd.pos.y - cam.y);
+    ctx.fillStyle = '#5a4632'; ctx.fillRect(bx-3, by-1, 7, 4);
+    ctx.fillStyle = def.color;  ctx.fillRect(bx-3, by-4, 7, 3);
+    ctx.fillStyle = '#2a2018';  ctx.fillRect(bx-1, by+1, 2, 2);
+  }
+  if(o.dock){ // 船坞
+    const dx = Math.round(x), dy = Math.round(y + o.R - 6);
+    ctx.fillStyle = '#6a5a42'; ctx.fillRect(dx-6, dy-2, 12, 3);
+    ctx.fillStyle = '#4a3e2c'; ctx.fillRect(dx-5, dy+1, 2, 3);
+    ctx.fillRect(dx+3, dy+1, 2, 3);
+  }
+  for(const b of o.beasts) drawBeast(b, t);
+  if(o.boss) drawBeast(o.boss, t);
+  if(o.garrison > 0) drawGarrison(o, x, y, t);
+  for(const pk of pickups){
+    if(pk.isl !== o) continue;
+    const px = Math.round(pk.x - cam.x), py = Math.round(pk.y - cam.y);
+    if(pk.kind === 'meat'){
+      ctx.fillStyle = '#e05a4a'; ctx.fillRect(px-1, py-1, 3, 2);
+      ctx.fillStyle = '#f0e0c8'; ctx.fillRect(px+1, py-2, 1, 1);
+    } else if(pk.kind === 'relic'){
+      ctx.fillStyle = '#d8b4fe'; ctx.fillRect(px-1, py-2, 3, 4);
+      ctx.fillStyle = '#8a5ad1'; ctx.fillRect(px, py-1, 1, 2);
+    } else {
+      ctx.fillStyle = '#ffd94a'; ctx.fillRect(px-1, py-1, 3, 3);
+      ctx.fillStyle = '#8a6a1a'; ctx.fillRect(px, py, 1, 1);
+    }
+  }
+  if(o === nearIsl && !state.docked){
+    ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath(); ctx.arc(x, y, o.R + 18, 0, Math.PI*2); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+}
+function drawGarrison(o, x, y, t){
+  ctx.fillStyle = '#6a4a2a'; ctx.fillRect(x, y-o.R+6, 1, 8);
+  ctx.fillStyle = '#ffd94a'; ctx.fillRect(x+1, y-o.R+6, 4, 3);
+  for(let i=0;i<Math.min(o.garrison, 5);i++){
+    const gx = x + 4 + i*4, gy = y - o.R + 12 + (i%2);
+    const f = Math.floor(t*3 + i) % 2;
+    ctx.fillStyle = HAIR_COLORS[i % HAIR_COLORS.length]; ctx.fillRect(gx-1, gy-5, 3, 1);
+    ctx.fillStyle = '#f0c090'; ctx.fillRect(gx-1, gy-4, 3, 1);
+    ctx.fillStyle = CREW_COLORS[i % CREW_COLORS.length];
+    ctx.fillRect(gx-1, gy-3, 3, 2);
+    ctx.fillStyle = '#2a3a5a';
+    if(f === 0){ ctx.fillRect(gx-1, gy-1, 1, 1); ctx.fillRect(gx+1, gy-1, 1, 1); }
+    else       { ctx.fillRect(gx-1, gy-1, 2, 1); }
+  }
+}
+function drawBeast(b, t){
+  if(b.hp <= 0) return;
+  const x = Math.round(b.x - cam.x), y = Math.round(b.y - cam.y);
+  const boss = !!b.isBoss;
+  ctx.save();
+  ctx.translate(x, y);
+  if(boss) ctx.scale(b.isFinal ? 2.3 : 1.8, b.isFinal ? 2.3 : 1.8);
+  if(b.flip < 0) ctx.scale(-1, 1);
+  const bob = Math.round(Math.sin(t*6 + b.seed)*0.5);
+  ctx.fillStyle = b.isFinal ? '#4a2a5a' : boss ? '#6a2a3a' : '#8a4a32';
+  ctx.fillRect(-3, -3+bob, 6, 3);
+  ctx.fillStyle = b.isFinal ? '#2a1a3a' : boss ? '#4a1a26' : '#6a3522';
+  ctx.fillRect(1, -4+bob, 3, 3);
+  ctx.fillStyle = b.isFinal ? '#4a2a5a' : boss ? '#6a2a3a' : '#8a4a32';
+  ctx.fillRect(2, -5+bob, 1, 1);
+  ctx.fillStyle = b.aggro ? '#ff4040' : '#2a1a12';
+  ctx.fillRect(3, -3+bob, 1, 1);
+  ctx.fillStyle = '#f0e0c8'; ctx.fillRect(4, -1+bob, 1, 1);
+  ctx.fillStyle = '#5a2e1e'; ctx.fillRect(-2, bob, 1, 1);
+  ctx.fillRect(1, bob, 1, 1);
+  ctx.restore();
+  // 血条
+  const maxH = boss ? b.maxHp : 3;
+  const w = boss ? (b.isFinal ? 22 : 16) : 7;
+  ctx.fillStyle = '#5a1a1a'; ctx.fillRect(Math.round(x-w/2), y-(boss?12:8), w, 1);
+  ctx.fillStyle = '#e04040'; ctx.fillRect(Math.round(x-w/2), y-(boss?12:8), Math.max(1, Math.round(w*b.hp/maxH)), 1);
+}
+function drawBoat(t){
+  const bob = state.docked ? Math.sin(t*2) : 0;
+  const bx = Math.round(boat.x - cam.x), by = Math.round(boat.y - cam.y + bob);
+  ctx.save();
+  ctx.translate(bx, by);
+  ctx.rotate(boat.angle);
+  const hl = state.up.hull, sl = state.up.sail;
+  const L = 12 + hl*3, W = 6 + Math.min(hl, 6);
+  ctx.fillStyle = '#4a2f1c';
+  ctx.fillRect(-L/2-1, -W/2-1, L, W+2);
+  ctx.fillRect(L/2, -W/2+1, 2, W-2);
+  ctx.fillRect(L/2+2, -W/2+2, 1, W-4);
+  ctx.fillStyle = '#8b5a2b';
+  ctx.fillRect(-L/2, -W/2, L-1, W);
+  ctx.fillRect(L/2-1, -W/2+1, 2, W-2);
+  ctx.fillStyle = '#caa06a';
+  ctx.fillRect(-L/2+2, -W/2+1, L-5, W-2);
+  // 船体等级外观
+  if(hl >= 3){ // 尾楼
+    ctx.fillStyle = '#6a4a2a'; ctx.fillRect(-L/2+1, -W/2+1, 4, W-2);
+  }
+  if(hl >= 5){ // 金舷条
+    ctx.fillStyle = '#d8b45a';
+    ctx.fillRect(-L/2, -W/2, L, 1);
+    ctx.fillRect(-L/2, W/2-1, L, 1);
+  }
+  if(hl >= 7){ // 船首斜桅
+    ctx.fillStyle = '#6a4a2a'; ctx.fillRect(L/2+3, 0, 3, 1);
+  }
+  // 船帆等级外观
+  const sw = W - 1 + Math.ceil(sl*1.5);
+  ctx.fillStyle = '#f2ead8';
+  ctx.fillRect(-2, -Math.floor(sw/2), 3, sw);
+  if(sl >= 3){ // 蓝条纹
+    ctx.fillStyle = '#4a8ad1';
+    ctx.fillRect(-2, -Math.floor(sw/2), 3, 1);
+    ctx.fillRect(-2, Math.floor(sw/2)-1, 3, 1);
+  }
+  if(sl >= 6){ // 金缎带
+    ctx.fillStyle = '#e8c85a'; ctx.fillRect(-2, -1, 3, 2);
+  }
+  if(sl >= 8){ // 前副帆
+    ctx.fillStyle = '#f2ead8'; ctx.fillRect(L/2-3, -Math.floor(sw/3), 2, Math.floor(sw/1.5));
+  }
+  ctx.fillStyle = '#ddd0b8';
+  ctx.fillRect(-2, Math.floor(sw/2)-1, 3, 1);
+  ctx.fillStyle = '#5d3d24'; ctx.fillRect(-1, -1, 2, 2);
+  ctx.fillStyle = '#d64545'; ctx.fillRect(1, -1, 2, 1);
+  // 侧舷炮（等级越高炮位越多）
+  const cn = state.up.cannon;
+  if(cn > 0){
+    const n = Math.min(3, 1 + Math.floor((cn-1)/2));
+    for(let i=0;i<n;i++){
+      const cx = -3 + i*3;
+      ctx.fillStyle = '#3a3a42'; ctx.fillRect(cx, W/2-1, 2, 2);
+      ctx.fillStyle = '#22222a'; ctx.fillRect(cx, W/2+1, 2, 1);
+      if(lastFireT > 0){ // 炮口火光
+        ctx.fillStyle = '#ffd94a'; ctx.fillRect(cx-1, W/2+2, 3, 2);
+        ctx.fillStyle = '#ff8a3a'; ctx.fillRect(cx, W/2+3, 1, 1);
+      }
+    }
+  }
+  if(boat.leak){
+    ctx.fillStyle = 'rgba(80,150,220,0.8)';
+    ctx.fillRect(-L/2+2, W/2-2, 2, 2);
+    ctx.fillRect(-L/2+4, W/2-1, 1, 1);
+  }
+  ctx.restore();
+}
+function drawShip(s, t){
+  const x = Math.round(s.x - cam.x), y = Math.round(s.y - cam.y + Math.sin(t*2 + s.seed));
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(s.angle);
+  ctx.fillStyle = '#3a3230';
+  ctx.fillRect(-6, -2, 12, 5);
+  ctx.fillRect(6, -1, 2, 3);
+  ctx.fillStyle = '#5a4a3a';
+  ctx.fillRect(-5, -1, 9, 3);
+  ctx.fillStyle = '#c8c8d0';
+  ctx.fillRect(-1, -4, 2, 8);
+  ctx.restore();
+}
+function drawPirate(p, t){
+  const x = Math.round(p.x - cam.x), y = Math.round(p.y - cam.y);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(p.angle);
+  ctx.fillStyle = '#1c1c26';
+  ctx.fillRect(-8, -3, 16, 7);
+  ctx.fillRect(8, -2, 2, 5);
+  ctx.fillStyle = '#33334a';
+  ctx.fillRect(-7, -2, 13, 5);
+  ctx.fillStyle = '#12121a';
+  ctx.fillRect(-2, -5, 3, 10);
+  ctx.fillStyle = '#f0f0f0';
+  ctx.fillRect(-1, -2, 1, 1);
+  ctx.fillRect(0, 0, 1, 1);
+  ctx.fillRect(-1, 1, 1, 1);
+  ctx.restore();
+  for(let i=0;i<p.hp;i++){
+    ctx.fillStyle = '#e04040'; ctx.fillRect(x-8+i*2, y-10, 1, 1);
+  }
+}
+function drawMonster(m, t){
+  const x = Math.round(m.x - cam.x), y = Math.round(m.y - cam.y);
+  if(m.state === 'warn'){
+    ctx.fillStyle = 'rgba(10,40,60,0.7)';
+    ell(x, y, 10, 5);
+    ctx.fillStyle = 'rgba(90,200,150,0.6)';
+    ctx.fillRect(x-2, y-6, 1, 2);
+    ctx.fillRect(x+2, y-7, 1, 2);
+    return;
+  }
+  const col = m.type ? m.type.color : '#2a6a4a';
+  for(let i=0;i<3;i++){
+    const a = t*1.5 + m.seed + i*2.1;
+    const tx = x + Math.round(Math.cos(a)*7), ty = y + Math.round(Math.sin(a)*5);
+    ctx.fillStyle = col;
+    ctx.fillRect(tx-1, ty-5, 3, 6);
+    ctx.fillStyle = 'rgba(255,255,255,0.25)';
+    ctx.fillRect(tx-1, ty-5, 3, 2);
+  }
+  ctx.fillStyle = col;
+  ell(x, y, 5, 3);
+  ctx.fillStyle = '#ffd94a';
+  ctx.fillRect(x-1, y-2, 1, 1);
+  ctx.fillRect(x+2, y-2, 1, 1);
+  // 血条
+  ctx.fillStyle = '#5a1a1a'; ctx.fillRect(x-8, y-12, 16, 2);
+  ctx.fillStyle = '#5ee05a'; ctx.fillRect(x-8, y-12, Math.max(1, Math.round(16*m.hp/(m.maxHp||14))), 2);
+}
+function drawCrew(c, t){
+  if(c.hidden) return;
+  const x = Math.round(c.x - cam.x), y = Math.round(c.y - cam.y);
+  const down = c.st === 'down' || c.st === 'injured';
+  const moving = c.st === 'shore' || c.st === 'boat' || c.st === 'flee' || c.st === 'toPickup' || c.st === 'explore' || c.st === 'fight';
+  const f = moving ? Math.floor(t*6 + c.phase) % 2 : 0;
+  if(down){
+    ctx.fillStyle = HAIR_COLORS[c.idx % HAIR_COLORS.length]; ctx.fillRect(x-3, y-1, 1, 2);
+    ctx.fillStyle = '#f0c090'; ctx.fillRect(x-2, y-1, 2, 2);
+    ctx.fillStyle = CREW_COLORS[c.idx % CREW_COLORS.length];
+    ctx.fillRect(x, y-1, 3, 2);
+    ctx.fillStyle = '#2a3a5a'; ctx.fillRect(x+3, y-1, 2, 1);
+  } else {
+    ctx.fillStyle = HAIR_COLORS[c.idx % HAIR_COLORS.length]; ctx.fillRect(x-1, y-5, 3, 1);
+    ctx.fillStyle = '#f0c090'; ctx.fillRect(x-1, y-4, 3, 1);
+    ctx.fillStyle = CREW_COLORS[c.idx % CREW_COLORS.length];
+    ctx.fillRect(x-1, y-3, 3, 2);
+    ctx.fillStyle = '#2a3a5a';
+    if(f === 0){ ctx.fillRect(x-1, y-1, 1, 1); ctx.fillRect(x+1, y-1, 1, 1); }
+    else       { ctx.fillRect(x-1, y-1, 2, 1); }
+    if(c.st === 'gather'){ // 采集工具随等级变色
+      const tl = state.up.tools;
+      ctx.fillStyle = tl >= 6 ? '#ffd94a' : tl >= 3 ? '#c8c8d0' : '#8a8a92';
+      ctx.fillRect(x+2, y-4, 1, 4);
+      ctx.fillRect(x+1, y-5, 3, 1);
+    }
+    if(c.st === 'fight'){
+      ctx.fillStyle = '#c8c8d0'; ctx.fillRect(x+2, y-4, 1, 3);
+    }
+  }
+  if(c.carry){
+    ctx.fillStyle = RES_COLOR[c.carry.k];
+    ctx.fillRect(x-1, y-8, 3, 2);
+  }
+  if(isNight() && c.st === 'gather'){ // 火把光
+    ctx.fillStyle = '#ffd94a'; ctx.fillRect(x+2, y-7, 1, 1);
+    ctx.fillStyle = 'rgba(255,217,74,0.3)'; ctx.fillRect(x+1, y-8, 3, 3);
+  }
+  if(c.hp < CREW_HP){
+    ctx.fillStyle = '#5a1a1a'; ctx.fillRect(x-3, y-8, 7, 1);
+    ctx.fillStyle = '#5ee05a'; ctx.fillRect(x-3, y-8, Math.max(1, Math.round(7*c.hp/CREW_HP)), 1);
+  }
+}
+function drawCrate(c, t){
+  const x = Math.round(c.x - cam.x), y = Math.round(c.y - cam.y + Math.sin(t*2 + c.seed));
+  ctx.fillStyle = '#7a5a30'; ctx.fillRect(x-3, y-2, 7, 5);
+  ctx.fillStyle = '#9a7440'; ctx.fillRect(x-2, y-1, 5, 3);
+  ctx.fillStyle = '#5a3f1e'; ctx.fillRect(x-1, y-2, 1, 5);
+}
+function render(t){
+  ctx.fillStyle = weather === 'storm' ? '#155a88' : '#1c6ea8';
+  ctx.fillRect(0, 0, VW, VH);
+  drawWaves(t);
+  for(const c of crates) drawCrate(c, t);
+  for(const o of islands) drawIsland(o, t);
+  for(const p of wake){
+    ctx.fillStyle = 'rgba(200,235,255,' + (p.life*0.9).toFixed(2) + ')';
+    ctx.fillRect(Math.round(p.x-cam.x), Math.round(p.y-cam.y), 2, 1);
+  }
+  for(const s of ships) drawShip(s, t);
+  for(const p of pirates) drawPirate(p, t);
+  if(monster) drawMonster(monster, t);
+  drawBoat(t);
+  if(state.docked) for(const c of crew) drawCrew(c, t);
+  // 瞄准准星
+  if(state.up.cannon > 0 && !upOpen){
+    ctx.strokeStyle = 'rgba(255,217,74,0.7)';
+    ctx.strokeRect(Math.round(mouse.x)-3, Math.round(mouse.y)-3, 7, 7);
+    ctx.fillStyle = 'rgba(255,217,74,0.7)';
+    ctx.fillRect(Math.round(mouse.x), Math.round(mouse.y), 1, 1);
+  }
+  ctx.fillStyle = '#22222a';
+  for(const ball of cannonballs){
+    ctx.fillRect(Math.round(ball.x-cam.x)-1, Math.round(ball.y-cam.y)-1, 2, 2);
+  }
+  ctx.fillStyle = '#6a1a1a';
+  for(const ball of pballs){
+    ctx.fillRect(Math.round(ball.x-cam.x)-1, Math.round(ball.y-cam.y)-1, 2, 2);
+  }
+  for(const f of flashes){
+    ctx.strokeStyle = 'rgba(' + f.color + ',' + Math.min(1, f.life*2).toFixed(2) + ')';
+    ctx.beginPath(); ctx.arc(Math.round(f.x-cam.x), Math.round(f.y-cam.y), f.r, 0, Math.PI*2); ctx.stroke();
+  }
+  if(weather === 'rain' || weather === 'storm') drawRain(t);
+  if(isNight()){ // 夜幕
+    ctx.fillStyle = 'rgba(8,12,40,0.34)';
+    ctx.fillRect(0, 0, VW, VH);
+  }
+  ctx.font = '5px monospace';
+  ctx.textAlign = 'center';
+  for(const f of floaters){
+    ctx.fillStyle = f.color;
+    ctx.globalAlpha = Math.min(1, f.life);
+    ctx.fillText(f.text, Math.round(f.x-cam.x), Math.round(f.y-cam.y - (2-f.life)*6));
+    ctx.globalAlpha = 1;
+  }
+}
+
+// ================= UI =================
+function updateHUD(){
+  $('rWood').textContent  = state.res.wood;
+  $('rStone').textContent = state.res.stone;
+  $('rFiber').textContent = state.res.fiber;
+  $('rFood').textContent  = state.res.food;
+  $('rWater').textContent = state.res.water;
+  $('rFood').className  = hungry()  ? 'warn' : '';
+  $('rWater').className = thirsty() ? 'warn' : '';
+  $('hungerWarn').textContent = hungry() || thirsty() ? ' ⚠ 缺' + (hungry()?'食物':'') + (hungry()&&thirsty()?'和':'') + (thirsty()?'水':'') + '，采集变慢' : '';
+  $('weather').textContent = WEATHER_CN[weather] + ' · ' + (isNight() ? '🌙' : '☀') + '第' + day + '天';
+  const med = $('itMed'), keg = $('itKeg'), fix = $('itFix');
+  med.textContent = '💊×' + state.items.medkit;
+  keg.textContent = '💣×' + state.items.keg;
+  fix.textContent = '🔧×' + state.items.fixkit;
+  med.className = 'item' + (state.items.medkit ? '' : ' zero');
+  keg.className = 'item' + (state.items.keg ? '' : ' zero');
+  fix.className = 'item' + (state.items.fixkit ? '' : ' zero');
+  fix.title = '3 · 修船+堵漏（道具栏 ' + itemCount() + '/' + itemSlots() + '）';
+  const hpEl = $('hullHp');
+  hpEl.textContent = Math.ceil(boat.hp) + '/' + maxHp();
+  hpEl.className = boat.hp < maxHp()*0.3 ? 'warn' : '';
+  $('leakWarn').textContent = boat.leak ? ' ⚠漏水(按3)' : '';
+  $('leakWarn').className = boat.leak ? 'warn' : '';
+  $('crewN').textContent = Math.min(activeCrew(), 5) + '/' + crewCount() +
+    (totalGarrison() ? '(+' + totalGarrison() + '驻守)' : '');
+}
+function updatePrompt(){
+  const p = $('prompt');
+  if(state.docked){
+    p.textContent = '已停靠 ' + state.docked.name + ' · 按 E 起航';
+    p.style.display = 'block';
+  } else if(nearIsl){
+    p.textContent = '按 E 停靠 ' + nearIsl.name;
+    p.style.display = 'block';
+  } else {
+    p.style.display = 'none';
+  }
+}
+const MARK = {normal: '·', top: '★', ban: '✕'};
+function updateDockPanel(){
+  if(!state.docked) return;
+  const o = state.docked;
+  const busy = crew.filter(c => !c.hidden && c.st !== 'wait' && c.st !== 'rest' && c.st !== 'injured' && c.st !== 'down').length;
+  const beastsAlive = o.beasts.filter(b => b.hp > 0).length;
+  const bossAlive = o.boss && o.boss.hp > 0;
+  const cannonInfo = !state.up.cannon ? '未安装船炮'
+    : cannonT > 0 ? '冷却 ' + cannonT.toFixed(1) + 's' : '就绪（空格）';
+  let goalHtml = '';
+  if(goal){
+    const cost = upCost(goal);
+    goalHtml = '<div class="tip">🎯 目标：' + UP_INFO[goal].name + ' — ' +
+      Object.keys(cost).map(k =>
+        RES_CN[k] + ' ' + Math.min(state.res[k], cost[k]) + '/' + cost[k] +
+        (state.res[k] >= cost[k] ? '✓' : '')).join(' · ') + '</div>';
+  }
+  const buildListHtml = o.buildings.map(b => {
+    const def = BUILDINGS[b.type];
+    return '<div class="tip">· ' + def.name + ' → ' + RES_CN[def.res] + ' / ' + def.interval + 's</div>';
+  }).join('');
+  // 每种建筑一行：名称、产出、造价、建造按钮
+  const buildRowsHtml = Object.keys(BUILDINGS).map(k => {
+    const def = BUILDINGS[k];
+    const dis = o.buildings.length >= MAX_BUILD || !canAfford(def.cost);
+    const costTxt = Object.keys(def.cost).map(rk =>
+      '<span style="color:' + (state.res[rk] >= def.cost[rk] ? '#9fe08a' : '#ff8f8f') + '">' +
+      RES_CN[rk] + def.cost[rk] + '</span>').join(' ');
+    return '<div class="row"><span style="width:4em">' + def.name + '</span>' +
+      '<span style="flex:1;font-size:.8em">→' + RES_CN[def.res] + ' ' + costTxt + '</span>' +
+      '<button data-b="' + k + '" ' + (dis ? 'disabled' : '') + '>建造</button></div>';
+  }).join('');
+  // 船坞与货船
+  let shipHtml = '';
+  if(o.dock){
+    shipHtml = '<div class="tip">⚓ 船坞（货船 ' + ships.length + '/' + totalDocks() + '）</div>';
+    if(ships.length < totalDocks()){
+      shipHtml += '<div class="btnRow"><button id="btnShip" ' +
+        (canAfford(SHIP_COST) ? '' : 'disabled') + '>造货船 木80石40</button></div>';
+    }
+    ships.forEach((s, i) => {
+      if(s.state === 'idle' && s.a === o){
+        shipHtml += '<div class="tip">货船' + (i+1) + '：' +
+          '<select id="shipDest">' + islands.map((d, di) =>
+            di === islands.indexOf(o) ? '' : '<option value="' + di + '">' + d.name + '</option>').join('') +
+          '</select> ' +
+          '<select id="shipR1">' + Object.keys(RES_CN).map(k => '<option value="' + k + '">' + RES_CN[k] + '</option>').join('') + '</select>⇄' +
+          '<select id="shipR2"><option value="none">空</option>' + Object.keys(RES_CN).map(k => '<option value="' + k + '">' + RES_CN[k] + '</option>').join('') + '</select>' +
+          ' <button id="btnRoute">开航</button></div>';
+      } else if(s.b){
+        const cargoTxt = Object.keys(s.cargo).filter(k => s.cargo[k] > 0)
+          .map(k => RES_CN[k] + s.cargo[k]).join(' ') || '空载';
+        shipHtml += '<div class="tip">货船' + (i+1) + '：' + s.a.name + ' ⇄ ' + s.b.name +
+          '（' + cargoTxt + '）' +
+          (state.docked === s.a || state.docked === s.b ? ' <button data-rmship="' + i + '">撤航</button>' : '') + '</div>';
+      }
+    });
+  } else {
+    shipHtml = '<div class="btnRow"><button id="btnDock" ' +
+      (canAfford(DOCK_COST) ? '' : 'disabled') + '>建船坞 木40石30</button></div>';
+  }
+  let html = '<h3>' + o.name + (o.cave ? ' 🕳' : '') + '</h3>' +
+    Object.keys(RES_CN).map(k => {
+      const pct = o.max[k] ? o.res[k]/o.max[k]*100 : 0;
+      return '<div class="row pick" data-k="' + k + '">' +
+        '<span>' + RES_CN[k] + '</span>' +
+        '<span class="mark ' + prio[k] + '">' + MARK[prio[k]] + '</span>' +
+        '<div class="bar"><i style="width:' + pct.toFixed(0) + '%"></i></div>' +
+        '<span>' + o.res[k] + '</span></div>';
+    }).join('') +
+    '<div class="tip">船员 ' + busy + '/' + crew.length + ' 工作 · 野兽 ' + beastsAlive + '/' + o.beasts.length +
+    (bossAlive ? ' · <span style="color:#ff6a6a">👑巨兽 ' + o.boss.hp + '/' + o.boss.maxHp + '</span>' : '') +
+    '<br>船炮：' + cannonInfo + '</div>' +
+    goalHtml +
+    '<div class="btnRow">' +
+      '<button id="btnGarr">留1人驻守(' + o.garrison + ')</button>' +
+      '<button id="btnGarrOut" ' + (o.garrison ? '' : 'disabled') + '>撤回1人</button>' +
+      (o.cave ? '<button id="btnCave" ' + (o.caveCd > 0 ? 'disabled' : '') + '>探索洞穴' +
+        (o.caveCd > 0 ? '(' + Math.ceil(o.caveCd) + 's)' : '') + '</button>' : '') +
+    '</div>' +
+    '<div class="tip">🏠 建筑 ' + o.buildings.length + '/' + MAX_BUILD +
+    (o.buildings.length && o.garrison <= 0 ? '（需驻守≥1人生产）' : '') + '</div>' +
+    buildListHtml +
+    buildRowsHtml +
+    shipHtml +
+    '<div class="tip">点资源行：· 普通 → ★ 优先 → ✕ 禁采' +
+    (o.garrison ? '<br>驻守在产物资，停靠时自动收回' : '') + '</div>';
+  $('dockPanel').innerHTML = html;
+  $('dockPanel').querySelectorAll('.row.pick').forEach(el => el.onclick = () => {
+    const k = el.dataset.k;
+    if(prio[k] === 'normal'){
+      Object.keys(prio).forEach(j => prio[j] = prio[j] === 'top' ? 'normal' : prio[j]);
+      prio[k] = 'top';
+    } else if(prio[k] === 'top') prio[k] = 'ban';
+    else prio[k] = 'normal';
+    save();
+    updateDockPanel();
+  });
+  $('dockPanel').querySelectorAll('button[data-b]').forEach(el =>
+    el.onclick = () => build(o, el.dataset.b));
+  $('dockPanel').querySelectorAll('button[data-rmship]').forEach(el =>
+    el.onclick = () => clearRoute(ships[+el.dataset.rmship]));
+  $('btnGarr').onclick = () => leaveGarrison();
+  $('btnGarrOut').onclick = () => withdrawGarrison();
+  const bc = $('btnCave');
+  if(bc) bc.onclick = () => exploreCave();
+  const bd = $('btnDock');
+  if(bd) bd.onclick = () => buildDock(o);
+  const bs = $('btnShip');
+  if(bs) bs.onclick = () => buildShip(o);
+  const br = $('btnRoute');
+  if(br){
+    const idle = ships.find(s => s.state === 'idle' && s.a === o);
+    br.onclick = () => {
+      if(!idle) return;
+      const di = +$('shipDest').value;
+      setRoute(idle, di, $('shipR1').value, $('shipR2').value);
+    };
+  }
+}
+
+const UP_INFO = {
+  hull:   {name: '船体', desc: l => '道具栏 ' + (2+2*l) + ' → ' + (2+2*(l+1)) + '，耐久 ' + (30+10*l) + ' → ' + (40+10*l) + '，外观进化'},
+  sail:   {name: '船帆', desc: l => '航速 +' + ((l-1)*15) + '% → +' + (l*15) + '%，帆面更华丽'},
+  crew:   {name: '船员', desc: l => '船员人数 ' + l + ' → ' + (l+1) + (l >= 5 ? '（高价档）' : '') + '（船上同时工作≤5人）'},
+  tools:  {name: '工具', desc: l => '采集速度 +' + ((l-1)*25) + '% → +' + (l*25) + '%，武器伤害' + (1+Math.floor((l-1)/2)) + '→' + (1+Math.floor(l/2)) + '，工具变色'},
+  cannon: {name: '船炮', desc: l => [
+    '安装船炮：鼠标瞄准发射（伤害1 冷却1.6s）',
+    '冷却 1.6s → 1.0s',
+    '伤害 1 → 2，冷却 1.0s → 0.7s',
+    '冷却 0.7s → 0.55s，舷炮+1',
+    '伤害 2 → 3，冷却 0.55s → 0.45s，舷炮+1'][l]}
+};
+function toggleUpPanel(){
+  upOpen = !upOpen;
+  $('upPanel').style.display = upOpen ? 'block' : 'none';
+  if(upOpen){ renderUpPanel(true); SFX.play('open'); }
+}
+function renderUpPanel(force){
+  const sig = JSON.stringify(state.res) + JSON.stringify(state.up) + JSON.stringify(state.items) + JSON.stringify(state.relics) + goal;
+  if(!force && sig === upSig) return;
+  upSig = sig;
+  const relicHtml = Object.keys(RELICS)
+    .filter(k => state.relics[k])
+    .map(k => '<span class="relic">' + RELICS[k].icon + RELICS[k].name + '×' + state.relics[k] + '</span>')
+    .join(' ');
+  const trophyHtml = '<div class="tip">🏆 海怪战利品（' + trophyCount() + '/4）：' +
+    MONSTER_TYPES.map(m => '<span style="color:' + (state.trophies[m.id] ? '#9fe08a' : '#5a6a7a') + '">' +
+      m.trophy + (state.trophies[m.id] ? '✓' : '✗') + '</span>').join(' ') +
+    (trophyCount() >= 4 ? ' → 👑 深渊之主已苏醒！' : ' → 集齐可挑战深渊之主') + '</div>';
+  $('upPanel').innerHTML = '<h3>⚓ 船只升级 (U 关闭)</h3>' +
+    Object.keys(UP_INFO).map(k => {
+      const l = state.up[k], max = l >= MAX_UP[k];
+      let costHtml = '';
+      if(!max){
+        const c = upCost(k);
+        costHtml = Object.keys(c).map(rk =>
+          '<span class="' + (state.res[rk] >= c[rk] ? 'ok' : 'lack') + '">' +
+          RES_CN[rk] + ' ' + c[rk] + '</span>').join(' ');
+      }
+      return '<div class="upItem' + (goal === k ? ' goalRow' : '') + '"><div><b>' + UP_INFO[k].name + '</b>' +
+        '<span class="lv">Lv.' + l + (max ? ' MAX' : '') + '</span>' +
+        '<div class="desc">' + (max ? '已满级' : UP_INFO[k].desc(l)) + '</div>' +
+        '<div class="cost">' + costHtml + '</div></div>' +
+        '<div style="text-align:right">' +
+        (max ? '' : '<button data-k="' + k + '"' +
+          (canAfford(upCost(k)) ? '' : ' disabled') + '>升级</button><br>' +
+          '<button data-g="' + k + '" style="margin-top:4px">' +
+          (goal === k ? '取消目标' : '🎯 目标') + '</button>') +
+        '</div></div>';
+    }).join('') +
+    (relicHtml ? '<div class="tip">🏺 遗物：' + relicHtml + '</div>' : '') +
+    trophyHtml +
+    '<div class="tip">📅 第' + day + '天 ' + (isNight() ? '🌙' : '☀') +
+    ' · 历时 ' + fmtTime(state.stats.time) + ' · 总采集 ' + state.stats.gathered + '</div>' +
+    '<div class="tip">基础资源无上限 · 道具栏 ' + itemCount() + '/' + itemSlots() +
+    '<br><button id="btnReset">重新开局</button></div>';
+  $('upPanel').querySelectorAll('button[data-k]').forEach(b =>
+    b.onclick = () => buy(b.dataset.k));
+  $('upPanel').querySelectorAll('button[data-g]').forEach(b =>
+    b.onclick = () => {
+      goal = goal === b.dataset.g ? null : b.dataset.g;
+      save();
+      renderUpPanel(true);
+    });
+  $('btnReset').onclick = () => {
+    if(confirm('确定要重新开局吗？进度将清空。')){
+      localStorage.removeItem(SAVE_KEY);
+      location.reload();
+    }
+  };
+}
+function buy(k){
+  if(state.up[k] >= MAX_UP[k]) return;
+  const c = upCost(k);
+  if(!canAfford(c)) return;
+  pay(c);
+  state.up[k]++;
+  dayUpgrades++;
+  SFX.play('upgrade');
+  if(goal === k && state.up[k] >= MAX_UP[k]) goal = null;
+  if(k === 'crew' && state.docked) spawnCrew();
+  if(k === 'hull') boat.hp = Math.min(boat.hp + 10, maxHp());
+  save();
+  renderUpPanel(true);
+  updateHUD();
+  checkWin();
+}
+function checkWin(){
+  if(!state.won && Object.keys(MAX_UP).every(k => state.up[k] >= MAX_UP[k])){
+    state.won = true;
+    banner('🏆 传奇之舟！所有升级已满级！');
+    save();
+  }
+}
+function banner(msg){
+  const b = $('banner');
+  b.textContent = msg;
+  b.style.display = 'block';
+  setTimeout(() => b.style.display = 'none', 5000);
+}
+function drawMini(){
+  const mw = mini.width, mh = mini.height;
+  mctx.fillStyle = '#123c5e';
+  mctx.fillRect(0, 0, mw, mh);
+  const sx = mw/WORLD_W, sy = mh/WORLD_H;
+  for(const o of islands){
+    if(o.boss){ mctx.fillStyle = '#e04040'; mctx.fillRect(o.x*sx-2, o.y*sy-2, 4, 4); continue; }
+    mctx.fillStyle = o.garrison > 0 ? '#ffd94a' : '#4fae52';
+    mctx.fillRect(o.x*sx-1.5, o.y*sy-1.5, 3, 3);
+    if(o.dock){
+      mctx.fillStyle = '#8fd3ff';
+      mctx.fillRect(o.x*sx-1, o.y*sy-3, 2, 1);
+    }
+  }
+  mctx.fillStyle = '#e0b84a';
+  for(const c of crates) mctx.fillRect(c.x*sx-1, c.y*sy-1, 2, 2);
+  mctx.fillStyle = '#e04040';
+  for(const p of pirates) mctx.fillRect(p.x*sx-1, p.y*sy-1, 2, 2);
+  mctx.fillStyle = '#5ee0c0';
+  for(const s of ships) mctx.fillRect(s.x*sx-1, s.y*sy-1, 2, 2);
+  if(monster){
+    mctx.fillStyle = '#b45ae0';
+    mctx.fillRect(monster.x*sx-1.5, monster.y*sy-1.5, 3, 3);
+  }
+  mctx.strokeStyle = 'rgba(255,255,255,0.35)';
+  mctx.strokeRect(cam.x*sx, cam.y*sy, VW*sx, VH*sy);
+  mctx.fillStyle = '#ffffff';
+  mctx.fillRect(boat.x*sx-1, boat.y*sy-1, 2, 2);
+}
+
+// ================= 主循环 =================
+let last = 0, saveT = 0, dockUiT = 0, upUiT = 0;
+function loop(ts){
+  const t = ts/1000;
+  let dt = Math.min(0.05, t - (last || t));
+  last = t;
+
+  if(over){ // 沉船后冻结画面等待重开
+    SFX.bossMusic(false);
+    render(t);
+    requestAnimationFrame(loop);
+    return;
+  }
+
+  findNear();
+  // 相机移动时同步鼠标世界坐标
+  mouse.wx = mouse.x + cam.x;
+  mouse.wy = mouse.y + cam.y;
+  // Boss 战音乐驱动
+  SFX.bossMusic(!!(state.docked && state.docked.boss && state.docked.boss.hp > 0));
+  updateBoat(dt);
+  updateCrew(dt);
+  updateBeasts(dt);
+  updateCannonballs(dt);
+  updatePirates(dt);
+  updateMonster(dt);
+  updateCrates(dt);
+  updateGarrison(dt);
+  updateBuildings(dt);
+  updateShips(dt);
+  updateWeather(dt);
+  updateTime(dt);
+  regen(dt);
+  consume(dt);
+  checkGoal();
+  if(state.docked && state.docked.caveCd > 0)
+    state.docked.caveCd = Math.max(0, state.docked.caveCd - dt);
+  for(let i=wake.length-1; i>=0; i--){
+    wake[i].life -= dt;
+    if(wake[i].life <= 0) wake.splice(i, 1);
+  }
+  for(let i=floaters.length-1; i>=0; i--){
+    floaters[i].life -= dt;
+    if(floaters[i].life <= 0) floaters.splice(i, 1);
+  }
+  for(let i=flashes.length-1; i>=0; i--){
+    flashes[i].life -= dt;
+    if(flashes[i].life <= 0) flashes.splice(i, 1);
+    else flashes[i].r += dt*20;
+  }
+
+  cam.x = Math.max(0, Math.min(WORLD_W-VW, boat.x - VW/2));
+  cam.y = Math.max(0, Math.min(WORLD_H-VH, boat.y - VH/2));
+
+  render(t);
+  drawMini();
+  updateHUD();
+  updatePrompt();
+
+  dockUiT += dt;
+  if(state.docked && dockUiT > 0.4){ dockUiT = 0; updateDockPanel(); }
+  upUiT += dt;
+  if(upOpen && upUiT > 0.5){ upUiT = 0; renderUpPanel(false); }
+
+  saveT += dt;
+  if(saveT > 5){ saveT = 0; save(); }
+
+  requestAnimationFrame(loop);
+}
+addEventListener('beforeunload', save);
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
