@@ -2,7 +2,7 @@
 
 - 项目文件：`C:\Users\1\island-game\index.html`（单文件 HTML/Canvas 游戏，无构建、双击即玩）
 - 仓库：https://github.com/Heartunderbladde/island-game （分支 `main`，tag 管理可回退版本）
-- 当前最新 tag：**v2.1**（`main` 与 tag 均已推送）
+- 当前最新 tag：**v2.2**（`main` 与 tag 均已推送）
 - 日期：2026-12-20
 - 历史：Kimi 初版 → DeepSeek 接手（装备/货船武装/宝箱分级/美术，见其 HANDOFF 旧版已不保留）→ Kimi 继续（本版）
 
@@ -11,6 +11,9 @@
 - `v1.0`：Kimi 早期版（日历/天气/海怪四族/战利品/手动瞄准炮）。备份文件 `index.before-deepseek-20261220.html`（已被 .gitignore 忽略，仅供参考）。
 - `v2.0`：DeepSeek 接手版 + Kimi 追加（初始2人+留守/滚轮缩放/昼夜渐变/火把开关/海盗放弃/建造动画）。
 - `v2.1`：**修复"船上0人死局"**——见下。
+
+## v2.2 内容
+- 白天≈夜晚2倍（isNight 阈值 0.72）；开局资源全给（20木/10石/10纤/15食/15水）；留守船员消耗减半（consume 用 eff=activeCrew()-0.5 累加器）；HUD 最近岛屿方向+距离（navInfo）；右键/中键拖动平移视角（pan，松手缓回船位）。
 
 ## v2.1 修复内容（用户报障）
 

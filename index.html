@@ -94,7 +94,7 @@
   <div id="stage">
     <canvas id="game" width="480" height="270"></canvas>
     <div id="hud" class="panel">
-      🪵 木材 <b id="rWood">0</b>&nbsp; 🪨 石料 <b id="rStone">0</b>&nbsp; 🌿 纤维 <b id="rFiber">0</b>&nbsp; <span id="weather">☀ 晴朗</span><br>
+      🪵 木材 <b id="rWood">0</b>&nbsp; 🪨 石料 <b id="rStone">0</b>&nbsp; 🌿 纤维 <b id="rFiber">0</b>&nbsp; <span id="weather">☀ 晴朗</span>&nbsp; <span id="navInfo" style="color:#8fd3ff"></span><br>
       🍖 食物 <b id="rFood">0</b>&nbsp; 💧 水 <b id="rWater">0</b><span id="hungerWarn"></span><br>
       🎒 <span class="item zero" id="itMed" title="1 · 治疗所有船员">💊×0</span>
       <span class="item zero" id="itKeg" title="2 · 炸伤附近敌人">💣×0</span>
@@ -468,7 +468,7 @@ try{
 // ================= 状态 =================
 const boat = {x: WORLD_W/2, y: WORLD_H/2, vx: 0, vy: 0, angle: 0, hp: 40, leak: false};
 const state = {
-  res: {wood: 10, stone: 0, fiber: 0, food: 8, water: 8},
+  res: {wood: 20, stone: 10, fiber: 10, food: 15, water: 15}, // 开局各给一点
   items: {medkit: 0, keg: 0, fixkit: 0},
   gear: [], // 装备库 {id,type:'sword'|'musket'|'armor',rarity:0..4,name,atk,hp,def,cd,range}
   // 船员被装备武器后即成为战斗型船员；按 G 打开装备库配装
@@ -1598,7 +1598,23 @@ canvas.addEventListener('mousemove', e => {
   mouse.wx = mouse.x + cam.x;
   mouse.wy = mouse.y + cam.y;
 });
-canvas.addEventListener('mousedown', e => { if(e.button === 0) fireCannon(); });
+// 鼠标拖动平移视角（右键/中键拖动，松手后缓回船位）
+const pan = {x: 0, y: 0, dragging: false, lastT: 0};
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('mousedown', e => {
+  if(e.button === 0) fireCannon();
+  else { pan.dragging = true; pan.lastT = performance.now()/1000; }
+});
+addEventListener('mousemove', e => {
+  if(!pan.dragging) return;
+  pan.x -= e.movementX / viewScale;
+  pan.y -= e.movementY / viewScale;
+  const m = 400;
+  pan.x = Math.max(-m, Math.min(m, pan.x));
+  pan.y = Math.max(-m, Math.min(m, pan.y));
+  pan.lastT = performance.now()/1000;
+});
+addEventListener('mouseup', () => pan.dragging = false);
 function fireCannon(){
   if(!state.up.cannon || cannonT > 0) return;
   // 手动瞄准：朝鼠标指针方向发射
@@ -2174,12 +2190,12 @@ let day = 1, dayTime = 0.25; // dayTime 0..1
 const DAY_LEN = 120; // 秒/天
 let dayGained = {wood:0, stone:0, fiber:0, food:0, water:0};
 let dayUpgrades = 0;
-function isNight(){ return dayTime > 0.58 || dayTime < 0.05; }
+function isNight(){ return dayTime > 0.72 || dayTime < 0.05; } // 白天约为夜晚2倍
 // 昼夜明暗渐变：黄昏渐暗、清晨渐亮，不再硬切
 function nightAlpha(){
   const MAX_A = 0.34;
-  if(dayTime >= 0.66 || dayTime <= 0.02) return MAX_A;        // 深夜
-  if(dayTime > 0.58) return MAX_A * (dayTime - 0.58) / 0.08;  // 黄昏渐暗
+  if(dayTime >= 0.80 || dayTime <= 0.02) return MAX_A;        // 深夜
+  if(dayTime > 0.64) return MAX_A * (dayTime - 0.64) / 0.16;  // 黄昏渐暗
   if(dayTime < 0.08) return MAX_A * (1 - (dayTime - 0.02) / 0.06); // 清晨渐亮
   return 0;                                                    // 白天
 }
@@ -2227,18 +2243,14 @@ function regen(dt){
     if(ks.length) o.res[ks[ri(0, ks.length-1)]]++;
   }
 }
-let eatT = 0, drinkT = 0;
+let eatAcc = 0, drinkAcc = 0;
 function consume(dt){
-  eatT += dt; drinkT += dt;
-  const mouths = Math.max(1, activeCrew());
-  if(eatT > 16){
-    eatT = 0;
-    for(let i=0;i<mouths;i++) if(state.res.food > 0) state.res.food--;
-  }
-  if(drinkT > 12){
-    drinkT = 0;
-    for(let i=0;i<mouths;i++) if(state.res.water > 0) state.res.water--;
-  }
+  // 留守船上的船员不活动，消耗减半
+  const eff = Math.max(0.5, activeCrew() - 0.5);
+  eatAcc += eff * dt / 16;
+  drinkAcc += eff * dt / 12;
+  while(eatAcc >= 1){ eatAcc--; if(state.res.food > 0) state.res.food--; }
+  while(drinkAcc >= 1){ drinkAcc--; if(state.res.water > 0) state.res.water--; }
 }
 // 夜间火把：出工才耗木，15秒1根（全队共用）
 let torchT = 0;
@@ -3498,6 +3510,21 @@ function updateHUD(){
   $('hungerWarn').textContent = hungry() || thirsty() ? ' ⚠ 缺' + (hungry()?'食物':'') + (hungry()&&thirsty()?'和':'') + (thirsty()?'水':'') + '，采集变慢' : '';
   $('weather').textContent = WEATHER_CN[weather] + ' · ' + (isNight() ? '🌙' : '☀') + '第' + day + '天' +
     (state.finalWon ? ' 🏆' : '');
+  // 最近岛屿方向+距离指示
+  const navEl = $('navInfo');
+  if(state.docked){
+    navEl.textContent = '';
+  } else {
+    let nb = null, nd = 1e18;
+    for(const o of islands){
+      const d = Math.hypot(o.x-boat.x, o.y-boat.y) - o.R;
+      if(d < nd){ nd = d; nb = o; }
+    }
+    const a = Math.atan2(nb.y-boat.y, nb.x-boat.x);
+    const dirs = ['→','↘','↓','↙','←','↖','↑','↗'];
+    const di = ((Math.round(a/(Math.PI/4)) % 8) + 8) % 8;
+    navEl.textContent = '🧭 ' + dirs[di] + ' ' + nb.name + ' 约' + Math.max(0, Math.round(nd/10)*10);
+  }
   const med = $('itMed'), keg = $('itKeg'), fix = $('itFix');
   med.textContent = '💊×' + state.items.medkit;
   keg.textContent = '💣×' + state.items.keg;
@@ -3980,8 +4007,13 @@ function loop(ts){
   }
   if(typeof lightningFlash !== 'undefined') lightningFlash = Math.max(0, lightningFlash - dt);
 
-  cam.x = Math.max(0, Math.min(WORLD_W-viewW(), boat.x - viewW()/2));
-  cam.y = Math.max(0, Math.min(WORLD_H-viewH(), boat.y - viewH()/2));
+  // 拖动平移：松手超过1.2秒缓回船位
+  if(!pan.dragging && t - pan.lastT > 1.2){
+    pan.x -= pan.x * Math.min(1, dt*3);
+    pan.y -= pan.y * Math.min(1, dt*3);
+  }
+  cam.x = Math.max(0, Math.min(WORLD_W-viewW(), boat.x - viewW()/2 + pan.x));
+  cam.y = Math.max(0, Math.min(WORLD_H-viewH(), boat.y - viewH()/2 + pan.y));
 
   render(t);
   drawMini();
