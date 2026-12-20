@@ -498,7 +498,7 @@ function save(){
         dock: i.dock, smithy: !!i.smithy, smithyPos: i.smithyPos,
         armory: !!i.armory, armoryPos: i.armoryPos,
         bossFinal: !!(i.boss && i.boss.isFinal),
-        buildings: i.buildings.map(b => ({type: b.type, pos: b.pos}))})),
+        buildings: i.buildings.map(b => ({type: b.type, level: b.level || 1, pos: b.pos}))})),
       ships: ships.map(s => ({a: islands.indexOf(s.a), b: s.b ? islands.indexOf(s.b) : -1,
         res1: s.res1, res2: s.res2, x: s.x, y: s.y, cargo: s.cargo, leg: s.leg,
         state: s.state, name: s.name, crew: s.crew, hp: s.hp, maxHp: s.maxHp, leak: !!s.leak})),
@@ -530,7 +530,7 @@ function load(){
         if(r.dock) islands[i].dock = true;
         if(r.smithy){ islands[i].smithy = true; islands[i].smithyPos = r.smithyPos || sampleOn(islands[i], 20); }
         if(r.armory){ islands[i].armory = true; islands[i].armoryPos = r.armoryPos || sampleOn(islands[i], 20); }
-        if(r.buildings) islands[i].buildings = r.buildings.map(b => ({type: b.type, t: 0, pos: b.pos}));
+        if(r.buildings) islands[i].buildings = r.buildings.map(b => ({type: b.type, level: b.level || 1, t: 0, pos: b.pos}));
         if(r.bossFinal && islands[i].boss){
           islands[i].boss.isFinal = true;
           islands[i].boss.maxHp = FINAL_BOSS_HP;
@@ -961,12 +961,32 @@ function checkGoal(){
 
 // ================= 建筑 =================
 const BUILDINGS = {
-  lumber:     {name: '伐木场', cost: {wood: 20, stone: 10}, res: 'wood',  interval: 8,  color: '#8b5a2b'},
-  quarry:     {name: '石材厂', cost: {wood: 25, stone: 15}, res: 'stone', interval: 10, color: '#9a9a9a'},
-  fiberworks: {name: '纤维厂', cost: {wood: 15, stone: 10}, res: 'fiber', interval: 8,  color: '#6fce62'},
-  ranch:      {name: '牧场',   cost: {wood: 20, fiber: 10}, res: 'food',  interval: 10, color: '#e05a4a'},
-  distillery: {name: '蒸馏厂', cost: {wood: 15, stone: 15}, res: 'water', interval: 8,  color: '#4aa8e0'}
+  lumber:     {name: '伐木场', cost: {wood: 20, stone: 10}, res: 'wood',  interval: 8,  color: '#8b5a2b', unlock: 5},
+  quarry:     {name: '石材厂', cost: {wood: 25, stone: 15}, res: 'stone', interval: 10, color: '#9a9a9a', unlock: 10},
+  fiberworks: {name: '纤维厂', cost: {wood: 15, stone: 10}, res: 'fiber', interval: 8,  color: '#6fce62', unlock: 15},
+  ranch:      {name: '牧场',   cost: {wood: 20, fiber: 10}, res: 'food',  interval: 10, color: '#e05a4a', unlock: 20},
+  distillery: {name: '蒸馏厂', cost: {wood: 15, stone: 15}, res: 'water', interval: 8,  color: '#4aa8e0', unlock: 25}
 };
+const BUILD_MAX_LEVEL = 4;
+// 建筑升级造价：L1→L2 ×2，L2→L3 ×4，L3→L4 ×6
+function upgradeCostFor(def, level){
+  const mul = [0, 2, 4, 6, 8][level] || 8;
+  const out = {};
+  Object.keys(def.cost).forEach(k => out[k] = Math.ceil(def.cost[k] * mul));
+  return out;
+}
+function upgradeBuilding(o, idx){
+  const b = o.buildings[idx];
+  if(!b || (b.level||1) >= BUILD_MAX_LEVEL) return;
+  const def = BUILDINGS[b.type];
+  const cost = upgradeCostFor(def, b.level||1);
+  if(!canAfford(cost)) return;
+  pay(cost);
+  b.level = (b.level||1) + 1;
+  SFX.play('upgrade');
+  buildBurst(b.pos.x, b.pos.y);
+  save(); updateDockPanel(); updateHUD();
+}
 const MAX_BUILD = 99; // 建筑上限已放开
 const DOCK_COST = {wood: 40, stone: 30};
 const SHIP_COST = {wood: 100, stone: 60, fiber: 20}; // 含一门船炮的材料
@@ -976,6 +996,7 @@ function shipCannonDmg(){ return 3 + Math.floor(state.up.cannon / 2); }
 function shipMaxHp(){ return 65 + 5*state.up.hull + 5*state.up.cannon; }
 function build(o, type){
   const def = BUILDINGS[type];
+  if(crewCount() < def.unlock){ banner('🏠 需要 ' + def.unlock + ' 人口解锁' + def.name); return; }
   if(!canAfford(def.cost)) return;
   pay(def.cost);
   const nb = {type: type, t: 0, pos: shorePointNear(o)};
@@ -985,6 +1006,7 @@ function build(o, type){
   save(); updateDockPanel(); updateHUD();
 }
 function buildDock(o){
+  if(crewCount() < 35){ banner('⚓ 需要 35 人口解锁船坞'); return; }
   if(o.dock || !canAfford(DOCK_COST)) return;
   pay(DOCK_COST);
   o.dock = true;
@@ -1000,7 +1022,7 @@ function updateBuildings(dt){
     const slow = (beastsAlive ? 2 : 1) * weatherWorkMul();
     for(const b of o.buildings){
       b.t += dt;
-      const iv = BUILDINGS[b.type].interval * slow;
+      const iv = BUILDINGS[b.type].interval * slow / (b.level || 1);
       if(b.t >= iv){ b.t = 0; o.stock[BUILDINGS[b.type].res]++; }
     }
   }
@@ -1035,6 +1057,8 @@ function costTxtHtml(cost){
     RES_CN[rk] + cost[rk] + '</span>').join(' ');
 }
 function buildWorkshop(o, kind){
+  const needCrew = kind === 'smithy' ? 30 : 40;
+  if(crewCount() < needCrew){ banner('⚒ 需要 ' + needCrew + ' 人口解锁' + (kind === 'smithy' ? '铁匠铺' : '武器铺')); return; }
   if(!o || o[kind]) return;
   const cost = kind === 'smithy' ? SMITHY_COST : ARMORY_COST;
   if(!canAfford(cost)) return;
@@ -2553,7 +2577,13 @@ function drawGearSprite(px, py, g, t){
     ctx.fillRect(px + 5 - (ph % 3), py - 4 + bob, 1, 1);
   }
 }
-function drawBuilding(bx, by, kind, t){
+function drawBuilding(bx, by, kind, t, level){
+  level = level || 1;
+  ctx.save();
+  ctx.translate(bx, by);
+  const bsc = 1 + (level-1)*0.18;
+  ctx.scale(bsc, bsc);
+  ctx.translate(-bx, -by);
   ctx.fillStyle = 'rgba(0,0,0,0.18)';
   ell(bx, by+3, 9, 3);
   ctx.fillStyle = '#5c4a36'; ctx.fillRect(bx-7, by+1, 14, 2);
@@ -2631,6 +2661,7 @@ function drawBuilding(bx, by, kind, t){
     ctx.fillStyle = '#3e3226'; ctx.fillRect(bx-7, by-5, 14, 2);
     ctx.fillStyle = '#2a2018'; ctx.fillRect(bx-1, by-1, 3, 3);
   }
+  ctx.restore();
 }
 function drawDock(o, t){
   const sp = islandShorePoint(o, boat.x, boat.y, -5);
@@ -2751,7 +2782,21 @@ function drawIsland(o, t){
   }
   for(const bd of o.buildings){
     const bx = Math.round(bd.pos.x - cam.x), by = Math.round(bd.pos.y - cam.y);
-    drawBuilding(bx, by, bd.type, t);
+    drawBuilding(bx, by, bd.type, t, bd.level || 1);
+    {
+      const blv = bd.level || 1;
+      for(let li=0; li<blv; li++){ ctx.fillStyle = '#ffd94a'; ctx.fillRect(bx-5+li*3, Math.round(bd.pos.y-cam.y)+6, 2, 1); }
+      if(blv >= 2){
+        const sy = Math.round(Math.sin(t*2 + bx)*1);
+        ctx.fillStyle = 'rgba(220,220,230,0.55)';
+        ctx.fillRect(bx+4, Math.round(bd.pos.y-cam.y)-11-sy, 2, 2);
+        ctx.fillRect(bx+6, Math.round(bd.pos.y-cam.y)-15-sy, 2, 2);
+      }
+      if(blv >= 4){
+        ctx.strokeStyle = 'rgba(255,217,74,' + (0.4 + 0.3*Math.sin(t*3)).toFixed(2) + ')';
+        ctx.strokeRect(bx-11, Math.round(bd.pos.y-cam.y)-12, 22, 20);
+      }
+    }
   }
   if(o.smithy && o.smithyPos) drawBuilding(Math.round(o.smithyPos.x-cam.x), Math.round(o.smithyPos.y-cam.y), 'smithy', t);
   if(o.armory && o.armoryPos) drawBuilding(Math.round(o.armoryPos.x-cam.x), Math.round(o.armoryPos.y-cam.y), 'armory', t);
@@ -3608,19 +3653,28 @@ function updateDockPanel(){
         RES_CN[k] + ' ' + Math.min(state.res[k], cost[k]) + '/' + cost[k] +
         (state.res[k] >= cost[k] ? '✓' : '')).join(' · ') + '</div>';
   }
-  const buildListHtml = o.buildings.map(b => {
+  const buildListHtml = o.buildings.map((b, bi) => {
     const def = BUILDINGS[b.type];
-    return '<div class="tip">· ' + def.name + ' → ' + RES_CN[def.res] + ' / ' + def.interval + 's</div>';
+    const lv = b.level || 1;
+    const iv = (def.interval / lv).toFixed(1);
+    if(lv >= BUILD_MAX_LEVEL)
+      return '<div class="tip">· ' + def.name + ' Lv.MAX → ' + RES_CN[def.res] + ' / ' + iv + 's</div>';
+    const uc = upgradeCostFor(def, lv);
+    return '<div class="row"><span>· ' + def.name + ' Lv.' + lv + '</span>' +
+      '<span style="flex:1;font-size:.8em">→' + RES_CN[def.res] + ' / ' + iv + 's ' + costTxtHtml(uc) + '</span>' +
+      '<button data-up="' + bi + '" ' + (canAfford(uc) ? '' : 'disabled') + '>升级</button></div>';
   }).join('');
   // 每种建筑一行：名称、产出、造价、建造按钮
   const buildRowsHtml = Object.keys(BUILDINGS).map(k => {
     const def = BUILDINGS[k];
-    const dis = !canAfford(def.cost);
+    const locked = crewCount() < def.unlock;
+    const dis = locked || !canAfford(def.cost);
     const costTxt = Object.keys(def.cost).map(rk =>
       '<span style="color:' + (state.res[rk] >= def.cost[rk] ? '#9fe08a' : '#ff8f8f') + '">' +
       RES_CN[rk] + def.cost[rk] + '</span>').join(' ');
+    const reqTxt = locked ? '<span style="color:#8a9aaa">需' + def.unlock + '人口解锁</span>' : costTxt;
     return '<div class="row"><span style="width:4em">' + def.name + '</span>' +
-      '<span style="flex:1;font-size:.8em">→' + RES_CN[def.res] + ' ' + costTxt + '</span>' +
+      '<span style="flex:1;font-size:.8em">→' + RES_CN[def.res] + ' ' + reqTxt + '</span>' +
       '<button data-b="' + k + '" ' + (dis ? 'disabled' : '') + '>建造</button></div>';
   }).join('');
   // 船坞与货船
@@ -3697,6 +3751,8 @@ function updateDockPanel(){
     save();
     updateDockPanel();
   });
+  $('dockPanel').querySelectorAll('button[data-up]').forEach(el =>
+    el.onclick = () => upgradeBuilding(o, +el.dataset.up));
   $('dockPanel').querySelectorAll('button[data-b]').forEach(el =>
     el.onclick = () => build(o, el.dataset.b));
   $('dockPanel').querySelectorAll('button[data-rmship]').forEach(el =>
