@@ -3,15 +3,19 @@
 - 项目文件：`C:\Users\1\island-game\index.html`（单文件 HTML/Canvas 游戏，无构建、双击即玩）
 - 仓库：https://github.com/Heartunderbladde/island-game （分支 `main`，tag 管理可回退版本）
 - 在线试玩（GitHub Pages，main 根目录自动部署）：**https://heartunderbladde.github.io/island-game/**
-- 当前最新 tag：**v2.5**（`main` 与 tag 均已推送）
+- 当前最新 tag：**v2.6**（`main` 与 tag 均已推送）
 - 日期：2026-12-21
-- 历史：Kimi 初版 → DeepSeek 接手（装备/货船武装/宝箱分级/美术）→ Kimi 继续（v2.1–v2.4）→ DeepSeek 接手修复（v2.5）
+- 历史：Kimi 初版 → DeepSeek 接手（装备/货船武装/宝箱分级/美术）→ Kimi 继续（v2.1–v2.4）→ DeepSeek 修复与平衡（v2.5–v2.6）
 
 ## 版本线
 
 - `v1.0`：Kimi 早期版（日历/天气/海怪四族/战利品/手动瞄准炮）。备份文件 `index.before-deepseek-20261220.html`（已被 .gitignore 忽略，仅供参考）。
 - `v2.0`：DeepSeek 接手版 + Kimi 追加（初始2人+留守/滚轮缩放/昼夜渐变/火把开关/海盗放弃/建造动画）。
 - `v2.1`：**修复"船上0人死局"**——见下。
+
+## v2.6 内容（DeepSeek 平衡调整）
+- 首个海盗出现时间从开局约 40 秒推迟到约 150 秒（第 2 天中午；`DAY_LEN=120` 秒），开局有更充足的采集、升级和造炮时间；后续海盗刷新间隔仍为 48–84 秒，追 70 秒放弃的规则不变。
+- 实现：新增 `FIRST_PIRATE_DELAY = 150`，仅用于 `pirateT` 的初始值，不改变后续刷新逻辑。
 
 ## v2.5 内容（DeepSeek 接手修复）
 - 修复“重新开局”只换地图不换素材：重开前禁用 `beforeunload` 触发的自动保存，再清空 `SAVE_KEY` 与 `MAP_SEED_KEY` 并刷新。资源、船员、天数、装备、建筑、地图都会回到全新档；重新开局会生成新地图，沉船重开保留当前地图但清空进度。

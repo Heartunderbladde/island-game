@@ -1616,7 +1616,8 @@ function updateBeasts(dt){
 const cannonballs = [];
 const pballs = [];
 const pirates = [];
-let cannonT = 0, pirateT = 40, lastFireT = 0;
+const FIRST_PIRATE_DELAY = 150; // 首个海盗约在开局 2 天后（第2天中午）才出现，给足发育时间
+let cannonT = 0, pirateT = FIRST_PIRATE_DELAY, lastFireT = 0;
 let monster = null, monsterT = 100;
 const mouse = {x: VW/2, y: VH/2, wx: WORLD_W/2, wy: WORLD_H/2};
 canvas.addEventListener('mousemove', e => {
