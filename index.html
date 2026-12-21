@@ -78,6 +78,8 @@ button:not(:disabled):hover{background:#3a86c8;border-color:var(--ui-gold);}
 .card.locked{opacity:.75;border-style:dashed;}
 .cardHead{display:flex;align-items:center;gap:8px;}
 .cardHead button{margin-left:auto;flex:none;}
+.cardActions{margin-left:auto;display:flex;align-items:center;justify-content:flex-end;gap:6px;flex:none;flex-wrap:wrap;}
+.cardHead .cardActions button{margin-left:0;}
 .cardTitle{color:var(--ui-text);font-weight:600;}
 .cardSub{color:var(--ui-dim);font-size:.85em;margin-top:2px;}
 .chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;}
@@ -367,6 +369,7 @@ const SFX = {
   s_eventBad(){ this.tone(220, 0.25, 'sawtooth', 0.2, 140); },
   s_cheer(){ [523,659,784,1047].forEach((f,i) => setTimeout(() => this.tone(f, 0.14, 'triangle', 0.22), i*90)); },
   s_build(){ this.tone(220, 0.1, 'square', 0.2, 180); },
+  s_demolish(){ this.tone(180, 0.16, 'square', 0.2, 80); setTimeout(() => this.tone(110, 0.12, 'triangle', 0.15, 70), 80); },
   s_dock(){ this.tone(330, 0.12, 'sine', 0.2, 220); },
   s_open(){ this.tone(500, 0.06, 'sine', 0.12, 700); },
   s_pirate(){ this.tone(140, 0.3, 'sawtooth', 0.25, 90); },
@@ -1146,6 +1149,86 @@ function upgradeBuilding(o, idx){
   b.level = (b.level||1) + 1;
   SFX.play('upgrade');
   buildBurst(b.pos.x, b.pos.y);
+  save(); updateDockPanel(); updateHUD();
+}
+// ---- 拆除/回收：只返还基础造价的一半；升级投入不返还 ----
+function plainCost(cost){
+  return Object.keys(cost).map(k => RES_CN[k] + '+' + cost[k]).join(' ');
+}
+function halfRefund(cost){
+  const out = {};
+  Object.keys(cost).forEach(k => {
+    const n = Math.floor((cost[k] || 0) * 0.5);
+    if(n > 0) out[k] = n;
+  });
+  return out;
+}
+function applyRefund(cost){
+  Object.keys(cost).forEach(k => {
+    state.res[k] = (state.res[k] || 0) + cost[k];
+    dayGained[k] += cost[k];
+  });
+}
+function demolishBuilding(o, idx){
+  const b = o.buildings[idx];
+  if(!b) return;
+  const def = BUILDINGS[b.type];
+  const refund = halfRefund(def.cost);
+  const rt = plainCost(refund);
+  if(!confirm('拆除「' + def.name + '」？\n只返还基础造价的一半：' + (rt || '无') + '\n升级投入不返还。')) return;
+  o.buildings.splice(idx, 1);
+  applyRefund(refund);
+  buildBurst(b.pos.x, b.pos.y);
+  SFX.play('demolish');
+  banner('🏚 已拆除' + def.name + '，回收 ' + rt);
+  save(); updateDockPanel(); updateHUD();
+}
+function demolishWorkshop(o, kind){
+  if(!o || !o[kind]) return;
+  const cost = kind === 'smithy' ? SMITHY_COST : ARMORY_COST;
+  const name = kind === 'smithy' ? '铁匠铺' : '武器铺';
+  const refund = halfRefund(cost);
+  const rt = plainCost(refund);
+  if(!confirm('拆除「' + name + '」？\n只返还基础造价的一半：' + (rt || '无') + '\n升级投入不返还。')) return;
+  const pos = o[kind + 'Pos'];
+  o[kind] = false;
+  o[kind + 'Pos'] = null;
+  applyRefund(refund);
+  if(pos) buildBurst(pos.x, pos.y);
+  SFX.play('demolish');
+  banner('🏚 已拆除' + name + '，回收 ' + rt);
+  save(); updateDockPanel(); updateHUD();
+}
+function demolishDock(o){
+  if(!o || !o.dock) return;
+  if(ships.length > 0){
+    banner('⚓ 还有货船：请先回港拆解所有货船，再拆船坞');
+    return;
+  }
+  const refund = halfRefund(DOCK_COST);
+  const rt = plainCost(refund);
+  if(!confirm('拆除「船坞」？\n只返还基础造价的一半：' + (rt || '无') + '\n拆除后需要重新建造才能造货船。')) return;
+  o.dock = false;
+  applyRefund(refund);
+  SFX.play('demolish');
+  banner('🏚 已拆除船坞，回收 ' + rt);
+  save(); updateDockPanel(); updateHUD();
+}
+function scrapShip(shipIndex){
+  const s = ships[shipIndex];
+  if(!s || s.state !== 'idle') return;
+  const refund = halfRefund(SHIP_COST);
+  const rt = plainCost(refund);
+  if(!confirm('拆解「' + s.name + '」？\n只返还造船基础造价的一半：' + (rt || '无') + '\n船上 1 名船员会回到空闲船员中。')) return;
+  const cargoBack = {};
+  Object.keys(s.cargo || {}).forEach(k => { if(s.cargo[k] > 0) cargoBack[k] = s.cargo[k]; });
+  ships.splice(shipIndex, 1);
+  for(let i=shipballs.length-1; i>=0; i--) if(shipballs[i].target === s) shipballs.splice(i, 1);
+  applyRefund(refund);
+  applyRefund(cargoBack);
+  if(state.docked) spawnCrew();
+  SFX.play('demolish');
+  banner('⚓ 已拆解货船「' + s.name + '」，回收 ' + rt + (Object.keys(cargoBack).length ? ' 及货物' : ''));
   save(); updateDockPanel(); updateHUD();
 }
 const MAX_BUILD = 99; // 建筑上限已放开
@@ -4524,7 +4607,9 @@ function workshopHtml(o){
       return;
     }
     h += '<div class="card">' +
-      '<div class="cardHead"><span class="cardTitle">' + label + '</span><span class="tag ok">已建成</span></div>' +
+      '<div class="cardHead"><span class="cardTitle">' + label + '</span>' +
+      '<span class="cardActions"><span class="tag ok">已建成</span>' +
+      '<button class="btnMini" data-ws-dem="' + kind + '" title="拆除只返还基础造价的一半">拆除</button></span></div>' +
       '<div class="cardSub">' + desc + '</div>';
     for(const type of types){
       const def = GEAR_TYPES[type];
@@ -4556,7 +4641,12 @@ function shipDockHtml(o){
       '<div class="chips">' + popChip(35) + ' ' + reqChips(DOCK_COST) + '</div></div>';
     return h;
   }
-  h += '<div class="tip">船坞已建成 · 货船 ' + ships.length + '/' + totalDocks() + '</div>';
+  h += '<div class="tip" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">' +
+    '<span>船坞已建成 · 货船 ' + ships.length + '/' + totalDocks() + '</span>' +
+    (ships.length
+      ? '<span class="dim" style="font-size:.85em">先处理所有货船才能拆船坞</span>'
+      : '<button class="btnMini" data-dock-dem="1" title="只返还船坞基础造价的一半">拆除船坞</button>') +
+    '</div>';
   if(ships.length < totalDocks()){
     const canShip = canAfford(SHIP_COST) && activeCrew() >= 2;
     h += '<div class="card"><div class="cardHead"><span class="cardTitle">造货船</span>' +
@@ -4570,7 +4660,9 @@ function shipDockHtml(o){
       (s.leak ? ' ⚠漏水' : '') + (s.crew ? ' 👤×' + s.crew : '');
     if(s.state === 'idle' && s.a === o){
       h += '<div class="card"><div class="cardHead"><span class="cardTitle">' + s.name + '</span>' +
-        '<span class="tag ok">在港</span></div>' +
+        '<span class="cardActions"><span class="tag ok">在港</span>' +
+        '<button class="btnMini" data-scrap="' + i + '" title="拆解只返还造船基础造价的一半；船员会回到空闲">拆船</button>' +
+        '</span></div>' +
         '<div class="cardSub">' + shipState + '</div>' +
         '<div class="forgeRow"><span class="dim">航线</span>' +
         '<select id="shipDest">' + islands.map((d, di) =>
@@ -4632,9 +4724,11 @@ function updateDockPanel(){
     const uc = maxed ? null : upgradeCostFor(def, lv);
     return '<div class="card"><div class="cardHead">' +
       '<span class="cardTitle">' + def.name + ' <span class="lvTag">Lv.' + (maxed ? 'MAX' : lv) + '</span></span>' +
-      (maxed ? '<span class="tag gold" style="margin-left:auto">已满级</span>'
+      '<span class="cardActions">' +
+      (maxed ? '<span class="tag gold">已满级</span>'
              : '<button data-up="' + bi + '" ' + (canAfford(uc) ? '' : 'disabled') + '>升级</button>') +
-      '</div>' +
+      '<button class="btnMini" data-dem="' + bi + '" title="拆除只返还基础造价的一半（升级投入不返还）">拆除</button>' +
+      '</span></div>' +
       '<div class="cardSub">产出：' + RES_CN[def.res] + ' / ' + iv + 's</div>' +
       (maxed ? '' : '<div class="chips">' + reqChips(uc) + '</div>') +
       '</div>';
@@ -4670,10 +4764,18 @@ function updateDockPanel(){
     el.onclick = () => upgradeBuilding(o, +el.dataset.up));
   $('dockPanel').querySelectorAll('button[data-b]').forEach(el =>
     el.onclick = () => build(o, el.dataset.b));
+  $('dockPanel').querySelectorAll('button[data-dem]').forEach(el =>
+    el.onclick = () => demolishBuilding(o, +el.dataset.dem));
   $('dockPanel').querySelectorAll('button[data-rmship]').forEach(el =>
     el.onclick = () => clearRoute(ships[+el.dataset.rmship]));
+  $('dockPanel').querySelectorAll('button[data-scrap]').forEach(el =>
+    el.onclick = () => scrapShip(+el.dataset.scrap));
+  $('dockPanel').querySelectorAll('button[data-dock-dem]').forEach(el =>
+    el.onclick = () => demolishDock(o));
   $('dockPanel').querySelectorAll('button[data-ws]').forEach(el =>
     el.onclick = () => buildWorkshop(o, el.dataset.ws));
+  $('dockPanel').querySelectorAll('button[data-ws-dem]').forEach(el =>
+    el.onclick = () => demolishWorkshop(o, el.dataset.wsDem));
   $('dockPanel').querySelectorAll('button[data-forge]').forEach(el =>
     el.onclick = () => {
       const pr = el.dataset.forge.split(':');
@@ -5036,7 +5138,14 @@ function loop(ts){
   updatePrompt();
 
   dockUiT += dt;
-  if(state.docked && dockUiT > 0.4){ dockUiT = 0; updateDockPanel(); }
+  if(state.docked && dockUiT > 0.4){
+    // 玩家正在操作船坞面板里的下拉框/按钮时，别把整块面板重建：否则航线选择会被重置
+    const activeEl = document.activeElement;
+    if(!activeEl || !$('dockPanel').contains(activeEl)){
+      dockUiT = 0;
+      updateDockPanel();
+    }
+  }
   upUiT += dt;
   if(upOpen && upUiT > 0.5){ upUiT = 0; renderUpPanel(false); }
   gearUiT += dt;
