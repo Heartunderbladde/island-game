@@ -988,6 +988,59 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => keys[e.code] = false);
 $('btnUp').onclick = () => toggleUpPanel();
 $('btnGear').onclick = () => toggleGearPanel();
+
+// 交互宽限：用户点按/改选下拉后 3 秒内暂停面板重绘，选择不再被打断
+let dockInteractT = 0;
+$('dockPanel').addEventListener('pointerdown', () => dockInteractT = 3);
+$('dockPanel').addEventListener('change', () => dockInteractT = 3);
+// 停靠面板统一事件委托：按钮点击经父级派发，周期重绘也不会丢
+$('dockPanel').addEventListener('click', e => {
+  const pickRow = e.target.closest('.row.pick');
+  if(pickRow){
+    const k = pickRow.dataset.k;
+    if(prio[k] === 'normal'){
+      Object.keys(prio).forEach(j => prio[j] = prio[j] === 'top' ? 'normal' : prio[j]);
+      prio[k] = 'top';
+    } else if(prio[k] === 'top') prio[k] = 'ban';
+    else prio[k] = 'normal';
+    save();
+    updateDockPanel(true);
+    return;
+  }
+  const btn = e.target.closest('button');
+  if(!btn || btn.disabled) return;
+  const o = state.docked;
+  if(!o) return;
+  const d = btn.dataset;
+  if(d.b) return build(o, d.b);
+  if(d.up !== undefined) return upgradeBuilding(o, +d.up);
+  if(d.dem !== undefined) return demolishBuilding(o, +d.dem);
+  if(d.rmship !== undefined) return clearRoute(ships[+d.rmship]);
+  if(d.scrap !== undefined) return scrapShip(+d.scrap);
+  if(d.dockDem !== undefined) return demolishDock(o);
+  if(d.ws) return buildWorkshop(o, d.ws);
+  if(d.wsDem !== undefined) return demolishWorkshop(o, d.wsDem);
+  if(d.forge){
+    const pr = d.forge.split(':');
+    return forgeGear(o, pr[0] === 'musket' ? 'armory' : 'smithy', pr[0], +pr[1]);
+  }
+  if(btn.id === 'btnGarr') return leaveGarrison();
+  if(btn.id === 'btnGarrOut') return withdrawGarrison();
+  if(btn.id === 'btnCave') return exploreCave();
+  if(btn.id === 'btnDock') return buildDock(o);
+  if(btn.id === 'btnShip') return buildShip(o);
+  if(btn.id === 'btnGearDock') return toggleGearPanel();
+  if(d.route !== undefined){
+    const ship = ships[+d.route];
+    if(!ship) return;
+    const panel = $('dockPanel');
+    const destSel = panel.querySelector('select[data-shipdest="' + d.route + '"]');
+    const r1Sel = panel.querySelector('select[data-shipr1="' + d.route + '"]');
+    const r2Sel = panel.querySelector('select[data-shipr2="' + d.route + '"]');
+    if(!destSel || !r1Sel || !r2Sel) return;
+    setRoute(ship, +destSel.value, r1Sel.value, r2Sel.value);
+  }
+});
 $('itMed').onclick = () => useMedkit();
 $('itKeg').onclick = () => useKeg();
 $('itFix').onclick = () => useFixkit();
@@ -4666,12 +4719,12 @@ function shipDockHtml(o){
         '</span></div>' +
         '<div class="cardSub">' + shipState + '</div>' +
         '<div class="forgeRow"><span class="dim">航线</span>' +
-        '<select id="shipDest">' + islands.map((d, di) =>
+        '<select data-shipdest="' + i + '">' + islands.map((d, di) =>
           di === islands.indexOf(o) ? '' : '<option value="' + di + '">' + d.name + '</option>').join('') +
         '</select>' +
-        '<select id="shipR1">' + Object.keys(RES_CN).map(k => '<option value="' + k + '">' + RES_CN[k] + '</option>').join('') + '</select><span>⇄</span>' +
-        '<select id="shipR2"><option value="none">空</option>' + Object.keys(RES_CN).map(k => '<option value="' + k + '">' + RES_CN[k] + '</option>').join('') + '</select>' +
-        '<button id="btnRoute">开航</button></div></div>';
+        '<select data-shipr1="' + i + '">' + Object.keys(RES_CN).map(k => '<option value="' + k + '">' + RES_CN[k] + '</option>').join('') + '</select><span>⇄</span>' +
+        '<select data-shipr2="' + i + '"><option value="none">空</option>' + Object.keys(RES_CN).map(k => '<option value="' + k + '">' + RES_CN[k] + '</option>').join('') + '</select>' +
+        '<button data-route="' + i + '">开航</button></div></div>';
     } else if(s.b){
       const cargoTxt = Object.keys(s.cargo).filter(k => s.cargo[k] > 0)
         .map(k => RES_CN[k] + s.cargo[k]).join(' ') || '空载';
@@ -4683,9 +4736,17 @@ function shipDockHtml(o){
   });
   return h;
 }
-function updateDockPanel(){
+let dockSig = '';
+function updateDockPanel(force){
   if(!state.docked) return;
   const o = state.docked;
+  // 签名：内容没变就不重建 DOM（下拉选择/按钮操作不再被周期性重绘打断）
+  const sigNow = JSON.stringify([o.res, prio, o.garrison, Math.ceil(o.caveCd),
+    o.buildings.map(b => [b.type, b.level || 1]), o.dock, o.smithy, o.armory,
+    ships.map(x => [x.name, x.state, Math.ceil(x.hp || 0), !!x.leak, x.cargo, x.leg]),
+    state.res, state.up.cannon, state.up.crew, goal, Math.ceil(cannonT*2)]);
+  if(!force && sigNow === dockSig) return;
+  dockSig = sigNow;
   const busy = crew.filter(c => !c.hidden && c.st !== 'wait' && c.st !== 'rest' && c.st !== 'injured' && c.st !== 'down').length;
   const beastsAlive = o.beasts.filter(b => b.hp > 0).length;
   const bossAlive = o.boss && o.boss.hp > 0;
@@ -4750,57 +4811,17 @@ function updateDockPanel(){
   }).join('');
   html += workshopHtml(o);
   html += shipDockHtml(o);
-  $('dockPanel').innerHTML = html;
-  $('dockPanel').querySelectorAll('.row.pick').forEach(el => el.onclick = () => {
-    const k = el.dataset.k;
-    if(prio[k] === 'normal'){
-      Object.keys(prio).forEach(j => prio[j] = prio[j] === 'top' ? 'normal' : prio[j]);
-      prio[k] = 'top';
-    } else if(prio[k] === 'top') prio[k] = 'ban';
-    else prio[k] = 'normal';
-    save();
-    updateDockPanel();
+  // 快照并恢复下拉选择值，避免重建期间重置
+  const selState = {};
+  $('dockPanel').querySelectorAll('select').forEach(sel => {
+    const key = sel.id || sel.dataset.shipdest || sel.dataset.shipr1 || sel.dataset.shipr2 || '';
+    if(key) selState[key] = sel.value;
   });
-  $('dockPanel').querySelectorAll('button[data-up]').forEach(el =>
-    el.onclick = () => upgradeBuilding(o, +el.dataset.up));
-  $('dockPanel').querySelectorAll('button[data-b]').forEach(el =>
-    el.onclick = () => build(o, el.dataset.b));
-  $('dockPanel').querySelectorAll('button[data-dem]').forEach(el =>
-    el.onclick = () => demolishBuilding(o, +el.dataset.dem));
-  $('dockPanel').querySelectorAll('button[data-rmship]').forEach(el =>
-    el.onclick = () => clearRoute(ships[+el.dataset.rmship]));
-  $('dockPanel').querySelectorAll('button[data-scrap]').forEach(el =>
-    el.onclick = () => scrapShip(+el.dataset.scrap));
-  $('dockPanel').querySelectorAll('button[data-dock-dem]').forEach(el =>
-    el.onclick = () => demolishDock(o));
-  $('dockPanel').querySelectorAll('button[data-ws]').forEach(el =>
-    el.onclick = () => buildWorkshop(o, el.dataset.ws));
-  $('dockPanel').querySelectorAll('button[data-ws-dem]').forEach(el =>
-    el.onclick = () => demolishWorkshop(o, el.dataset.wsDem));
-  $('dockPanel').querySelectorAll('button[data-forge]').forEach(el =>
-    el.onclick = () => {
-      const pr = el.dataset.forge.split(':');
-      forgeGear(o, pr[0] === 'musket' ? 'armory' : 'smithy', pr[0], +pr[1]);
-    });
-  const bgd = $('btnGearDock');
-  if(bgd) bgd.onclick = () => toggleGearPanel();
-  $('btnGarr').onclick = () => leaveGarrison();
-  $('btnGarrOut').onclick = () => withdrawGarrison();
-  const bc = $('btnCave');
-  if(bc) bc.onclick = () => exploreCave();
-  const bd = $('btnDock');
-  if(bd) bd.onclick = () => buildDock(o);
-  const bs = $('btnShip');
-  if(bs) bs.onclick = () => buildShip(o);
-  const br = $('btnRoute');
-  if(br){
-    const idle = ships.find(s => s.state === 'idle' && s.a === o);
-    br.onclick = () => {
-      if(!idle) return;
-      const di = +$('shipDest').value;
-      setRoute(idle, di, $('shipR1').value, $('shipR2').value);
-    };
-  }
+  $('dockPanel').innerHTML = html;
+  $('dockPanel').querySelectorAll('select').forEach(sel => {
+    const key = sel.id || sel.dataset.shipdest || sel.dataset.shipr1 || sel.dataset.shipr2 || '';
+    if(key && selState[key] !== undefined) sel.value = selState[key];
+  });
 }
 
 const UP_INFO = {
@@ -5035,6 +5056,11 @@ if(DEV_MODE){
   if(qp('crew')) state.up.crew = +qp('crew');
   if(qp('day')) day = +qp('day');
   if(qp('cannon')) state.up.cannon = Math.max(state.up.cannon, MAX_UP.cannon);
+  if(qp('warp') !== null){
+    const wi = Math.min(islands.length-1, Math.max(0, +qp('warp')));
+    boat.x = islands[wi].x + islands[wi].R + 20;
+    boat.y = islands[wi].y;
+  }
   if(qp('trophy')){ MONSTER_TYPES.forEach(m => state.trophies[m.id] = true); awakenFinalBoss(); }
   window.CHEAT = {
     res(n){ Object.keys(state.res).forEach(k => state.res[k] = n || 99999); },
@@ -5138,14 +5164,11 @@ function loop(ts){
   updateHUD();
   updatePrompt();
 
+  dockInteractT = Math.max(0, dockInteractT - dt);
   dockUiT += dt;
-  if(state.docked && dockUiT > 0.4){
-    // 玩家正在操作船坞面板里的下拉框/按钮时，别把整块面板重建：否则航线选择会被重置
-    const activeEl = document.activeElement;
-    if(!activeEl || !$('dockPanel').contains(activeEl)){
-      dockUiT = 0;
-      updateDockPanel();
-    }
+  if(state.docked && dockUiT > 0.4 && dockInteractT <= 0){
+    dockUiT = 0;
+    updateDockPanel();
   }
   upUiT += dt;
   if(upOpen && upUiT > 0.5){ upUiT = 0; renderUpPanel(false); }
