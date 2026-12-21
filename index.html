@@ -912,7 +912,7 @@ const HAIR_COLORS = ['#4a3520', '#1a1a1a', '#b8863a', '#a04a2a', '#6a6a72'];
 const CREW_HP = 20;
 function weatherSpeedMul(){ return weather === 'tailwind' ? 1.25 : weather === 'headwind' ? 0.75 : 1; }
 function weatherWorkMul(){ return (weather === 'rain' || weather === 'storm') ? 1.4 : 1; }
-function maxSpeed(){ return 40 * (1 + 0.15*(state.up.sail-1)) * (1 + 0.04*(state.up.hull-1)) * (1 + 0.10*(state.relics.chart||0)) * weatherSpeedMul() * (state._dev ? state._dev.speed : 1); }
+function maxSpeed(){ return 40 * (1 + 0.15*(state.up.sail-1)) * (1 + 0.04*(state.up.hull-1)) * (1 + 0.10*(state.relics.chart||0)) * weatherSpeedMul() * (state._dev ? state._dev.speed : 1) * boatSpeedStatusMul(); }
 function maxHp(){ return 30 + 10*state.up.hull + 15*(state.relics.charm||0); }
 function itemSlots(){ return 2 + 2*state.up.hull; }
 function itemCount(){ return state.items.medkit + state.items.keg + state.items.fixkit; }
@@ -922,10 +922,10 @@ function totalShipCrew(){ return ships.reduce((n,s) => n + (s.crew || 0), 0); }
 function activeCrew(){ return Math.max(0, crewCount() - totalGarrison() - totalShipCrew()); }
 function hungry(){ return state.res.food <= 0; }
 function thirsty(){ return state.res.water <= 0; }
-function gatherTime(){ return 2.4 / (1 + 0.25*(state.up.tools-1)) * ((hungry()||thirsty()) ? 1.8 : 1) * weatherWorkMul(); }
+function gatherTime(){ return 2.4 / (1 + 0.25*(state.up.tools-1)) * ((hungry()||thirsty()) ? 1.8 : 1) * weatherWorkMul() * (crewSlowT > 0 ? 1.25 : 1); }
 function carryAmt(){ return 3 + Math.floor((state.up.tools-1)/2) + 2*(state.relics.pack||0); }
 function crewDmg(){ return 1 + Math.floor((state.up.tools-1)/2); }
-function crewSpd(){ return 36 * (1 + 0.15*(state.relics.boots||0)); } // 岛变大后提高基础步速
+function crewSpd(){ return 36 * (1 + 0.15*(state.relics.boots||0)) * (crewSlowT > 0 ? 0.8 : 1); } // 岛变大后提高基础步速；战吼减速
 function cannonDmg(){ if(state._dev && state._dev.oneshot) return 99; return [0,1,1,2,2,3][state.up.cannon]; }
 function cannonCd(){ return [0,1.6,1.0,0.7,0.55,0.45][state.up.cannon] * (1 - 0.15*(state.relics.heart||0)); }
 function mouths(){ return Math.max(1, activeCrew()); }
@@ -1081,7 +1081,7 @@ function toggleDock(){
   boat.angle = Math.atan2(sp.y-sp.cy, sp.x-sp.cx);
   state.docked = o;
   if(monster && (!monster.target || monster.target === boat)){
-    monster = null; banner('🐙 海怪潜回了深海');
+    monster = null; clearBossFx(); banner('🐙 海怪潜回了深海');
   } else if(monster){
     banner('⚠ 海怪还在袭击货船！随时可能传来失事消息');
   }
@@ -1843,6 +1843,129 @@ function beastDeath(o, b){
 }
 
 // ================= 野兽 / Boss =================
+// ================= 岛屿 Boss 技能（v3.5） =================
+let crewSlowT = 0; // 战吼：船员动作变慢
+function groundRing(b, o, z, radius){
+  // 地面冲击环：命中圈内船员（按现有防御，不致死）
+  for(const c of crew){
+    if(c.hidden || c.aboard) continue;
+    if(c.st === 'down' || c.st === 'injured' || c.st === 'rest') continue;
+    const d = Math.hypot(c.x - z.x, c.y - z.y);
+    if(Math.abs(d - radius) < 8){
+      const dmg = Math.max(2, (b.isFinal ? 10 : 8) - crewDefense(c));
+      c.hp -= dmg;
+      floatText(c.x, c.y - 8, '-' + dmg, '#ff8f8f');
+      if(c.hp <= 0){ c.st = 'down'; c.carry = null; c.target = null; }
+    }
+  }
+}
+function jetsHitCrew(z, dmgBase){
+  for(const c of crew){
+    if(c.hidden || c.aboard) continue;
+    if(c.st === 'down' || c.st === 'injured' || c.st === 'rest') continue;
+    if(Math.hypot(c.x - z.x, c.y - z.y) < z.r){
+      const dmg = Math.max(2, dmgBase - crewDefense(c));
+      c.hp -= dmg;
+      floatText(c.x, c.y - 8, '-' + dmg, '#8fd3ff');
+      if(c.hp <= 0){ c.st = 'down'; c.carry = null; c.target = null; }
+    }
+  }
+}
+function fireIslandBossSkill(b, o, id){
+  const finalBoss = !!b.isFinal;
+  const name = finalBoss ? '深渊之主' : '巨兽';
+  if(id === 'slamGround'){
+    for(let i = 0; i < 2; i++){
+      const radius = 40 + i*50;
+      addZone({type: 'ring', x: b.x, y: b.y, r: radius, warn: 1.3 + i*0.2, activeT: 0.2,
+        color: '255,200,120', onFire: z => groundRing(b, o, z, radius)});
+    }
+    floatText(b.x, b.y - 10, '震地冲击', '#ffd94a');
+    SFX.play('monster');
+  } else if(id === 'warcry'){
+    crewSlowT = 4;
+    banner('📣 ' + name + '发出战吼！船员动作变慢');
+    SFX.play('monster');
+  } else if(id === 'callBeasts'){
+    if(o.beasts.length < 5){
+      const p = sampleOn(o, 12);
+      o.beasts.push({x: p.x, y: p.y, tx: p.x, ty: p.y, hp: 3, wt: 0, cool: 0, atkT: 0,
+        respawnT: 0, aggro: false, flip: 1, seed: Math.random()*10});
+      floatText(b.x, b.y - 10, '唤兽！', '#ff8f8f');
+      banner('🐗 ' + name + '召唤了野兽增援！');
+    }
+  } else if(id === 'abyssRing'){
+    const n = b.phase >= 3 ? 3 : 2;
+    for(let i = 0; i < n; i++){
+      const radius = 50 + i*50;
+      addZone({type: 'ring', x: b.x, y: b.y, r: radius, warn: 1.4 + i*0.2, activeT: 0.2,
+        color: '190,90,255', onFire: z => groundRing(b, o, z, radius)});
+    }
+    floatText(b.x, b.y - 12, '深渊震荡', '#c27bff');
+    SFX.play('breach');
+  } else if(id === 'abyssStorm'){
+    bossStormT = 8;
+    crewSlowT = 6;
+    banner('⛈ ' + name + '掀起深渊风暴！船员动作变慢');
+  } else if(id === 'abyssJets'){
+    const targets = crew.filter(c => !c.hidden && !c.aboard);
+    const n = Math.min(targets.length, 2 + (b.phase >= 3 ? 1 : 0));
+    for(let i = 0; i < n; i++){
+      const c = targets[i];
+      addZone({type: 'circle', x: c.x, y: c.y, r: 40, warn: 1.4, activeT: 0.25,
+        color: '140,220,255', onFire: z => jetsHitCrew(z, 10)});
+    }
+    banner('🌊 ' + name + '召唤水柱！');
+  }
+}
+function islandBossSkills(b, o, dt){
+  const finalBoss = !!b.isFinal;
+  if(b.hp <= 0) return;
+  if(!b.skills){
+    if(finalBoss){
+      b.skills = [
+        {id: 'abyssRing', cd: 10, t: 5},
+        {id: 'abyssJets', cd: 13, t: 10}
+      ];
+      b.phase = 1;
+    } else {
+      b.skills = [
+        {id: 'slamGround', cd: 9, t: 5},
+        {id: 'warcry', cd: 14, t: 8},
+        {id: 'callBeasts', cd: 20, t: 12}
+      ];
+    }
+  }
+  if(finalBoss){
+    const p = b.hp / b.maxHp;
+    const np = p > 0.7 ? 1 : p > 0.35 ? 2 : 3;
+    if(np !== b.phase){
+      b.phase = np;
+      banner(finalBoss && np >= 2 ? '👑 深渊之主进入第' + np + '阶段！' : '');
+      if(np === 2) fireIslandBossSkill(b, o, 'abyssStorm');
+      if(np === 3){
+        b.skills[0].t = 2;
+        b.skills[1].t = 4;
+      }
+    }
+  }
+  if(b.casting){
+    b.castT -= dt;
+    if(b.castT <= 0) b.casting = null;
+    return;
+  }
+  for(const sk of b.skills){
+    sk.t -= dt;
+    if(sk.t <= 0){
+      sk.t = sk.cd * (finalBoss && b.hp < b.maxHp*0.5 ? 0.8 : 1);
+      fireIslandBossSkill(b, o, sk.id);
+      b.casting = true;
+      b.castT = 1.6;
+      break;
+    }
+  }
+}
+
 function updateBeasts(dt){
   if(!state.docked) return;
   const o = state.docked;
@@ -1855,6 +1978,7 @@ function updateBeasts(dt){
     const enraged = finalBoss && b.hp < b.maxHp*0.35;
     const chaseSp = (boss ? (finalBoss ? 24 : 16) : 18) * (enraged ? 1.35 : 1);
     const biteDmg = boss ? (finalBoss ? 11 : 5) : 2;
+    if(b.isBoss) islandBossSkills(b, o, dt);
     if(b.hp <= 0){
       b.respawnT -= dt;
       if(b.respawnT <= 0){
@@ -1931,6 +2055,230 @@ function updateBeasts(dt){
       }
     }
   }
+}
+
+// ================= Boss 技能引擎（v3.5） =================
+// 通用对象：预警区(zones) / 冲击环(rings) / 漩涡(vortexes) / 弹幕(shots) / Boss 风暴
+const bossZones = [];   // {type:'ring'|'circle'|'line'|'sector', x,y,r,r2,a0,a1,w, t,life, onFire, owner}
+const bossRings = [];   // {x,y,r,speed,maxR,dmg,leak,hitBoat,hitShips,color}
+const bossVortexes = []; // {x,y,r,life,slowMul,pull,dps}
+const bossShots = [];   // {x,y,dx,dy,speed,dmg,slowMul,slowT,color,r}
+let bossStormT = 0;      // Boss 临时风暴（秒），不下闪电、不改全局天气
+const boatStatus = {slowT: 0, slowMul: 1, rootT: 0, rootImmT: 0};
+
+// 统一扣船伤害：扣血+浮字+漏水判定+沉船
+function damageBoat(amount, srcName, leakChance){
+  amount = Math.max(0, Math.round(amount));
+  if(amount <= 0) return;
+  boat.hp -= amount;
+  floatText(boat.x, boat.y - 10, '耐久-' + amount, '#ff6a6a');
+  flashes.push({x: boat.x, y: boat.y, r: 4, life: 0.25, color: '255,80,80'});
+  if(!boat.leak && leakChance && Math.random() < leakChance){
+    boat.leak = true;
+    banner('⚠ ' + srcName + '造成船体漏水！按 3 修补');
+    SFX.play('leak');
+  }
+  if(boat.hp <= 0) breach();
+}
+function boatSlow(mult, dur){
+  if(mult < boatStatus.slowMul || boatStatus.slowT <= 0){
+    boatStatus.slowMul = Math.max(0.4, mult);
+  }
+  boatStatus.slowT = Math.max(boatStatus.slowT, dur);
+}
+function updateBoatStatus(dt){
+  boatStatus.slowT = Math.max(0, boatStatus.slowT - dt);
+  if(boatStatus.slowT <= 0) boatStatus.slowMul = 1;
+  boatStatus.rootT = Math.max(0, boatStatus.rootT - dt);
+  boatStatus.rootImmT = Math.max(0, boatStatus.rootImmT - dt);
+  bossStormT = Math.max(0, bossStormT - dt);
+}
+function boatSpeedStatusMul(){
+  let m = 1;
+  if(boatStatus.slowT > 0) m *= Math.max(0.4, boatStatus.slowMul);
+  if(bossStormT > 0) m *= 0.65;
+  if(boatStatus.rootT > 0) m = 0;
+  return m;
+}
+
+// 预警区生成与判定
+function addZone(z){
+  z.t = z.warn;
+  z.life = z.warn + (z.activeT || 0.25);
+  bossZones.push(z);
+}
+function zoneDamageTargets(z){
+  // 返回命中的 {boat, ships} 集合标记
+  const res = {boat: false, ships: []};
+  const dx = boat.x - z.x, dy = boat.y - z.y, d = Math.hypot(dx, dy);
+  if(z.type === 'ring'){
+    if(Math.abs(d - z.r) < 6) res.boat = true;
+  } else if(z.type === 'circle'){
+    if(d <= z.r) res.boat = true;
+  } else if(z.type === 'line'){
+    // 点到线段距离（从 z 中心沿 a 方向宽 w/2 长 len）
+    const len = z.len || 500, w = (z.w || 90) / 2;
+    const px = Math.cos(z.a), py = Math.sin(z.a);
+    const proj = dx*px + dy*py;
+    const perp = Math.abs(-dx*py + dy*px);
+    if(proj > 0 && proj < len && perp < w) res.boat = true;
+  }
+  return res;
+}
+function fireZone(z){
+  const tgt = zoneDamageTargets(z);
+  if(tgt.boat){
+    damageBoat(z.dmg || 0, z.src || 'Boss技能', z.leak || 0);
+    if(z.slowMul) boatSlow(z.slowMul, z.slowT || 2);
+  }
+  for(const s of ships){
+    const sd = Math.hypot(s.x - z.x, s.y - z.y);
+    if((z.type === 'circle' && sd <= z.r) || (z.type === 'ring' && Math.abs(sd - z.r) < 6)){
+      s.hp -= Math.max(1, Math.round((z.dmg || 0) * 0.8));
+      if(s.hp <= 0) sinkShip(s, 'Boss技能');
+    }
+  }
+}
+function updateZones(dt){
+  for(let i = bossZones.length-1; i >= 0; i--){
+    const z = bossZones[i];
+    z.t -= dt;
+    z.life -= dt;
+    if(!z.fired && z.t <= 0){
+      z.fired = true;
+      if(z.onFire) z.onFire(z);
+      else fireZone(z);
+      if(z.type === 'ring'){
+        // 冲击环转成扩张对象
+        bossRings.push({x: z.x, y: z.y, r: 10, speed: z.speed || 150, maxR: z.maxR || 480,
+          dmg: z.dmg, leak: z.leak || 0.22, hitBoat: false, hitShips: {}, color: z.color || '255,240,160',
+          src: z.src});
+      }
+    }
+    if(z.life <= 0) bossZones.splice(i, 1);
+  }
+}
+function updateRings(dt){
+  for(let i = bossRings.length-1; i >= 0; i--){
+    const r = bossRings[i];
+    r.r += r.speed * dt;
+    // 命中船（只算一次）
+    if(!r.hitBoat){
+      const d = Math.hypot(boat.x - r.x, boat.y - r.y);
+      if(Math.abs(d - r.r) < 7){
+        r.hitBoat = true;
+        damageBoat(r.dmg, r.src || '冲击环', r.leak);
+      }
+    }
+    for(const s of ships){
+      if(r.hitShips[s.id || ships.indexOf(s)]) continue;
+      const sd = Math.hypot(s.x - r.x, s.y - r.y);
+      if(Math.abs(sd - r.r) < 7){
+        r.hitShips[s.id || ships.indexOf(s)] = true;
+        s.hp -= Math.max(1, Math.round(r.dmg * 0.8));
+        if(s.hp <= 0) sinkShip(s, '冲击环');
+      }
+    }
+    if(r.r >= r.maxR) bossRings.splice(i, 1);
+  }
+}
+function updateVortexes(dt){
+  for(let i = bossVortexes.length-1; i >= 0; i--){
+    const v = bossVortexes[i];
+    v.life -= dt;
+    const d = Math.hypot(boat.x - v.x, boat.y - v.y);
+    if(d < v.r){
+      boatSlow(v.slowMul, 0.35);
+      if(v.pull && d > 6){
+        const s = Math.min(d, v.pull*dt);
+        boat.x += (v.x - boat.x)/d*s;
+        boat.y += (v.y - boat.y)/d*s;
+      }
+      v.acc = (v.acc || 0) + dt;
+      if(v.acc >= 1){ v.acc = 0; damageBoat(v.dps || 2, '漩涡', 0); }
+    }
+    if(v.life <= 0) bossVortexes.splice(i, 1);
+  }
+}
+function updateShots(dt){
+  for(let i = bossShots.length-1; i >= 0; i--){
+    const p = bossShots[i];
+    p.x += p.dx * p.speed * dt;
+    p.y += p.dy * p.speed * dt;
+    if(Math.hypot(p.x - boat.x, p.y - boat.y) < (p.r || 7)){
+      damageBoat(p.dmg, p.src || '弹幕', p.leak || 0);
+      if(p.slowMul) boatSlow(p.slowMul, p.slowT || 2);
+      bossShots.splice(i, 1);
+      continue;
+    }
+    if(Math.abs(p.x) > WORLD_W + 200 || Math.abs(p.y) > WORLD_H + 200) bossShots.splice(i, 1);
+  }
+}
+
+// 绘制
+function drawZone(z, t){
+  const x = Math.round(z.x - cam.x), y = Math.round(z.y - cam.y);
+  if(x < -z.r-40 || y < -z.r-40 || x > viewW()+z.r+40 || y > viewH()+z.r+40) return;
+  const blink = z.t > 0 ? (0.35 + 0.25*Math.sin(t*10)) : 0.8;
+  ctx.strokeStyle = 'rgba(' + (z.color || '255,240,160') + ',' + blink.toFixed(2) + ')';
+  ctx.setLineDash(z.t > 0 ? [4, 3] : []);
+  if(z.type === 'line'){
+    const len = z.len || 500, w = (z.w || 90)/2;
+    const px = Math.cos(z.a), py = Math.sin(z.a);
+    const nx = -py, ny = px;
+    ctx.beginPath();
+    ctx.moveTo(x + nx*w, y + ny*w);
+    ctx.lineTo(x + px*len + nx*w, y + py*len + ny*w);
+    ctx.lineTo(x + px*len - nx*w, y + py*len - ny*w);
+    ctx.lineTo(x - nx*w, y - ny*w);
+    ctx.closePath();
+    ctx.stroke();
+    if(z.t <= 0){ ctx.fillStyle = 'rgba(' + (z.color || '255,240,160') + ',0.25)'; ctx.fill(); }
+  } else {
+    ctx.beginPath();
+    ctx.arc(x, y, z.r, 0, Math.PI*2);
+    ctx.stroke();
+    if(z.t <= 0){ ctx.fillStyle = 'rgba(' + (z.color || '255,240,160') + ',0.22)'; ctx.fill(); }
+  }
+  ctx.setLineDash([]);
+}
+function drawBossFx(t){
+  for(const z of bossZones) drawZone(z, t);
+  for(const r of bossRings){
+    const x = Math.round(r.x - cam.x), y = Math.round(r.y - cam.y);
+    ctx.strokeStyle = 'rgba(' + (r.color || '255,240,160') + ',0.85)';
+    ctx.beginPath(); ctx.arc(x, y, r.r, 0, Math.PI*2); ctx.stroke();
+  }
+  for(const v of bossVortexes){
+    const x = Math.round(v.x - cam.x), y = Math.round(v.y - cam.y);
+    ctx.strokeStyle = 'rgba(120,180,255,0.7)';
+    ctx.beginPath(); ctx.arc(x, y, v.r, 0, Math.PI*2); ctx.stroke();
+    ctx.fillStyle = 'rgba(120,180,255,0.16)'; ctx.fill();
+  }
+  ctx.fillStyle = '#2a2a3a';
+  for(const p of bossShots){
+    ctx.fillRect(Math.round(p.x - cam.x) - 1, Math.round(p.y - cam.y) - 1, 3, 3);
+  }
+  // Boss 风暴遮罩（不触发闪电、不改天气）
+  if(bossStormT > 0){
+    ctx.fillStyle = 'rgba(20,32,60,0.25)';
+    ctx.fillRect(0, 0, viewW(), viewH());
+    ctx.fillStyle = 'rgba(180,210,240,0.5)';
+    for(let i = 0; i < 40; i++){
+      const h = hash(i*13, Math.floor(t*8));
+      const h2 = hash(i*29, Math.floor(t*8)+7);
+      ctx.fillRect(Math.round(h*viewW()), Math.round(h2*viewH()), 1, 4);
+    }
+  }
+}
+function clearBossFx(){
+  bossZones.length = 0;
+  bossRings.length = 0;
+  bossVortexes.length = 0;
+  bossShots.length = 0;
+  bossStormT = 0;
+  boatStatus.slowT = 0; boatStatus.slowMul = 1;
+  boatStatus.rootT = 0; boatStatus.rootImmT = 0;
 }
 
 // ================= 船炮 / 海盗 / 海怪 =================
@@ -2250,6 +2598,152 @@ function spawnMonster(center){
   banner('⚠ ' + type.name + '在' + where + '游动……');
   SFX.play('monster');
 }
+// ================= 海怪技能（v3.5） =================
+const MONSTER_SKILLS = {
+  kraken:    ['shockRings', 'vortex', 'inkFan'],
+  leviathan: ['storm', 'waveLine', 'waterJets'],
+  serpent:   ['dash', 'coil', 'venom'],
+  crab:      ['shell', 'shockRings', 'undertow']
+};
+function monsterSkillCd(id){
+  return {shockRings: 9, vortex: 13, inkFan: 8, storm: 18, waveLine: 10, waterJets: 9,
+    dash: 8, coil: 14, venom: 9, shell: 16, undertow: 13}[id] || 10;
+}
+function monsterAim(m){
+  // 技能瞄准点：锁定的目标（船或货船）
+  if(m.target) return {x: m.target.x, y: m.target.y};
+  return {x: boat.x, y: boat.y};
+}
+function fireMonsterSkill(m, id){
+  const src = m.type.name;
+  const enraged = m.hp <= m.maxHp/2;
+  const a = monsterAim(m);
+  if(id === 'shockRings'){
+    const n = m.type.id === 'crab' ? (enraged ? 3 : 2) : (enraged ? 4 : 3);
+    const dmg = m.type.id === 'crab' ? 6 : 5;
+    for(let i = 0; i < n; i++){
+      addZone({type: 'ring', x: m.x, y: m.y, r: 20 + i*60, warn: 1.2 + i*0.3,
+        activeT: 0.2, dmg: dmg, leak: 0.22, speed: 150, maxR: 480,
+        src: src + '·海渊震荡', color: '255,240,160'});
+    }
+    floatText(m.x, m.y - 14, '海渊震荡', '#ffd94a');
+    SFX.play('monster');
+  } else if(id === 'vortex'){
+    const n = enraged ? 3 : 2;
+    for(let i = 0; i < n; i++){
+      const ang = i === 0 ? 0 : rnd(0, Math.PI*2);
+      const d = i === 0 ? 0 : rnd(40, 90);
+      const vx = a.x + Math.cos(ang)*d, vy = a.y + Math.sin(ang)*d;
+      addZone({type: 'circle', x: vx, y: vy, r: 55, warn: 1.0, activeT: 0.2,
+        src: src + '·触手漩涡', color: '120,180,255',
+        onFire: z => bossVortexes.push({x: z.x, y: z.y, r: 55, life: 4, slowMul: 0.55, pull: 22, dps: 2})});
+    }
+    floatText(m.x, m.y - 14, '触手漩涡', '#8fd3ff');
+  } else if(id === 'inkFan'){
+    const base = Math.atan2(a.y - m.y, a.x - m.x);
+    for(let i = 0; i < 5; i++){
+      const ang = base + (i - 2)*0.14;
+      bossShots.push({x: m.x, y: m.y, dx: Math.cos(ang), dy: Math.sin(ang),
+        speed: 90, dmg: 3, color: '120,90,180', r: 7, src: src + '·墨潮', leak: 0});
+    }
+    floatText(m.x, m.y - 14, '墨潮弹幕', '#b48fe0');
+    SFX.play('pirate');
+  } else if(id === 'storm'){
+    bossStormT = enraged ? 12 : 10;
+    banner('⛈ ' + src + '唤潮风暴降临！船速下降，注意走位');
+    SFX.play('monster');
+  } else if(id === 'waveLine'){
+    const ang = Math.atan2(a.y - m.y, a.x - m.x);
+    addZone({type: 'line', x: m.x, y: m.y, a: ang, len: 500, w: 90,
+      warn: 1.5, activeT: 0.3, dmg: 9, leak: 0.35,
+      src: src + '·巨浪冲撞', color: '140,220,255'});
+    floatText(m.x, m.y - 14, '巨浪冲撞', '#8fd3ff');
+  } else if(id === 'waterJets'){
+    const n = enraged ? 4 : 3;
+    for(let i = 0; i < n; i++){
+      const ang = rnd(0, Math.PI*2), d = i === 0 ? 0 : rnd(20, 70);
+      addZone({type: 'circle', x: a.x + Math.cos(ang)*d, y: a.y + Math.sin(ang)*d,
+        r: 36, warn: 1.2, activeT: 0.25, dmg: 6, leak: 0,
+        src: src + '·水柱喷发', color: '140,220,255'});
+    }
+  } else if(id === 'dash'){
+    const ang = Math.atan2(a.y - m.y, a.x - m.x);
+    addZone({type: 'line', x: m.x, y: m.y, a: ang, len: 500, w: 40,
+      warn: 0.8, activeT: 0.1, dmg: 0, src: src + '·蛇行突进', color: '255,160,160',
+      onFire: z => { m.dash = {x: a.x, y: a.y, t: 1.8, hit: false}; }});
+    floatText(m.x, m.y - 14, '蛇行突进', '#ff8f8f');
+  } else if(id === 'coil'){
+    const d = Math.hypot(a.x - m.x, a.y - m.y);
+    if(d > 80) return; // 距离不够不放
+    addZone({type: 'circle', x: a.x, y: a.y, r: 60, warn: 1.0, activeT: 0.2,
+      src: src + '·死亡缠绕', color: '255,120,120',
+      onFire: z => {
+        if(Math.hypot(boat.x - z.x, boat.y - z.y) < 60 && boatStatus.rootImmT <= 0){
+          boatStatus.rootT = 2.5;
+          boatStatus.rootImmT = 2.5 + 2.5;
+          coilDpsT = 2.5;
+          floatText(boat.x, boat.y - 12, '🐍 被缠绕！', '#ff8f8f');
+        }
+      }});
+    floatText(m.x, m.y - 14, '死亡缠绕', '#ff8f8f');
+  } else if(id === 'venom'){
+    const base = Math.atan2(a.y - m.y, a.x - m.x);
+    for(let i = 0; i < 3; i++){
+      const ang = base + (i - 1)*0.2;
+      bossShots.push({x: m.x, y: m.y, dx: Math.cos(ang), dy: Math.sin(ang),
+        speed: 65, dmg: 3, color: '140,220,120', r: 7, src: src + '·毒牙',
+        slowMul: 0.8, slowT: 2, leak: 0});
+    }
+  } else if(id === 'shell'){
+    m.shellT = 5;
+    floatText(m.x, m.y - 14, '铁甲重壳', '#ffd94a');
+    SFX.play('build');
+  } else if(id === 'undertow'){
+    addZone({type: 'circle', x: m.x, y: m.y, r: 220, warn: 1.1, activeT: 0.2,
+      src: src + '·海床暗流', color: '120,180,255',
+      onFire: z => bossVortexes.push({x: z.x, y: z.y, r: 220, life: 2.5,
+        slowMul: 0.7, pull: 40, dps: 0})});
+    floatText(m.x, m.y - 14, '海床暗流', '#8fd3ff');
+  }
+}
+let coilDpsT = 0;
+function monsterSkills(m, dt){
+  if(m.state !== 'active') return;
+  // 缠绕持续伤害
+  if(coilDpsT > 0){
+    coilDpsT -= dt;
+    coilAcc = (coilAcc || 0) + dt;
+    if(coilAcc >= 1){ coilAcc = 0; damageBoat(3, '死亡缠绕', 0); }
+  }
+  // 蛇行突进移动
+  if(m.dash){
+    m.dash.t -= dt;
+    const dx = m.dash.x - m.x, dy = m.dash.y - m.y, d = Math.hypot(dx, dy);
+    if(d > 2){
+      const s = (m.type.speed || 20) * 2.5 * dt;
+      m.x += dx/d*Math.min(d, s); m.y += dy/d*Math.min(d, s);
+    }
+    if(!m.dash.hit && Math.hypot(boat.x - m.x, boat.y - m.y) < 14){
+      m.dash.hit = true;
+      damageBoat(5, '蛇行突进', 0.1);
+    }
+    if(m.dash.t <= 0) m.dash = null;
+  }
+  if(m.shellT) m.shellT = Math.max(0, m.shellT - dt);
+  if(!m.skills){
+    m.skills = MONSTER_SKILLS[m.type.id].map((id, i) => ({id, ready: 2.5 + i*2}));
+  }
+  const enraged = m.hp <= m.maxHp/2;
+  for(const sk of m.skills){
+    sk.ready -= dt;
+    if(sk.ready <= 0){
+      sk.ready = monsterSkillCd(sk.id) * (enraged ? 0.8 : 1);
+      fireMonsterSkill(m, sk.id);
+      break;
+    }
+  }
+}
+
 function updateMonster(dt){
   if(!monster){
     monsterT -= dt;
@@ -2322,6 +2816,7 @@ function updateMonster(dt){
   }
 }
 function killMonster(){
+  clearBossFx();
   const m = monster;
   floatText(m.x, m.y - 8, '击退' + m.type.name + '！', '#ffd94a');
   spawnCrate(m.x, m.y, 2);
@@ -4513,6 +5008,7 @@ function render(t){
   }
   for(const s of ships) drawShip(s, t);
   for(const p of pirates) drawPirate(p, t);
+  drawBossFx(t);
   if(monster) drawMonster(monster, t);
   drawBoat(t);
   if(nearIsl && !state.docked){
@@ -4599,6 +5095,9 @@ function updateHUD(){
   $('hungerWarn').textContent = hungry() || thirsty() ? ' ⚠ 缺' + (hungry()?'食物':'') + (hungry()&&thirsty()?'和':'') + (thirsty()?'水':'') + '，采集变慢' : '';
   $('omenInfo').textContent = ev.omenId ? '🧭 ' + OMENS[ev.omenId].icon + OMENS[ev.omenId].name : '';
   $('weather').textContent = WEATHER_CN[weather] + ' · ' + (isNight() ? '🌙' : '☀') + '第' + day + '天' +
+    (bossStormT > 0 ? ' ⛈风暴' + Math.ceil(bossStormT) + 's' : '') +
+    (boatStatus.slowT > 0 ? ' 🌊减速' + Math.ceil(boatStatus.slowT) + 's' : '') +
+    (boatStatus.rootT > 0 ? ' 🪝缠绕' + Math.ceil(boatStatus.rootT) + 's' : '') +
     (state.finalWon ? ' 🏆' : '');
   // 最近岛屿方向+距离指示
   const navEl = $('navInfo');
@@ -5153,6 +5652,12 @@ function loop(ts){
   updateCannonballs(dt);
   updatePirates(dt);
   updateMonster(dt);
+  updateZones(dt);
+  updateRings(dt);
+  updateVortexes(dt);
+  updateShots(dt);
+  updateBoatStatus(dt);
+  crewSlowT = Math.max(0, crewSlowT - dt);
   updateCrates(dt);
   updateGarrison(dt);
   updateBuildings(dt);
