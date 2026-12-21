@@ -4,114 +4,224 @@
 <meta charset="UTF-8">
 <title>海岛小船</title>
 <style>
-  *{margin:0;padding:0;box-sizing:border-box;}
-  html,body{height:100%;background:#0a1a2a;overflow:hidden;
-    font-family:"Courier New",monospace;color:#eaf4ff;}
-  #wrap{width:100vw;height:100vh;display:flex;align-items:center;justify-content:center;}
-  #stage{position:relative;width:min(100vw,177.78vh);height:min(56.25vw,100vh);}
-  #game{width:100%;height:100%;image-rendering:pixelated;display:block;background:#1c6ea8;}
-  .panel{position:absolute;background:rgba(8,24,40,.88);border:3px solid #3a6a96;
-    box-shadow:0 0 0 3px rgba(0,0,0,.35);border-radius:2px;padding:8px 10px;
-    font-size:clamp(10px,1.8vmin,15px);}
-  #hud{top:8px;left:8px;line-height:1.8;pointer-events:none;}
-  #hud b{color:#ffd97a;}
-  #hud .warn{color:#ff7b7b;animation:blink 1s steps(2) infinite;}
-  @keyframes blink{50%{opacity:.4;}}
-  .item{cursor:pointer;pointer-events:auto;border:1px solid #3a6a96;padding:0 3px;}
-  .item:hover{border-color:#ffd97a;}
-  .item.zero{color:#5a6a7a;border-color:#2a3a4a;cursor:default;}
-  #weather{pointer-events:none;}
-  #minimap{position:absolute;top:8px;right:8px;border:3px solid #3a6a96;
-    image-rendering:pixelated;width:15%;height:auto;background:#123c5e;}
-  #prompt{position:absolute;bottom:12%;left:50%;transform:translateX(-50%);
-    background:rgba(8,24,40,.9);border:3px solid #ffd97a;padding:5px 14px;
-    font-size:clamp(11px,2vmin,17px);color:#ffe9a8;display:none;white-space:nowrap;}
-  #help{position:absolute;bottom:8px;left:8px;font-size:clamp(9px,1.5vmin,13px);
-    color:#9fc3e0;pointer-events:none;}
-  #dockPanel{left:8px;top:22%;width:29%;min-width:200px;display:none;max-height:72%;overflow-y:auto;}
-  #dockPanel h3{color:#ffd97a;font-size:1em;margin-bottom:6px;}
-  .row{display:flex;align-items:center;gap:6px;margin:3px 0;}
-  .row span:first-child{width:2.6em;}
-  .row.pick{cursor:pointer;}
-  .row.pick:hover{background:rgba(90,140,190,.18);}
-  .mark{width:1.1em;text-align:center;}
-  .mark.normal{color:#6a8aa8;}
-  .mark.top{color:#ffd94a;}
-  .mark.ban{color:#ff6a6a;}
-  .bar{flex:1;height:8px;background:#12304a;border:1px solid #3a6a96;}
-  .bar i{display:block;height:100%;background:#6fce62;}
-  .btnRow{margin-top:5px;display:flex;gap:6px;flex-wrap:wrap;}
-  .btnRow button{font-size:.8em;padding:2px 8px;}
-  select{background:#12304a;color:#eaf4ff;border:1px solid #3a6a96;font-family:inherit;font-size:.8em;}
-  #upPanel{left:50%;top:50%;transform:translate(-50%,-50%);width:min(88%,430px);display:none;}
-  #upPanel h3{color:#ffd97a;margin-bottom:8px;font-size:1.05em;}
-  .upItem{display:flex;justify-content:space-between;align-items:center;gap:8px;
-    border-top:1px solid #28517a;padding:6px 0;}
-  .upItem .lv{color:#8fd3ff;margin-left:6px;}
-  .upItem.goalRow{background:rgba(255,217,74,.10);box-shadow:inset 2px 0 0 #ffd94a;}
-  .upItem .desc{color:#bcd6ea;font-size:.85em;margin-top:2px;}
-  .upItem .cost{font-size:.85em;margin-top:2px;}
-  .cost .ok{color:#9fe08a;}
-  .cost .lack{color:#ff8f8f;}
-  button{background:#2c6ea8;color:#fff;border:2px solid #6fb3e8;font-family:inherit;
-    font-size:.9em;padding:3px 12px;cursor:pointer;}
-  button:disabled{background:#3a4a5a;border-color:#5a6a7a;color:#8a9aaa;cursor:default;}
-  button:not(:disabled):hover{background:#3a86c8;}
-  .tip{color:#9fc3e0;font-size:.8em;margin-top:6px;line-height:1.5;}
-  .relic{color:#d8b4fe;}
-  #banner{position:absolute;top:18%;left:50%;transform:translateX(-50%);
-    background:rgba(8,24,40,.95);border:3px solid #ffd97a;color:#ffe9a8;
-    padding:10px 22px;font-size:clamp(12px,2.4vmin,20px);display:none;white-space:nowrap;}
-  #eventPanel{right:8px;top:27%;width:min(27%,340px);max-height:58%;overflow-y:auto;display:none;}
-  #eventPanel h3{color:#ffd97a;font-size:1em;margin-bottom:4px;}
-  #eventPanel .desc{color:#bcd6ea;font-size:.9em;line-height:1.5;margin-bottom:8px;}
-  .evChoice{display:block;width:100%;text-align:left;margin:4px 0;font-size:.85em;}
-  .evChoice .costTxt{float:right;font-size:.85em;}
-  .evTimer{height:6px;background:#12304a;border:1px solid #3a6a96;margin-top:8px;}
-  .evTimer i{display:block;height:100%;background:#ffd97a;transition:width .25s linear;}
-  .evHint{color:#9fc3e0;font-size:.72em;margin-top:4px;}
-  #gearPanel{left:50%;top:50%;transform:translate(-50%,-50%);width:min(94%,620px);
-    max-height:84%;overflow-y:auto;display:none;}
-  #gearPanel h3{color:#ffd97a;margin-bottom:8px;font-size:1.05em;}
-  .gearCard{display:flex;align-items:center;gap:8px;margin:4px 0;padding:5px 7px;
-    border:1px solid var(--rar,#3a6a96);border-radius:2px;
-    background:linear-gradient(90deg,rgba(20,40,64,.95),rgba(10,26,48,.72));}
-  .gearCard .gname{color:var(--rar,#eaf4ff);font-weight:bold;}
-  .gearCard .gstat{color:#bcd6ea;font-size:.8em;flex:1;}
-  .gearCard .gico{font-size:1.15em;width:1.4em;text-align:center;}
-  .gearCard.glow{animation:gearPulse 2.2s ease-in-out infinite;}
-  @keyframes gearPulse{0%,100%{box-shadow:0 0 4px var(--rar,#fff),inset 0 0 4px rgba(255,255,255,.05);}
-    50%{box-shadow:0 0 13px var(--rar,#fff),inset 0 0 9px rgba(255,255,255,.12);}}
-  .gearCard select{max-width:5.5em;}
-  .gearCard .btnMini{padding:1px 6px;font-size:.78em;border-width:1px;}
-  .crewGearLine{color:#bcd6ea;font-size:.84em;line-height:1.6;margin:2px 0 6px;}
-  .crewGearLine b{color:#ffd97a;}
-  .sectionTitle{color:#8fd3ff;font-size:.86em;border-top:1px solid #28517a;margin-top:8px;padding-top:6px;}
-  .workshopCol{display:flex;flex-direction:column;gap:4px;border:1px solid #28517a;
-    padding:5px 7px;margin:5px 0;background:rgba(8,24,40,.35);}
-  .workshopCol .wsName{color:#ffd97a;font-size:.9em;}
-  .workshopCol .wsNote{color:#9fc3e0;font-size:.78em;}
-  .forgeRow{display:flex;align-items:center;gap:6px;margin:2px 0;font-size:.8em;}
-  .forgeRow button{padding:1px 7px;font-size:.85em;}
-  .rarDot{display:inline-block;width:8px;height:8px;border-radius:50%;vertical-align:middle;
-    box-shadow:0 0 7px currentColor;margin-right:4px;}
-</style>
+/* ========== 海岛小船 UI tokens（v3.3） ========== */
+:root{
+  --ui-bg: rgba(7, 22, 38, .95);
+  --ui-card: rgba(13, 36, 58, .92);
+  --ui-card-2: rgba(17, 45, 72, .90);
+  --ui-line: #365f85;
+  --ui-line-soft: rgba(94, 143, 190, .35);
+  --ui-gold: #ffd97a;
+  --ui-text: #edf6ff;
+  --ui-dim: #a9c6df;
+  --ui-muted: #7f9db8;
+  --ui-good: #9fe08a;
+  --ui-bad: #ff8f8f;
+  --ui-warn: #ffc857;
+  --ui-info: #8fd3ff;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{height:100%;background:#0a1a2a;overflow:hidden;color:var(--ui-text);
+  font-family:"Microsoft YaHei UI","PingFang SC","Noto Sans SC","Segoe UI",system-ui,sans-serif;}
+#wrap{width:100vw;height:100vh;display:flex;align-items:center;justify-content:center;}
+#stage{position:relative;width:min(100vw,177.78vh);height:min(56.25vw,100vh);}
+#game{width:100%;height:100%;image-rendering:pixelated;display:block;background:#1c6ea8;}
+::-webkit-scrollbar{width:8px;height:8px;}
+::-webkit-scrollbar-thumb{background:#2c4f74;border-radius:4px;}
+::-webkit-scrollbar-track{background:transparent;}
+
+.panel{position:absolute;background:var(--ui-bg);border:2px solid var(--ui-line);
+  border-radius:8px;padding:12px 14px;line-height:1.55;box-shadow:0 4px 18px rgba(0,0,0,.45);
+  font-size:clamp(13px, calc(6px + 1.1vmin), 17px);z-index:10;}
+.panel h3{color:var(--ui-gold);font-size:1.1em;margin-bottom:6px;font-weight:700;}
+.num{font-variant-numeric:tabular-nums;font-weight:600;}
+.dim{color:var(--ui-muted);}
+
+/* ---------- HUD ---------- */
+#hud{top:8px;left:8px;pointer-events:none;max-width:min(52%,760px);}
+#hud .hudRow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:6px;pointer-events:auto;}
+#hud .hudRow:last-child{margin-bottom:0;}
+#hud b{color:var(--ui-gold);}
+#hud .warn{color:var(--ui-bad);font-weight:700;}
+.chip{display:inline-block;padding:1px 8px;border:1px solid var(--ui-line-soft);
+  border-radius:5px;background:rgba(10,28,46,.6);font-size:.9em;line-height:1.6;}
+.chip.ok{border-color:rgba(159,224,138,.7);color:var(--ui-good);}
+.chip.bad{border-color:rgba(255,143,143,.7);color:var(--ui-bad);}
+.chip.gold{border-color:var(--ui-gold);color:var(--ui-gold);}
+.item{cursor:pointer;pointer-events:auto;}
+.item:hover{border-color:var(--ui-gold);}
+.item.zero{color:#5a6a7a;border-color:#2a3a4a;cursor:default;}
+#weather{color:var(--ui-info);}
+#navInfo{color:var(--ui-info);}
+#omenInfo{color:var(--ui-warn);}
+#hungerWarn{color:var(--ui-bad);font-weight:600;}
+
+/* ---------- 通用控件 ---------- */
+button{background:#2c6ea8;color:#fff;border:2px solid #6fb3e8;border-radius:5px;
+  font-family:inherit;font-size:.9em;padding:4px 14px;min-height:32px;cursor:pointer;}
+button:disabled{background:#3a4a5a;border-color:#5a6a7a;color:#8a9aaa;cursor:default;}
+button:not(:disabled):hover{background:#3a86c8;border-color:var(--ui-gold);}
+.btnRow{margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;}
+.btnRow button{font-size:.85em;}
+.btnMini{min-height:24px;padding:1px 8px;font-size:.78em;}
+.btnIcon{min-height:30px;min-width:34px;padding:2px 6px;}
+.closeX{position:absolute;top:8px;right:10px;min-width:30px;min-height:28px;
+  padding:0 8px;background:transparent;border-color:var(--ui-line-soft);color:var(--ui-dim);}
+.closeX:hover{color:#fff;border-color:var(--ui-gold);}
+.tip{color:var(--ui-dim);font-size:.85em;margin-top:6px;line-height:1.5;}
+
+/* ---------- 卡片体系 ---------- */
+.secTitle{color:var(--ui-gold);font-weight:700;margin-top:14px;padding-top:8px;
+  border-top:1px solid var(--ui-line-soft);font-size:.95em;}
+.card{background:var(--ui-card);border:1px solid var(--ui-line-soft);
+  border-radius:6px;padding:8px 10px;margin:6px 0;}
+.card.locked{opacity:.75;border-style:dashed;}
+.cardHead{display:flex;align-items:center;gap:8px;}
+.cardHead button{margin-left:auto;flex:none;}
+.cardTitle{color:var(--ui-text);font-weight:600;}
+.cardSub{color:var(--ui-dim);font-size:.85em;margin-top:2px;}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;}
+.lvTag{color:var(--ui-info);font-size:.85em;margin-left:4px;}
+.tag{display:inline-block;padding:0 6px;border-radius:4px;font-size:.75em;line-height:1.6;flex:none;}
+.tag.lock{background:rgba(90,106,122,.25);color:#8a9aaa;border:1px dashed #5a6a7a;}
+.tag.ok{background:rgba(159,224,138,.12);color:var(--ui-good);border:1px solid rgba(159,224,138,.4);}
+.tag.gold{background:rgba(255,217,122,.12);color:var(--ui-gold);border:1px solid var(--ui-gold);}
+.badge{display:inline-block;padding:0 5px;border-radius:4px;font-size:.75em;
+  background:rgba(255,217,122,.15);color:var(--ui-gold);border:1px solid var(--ui-gold);margin-left:4px;}
+.goalRow{background:rgba(255,217,74,.08);box-shadow:inset 3px 0 0 var(--ui-gold);}
+.relic{color:#d8b4fe;}
+
+/* ---------- 资源行 ---------- */
+.row{display:flex;align-items:center;gap:8px;margin:4px 0;}
+.row.pick{cursor:pointer;border-radius:4px;padding:2px 4px;margin-left:-4px;margin-right:-4px;}
+.row.pick:hover{background:rgba(90,140,190,.18);}
+.resName{width:3em;flex:none;color:var(--ui-text);}
+.mark{width:1.1em;text-align:center;flex:none;}
+.mark.normal{color:#6a8aa8;}
+.mark.top{color:var(--ui-gold);}
+.mark.ban{color:#ff6a6a;}
+.bar{flex:1;height:8px;background:#12304a;border:1px solid var(--ui-line);border-radius:3px;overflow:hidden;}
+.bar i{display:block;height:100%;background:#6fce62;}
+
+/* ---------- 小地图 / 提示 ---------- */
+#minimap{position:absolute;top:8px;right:8px;border:2px solid var(--ui-line);border-radius:6px;
+  image-rendering:pixelated;width:15%;height:auto;background:#123c5e;z-index:10;}
+#prompt{position:absolute;bottom:12%;left:50%;transform:translateX(-50%);
+  background:var(--ui-bg);border:2px solid var(--ui-gold);border-radius:6px;padding:5px 14px;
+  font-size:clamp(12px,2vmin,17px);color:#ffe9a8;display:none;white-space:nowrap;z-index:11;}
+#help{position:absolute;bottom:8px;left:8px;font-size:clamp(11px,1.6vmin,13.5px);
+  color:#b9d4ea;pointer-events:none;z-index:9;}
+
+/* ---------- 停靠面板 ---------- */
+#dockPanel,#eventPanel,#upPanel,#gearPanel{display:none;}
+#dockPanel{left:8px;top:max(18%,150px);width:min(35%,660px);max-height:74%;overflow-y:auto;}
+.wsName{color:var(--ui-text);font-weight:600;}
+.wsNote{color:var(--ui-muted);font-size:.8em;}
+.forgeRow{display:flex;align-items:center;gap:6px;margin:3px 0;flex-wrap:wrap;}
+.forgeRow button{flex:none;}
+.sectionTitle{color:var(--ui-gold);font-weight:700;margin-top:12px;padding-top:8px;
+  border-top:1px solid var(--ui-line-soft);font-size:.95em;}
+.crewGearLine{margin:4px 0;line-height:1.5;}
+.crewRow{background:var(--ui-card);border:1px solid var(--ui-line-soft);border-radius:6px;
+  padding:6px 10px;margin:5px 0;}
+.crewLine1{color:var(--ui-text);font-size:.9em;}
+.crewLine2{color:var(--ui-dim);font-size:.85em;margin-top:2px;display:flex;flex-wrap:wrap;
+  align-items:center;gap:6px;}
+.crewLine2 button{margin-left:auto;}
+
+/* ---------- 事件卡 ---------- */
+#eventPanel{right:8px;top:27%;width:min(32%,440px);max-height:60%;overflow-y:auto;}
+#eventPanel .desc{color:var(--ui-dim);font-size:.9em;line-height:1.5;margin:6px 0 8px;}
+.evHead{display:flex;align-items:center;gap:8px;}
+.evTag{flex:none;padding:1px 6px;border-radius:4px;font-size:.72em;
+  background:rgba(143,211,255,.12);color:var(--ui-info);border:1px solid rgba(143,211,255,.4);}
+.evTag.challenge{background:rgba(255,143,143,.12);color:var(--ui-bad);border-color:rgba(255,143,143,.4);}
+.evLeft{margin-left:auto;color:var(--ui-warn);font-variant-numeric:tabular-nums;font-weight:700;}
+.evChoice{display:block;width:100%;text-align:left;margin:6px 0;background:var(--ui-card-2);
+  border:1px solid var(--ui-line-soft);border-radius:6px;padding:7px 10px;min-height:0;}
+.evChoice:not(:disabled):hover{border-color:var(--ui-gold);background:rgba(23,58,90,.95);}
+.evChoice .evLine{font-size:.8em;color:var(--ui-dim);margin-top:3px;}
+.evChoice .evLine .chip{font-size:.95em;}
+.evChoice .gain{color:var(--ui-good);}
+.evChoice .risk{color:var(--ui-warn);}
+.evTimer{height:6px;background:#12304a;border:1px solid var(--ui-line);border-radius:3px;
+  margin-top:8px;overflow:hidden;}
+.evTimer i{display:block;height:100%;background:var(--ui-gold);transition:width .25s linear;}
+.evHint{color:var(--ui-muted);font-size:.75em;margin-top:4px;}
+
+/* ---------- 升级面板 ---------- */
+#upPanel{left:50%;top:50%;transform:translate(-50%,-50%);width:min(92%,600px);
+  max-height:84%;overflow-y:auto;z-index:20;}
+#upPanel h3{margin-right:40px;}
+.upBtns{display:flex;gap:6px;align-items:center;margin-left:auto;flex:none;}
+.milestoneBar{background:rgba(255,217,122,.10);border:1px solid rgba(255,217,122,.45);
+  border-radius:6px;padding:7px 10px;color:var(--ui-gold);font-weight:600;margin:8px 0;}
+.milestoneBar .dim{font-weight:400;}
+.upItem{display:flex;justify-content:space-between;align-items:center;gap:8px;
+  border-top:1px solid #28517a;padding:6px 0;}
+.upItem .lv{color:var(--ui-info);margin-left:6px;}
+.upItem .desc{color:var(--ui-dim);font-size:.85em;margin-top:2px;}
+.upItem .cost{font-size:.85em;margin-top:2px;}
+.cost .ok{color:var(--ui-good);}
+.cost .lack{color:var(--ui-bad);}
+
+/* ---------- 装备面板 ---------- */
+#gearPanel{left:50%;top:50%;transform:translate(-50%,-50%);width:min(94%,800px);
+  max-height:86%;overflow-y:auto;z-index:20;}
+.gearCard{display:flex;align-items:center;gap:10px;background:var(--ui-card);
+  border:1px solid var(--rar,#365f85);border-radius:6px;padding:7px 10px;margin:5px 0;}
+.gearCard.glow{box-shadow:0 0 10px var(--rar);}
+.gearCard .gico{font-size:1.3em;}
+.gearCard .gname{font-weight:600;}
+.gearCard .gstat{color:var(--ui-dim);font-size:.8em;}
+.workshopCol{margin-top:8px;}
+
+
+/* ---------- DOM 浮字层（宝箱/掉落/摘要） ---------- */
+#floatLayer{position:absolute;inset:0;pointer-events:none;z-index:15;overflow:hidden;}
+.floatTxt{position:absolute;transform:translate(-50%,-50%);max-width:min(42%,440px);
+  background:rgba(7,22,38,.82);border:1px solid var(--ui-line-soft);border-radius:6px;
+  padding:2px 10px;line-height:1.4;text-align:center;font-weight:600;
+  font-size:clamp(14px,1.8vmin,19px);color:#fff;
+  text-shadow:0 1px 2px rgba(0,0,0,.9);white-space:normal;word-break:break-all;
+  box-shadow:0 2px 8px rgba(0,0,0,.5);}
+
+/* ---------- 横幅 ---------- */
+#banner{position:absolute;top:18%;left:50%;transform:translateX(-50%);
+  background:rgba(8,24,40,.97);border:2px solid var(--ui-gold);border-radius:8px;
+  color:#ffe9a8;padding:10px 22px;font-size:clamp(13px,2.2vmin,19px);display:none;
+  white-space:normal;max-width:min(72%,860px);line-height:1.4;text-align:center;z-index:30;}
+
+  </style>
 </head>
 <body>
 <div id="wrap">
   <div id="stage">
     <canvas id="game" width="480" height="270"></canvas>
     <div id="hud" class="panel">
-      🪵 木材 <b id="rWood">0</b>&nbsp; 🪨 石料 <b id="rStone">0</b>&nbsp; 🌿 纤维 <b id="rFiber">0</b>&nbsp; <span id="weather">☀ 晴朗</span>&nbsp; <span id="navInfo" style="color:#8fd3ff"></span>&nbsp; <span id="omenInfo" style="color:#ffd97a"></span><br>
-      🍖 食物 <b id="rFood">0</b>&nbsp; 💧 水 <b id="rWater">0</b><span id="hungerWarn"></span><br>
-      🎒 <span class="item zero" id="itMed" title="1 · 治疗所有船员">💊×0</span>
-      <span class="item zero" id="itKeg" title="2 · 炸伤附近敌人">💣×0</span>
-      <span class="item zero" id="itFix" title="3 · 修船+堵漏">🔧×0</span>
-      &nbsp;❤ 耐久 <b id="hullHp">40/40</b><span id="leakWarn"></span><br>
-      👥 船员 <b id="crewN">1</b>
-      <button id="btnUp" style="pointer-events:auto;margin-left:8px;">升级 (U)</button>
-      <button id="btnTorch" style="pointer-events:auto;margin-left:4px;" title="夜间船员是否打火把出工">🌙出工:开</button>
-      <button id="btnGear" style="pointer-events:auto;margin-left:4px;">装备 (G)</button>
+      <div class="hudRow">
+        <span class="chip">🪵 木材 <b id="rWood">0</b></span>
+        <span class="chip">🪨 石料 <b id="rStone">0</b></span>
+        <span class="chip">🌿 纤维 <b id="rFiber">0</b></span>
+        <span class="chip">🍖 食物 <b id="rFood">0</b></span>
+        <span class="chip">💧 水 <b id="rWater">0</b></span>
+        <span id="hungerWarn"></span>
+      </div>
+      <div class="hudRow">
+        <span class="chip">❤ 耐久 <b id="hullHp">40/40</b><span id="leakWarn"></span></span>
+        <span class="chip">👥 船员 <b id="crewN">1</b></span>
+        <span class="chip" id="weather">☀ 晴朗</span>
+        <span class="chip" id="omenInfo"></span>
+        <span class="chip" id="navInfo"></span>
+      </div>
+      <div class="hudRow">
+        <span class="chip item zero" id="itMed" title="1 · 治疗所有船员">💊×0</span>
+        <span class="chip item zero" id="itKeg" title="2 · 炸伤附近敌人">💣×0</span>
+        <span class="chip item zero" id="itFix" title="3 · 修船+堵漏">🔧×0</span>
+        <button id="btnUp">升级 (U)</button>
+        <button id="btnTorch" title="夜间船员是否打火把出工">🌙出工:开</button>
+        <button id="btnGear">装备 (G)</button>
+      </div>
     </div>
     <canvas id="minimap" width="120" height="90"></canvas>
     <div id="prompt"></div>
@@ -121,6 +231,7 @@
     <div id="gearPanel" class="panel"></div>
     <div id="help">WASD / 方向键 移动 · E 停靠/起航 · U 升级 · G 装备 · 空格/左键 瞄准开炮 · 1/2/3 使用道具</div>
     <div id="banner"></div>
+    <div id="floatLayer"></div>
   </div>
 </div>
 <script>
@@ -796,7 +907,7 @@ const HAIR_COLORS = ['#4a3520', '#1a1a1a', '#b8863a', '#a04a2a', '#6a6a72'];
 const CREW_HP = 20;
 function weatherSpeedMul(){ return weather === 'tailwind' ? 1.25 : weather === 'headwind' ? 0.75 : 1; }
 function weatherWorkMul(){ return (weather === 'rain' || weather === 'storm') ? 1.4 : 1; }
-function maxSpeed(){ return 40 * (1 + 0.15*(state.up.sail-1)) * (1 + 0.04*(state.up.hull-1)) * (1 + 0.10*(state.relics.chart||0)) * weatherSpeedMul(); }
+function maxSpeed(){ return 40 * (1 + 0.15*(state.up.sail-1)) * (1 + 0.04*(state.up.hull-1)) * (1 + 0.10*(state.relics.chart||0)) * weatherSpeedMul() * (state._dev ? state._dev.speed : 1); }
 function maxHp(){ return 30 + 10*state.up.hull + 15*(state.relics.charm||0); }
 function itemSlots(){ return 2 + 2*state.up.hull; }
 function itemCount(){ return state.items.medkit + state.items.keg + state.items.fixkit; }
@@ -1111,6 +1222,20 @@ function condHtml(cost){
     return '<span style="color:' + (cur >= cost[rk] ? '#9fe08a' : '#ff8f8f') + '">' +
       RES_CN[rk] + ' ' + cur + '/' + cost[rk] + '</span>';
   }).join(' ');
+}
+function reqChips(cost){
+  return Object.keys(cost).map(k => {
+    const cur = state.res[k] || 0, need = cost[k];
+    const ok = cur >= need;
+    return '<span class="chip ' + (ok ? 'ok' : 'bad') + '">' + RES_CN[k] +
+      ' <b class="num">' + cur + '</b> / <b class="num">' + need + '</b> ' +
+      (ok ? '✓' : '缺 ' + (need - cur)) + '</span>';
+  }).join('');
+}
+function popChip(need){
+  const cur = crewCount(), ok = cur >= need;
+  return '<span class="chip ' + (ok ? 'ok' : 'bad') + '">人口 <b class="num">' + cur +
+    '</b> / <b class="num">' + need + '</b> ' + (ok ? '✓' : '缺 ' + (need - cur)) + '</span>';
 }
 function costTxtHtml(cost){
   return Object.keys(cost).map(rk =>
@@ -1703,8 +1828,24 @@ addEventListener('mousemove', e => {
 addEventListener('mouseup', () => pan.dragging = false);
 function fireCannon(){
   if(!state.up.cannon || cannonT > 0) return;
-  // 手动瞄准：朝鼠标指针方向发射
-  const a = Math.atan2(mouse.wy - boat.y, mouse.wx - boat.x);
+  // 手动瞄准：朝鼠标指针方向发射（dev 模式下可自动锁定最近敌人）
+  let tx = mouse.wx, ty = mouse.wy;
+  if(state._dev && state._dev.aim){
+    let best = 1e9, foe = null;
+    const cands = [];
+    if(state.docked){
+      if(state.docked.boss && state.docked.boss.hp > 0) cands.push(state.docked.boss);
+      for(const b of state.docked.beasts) if(b.hp > 0) cands.push(b);
+    }
+    for(const p of pirates) if(p.hp > 0) cands.push(p);
+    if(monster && monster.state === 'active') cands.push(monster);
+    for(const f of cands){
+      const d = Math.hypot(f.x-boat.x, f.y-boat.y);
+      if(d < best){ best = d; foe = f; }
+    }
+    if(foe){ tx = foe.x; ty = foe.y; }
+  }
+  const a = Math.atan2(ty - boat.y, tx - boat.x);
   cannonT = cannonCd();
   lastFireT = 0.12;
   cannonballs.push({x: boat.x, y: boat.y, dx: Math.cos(a), dy: Math.sin(a),
@@ -1846,14 +1987,13 @@ function updatePirates(dt){
     }
     if(!pirateTargetValid(p.target)) pickPirateTarget(p);
     const t = p.target;
+    // 追太久没结果就放弃（没有有效目标时同样计时，防止近海漂浮海盗永久卡住事件导演）
+    p.life -= dt;
+    if(p.life <= 0 && !p.retreat){
+      p.retreat = true;
+      banner('☠ ' + p.kind.name + '追不上你，放弃了追逐');
+    }
     if(t){
-      // 追太久没结果就放弃
-      p.life -= dt;
-      if(p.life <= 0){
-        p.retreat = true;
-        banner('☠ ' + p.kind.name + '追不上你，放弃了追逐');
-        continue;
-      }
       const dx = t.x-p.x, dy = t.y-p.y, d = Math.hypot(dx, dy);
       const cur = Math.atan2(dy, dx);
       const des = d > 90 ? cur : cur + 0.35;
@@ -1911,6 +2051,7 @@ function updatePirates(dt){
 }
 let over = false;
 function breach(){
+  if(state._dev && state._dev.god){ boat.hp = Math.max(boat.hp, Math.floor(maxHp()*0.5)); return; }
   // 沉船 = 直接死亡，重开
   boat.hp = 0;
   boat.leak = false;
@@ -2649,30 +2790,36 @@ function closeEventCard(){
 
 // ---- 事件卡 UI ----
 let evPanelSig = '';
+const EV_FAM_CN = {supply: '补给', people: '人群', trade: '贸易', opportunity: '机遇', challenge: '挑战'};
 function refreshEventPanel(force){
   const panel = $('eventPanel');
+  if(upOpen || gearOpen){ panel.style.display = 'none'; evPanelSig = ''; return; }
   if(!ev.active){ panel.style.display = 'none'; evPanelSig = ''; return; }
   const a = ev.active;
   const pct = Math.max(0, a.left / a.timeLimit * 100).toFixed(0);
-  const sig = a.id + '|' + pct + '|' + upOpen + '|' + gearOpen;
+  const sig = a.id + '|' + pct + '|' + Object.keys(state.res).map(k => state.res[k]).join(',') +
+    JSON.stringify(state.gear.length) + JSON.stringify(state.relics);
   if(!force && sig === evPanelSig) return;
   evPanelSig = sig;
   panel.style.display = 'block';
-  panel.innerHTML = '<h3>' + a.icon + ' ' + a.name + '</h3>' +
+  const fam = EVENTS[a.id] ? EVENTS[a.id].family : 'supply';
+  panel.innerHTML =
+    '<div class="evHead"><span class="evTag' + (fam === 'challenge' ? ' challenge' : '') + '">' +
+      EV_FAM_CN[fam] + '</span>' +
+      '<span class="cardTitle">' + a.icon + ' ' + a.name + '</span>' +
+      '<span class="evLeft">' + Math.ceil(a.left) + 's</span></div>' +
     '<div class="desc">' + a.desc + '</div>' +
     a.choices.map((c, i) => {
-      const costTxt = c.cost ? '<span class="costTxt">' +
-        Object.keys(c.cost).map(k =>
-          '<span style="color:' + (state.res[k] >= c.cost[k] ? '#9fe08a' : '#ff8f8f') + '">' +
-          RES_CN[k] + '-' + c.cost[k] + '</span>').join(' ') + '</span>' :
-        (c.hint ? '<span class="costTxt">' + c.hint + '</span>' : '');
       const dis = c.disabled || (c.cost && !canAfford(c.cost));
-      const mark = i === a.defaultChoice ? '（默认）' : '';
-      return '<button class="evChoice" data-i="' + i + '" ' + (dis ? 'disabled' : '') + '>' +
-        c.label + mark + costTxt + '</button>';
+      let detail = '';
+      if(c.cost) detail += '<div class="evLine">消耗：' + reqChips(c.cost) + '</div>';
+      if(c.hint) detail += '<div class="evLine ' + (c.hint.indexOf('受伤') >= 0 ? 'risk' : 'gain') + '">' + c.hint + '</div>';
+      return '<button class="evChoice" data-i="' + i + '"' + (dis ? ' disabled' : '') + '>' +
+        '<div>' + c.label + (i === a.defaultChoice ? ' <span class="badge">默认</span>' : '') + '</div>' +
+        detail + '</button>';
     }).join('') +
     '<div class="evTimer"><i style="width:' + pct + '%"></i></div>' +
-    '<div class="evHint">超时自动执行默认选项</div>';
+    '<div class="evHint">剩余 ' + Math.ceil(a.left) + 's · 超时自动执行默认选项</div>';
   panel.querySelectorAll('.evChoice').forEach(el =>
     el.onclick = () => evChoice(+el.dataset.i));
 }
@@ -3066,7 +3213,33 @@ const flashes = [];
 const traces = [];
 const particles = [];
 function floatText(x, y, text, color){
-  floaters.push({x, y, text, color: color || '#fff', life: 2});
+  const f = {x, y, text, color: color || '#fff', life: 2.6, maxLife: 2.6, el: null};
+  floaters.push(f);
+  if(floaters.length > 10){
+    const old = floaters.shift();
+    if(old && old.el) old.el.remove();
+  }
+}
+// 把 canvas 小字同步为 DOM 浮字（世界坐标 → 屏幕）
+function syncFloaters(){
+  const layer = document.getElementById('floatLayer');
+  if(!layer || !document.createElement) return;
+  const scale = layer.clientWidth / VW;
+  for(const f of floaters){
+    if(!f.el){
+      f.el = document.createElement('div');
+      f.el.className = 'floatTxt';
+      f.el.style.color = f.color;
+      f.el.textContent = f.text;
+      layer.appendChild(f.el);
+    }
+    const sx = (f.x - cam.x) * viewScale * scale;
+    const sy = (f.y - cam.y) * viewScale * scale;
+    const prog = 1 - f.life / f.maxLife;
+    f.el.style.left = sx.toFixed(1) + 'px';
+    f.el.style.top = (sy - prog*30).toFixed(1) + 'px';
+    f.el.style.opacity = Math.min(1, f.life / (f.maxLife*0.35)).toFixed(2);
+  }
 }
 function sparkBurst(x, y, color, n){
   n = n || 12;
@@ -4262,14 +4435,6 @@ function render(t){
     ctx.fillStyle = 'rgba(230,245,255,' + Math.min(0.55, lightningFlash*1.4).toFixed(2) + ')';
     ctx.fillRect(0, 0, VW, VH);
   }
-  ctx.font = '5px monospace';
-  ctx.textAlign = 'center';
-  for(const f of floaters){
-    ctx.fillStyle = f.color;
-    ctx.globalAlpha = Math.min(1, f.life);
-    ctx.fillText(f.text, Math.round(f.x-cam.x), Math.round(f.y-cam.y - (2-f.life)*6));
-    ctx.globalAlpha = 1;
-  }
   ctx.restore();
 }
 
@@ -4305,9 +4470,9 @@ function updateHUD(){
   med.textContent = '💊×' + state.items.medkit;
   keg.textContent = '💣×' + state.items.keg;
   fix.textContent = '🔧×' + state.items.fixkit;
-  med.className = 'item' + (state.items.medkit ? '' : ' zero');
-  keg.className = 'item' + (state.items.keg ? '' : ' zero');
-  fix.className = 'item' + (state.items.fixkit ? '' : ' zero');
+  med.className = 'chip item' + (state.items.medkit ? '' : ' zero');
+  keg.className = 'chip item' + (state.items.keg ? '' : ' zero');
+  fix.className = 'chip item' + (state.items.fixkit ? '' : ' zero');
   fix.title = '3 · 修船+堵漏（道具栏 ' + itemCount() + '/' + itemSlots() + '）';
   const hpEl = $('hullHp');
   hpEl.textContent = Math.ceil(boat.hp) + '/' + maxHp();
@@ -4334,32 +4499,32 @@ function updatePrompt(){
 }
 const MARK = {normal: '·', top: '★', ban: '✕'};
 function workshopHtml(o){
-  let h = '<div class="sectionTitle">⚒ 铁匠铺 / 武器铺</div>';
+  let h = '<div class="secTitle">⚒ 工坊</div>';
   const station = (kind, label, desc, types) => {
-    h += '<div class="workshopCol">';
     if(!o[kind]){
       const cost = kind === 'smithy' ? SMITHY_COST : ARMORY_COST;
       const need = kind === 'smithy' ? 30 : 40;
-      h += '<div class="wsName">' + label + '（未建造）</div>' +
-        '<div class="wsNote">' + desc + '</div>' +
-        '<div class="forgeRow"><button data-ws="' + kind + '" ' +
-        (crewCount() >= need && canAfford(cost) ? '' : 'disabled') + '>建造</button>' +
-        '<span style="flex:1;font-size:.72em">' + popHtml(need) + ' ' + condHtml(cost) + '</span></div>';
-    } else {
-      h += '<div class="wsName">' + label + ' <span style="color:#9fe08a">已建成</span></div>' +
-        '<div class="wsNote">' + desc + '</div>';
-      for(const type of types){
-        const def = GEAR_TYPES[type];
-        h += '<div class="forgeRow" style="margin-top:4px"><span style="color:#ffd97a">' +
-          def.icon + ' ' + def.name + '</span></div>';
-        for(let q=0;q<3;q++){
-          const cost = forgeCost(type, q), ok = forgeReqOk(q) && canAfford(cost);
-          h += '<div class="forgeRow"><button data-forge="' + type + ':' + q + '" ' +
-            (ok ? '' : 'disabled') + '>' + FORGE_QUALITY[q].name + '</button>' +
-            '<span style="flex:1;font-size:.7em">' + costTxtHtml(cost) + '</span>' +
-            (forgeReqOk(q) ? '' : '<span style="font-size:.68em;color:#ff9a9a">' +
-              FORGE_QUALITY[q].req + '</span>') + '</div>';
-        }
+      const locked = crewCount() < need;
+      h += '<div class="card' + (locked ? ' locked' : '') + '">' +
+        '<div class="cardHead"><span class="cardTitle">' + label + '</span>' +
+        (locked ? '<span class="tag lock">🔒 需 ' + need + ' 人口</span>' : '<span class="tag ok">可建造</span>') +
+        '<button data-ws="' + kind + '" ' + (locked || !canAfford(cost) ? 'disabled' : '') + '>建造</button></div>' +
+        '<div class="cardSub">' + desc + '</div>' +
+        '<div class="chips">' + popChip(need) + ' ' + reqChips(cost) + '</div></div>';
+      return;
+    }
+    h += '<div class="card">' +
+      '<div class="cardHead"><span class="cardTitle">' + label + '</span><span class="tag ok">已建成</span></div>' +
+      '<div class="cardSub">' + desc + '</div>';
+    for(const type of types){
+      const def = GEAR_TYPES[type];
+      h += '<div class="cardSub" style="color:var(--ui-gold);margin-top:6px">' + def.icon + ' ' + def.name + '</div>';
+      for(let q=0;q<3;q++){
+        const cost = forgeCost(type, q), ok = forgeReqOk(q) && canAfford(cost);
+        h += '<div class="forgeRow"><button data-forge="' + type + ':' + q + '" ' +
+          (ok ? '' : 'disabled') + '>' + FORGE_QUALITY[q].name + '</button>' +
+          '<span class="chips" style="flex:1">' + reqChips(cost) + '</span>' +
+          (forgeReqOk(q) ? '' : '<span class="tag lock">' + FORGE_QUALITY[q].req + '</span>') + '</div>';
       }
     }
     h += '</div>';
@@ -4367,6 +4532,52 @@ function workshopHtml(o){
   station('smithy', '⚒ 铁匠铺', '打造长剑与护甲，产物稀有度随机', ['sword', 'armor']);
   station('armory', '🗡 武器铺', '铸造高伤害火枪，产物稀有度随机', ['musket']);
   h += '<div class="btnRow"><button id="btnGearDock">装备与船员配装 (G)</button></div>';
+  return h;
+}
+function shipDockHtml(o){
+  let h = '<div class="secTitle">⚓ 船坞 / 货船</div>';
+  if(!o.dock){
+    const locked = crewCount() < 35;
+    h += '<div class="card' + (locked ? ' locked' : '') + '">' +
+      '<div class="cardHead"><span class="cardTitle">船坞</span>' +
+      (locked ? '<span class="tag lock">🔒 需 35 人口</span>' : '<span class="tag ok">可建造</span>') +
+      '<button id="btnDock" ' + (locked || !canAfford(DOCK_COST) ? 'disabled' : '') + '>建船坞</button></div>' +
+      '<div class="cardSub">解锁货船航线，岛间互通物资</div>' +
+      '<div class="chips">' + popChip(35) + ' ' + reqChips(DOCK_COST) + '</div></div>';
+    return h;
+  }
+  h += '<div class="tip">船坞已建成 · 货船 ' + ships.length + '/' + totalDocks() + '</div>';
+  if(ships.length < totalDocks()){
+    const canShip = canAfford(SHIP_COST) && activeCrew() >= 2;
+    h += '<div class="card"><div class="cardHead"><span class="cardTitle">造货船</span>' +
+      '<button id="btnShip" ' + (canShip ? '' : 'disabled') + '>建造</button></div>' +
+      '<div class="cardSub">造价含一门船炮与 1 名船员；货船自主开炮、耗木修漏水；被击沉则船员与货物全失</div>' +
+      '<div class="chips">' + reqChips(SHIP_COST) +
+      '<span class="chip ' + (activeCrew() >= 2 ? 'ok' : 'bad') + '">空闲船员 <b class="num">' + activeCrew() + '</b> / <b class="num">2</b></span></div></div>';
+  }
+  ships.forEach((s, i) => {
+    const shipState = '❤' + Math.ceil(s.hp || 0) + '/' + (s.maxHp || 0) +
+      (s.leak ? ' ⚠漏水' : '') + (s.crew ? ' 👤×' + s.crew : '');
+    if(s.state === 'idle' && s.a === o){
+      h += '<div class="card"><div class="cardHead"><span class="cardTitle">' + s.name + '</span>' +
+        '<span class="tag ok">在港</span></div>' +
+        '<div class="cardSub">' + shipState + '</div>' +
+        '<div class="forgeRow"><span class="dim">航线</span>' +
+        '<select id="shipDest">' + islands.map((d, di) =>
+          di === islands.indexOf(o) ? '' : '<option value="' + di + '">' + d.name + '</option>').join('') +
+        '</select>' +
+        '<select id="shipR1">' + Object.keys(RES_CN).map(k => '<option value="' + k + '">' + RES_CN[k] + '</option>').join('') + '</select><span>⇄</span>' +
+        '<select id="shipR2"><option value="none">空</option>' + Object.keys(RES_CN).map(k => '<option value="' + k + '">' + RES_CN[k] + '</option>').join('') + '</select>' +
+        '<button id="btnRoute">开航</button></div></div>';
+    } else if(s.b){
+      const cargoTxt = Object.keys(s.cargo).filter(k => s.cargo[k] > 0)
+        .map(k => RES_CN[k] + s.cargo[k]).join(' ') || '空载';
+      h += '<div class="card"><div class="cardHead"><span class="cardTitle">' + s.name + '</span>' +
+        '<span class="tag ok">运输中</span>' +
+        (state.docked === s.a || state.docked === s.b ? '<button data-rmship="' + i + '">撤航</button>' : '') + '</div>' +
+        '<div class="cardSub">' + s.a.name + ' ⇄ ' + s.b.name + ' · ' + cargoTxt + ' · ' + shipState + '</div></div>';
+    }
+  });
   return h;
 }
 function updateDockPanel(){
@@ -4377,98 +4588,63 @@ function updateDockPanel(){
   const bossAlive = o.boss && o.boss.hp > 0;
   const cannonInfo = !state.up.cannon ? '未安装船炮'
     : cannonT > 0 ? '冷却 ' + cannonT.toFixed(1) + 's' : '就绪（空格）';
-  let goalHtml = '';
+  let html = '<h3>🏝 ' + o.name + (o.cave ? ' 🕳' : '') + '</h3>';
+  html += '<div class="dim" style="font-size:.78em;margin-bottom:2px">点资源行设优先级：· 普通 → ★ 优先 → ✕ 禁采</div>';
+  html += Object.keys(RES_CN).map(k => {
+    const pct = o.max[k] ? o.res[k]/o.max[k]*100 : 0;
+    return '<div class="row pick" data-k="' + k + '">' +
+      '<span class="resName">' + RES_CN[k] + '</span>' +
+      '<span class="mark ' + prio[k] + '">' + MARK[prio[k]] + '</span>' +
+      '<div class="bar"><i style="width:' + pct.toFixed(0) + '%"></i></div>' +
+      '<span class="num">' + o.res[k] + '</span></div>';
+  }).join('');
+  html += '<div class="tip">船员 ' + busy + '/' + crew.length + ' 工作 · 野兽 ' + beastsAlive + '/' + o.beasts.length +
+    (bossAlive ? ' · <span style="color:#ff6a6a">👑巨兽 ' + o.boss.hp + '/' + o.boss.maxHp + '</span>' : '') +
+    ' · 船炮 ' + cannonInfo + '</div>';
   if(goal){
-    const cost = upCost(goal);
-    goalHtml = '<div class="tip">🎯 目标：' + UP_INFO[goal].name + ' — ' +
-      Object.keys(cost).map(k =>
-        RES_CN[k] + ' ' + Math.min(state.res[k], cost[k]) + '/' + cost[k] +
-        (state.res[k] >= cost[k] ? '✓' : '')).join(' · ') + '</div>';
+    html += '<div class="tip">🎯 目标：' + UP_INFO[goal].name + '</div>' +
+      '<div class="chips">' + reqChips(upCost(goal)) + '</div>';
   }
-  const buildListHtml = o.buildings.map((b, bi) => {
+  html += '<div class="btnRow">' +
+    '<button id="btnGarr">留1人驻守(' + o.garrison + ')</button>' +
+    '<button id="btnGarrOut" ' + (o.garrison ? '' : 'disabled') + '>撤回1人</button>' +
+    (o.cave ? '<button id="btnCave" ' + (o.caveCd > 0 ? 'disabled' : '') + '>探索洞穴' +
+      (o.caveCd > 0 ? '(' + Math.ceil(o.caveCd) + 's)' : '') + '</button>' : '') +
+    '</div>';
+  if(o.garrison) html += '<div class="tip dim">驻守在产物资，停靠时自动收回</div>';
+  html += '<div class="secTitle">🏠 已建建筑（' + o.buildings.length + ' 座' +
+    (o.buildings.length && o.garrison <= 0 ? ' · 需驻守≥1人生产' : '') + '）</div>';
+  html += o.buildings.map((b, bi) => {
     const def = BUILDINGS[b.type];
     const lv = b.level || 1;
     const iv = (def.interval / lv).toFixed(1);
-    if(lv >= BUILD_MAX_LEVEL)
-      return '<div class="tip">· ' + def.name + ' Lv.MAX → ' + RES_CN[def.res] + ' / ' + iv + 's</div>';
-    const uc = upgradeCostFor(def, lv);
-    return '<div class="row"><span>· ' + def.name + ' Lv.' + lv + '</span>' +
-      '<span style="flex:1;font-size:.8em">→' + RES_CN[def.res] + ' / ' + iv + 's ' + costTxtHtml(uc) + '</span>' +
-      '<button data-up="' + bi + '" ' + (canAfford(uc) ? '' : 'disabled') + '>升级</button></div>';
-  }).join('');
-  // 每种建筑一行：名称、产出、造价、建造按钮
-  const buildRowsHtml = Object.keys(BUILDINGS).map(k => {
+    const maxed = lv >= BUILD_MAX_LEVEL;
+    const uc = maxed ? null : upgradeCostFor(def, lv);
+    return '<div class="card"><div class="cardHead">' +
+      '<span class="cardTitle">' + def.name + ' <span class="lvTag">Lv.' + (maxed ? 'MAX' : lv) + '</span></span>' +
+      (maxed ? '<span class="tag gold" style="margin-left:auto">已满级</span>'
+             : '<button data-up="' + bi + '" ' + (canAfford(uc) ? '' : 'disabled') + '>升级</button>') +
+      '</div>' +
+      '<div class="cardSub">产出：' + RES_CN[def.res] + ' / ' + iv + 's</div>' +
+      (maxed ? '' : '<div class="chips">' + reqChips(uc) + '</div>') +
+      '</div>';
+  }).join('') || '<div class="tip dim">还没有建筑。</div>';
+  html += '<div class="secTitle">🛠 生产建筑</div>';
+  html += Object.keys(BUILDINGS).map(k => {
     const def = BUILDINGS[k];
     const locked = crewCount() < def.unlock;
     const dis = locked || !canAfford(def.cost);
-    return '<div class="row"><span style="width:4em">' + def.name + '</span>' +
-      '<span style="flex:1;font-size:.8em">→' + RES_CN[def.res] + ' ' + popHtml(def.unlock) + ' ' + condHtml(def.cost) + '</span>' +
-      '<button data-b="' + k + '" ' + (dis ? 'disabled' : '') + '>建造</button></div>';
+    return '<div class="card' + (locked ? ' locked' : '') + '">' +
+      '<div class="cardHead"><span class="cardTitle">' + def.name + '</span>' +
+      (locked ? '<span class="tag lock">🔒 需 ' + def.unlock + ' 人口</span>'
+              : '<span class="tag ok">可建造</span>') +
+      '<button data-b="' + k + '" ' + (dis ? 'disabled' : '') + '>建造</button></div>' +
+      '<div class="cardSub">产出：' + RES_CN[def.res] + ' / ' + def.interval + 's</div>' +
+      '<div class="chips">' + popChip(def.unlock) + ' ' + reqChips(def.cost) + '</div>' +
+      '</div>';
   }).join('');
-  // 船坞与货船
-  let shipHtml = '';
-  if(o.dock){
-    shipHtml = '<div class="tip">⚓ 船坞（货船 ' + ships.length + '/' + totalDocks() + '）</div>';
-    if(ships.length < totalDocks()){
-      const canShip = canAfford(SHIP_COST) && activeCrew() >= 2;
-      shipHtml += '<div class="btnRow"><button id="btnShip" ' +
-        (canShip ? '' : 'disabled') + '>造货船 ' + Object.keys(SHIP_COST).map(k => RES_CN[k] + SHIP_COST[k]).join(' ') +
-        '</button></div>' +
-        '<div class="tip">造价含一门船炮与 1 名船员；货船会自主开炮并用船上木材自修漏水，被击沉则船员和货物全失。' +
-        (activeCrew() < 2 ? '<br><span style="color:#ff9a9a">需要至少 2 名空闲船员（当前 ' + activeCrew() + ' 名）</span>' : '') +
-        '</div>';
-    }
-    ships.forEach((s, i) => {
-      const shipState = '❤' + Math.ceil(s.hp || 0) + '/' + (s.maxHp || 0) +
-        (s.leak ? ' ⚠漏水' : '') + (s.crew ? ' 👤×' + s.crew : '');
-      if(s.state === 'idle' && s.a === o){
-        shipHtml += '<div class="tip">' + s.name + '（' + shipState + '）：' +
-          '<select id="shipDest">' + islands.map((d, di) =>
-            di === islands.indexOf(o) ? '' : '<option value="' + di + '">' + d.name + '</option>').join('') +
-          '</select> ' +
-          '<select id="shipR1">' + Object.keys(RES_CN).map(k => '<option value="' + k + '">' + RES_CN[k] + '</option>').join('') + '</select>⇄' +
-          '<select id="shipR2"><option value="none">空</option>' + Object.keys(RES_CN).map(k => '<option value="' + k + '">' + RES_CN[k] + '</option>').join('') + '</select>' +
-          ' <button id="btnRoute">开航</button></div>';
-      } else if(s.b){
-        const cargoTxt = Object.keys(s.cargo).filter(k => s.cargo[k] > 0)
-          .map(k => RES_CN[k] + s.cargo[k]).join(' ') || '空载';
-        shipHtml += '<div class="tip">' + s.name + '（' + shipState + '）：' + s.a.name + ' ⇄ ' + s.b.name +
-          '（' + cargoTxt + '）' +
-          (state.docked === s.a || state.docked === s.b ? ' <button data-rmship="' + i + '">撤航</button>' : '') + '</div>';
-      }
-    });
-  } else {
-    shipHtml = '<div class="btnRow"><button id="btnDock" ' +
-      (crewCount() >= 35 && canAfford(DOCK_COST) ? '' : 'disabled') + '>建船坞</button></div>' +
-      '<div class="tip">' + popHtml(35) + ' ' + condHtml(DOCK_COST) + '</div>';
-  }
-  let html = '<h3>' + o.name + (o.cave ? ' 🕳' : '') + '</h3>' +
-    Object.keys(RES_CN).map(k => {
-      const pct = o.max[k] ? o.res[k]/o.max[k]*100 : 0;
-      return '<div class="row pick" data-k="' + k + '">' +
-        '<span>' + RES_CN[k] + '</span>' +
-        '<span class="mark ' + prio[k] + '">' + MARK[prio[k]] + '</span>' +
-        '<div class="bar"><i style="width:' + pct.toFixed(0) + '%"></i></div>' +
-        '<span>' + o.res[k] + '</span></div>';
-    }).join('') +
-    '<div class="tip">船员 ' + busy + '/' + crew.length + ' 工作 · 野兽 ' + beastsAlive + '/' + o.beasts.length +
-    (bossAlive ? ' · <span style="color:#ff6a6a">👑巨兽 ' + o.boss.hp + '/' + o.boss.maxHp + '</span>' : '') +
-    '<br>船炮：' + cannonInfo + '</div>' +
-    goalHtml +
-    '<div class="btnRow">' +
-      '<button id="btnGarr">留1人驻守(' + o.garrison + ')</button>' +
-      '<button id="btnGarrOut" ' + (o.garrison ? '' : 'disabled') + '>撤回1人</button>' +
-      (o.cave ? '<button id="btnCave" ' + (o.caveCd > 0 ? 'disabled' : '') + '>探索洞穴' +
-        (o.caveCd > 0 ? '(' + Math.ceil(o.caveCd) + 's)' : '') + '</button>' : '') +
-    '</div>' +
-    '<div class="tip">🏠 建筑 ' + o.buildings.length + ' 座' +
-    (o.buildings.length && o.garrison <= 0 ? '（需驻守≥1人生产）' : '') + '</div>' +
-    buildListHtml +
-    buildRowsHtml +
-    workshopHtml(o) +
-    shipHtml +
-    '<div class="tip">点资源行：· 普通 → ★ 优先 → ✕ 禁采' +
-    (o.garrison ? '<br>驻守在产物资，停靠时自动收回' : '') + '</div>';
+  html += workshopHtml(o);
+  html += shipDockHtml(o);
   $('dockPanel').innerHTML = html;
   $('dockPanel').querySelectorAll('.row.pick').forEach(el => el.onclick = () => {
     const k = el.dataset.k;
@@ -4533,6 +4709,7 @@ function toggleUpPanel(){
     gearOpen = false; $('gearPanel').style.display = 'none';
     renderUpPanel(true); SFX.play('open');
   }
+  refreshEventPanel(true);
 }
 function toggleGearPanel(){
   gearOpen = !gearOpen;
@@ -4541,6 +4718,7 @@ function toggleGearPanel(){
     upOpen = false; $('upPanel').style.display = 'none';
     renderGearPanel(true); SFX.play('open');
   }
+  refreshEventPanel(true);
 }
 function closePanels(){
   if(upOpen){ upOpen = false; $('upPanel').style.display = 'none'; }
@@ -4558,14 +4736,14 @@ function renderGearPanel(force){
   for(let i=0;i<n;i++){
     const e = state.equip[i] || {};
     const w = e.weapon, a = e.armor;
-    crewRows += '<div class="crewGearLine"><b>船员 ' + (i+1) + '</b> · 武器：' + gearName(w) +
-      ' · 护甲：' + gearName(a) +
-      ' · 攻击 ' + crewDmg() + (w ? '+' + w.atk : '') +
-      ' · 生命 ' + CREW_HP + (a ? '+' + a.hp : '') +
-      ' · 护甲 ' + (a ? a.def : 0) + (w ? ' · ⚔战斗型' : '') +
-      (w ? ' <button class="btnMini" data-unequip="' + i + ':weapon">卸下武器</button>' : '') +
-      (a ? ' <button class="btnMini" data-unequip="' + i + ':armor">卸下护甲</button>' : '') +
-      '</div>';
+    crewRows += '<div class="crewRow">' +
+      '<div class="crewLine1"><b>船员 ' + (i+1) + '</b> · 攻击 ' + crewDmg() + (w ? '+' + w.atk : '') +
+        ' · 生命 ' + CREW_HP + (a ? '+' + a.hp : '') +
+        ' · 护甲 ' + (a ? a.def : 0) + (w ? ' · ⚔战斗型' : '') + '</div>' +
+      '<div class="crewLine2">武器：' + gearName(w) + ' · 护甲：' + gearName(a) +
+        (w ? ' <button class="btnMini" data-unequip="' + i + ':weapon">卸下武器</button>' : '') +
+        (a ? ' <button class="btnMini" data-unequip="' + i + ':armor">卸下护甲</button>' : '') +
+      '</div></div>';
   }
   const crewOptions = Array.from({length: n}, (_, i) =>
     '<option value="' + i + '">船员' + (i+1) + '</option>').join('');
@@ -4576,18 +4754,22 @@ function renderGearPanel(force){
       '<span><span class="gname">' + g.name + '</span> ' +
       '<span style="color:' + r.color + ';font-size:.8em">[' + r.name + ']</span><br>' +
       '<span class="gstat">' + gearStatText(g) + '</span></span>' +
-      '<span style="margin-left:auto;display:flex;gap:4px;align-items:center">' +
+      '<span style="margin-left:auto;display:flex;gap:4px;align-items:center;flex-wrap:wrap">' +
       (n > 0 ? ('<select data-eqsel="' + g.id + '">' + crewOptions + '</select>' +
         '<button class="btnMini" data-equip="' + g.id + '">装备</button>') :
         '<span class="tip">无空闲船员</span>') +
       '</span></div>';
   }).join('');
-  $('gearPanel').innerHTML = '<h3>⚔ 装备库与船员配装 (G 关闭)</h3>' +
-    '<div class="sectionTitle">船员（在船 ' + n + ' 人；工具伤害 + 武器攻击，护甲提高生命并减伤）</div>' +
+  $('gearPanel').innerHTML =
+    '<button class="closeX" id="gearClose">×</button>' +
+    '<h3>⚔ 装备库与船员配装 (G 关闭)</h3>' +
+    '<div class="tip">在船 ' + n + ' 人 · 装备库 ' + state.gear.length + '/' + GEAR_CAP +
+      ' · 工具伤害+武器攻击，护甲提高生命并减伤</div>' +
+    '<div class="sectionTitle">船员配装</div>' +
     (crewRows || '<div class="tip">当前没有可配装的船员，先升级船员或停靠海岛。</div>') +
     '<div class="sectionTitle">未装备的装备（' + state.gear.length + '/' + GEAR_CAP + '）</div>' +
     (cards || '<div class="tip">暂无装备。探索洞穴、打开海盗/海怪宝箱，或建造铁匠铺/武器铺打造。</div>') +
-    '<div class="tip">已沉货船 ' + (state.stats.shipsLost || 0) +
+    '<div class="tip dim">已沉货船 ' + (state.stats.shipsLost || 0) +
     ' · 损失船员 ' + (state.stats.crewLost || 0) +
     ' · 海怪战利品 ' + trophyCount() + '/4</div>';
   $('gearPanel').querySelectorAll('button[data-equip]').forEach(b => b.onclick = () => {
@@ -4599,52 +4781,50 @@ function renderGearPanel(force){
     const parts = b.dataset.unequip.split(':');
     unequipGear(+parts[0], parts[1]);
   });
+  $('gearClose').onclick = () => toggleGearPanel();
 }
+
 function renderUpPanel(force){
   const sig = JSON.stringify(state.res) + JSON.stringify(state.up) + JSON.stringify(state.items) + JSON.stringify(state.relics) + goal;
   if(!force && sig === upSig) return;
   upSig = sig;
+  const nm = nextMilestone();
+  const mileBar = nm
+    ? '<div class="milestoneBar">👥 下一里程碑：' + nm.crew + ' 人 → ' + nm.name +
+      ' <span class="dim">（现有 ' + crewCount() + ' / 需 ' + nm.crew + '，缺 ' + Math.max(0, nm.crew - crewCount()) + '）</span></div>'
+    : '<div class="milestoneBar">👥 人口里程碑已全部完成</div>';
   const relicHtml = Object.keys(RELICS)
     .filter(k => state.relics[k])
-    .map(k => '<span class="relic">' + RELICS[k].icon + RELICS[k].name + '×' + state.relics[k] + '</span>')
+    .map(k => '<span class="chip gold">' + RELICS[k].icon + RELICS[k].name + '×' + state.relics[k] + '</span>')
     .join(' ');
   const trophyHtml = '<div class="tip">🏆 海怪战利品（' + trophyCount() + '/4）：' +
     MONSTER_TYPES.map(m => '<span style="color:' + (state.trophies[m.id] ? '#9fe08a' : '#5a6a7a') + '">' +
       m.trophy + (state.trophies[m.id] ? '✓' : '✗') + '</span>').join(' ') +
     (trophyCount() >= 4 ? ' → 👑 深渊之主已苏醒！' : ' → 集齐可挑战深渊之主') + '</div>';
-  $('upPanel').innerHTML = '<h3>⚓ 船只升级 (U 关闭)</h3>' +
+  $('upPanel').innerHTML =
+    '<button class="closeX" id="upClose">×</button>' +
+    '<h3>⚓ 船只升级 (U 关闭)</h3>' +
+    mileBar +
     Object.keys(UP_INFO).map(k => {
       const l = state.up[k], max = l >= MAX_UP[k];
-      let costHtml = '';
-      if(!max){
-        const c = upCost(k);
-        costHtml = Object.keys(c).map(rk =>
-          '<span class="' + (state.res[rk] >= c[rk] ? 'ok' : 'lack') + '">' +
-          RES_CN[rk] + ' ' + c[rk] + '</span>').join(' ');
-      }
-      return '<div class="upItem' + (goal === k ? ' goalRow' : '') + '"><div><b>' + UP_INFO[k].name + '</b>' +
-        '<span class="lv">Lv.' + l + (max ? ' MAX' : '') + '</span>' +
-        '<div class="desc">' + (max ? '已满级' : UP_INFO[k].desc(l)) + '</div>' +
-        '<div class="cost">' + costHtml + '</div></div>' +
-        '<div style="text-align:right">' +
-        (max ? '' : '<button data-k="' + k + '"' +
-          (canAfford(upCost(k)) ? '' : ' disabled') + '>升级</button><br>' +
-          '<button data-g="' + k + '" style="margin-top:4px">' +
-          (goal === k ? '取消目标' : '🎯 目标') + '</button>') +
-        '</div></div>';
+      return '<div class="card' + (goal === k ? ' goalRow' : '') + '">' +
+        '<div class="cardHead"><span class="cardTitle">' + UP_INFO[k].name +
+          '<span class="lvTag">Lv.' + l + (max ? ' MAX' : ' / ' + MAX_UP[k]) + '</span></span>' +
+          '<span class="upBtns">' +
+          (max ? '' : '<button class="btnIcon" data-g="' + k + '" title="设为采集目标">' +
+            (goal === k ? '🎯' : '◎') + '</button>' +
+           '<button data-k="' + k + '"' + (canAfford(upCost(k)) ? '' : ' disabled') + '>升级</button>') +
+          '</span></div>' +
+        '<div class="cardSub">' + (max ? '已满级' : UP_INFO[k].desc(l)) + '</div>' +
+        (max ? '' : '<div class="chips">' + reqChips(upCost(k)) + '</div>') +
+        '</div>';
     }).join('') +
-    (relicHtml ? '<div class="tip">🏺 遗物：' + relicHtml + '</div>' : '') +
+    (relicHtml ? '<div class="secTitle">🏺 遗物</div><div class="chips">' + relicHtml + '</div>' : '') +
     trophyHtml +
-    '<div class="tip">📅 第' + day + '天 ' + (isNight() ? '🌙' : '☀') +
-    ' · 历时 ' + fmtTime(state.stats.time) + ' · 总采集 ' + state.stats.gathered +
-    (state.finalWon ? ' · 🏆 已击败深渊之主' : '') + '</div>' +
-    '<div class="tip">' + (function(){
-      const nm = nextMilestone();
-      return nm ? '👥 下一里程碑：' + nm.crew + ' 人 → ' + nm.name + '（当前 ' + crewCount() + '/' + nm.crew + '）'
-                : '👥 人口里程碑已全部完成';
-    })() + '</div>' +
-    '<div class="tip">基础资源无上限 · 道具栏 ' + itemCount() + '/' + itemSlots() +
-    '<br><button id="btnReset">重新开局</button></div>';
+    '<div class="tip dim">📅 第' + day + '天 ' + (isNight() ? '🌙' : '☀') +
+      ' · 历时 ' + fmtTime(state.stats.time) + ' · 总采集 ' + state.stats.gathered +
+      ' · 道具栏 ' + itemCount() + '/' + itemSlots() + '</div>' +
+    '<div class="btnRow"><button id="btnReset" style="border-color:#ff8f8f;color:#ff8f8f">重新开局</button></div>';
   $('upPanel').querySelectorAll('button[data-k]').forEach(b =>
     b.onclick = () => buy(b.dataset.k));
   $('upPanel').querySelectorAll('button[data-g]').forEach(b =>
@@ -4653,15 +4833,18 @@ function renderUpPanel(force){
       save();
       renderUpPanel(true);
     });
+  $('upClose').onclick = () => toggleUpPanel();
   $('btnReset').onclick = () => {
     if(confirm('确定要重新开局吗？进度、资源和地图都会清空，并生成一张新地图。')){
-      suppressSave = true; // 先禁用自动保存，防止 beforeunload 把旧存档重新写回来
+      suppressSave = true;
       localStorage.removeItem(SAVE_KEY);
       localStorage.removeItem(MAP_SEED_KEY);
       location.reload();
     }
   };
 }
+
+
 function buy(k){
   if(state.up[k] >= MAX_UP[k]) return;
   const c = upCost(k);
@@ -4728,6 +4911,31 @@ function drawMini(){
   mctx.fillRect(boat.x*sx-1, boat.y*sy-1, 2, 2);
 }
 
+// ================= dev-only 测试外挂（?dev=1 开启，不进 UI、不存档） =================
+// 用法：index.html?dev=1&god=1&speed=6&res=1&up=1&crew=20&day=6&cannon=1&aim=1
+const DEV_MODE = /[?&]dev=1/.test(location.search);
+if(DEV_MODE){
+  const qp = p => new URLSearchParams(location.search).get(p);
+  state._dev = {speed: +(qp('speed') || 1), god: qp('god') === '1', aim: qp('aim') === '1'};
+  if(qp('res')) Object.keys(state.res).forEach(k => state.res[k] = +(qp('res') || 99999));
+  if(qp('up')) Object.keys(MAX_UP).forEach(k => state.up[k] = MAX_UP[k]);
+  if(qp('crew')) state.up.crew = +qp('crew');
+  if(qp('day')) day = +qp('day');
+  if(qp('cannon')) state.up.cannon = Math.max(state.up.cannon, MAX_UP.cannon);
+  if(qp('trophy')){ MONSTER_TYPES.forEach(m => state.trophies[m.id] = true); awakenFinalBoss(); }
+  window.CHEAT = {
+    res(n){ Object.keys(state.res).forEach(k => state.res[k] = n || 99999); },
+    up(){ Object.keys(MAX_UP).forEach(k => state.up[k] = MAX_UP[k]); boat.hp = maxHp(); },
+    crew(n){ state.up.crew = n; if(state.docked) spawnCrew(); },
+    day(n){ day = n; }, god(v){ state._dev.god = v !== false; boat.hp = maxHp(); },
+    speed(m){ state._dev.speed = m || 6; }, aim(v){ state._dev.aim = v !== false; },
+    monster(){ spawnMonster(); }, boss(){ awakenFinalBoss(); },
+    trophy(){ MONSTER_TYPES.forEach(m => state.trophies[m.id] = true); },
+    warp(x, y){ boat.x = x; boat.y = y; }
+  };
+  banner('⚙ dev 模式开启（URL 参数，普通玩家不可见）');
+}
+
 // ================= 主循环 =================
 let last = 0, saveT = 0, dockUiT = 0, upUiT = 0, gearUiT = 0;
 function loop(ts){
@@ -4779,8 +4987,12 @@ function loop(ts){
   }
   for(let i=floaters.length-1; i>=0; i--){
     floaters[i].life -= dt;
-    if(floaters[i].life <= 0) floaters.splice(i, 1);
+    if(floaters[i].life <= 0){
+      if(floaters[i].el) floaters[i].el.remove();
+      floaters.splice(i, 1);
+    }
   }
+  syncFloaters();
   for(let i=flashes.length-1; i>=0; i--){
     flashes[i].life -= dt;
     if(flashes[i].life <= 0) flashes.splice(i, 1);
