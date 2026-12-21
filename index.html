@@ -1766,7 +1766,15 @@ function sinkPirate(p){
   if(i >= 0) pirates.splice(i, 1);
   const k = p.kind || PIRATE_KINDS[0];
   spawnCrate(p.x, p.y, k.tier);
-  if(p.flagship){ spawnCrate(p.x + 12, p.y + 4, 2, true); floatText(p.x, p.y - 14, '旗舰掉落高级宝箱！', '#ffd94a'); }
+  if(p.flagship){
+    spawnCrate(p.x + 12, p.y + 4, 2, true);
+    floatText(p.x, p.y - 14, '旗舰掉落高级宝箱！', '#ffd94a');
+    if(p.event){
+      const rid = addRelic();
+      if(rid) floatText(p.x, p.y - 20, RELICS[rid].icon + ' ' + RELICS[rid].name, '#d8b4fe');
+      else state.res.wood += 20;
+    }
+  }
   floatText(p.x, p.y - 8, '击沉' + k.name + '！', '#ffd94a');
   SFX.play('goal');
 }
@@ -2358,9 +2366,9 @@ function findTreasureSpot(){
   }
   return null;
 }
-function spawnEventFleet(){
+function spawnEventFleet(comp){
   const act = evAct();
-  const comp = act >= 5 ? ['galleon','sloop'] : act >= 4 ? ['galleon'] : act >= 3 ? ['brig','sloop'] : ['brig'];
+  comp = comp || (act >= 5 ? ['galleon','sloop'] : act >= 4 ? ['galleon'] : act >= 3 ? ['brig','sloop'] : ['brig']);
   comp.forEach(k => {
     const kind = PIRATE_KINDS.find(p => p.id === k);
     const a = rnd(0, Math.PI*2), d = rnd(120, 200);
@@ -2429,6 +2437,73 @@ EVENTS.tribute = {
     };
   }
 };
+EVENTS.merchant = {
+  family: 'opportunity', icon: '🚢', name: '远洋商船', minDay: 5, minAct: 3,
+  cool: 6, timeLimit: 45, baseWeight: 20,
+  avail(){ return crewCount() >= 20; },
+  make(){
+    const gearFull = state.gear.length >= 12;
+    const relicFull = !Object.keys(RELICS).some(k => (state.relics[k]||0) < RELICS[k].max);
+    return {
+      desc: '一艘吃水深、挂满彩旗的远洋商船靠近了你。',
+      choices: [
+        {label: '精选装备箱', hint: gearFull ? '装备库已满' : '→ 稀有以上装备×1',
+         cost: {wood: 30, stone: 25, fiber: 15}, disabled: gearFull,
+         apply(){
+           const g = rollGear(2, undefined, 2);
+           state.gear.push(g);
+           sparkBurst(boat.x, boat.y, '#d8b4fe', 14);
+           SFX.play('eventGood');
+           toast('🚢 购得装备：' + g.name);
+         }},
+        {label: '购买遗物', hint: relicFull ? '遗物已集齐' : '→ 随机遗物×1',
+         cost: {food: 20, water: 15}, disabled: relicFull,
+         apply(){
+           const rid = addRelic();
+           if(rid){
+             sparkBurst(boat.x, boat.y, '#d8b4fe', 14);
+             SFX.play('eventGood');
+             toast('🚢 购得遗物：' + RELICS[rid].icon + RELICS[rid].name);
+           }
+         }},
+        {label: '离开', hint: '无事发生', apply(){}}
+      ],
+      defaultChoice: 2
+    };
+  }
+};
+EVENTS.fleet = {
+  family: 'challenge', icon: '⚔️', name: '黑帆舰队', minDay: 8, minAct: 4,
+  cool: 0, timeLimit: 45, baseWeight: 40,
+  avail(){ return crewCount() >= 25; },
+  make(){
+    return {
+      desc: '黑帆旗舰带着战船封锁了航路。',
+      choices: [
+        {label: '迎战', hint: '旗舰额外掉高级宝箱+遗物',
+         apply(){
+           const comp = evAct() >= 5 ? ['galleon','brig','brig'] : ['galleon','brig'];
+           spawnEventFleet(comp);
+         }},
+        {label: '交贡品', cost: {wood: 30, food: 20, water: 10}, hint: '→ 2天海盗和平',
+         apply(){
+           ev.piratePeaceUntil = day + 2;
+           toast('⚔️ 黑帆舰队满意离开，2 天内不会有海盗骚扰');
+           SFX.play('eventGood');
+         }},
+        {label: '避其锋芒', hint: '最多失去 食物8 水8 木材8',
+         apply(){
+           state.res.food = Math.max(0, state.res.food - 8);
+           state.res.water = Math.max(0, state.res.water - 8);
+           state.res.wood = Math.max(0, state.res.wood - 8);
+           toast('⚔️ 你躲开了黑帆舰队，损失了一些补给');
+           SFX.play('event');
+         }}
+      ],
+      defaultChoice: 2
+    };
+  }
+};
 EVENTS.monsterTracks = {
   family: 'opportunity', icon: '🐙', name: '海怪踪迹', minDay: 5, minAct: 3,
   cool: 5, timeLimit: 40, baseWeight: 30,
@@ -2487,6 +2562,7 @@ function pickFamily(){
     if(!familyHasEvents(fam)) base[fam] = 0;
   }
   if(base.challenge && !challengeAvailable()) base.challenge = 0;
+  else if(base.challenge && challengeAvailable()) base.challenge *= 1.5; // 窗口开放加成
   if(ev.lastFamily && ev.lastFamily !== 'challenge' && base[ev.lastFamily])
     base[ev.lastFamily] *= 0.35;
   return weightedPick(base);
@@ -2536,7 +2612,7 @@ function evChoice(i){
   if(!ev.active) return;
   const ch = ev.active.choices[i];
   if(!ch) return;
-  if(ch.cost && !canAfford(ch.cost)) return;
+  if(ch.disabled || (ch.cost && !canAfford(ch.cost))) return;
   if(ch.cost) pay(ch.cost);
   closeEventCard();
   if(ch.apply) ch.apply();
@@ -2568,7 +2644,7 @@ function refreshEventPanel(force){
           '<span style="color:' + (state.res[k] >= c.cost[k] ? '#9fe08a' : '#ff8f8f') + '">' +
           RES_CN[k] + '-' + c.cost[k] + '</span>').join(' ') + '</span>' :
         (c.hint ? '<span class="costTxt">' + c.hint + '</span>' : '');
-      const dis = c.cost && !canAfford(c.cost);
+      const dis = c.disabled || (c.cost && !canAfford(c.cost));
       const mark = i === a.defaultChoice ? '（默认）' : '';
       return '<button class="evChoice" data-i="' + i + '" ' + (dis ? 'disabled' : '') + '>' +
         c.label + mark + costTxt + '</button>';
@@ -2582,8 +2658,8 @@ function refreshEventPanel(force){
 // ---- 人口里程碑：开埠礼 + 船旗 ----
 const MILESTONES = [
   {crew: 5,  name: '伐木场', flag: '#55a6e8', events: '岛民商队、老水手'},
-  {crew: 10, name: '石材厂', flag: '#47c7b0', events: '漂流瓶海图（v2.9）'},
-  {crew: 15, name: '纤维厂', flag: '#61d463', events: '海怪踪迹（v3.0）'},
+  {crew: 10, name: '石材厂', flag: '#47c7b0', events: '漂流瓶海图'},
+  {crew: 15, name: '纤维厂', flag: '#61d463', events: '海怪踪迹'},
   {crew: 20, name: '牧场',   flag: '#e9a63b', events: '远洋商船（v3.0）'},
   {crew: 25, name: '蒸馏厂', flag: '#e45a4d', events: '黑帆舰队（v3.0）'},
   {crew: 30, name: '铁匠铺', flag: '#b06fe8', events: '更高挑战权重'},
