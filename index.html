@@ -2796,6 +2796,7 @@ function updateMonster(dt){
     m.x += tdx/tdd*s; m.y += tdy/tdd*s;
   }
   collideIslands(m, 10); // 海怪也不能上岸
+  monsterSkills(m, dt);
   m.atkT -= dt;
   if(d < 36 && m.atkT <= 0){
     m.atkT = 2.5;
@@ -5564,6 +5565,7 @@ if(DEV_MODE){
     boat.y = islands[wi].y;
   }
   if(qp('trophy')){ MONSTER_TYPES.forEach(m => state.trophies[m.id] = true); awakenFinalBoss(); }
+  if(qp('monster')) spawnMonster();
   window.CHEAT = {
     res(n){ Object.keys(state.res).forEach(k => state.res[k] = n || 99999); },
     up(){ Object.keys(MAX_UP).forEach(k => state.up[k] = MAX_UP[k]); boat.hp = maxHp(); },
