@@ -1835,7 +1835,7 @@ function updateBeasts(dt){
     if(b.cool <= 0){
       for(const c of crew){
         if(c.delay > 0 || c.hidden || c.aboard) continue;
-        if(c.st !== 'shore' && c.st !== 'gather' && c.st !== 'fight' && c.st !== 'toPickup') continue;
+        if(c.st !== 'shore' && c.st !== 'gather' && c.st !== 'wait' && c.st !== 'fight' && c.st !== 'toPickup') continue;
         const d = Math.hypot(c.x-b.x, c.y-b.y);
         if(d < best){ best = d; target = c; }
       }
