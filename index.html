@@ -641,7 +641,9 @@ let gearSeq = 0;
 const FINAL_BOSS_HP = 1200;
 // 日历/昼夜：day、dayTime 会被 load() 提前引用，必须先于 load() 声明，否则读档会在 TDZ 处中断
 let day = 1, dayTime = 0.25; // dayTime 0..1
-const SAVE_KEY = 'island-boat-save-v5';
+// dev 外挂用独立存档键：作弊数据不会污染正常存档
+const DEV_MODE = /[?&]dev=1/.test(location.search);
+const SAVE_KEY = DEV_MODE ? 'island-boat-save-dev' : 'island-boat-save-v5';
 let suppressSave = false; // 重新开局/沉船重开时禁止自动保存，避免 beforeunload 把旧存档又写回去
 function save(){
   if(suppressSave) return;
@@ -924,7 +926,7 @@ function gatherTime(){ return 2.4 / (1 + 0.25*(state.up.tools-1)) * ((hungry()||
 function carryAmt(){ return 3 + Math.floor((state.up.tools-1)/2) + 2*(state.relics.pack||0); }
 function crewDmg(){ return 1 + Math.floor((state.up.tools-1)/2); }
 function crewSpd(){ return 36 * (1 + 0.15*(state.relics.boots||0)); } // 岛变大后提高基础步速
-function cannonDmg(){ return [0,1,1,2,2,3][state.up.cannon]; }
+function cannonDmg(){ if(state._dev && state._dev.oneshot) return 99; return [0,1,1,2,2,3][state.up.cannon]; }
 function cannonCd(){ return [0,1.6,1.0,0.7,0.55,0.45][state.up.cannon] * (1 - 0.15*(state.relics.heart||0)); }
 function mouths(){ return Math.max(1, activeCrew()); }
 // 减员统一入口：扣人后若船上没人，自动把一名驻守撤回保底（船上永远≥1人）
@@ -1967,7 +1969,7 @@ function fireCannon(){
   if(!state.up.cannon || cannonT > 0) return;
   // 手动瞄准：朝鼠标指针方向发射（dev 模式下可自动锁定最近敌人）
   let tx = mouse.wx, ty = mouse.wy;
-  if(state._dev && state._dev.aim){
+  if(state._dev && (state._dev.aim || state._dev.infAmmo)){
     let best = 1e9, foe = null;
     const cands = [];
     if(state.docked){
@@ -3313,7 +3315,7 @@ function updateTorch(dt){
 
 // ================= 船只移动 =================
 const wake = [];
-let wakeT = 0;
+let wakeT = 0, devAutoFireT = 0;
 function updateBoat(dt){
   if(state.docked) return;
   let ix = 0, iy = 0;
@@ -5047,10 +5049,11 @@ function drawMini(){
 
 // ================= dev-only 测试外挂（?dev=1 开启，不进 UI、不存档） =================
 // 用法：index.html?dev=1&god=1&speed=6&res=1&up=1&crew=20&day=6&cannon=1&aim=1
-const DEV_MODE = /[?&]dev=1/.test(location.search);
 if(DEV_MODE){
   const qp = p => new URLSearchParams(location.search).get(p);
-  state._dev = {speed: +(qp('speed') || 1), god: qp('god') === '1', aim: qp('aim') === '1'};
+  state._dev = {speed: +(qp('speed') || 1), god: qp('god') === '1', aim: qp('aim') === '1',
+    infRes: qp('infres') === '1', infAmmo: qp('infammo') === '1', oneshot: qp('oneshot') === '1'};
+  if(qp('cleardata')){ localStorage.removeItem(SAVE_KEY); }
   if(qp('res')) Object.keys(state.res).forEach(k => state.res[k] = +(qp('res') || 99999));
   if(qp('up')) Object.keys(MAX_UP).forEach(k => state.up[k] = MAX_UP[k]);
   if(qp('crew')) state.up.crew = +qp('crew');
@@ -5070,9 +5073,44 @@ if(DEV_MODE){
     speed(m){ state._dev.speed = m || 6; }, aim(v){ state._dev.aim = v !== false; },
     monster(){ spawnMonster(); }, boss(){ awakenFinalBoss(); },
     trophy(){ MONSTER_TYPES.forEach(m => state.trophies[m.id] = true); },
-    warp(x, y){ boat.x = x; boat.y = y; }
+    warp(x, y){ boat.x = x; boat.y = y; },
+    infRes(v){ state._dev.infRes = v !== false; },
+    infAmmo(v){ state._dev.infAmmo = v !== false; },
+    oneshot(v){ state._dev.oneshot = v !== false; }
   };
-  banner('⚙ dev 模式开启（URL 参数，普通玩家不可见）');
+  banner('⚙ dev 模式开启（按 ~ 呼出面板）');
+  const devPanel = document.createElement('div');
+  devPanel.id = 'devPanel';
+  devPanel.style.cssText = 'position:absolute;top:40%;left:8px;z-index:40;background:rgba(7,22,38,.95);border:2px solid #ffd94a;border-radius:8px;padding:10px 12px;display:none;font-size:13px;line-height:1.8;color:#edf6ff;pointer-events:auto;';
+  document.getElementById('stage').appendChild(devPanel);
+  function renderDevPanel(){
+    const d = state._dev;
+    const rows = [
+      ['infRes', '无限资源（锁满消耗不掉）', d.infRes],
+      ['infAmmo', '无限连射（冷却0+自动开火）', d.infAmmo],
+      ['oneshot', '一击必杀', d.oneshot],
+      ['god', '无敌（不沉船）', d.god],
+      ['aim', '自动瞄准', d.aim],
+      ['speed', '移速 ×' + d.speed, d.speed > 1]
+    ];
+    devPanel.innerHTML = '<b style="color:#ffd94a">⚙ DEV 面板（普通玩家不可见）</b><br>' +
+      rows.map(r => '<label style="cursor:pointer"><input type="checkbox" data-dev="' + r[0] + '" ' +
+        (r[2] ? 'checked' : '') + '> ' + r[1] + '</label><br>').join('') +
+      '<span style="color:#7f9db8;font-size:11px">存档独立键 island-boat-save-dev，不污染正式档 · ?cleardata=1 清档</span>';
+    devPanel.querySelectorAll('input[data-dev]').forEach(inp => inp.onchange = () => {
+      const k = inp.dataset.dev;
+      if(k === 'god'){ state._dev.god = inp.checked; if(inp.checked) boat.hp = maxHp(); }
+      else if(k === 'speed'){ state._dev.speed = inp.checked ? 6 : 1; }
+      else state._dev[k] = inp.checked;
+      renderDevPanel();
+    });
+  }
+  addEventListener('keydown', e => {
+    if(e.code === 'Backquote'){
+      devPanel.style.display = devPanel.style.display === 'none' ? 'block' : 'none';
+      if(devPanel.style.display === 'block') renderDevPanel();
+    }
+  });
 }
 
 // ================= 主循环 =================
@@ -5090,6 +5128,19 @@ function loop(ts){
   }
 
   findNear();
+  if(state._dev){
+    if(state._dev.infRes){
+      for(const k of Object.keys(state.res)) state.res[k] = 99999;
+    }
+    if(state._dev.infAmmo && state.up.cannon > 0 && !evPaused()){
+      cannonT = 0;
+      devAutoFireT -= dt;
+      if(devAutoFireT <= 0){
+        devAutoFireT = 0.35;
+        if(state._dev.aim || true) fireCannon();
+      }
+    }
+  }
   // 相机移动时同步鼠标世界坐标
   mouse.wx = mouse.x + cam.x;
   mouse.wy = mouse.y + cam.y;
