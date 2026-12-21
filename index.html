@@ -439,6 +439,32 @@ function makeIslands(){
     const type = ISLAND_TYPES[arr.length % ISLAND_TYPES.length];
     arr.push(makeIsland(x, y, r, type, NAMES[arr.length % NAMES.length]));
   }
+  // 保证首个岛离出生点近（岸边距离 ≤500，绝对不超 1000）
+  {
+    const cx = WORLD_W/2, cy = WORLD_H/2;
+    const shore = Math.min.apply(null, arr.map(o => Math.hypot(o.x-cx, o.y-cy) - o.R));
+    if(shore > 500){
+      let placed = false;
+      for(let ai = 0; ai < 24 && !placed; ai++){
+        const a = rnd(0, Math.PI*2);
+        const r = rnd(320, 400);
+        const d = r + rnd(80, 200); // 岸边距离 80~200，开局十几秒可达
+        const x = cx + Math.cos(a)*d, y = cy + Math.sin(a)*d;
+        if(arr.some(o => Math.hypot(o.x-x, o.y-y) < o.R + r + 200)) continue;
+        const type = ISLAND_TYPES[arr.length % ISLAND_TYPES.length];
+        arr.unshift(makeIsland(x, y, r, type, NAMES[arr.length % NAMES.length]));
+        placed = true;
+      }
+      if(!placed){
+        // 兜底：把最近的岛平移到出生点附近（相对坐标生成内容不受影响）
+        let n0 = arr[0];
+        for(const o of arr) if(Math.hypot(o.x-cx, o.y-cy) < Math.hypot(n0.x-cx, n0.y-cy)) n0 = o;
+        const a = Math.atan2(n0.y-cy, n0.x-cx);
+        n0.x = cx + Math.cos(a)*(n0.R + 150);
+        n0.y = cy + Math.sin(a)*(n0.R + 150);
+      }
+    }
+  }
   // 最远的岛变成 Boss 岛
   let far = arr[0];
   for(const o of arr) if(Math.hypot(o.x-WORLD_W/2, o.y-WORLD_H/2) > Math.hypot(far.x-WORLD_W/2, far.y-WORLD_H/2)) far = o;
@@ -1054,6 +1080,17 @@ function forgeCost(type, q){
   const base = FORGE_BASE[type], out = {};
   Object.keys(base).forEach(k => { out[k] = Math.ceil(base[k] * FORGE_QUALITY[q].mul); });
   return out;
+}
+function popHtml(need){
+  const cur = crewCount();
+  return '<span style="color:' + (cur >= need ? '#9fe08a' : '#ff8f8f') + '">人口 ' + cur + '/' + need + '</span>';
+}
+function condHtml(cost){
+  return Object.keys(cost).map(rk => {
+    const cur = state.res[rk] || 0;
+    return '<span style="color:' + (cur >= cost[rk] ? '#9fe08a' : '#ff8f8f') + '">' +
+      RES_CN[rk] + ' ' + cur + '/' + cost[rk] + '</span>';
+  }).join(' ');
 }
 function costTxtHtml(cost){
   return Object.keys(cost).map(rk =>
@@ -3616,11 +3653,12 @@ function workshopHtml(o){
     h += '<div class="workshopCol">';
     if(!o[kind]){
       const cost = kind === 'smithy' ? SMITHY_COST : ARMORY_COST;
+      const need = kind === 'smithy' ? 30 : 40;
       h += '<div class="wsName">' + label + '（未建造）</div>' +
         '<div class="wsNote">' + desc + '</div>' +
         '<div class="forgeRow"><button data-ws="' + kind + '" ' +
-        (canAfford(cost) ? '' : 'disabled') + '>建造</button>' +
-        '<span style="flex:1;font-size:.72em">' + costTxtHtml(cost) + '</span></div>';
+        (crewCount() >= need && canAfford(cost) ? '' : 'disabled') + '>建造</button>' +
+        '<span style="flex:1;font-size:.72em">' + popHtml(need) + ' ' + condHtml(cost) + '</span></div>';
     } else {
       h += '<div class="wsName">' + label + ' <span style="color:#9fe08a">已建成</span></div>' +
         '<div class="wsNote">' + desc + '</div>';
@@ -3677,12 +3715,8 @@ function updateDockPanel(){
     const def = BUILDINGS[k];
     const locked = crewCount() < def.unlock;
     const dis = locked || !canAfford(def.cost);
-    const costTxt = Object.keys(def.cost).map(rk =>
-      '<span style="color:' + (state.res[rk] >= def.cost[rk] ? '#9fe08a' : '#ff8f8f') + '">' +
-      RES_CN[rk] + def.cost[rk] + '</span>').join(' ');
-    const reqTxt = locked ? '<span style="color:#8a9aaa">需' + def.unlock + '人口解锁</span>' : costTxt;
     return '<div class="row"><span style="width:4em">' + def.name + '</span>' +
-      '<span style="flex:1;font-size:.8em">→' + RES_CN[def.res] + ' ' + reqTxt + '</span>' +
+      '<span style="flex:1;font-size:.8em">→' + RES_CN[def.res] + ' ' + popHtml(def.unlock) + ' ' + condHtml(def.cost) + '</span>' +
       '<button data-b="' + k + '" ' + (dis ? 'disabled' : '') + '>建造</button></div>';
   }).join('');
   // 船坞与货船
@@ -3719,7 +3753,8 @@ function updateDockPanel(){
     });
   } else {
     shipHtml = '<div class="btnRow"><button id="btnDock" ' +
-      (canAfford(DOCK_COST) ? '' : 'disabled') + '>建船坞 木40石30</button></div>';
+      (crewCount() >= 35 && canAfford(DOCK_COST) ? '' : 'disabled') + '>建船坞</button></div>' +
+      '<div class="tip">' + popHtml(35) + ' ' + condHtml(DOCK_COST) + '</div>';
   }
   let html = '<h3>' + o.name + (o.cave ? ' 🕳' : '') + '</h3>' +
     Object.keys(RES_CN).map(k => {
