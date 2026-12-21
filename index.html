@@ -1795,7 +1795,8 @@ function updateBeasts(dt){
   for(const b of foes){
     const boss = !!b.isBoss;
     const finalBoss = !!b.isFinal;
-    const aggroR = boss ? (finalBoss ? 26 : 18) : 14;
+    // Boss 不再等船员贴脸才仇恨：只要玩家在 Boss 岛停靠，Boss 就会主动索敌，船员按 150/220 支援半径参战
+    const aggroR = boss ? 100000 : 14;
     const enraged = finalBoss && b.hp < b.maxHp*0.35;
     const chaseSp = (boss ? (finalBoss ? 24 : 16) : 18) * (enraged ? 1.35 : 1);
     const biteDmg = boss ? (finalBoss ? 11 : 5) : 2;
