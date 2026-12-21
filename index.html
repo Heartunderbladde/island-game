@@ -2231,6 +2231,20 @@ function challengeOverdue(){
 }
 
 // ---- 事件库（v2.8：E1–E5） ----
+// 事件风险：随机让一名干活船员受伤一段时间（不致死）
+function evRisk(risk){
+  if(!risk || Math.random() >= risk.chance) return false;
+  const cands = crew.filter(c => !c.aboard && !c.hidden && c.st !== 'down' && c.st !== 'injured');
+  if(!cands.length) return false;
+  const c = cands[ri(0, cands.length-1)];
+  c.st = 'injured';
+  c.t = risk.duration;
+  c.carry = null;
+  c.target = null;
+  toast('⚠ ' + risk.text + '（' + risk.duration + ' 秒不能工作）');
+  SFX.play('eventBad');
+  return true;
+}
 function evCrewAdd(n){
   state.up.crew += n;
   if(state.docked) spawnCrew();
@@ -2247,13 +2261,14 @@ const EVENTS = {
       return {
         desc: '一只破木筏漂到船边，上面有一名奄奄一息的水手。',
         choices: [
-          {label: '救他上船', hint: '船员 +1', cost: {food: 2, water: 1},
+          {label: '救他上船', hint: '船员 +1 · 20%受伤', cost: {food: 2, water: 1},
            apply(){
              ev.crewGained++;
              evCrewAdd(1);
              toast('🛟 新船员加入了！（食物-2 水-1）');
              sparkBurst(boat.x, boat.y, '#6fce62', 12);
              SFX.play('eventGood');
+             evRisk({chance: 0.2, duration: 20, text: '救人时有船员被木筏撞伤'});
            }},
           {label: '目送他漂走', hint: '无事发生', apply(){}}
         ],
@@ -2301,17 +2316,21 @@ const EVENTS = {
       return {
         desc: '一艘搁浅的渔船卡在礁石上，船舱里似乎还有东西。',
         choices: [
-          {label: '拆木料', hint: '木材 +12 纤维 +4',
+          {label: '拆木料', hint: '木材 +12 纤维 +4 · 35%受伤',
+           risk: {chance: 0.35, duration: 30, text: '拆船板时有船员被木刺扎伤'},
            apply(){
              gainRes('wood', 12); gainRes('fiber', 4);
              sparkBurst(boat.x, boat.y, '#8b5a2b', 10);
              SFX.play('eventGood');
+             evRisk({chance: 0.35, duration: 30, text: '拆船板时有船员被木刺扎伤'});
            }},
-          {label: '搜船舱', hint: '食物 +8 水 +4',
+          {label: '搜船舱', hint: '食物 +8 水 +4 · 35%受伤',
+           risk: {chance: 0.35, duration: 30, text: '翻船舱时有船员被礁石划伤了手'},
            apply(){
              gainRes('food', 8); gainRes('water', 4);
              sparkBurst(boat.x, boat.y, '#e05a4a', 10);
              SFX.play('eventGood');
+             evRisk({chance: 0.35, duration: 30, text: '翻船舱时有船员被礁石划伤了手'});
            }},
           {label: '不碰它', hint: '无事发生', apply(){}}
         ],
