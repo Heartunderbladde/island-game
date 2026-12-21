@@ -1766,6 +1766,7 @@ function sinkPirate(p){
   if(i >= 0) pirates.splice(i, 1);
   const k = p.kind || PIRATE_KINDS[0];
   spawnCrate(p.x, p.y, k.tier);
+  if(p.flagship){ spawnCrate(p.x + 12, p.y + 4, 2, true); floatText(p.x, p.y - 14, '旗舰掉落高级宝箱！', '#ffd94a'); }
   floatText(p.x, p.y - 8, '击沉' + k.name + '！', '#ffd94a');
   SFX.play('goal');
 }
@@ -1803,11 +1804,14 @@ function pickPirateTarget(p){
   p.target = best; p.targetIsBoat = isBoat;
   return best;
 }
+function pirateSpawnBlocked(){
+  return piratePeaceActive() || pirates.some(p => p.event);
+}
 function updatePirates(dt){
   pirateT -= dt;
   if(pirateT <= 0){
     pirateT = rnd(48, 84);
-    if(pirates.length < 2){
+    if(pirates.length < 2 && !pirateSpawnBlocked()){
       let center = null;
       if(ships.length && (state.docked || Math.random() < 0.65)) center = ships[ri(0, ships.length-1)];
       else if(!state.docked) center = boat;
@@ -2343,6 +2347,108 @@ const EVENTS = {
     }
   }
 };
+// ---- v2.9：机遇与黑帆 ----
+function findTreasureSpot(){
+  for(let i=0;i<24;i++){
+    const a = rnd(0, Math.PI*2), d = rnd(500, 900);
+    const x = boat.x + Math.cos(a)*d, y = boat.y + Math.sin(a)*d;
+    if(x < 100 || y < 100 || x > WORLD_W-100 || y > WORLD_H-100) continue;
+    if(islands.some(o => Math.hypot(o.x-x, o.y-y) < o.R + 20)) continue;
+    return {x, y};
+  }
+  return null;
+}
+function spawnEventFleet(){
+  const act = evAct();
+  const comp = act >= 5 ? ['galleon','sloop'] : act >= 4 ? ['galleon'] : act >= 3 ? ['brig','sloop'] : ['brig'];
+  comp.forEach(k => {
+    const kind = PIRATE_KINDS.find(p => p.id === k);
+    const a = rnd(0, Math.PI*2), d = rnd(120, 200);
+    pirates.push({
+      x: Math.max(40, Math.min(WORLD_W-40, boat.x + Math.cos(a)*d)),
+      y: Math.max(40, Math.min(WORLD_H-40, boat.y + Math.sin(a)*d)),
+      hp: kind.hp, maxHp: kind.hp, angle: 0, fireT: rnd(1, 2),
+      seed: Math.random()*10, isPirate: true, kind: kind, size: kind.size, dmg: kind.dmg,
+      speed: kind.speed, target: boat, targetIsBoat: true,
+      life: 70, retreat: false, event: true, flagship: k === 'galleon'
+    });
+  });
+  banner('🏴‍☠️ 黑帆海盗杀过来了！迎战！');
+  SFX.play('eventBad');
+}
+EVENTS.bottle = {
+  family: 'opportunity', icon: '🗺', name: '漂流瓶海图', minDay: 2, minAct: 2,
+  cool: 5, timeLimit: 40, baseWeight: 50,
+  avail(){ return crewCount() >= 10; },
+  make(){
+    return {
+      desc: '浪把一只封着蜡的漂流瓶推上甲板，里面是一张手绘海图。',
+      choices: [
+        {label: '按图寻找', hint: '标记高级宝箱（120秒）',
+         apply(){
+           const spot = findTreasureSpot();
+           if(spot){
+             spawnCrate(spot.x, spot.y, 2, true);
+             toast('🗺 海图标记了一处宝藏！金色光环处，120 秒内赶到');
+           } else {
+             gainRes('wood', 8);
+           }
+           SFX.play('eventGood');
+         }},
+        {label: '算了', hint: '无事发生', apply(){}}
+      ],
+      defaultChoice: 1
+    };
+  }
+};
+EVENTS.tribute = {
+  family: 'challenge', icon: '🏴‍☠️', name: '黑帆索贡', minDay: 4, minAct: 2,
+  cool: 0, timeLimit: 40, baseWeight: 60,
+  avail(){ return crewCount() >= 5; },
+  make(){
+    return {
+      desc: '一艘挂着黑帆的海盗船横在前方，船长要你留下买路财。',
+      choices: [
+        {label: '迎战', hint: '击沉旗舰有额外高级宝箱',
+         apply(){ spawnEventFleet(); }},
+        {label: '交贡品', cost: {wood: 15, food: 10}, hint: '→ 1天海盗和平',
+         apply(){
+           ev.piratePeaceUntil = day + 1;
+           toast('🏴‍☠️ 黑帆满意离开，1 天内不会有海盗骚扰');
+           SFX.play('eventGood');
+         }},
+        {label: '避其锋芒', hint: '最多失去 食物5 水5',
+         apply(){
+           state.res.food = Math.max(0, state.res.food - 5);
+           state.res.water = Math.max(0, state.res.water - 5);
+           toast('🏴‍☠️ 你躲开了黑帆，损失了一些补给');
+           SFX.play('event');
+         }}
+      ],
+      defaultChoice: 2
+    };
+  }
+};
+EVENTS.monsterTracks = {
+  family: 'opportunity', icon: '🐙', name: '海怪踪迹', minDay: 5, minAct: 3,
+  cool: 5, timeLimit: 40, baseWeight: 30,
+  avail(){ return crewCount() >= 15 && trophyCount() < 4 && !monster; },
+  make(){
+    return {
+      desc: '岛民说，附近海域有海怪出没，还没拿到的战利品可能就在前面。',
+      choices: [
+        {label: '追踪', hint: '呼唤一只未击败过的海怪',
+         apply(){
+           spawnMonster();
+           toast('🐙 海怪被引出来了！迎战拿战利品');
+           SFX.play('monster');
+         }},
+        {label: '不追', hint: '无事发生', apply(){}}
+      ],
+      defaultChoice: 1
+    };
+  }
+};
 function familyHasEvents(fam){
   return Object.keys(EVENTS).some(id => {
     const e = EVENTS[id];
@@ -2403,6 +2509,13 @@ function triggerEvent(){
   ev.lastFamily = EVENTS[id].family;
   ev.seen[id] = (ev.seen[id] || 0) + 1;
   ev.cool[id] = day + (EVENTS[id].cool || 1);
+  if(EVENTS[id].family === 'challenge'){
+    ev.challenge.count++;
+    ev.challenge.lastDay = day;
+    ev.challenge.firstDone = true;
+    ev.challenge.nextDay = day + (evAct() >= 4 ? rnd(3, 5) : rnd(4, 6));
+    save(); // 刷新不能绕过冷却
+  }
   const e = EVENTS[id];
   if(e.auto){
     e.run();
@@ -2565,7 +2678,7 @@ function updateEvents(dt){
 // ================= 漂流补给箱 =================
 const crates = [];
 let crateT = 25;
-function spawnCrate(x, y, tier){
+function spawnCrate(x, y, tier, marked){
   if(tier === true) tier = 2; else if(tier === false || tier === undefined) tier = 0;
   tier = Math.max(0, Math.min(2, tier|0));
   const loot = {};
@@ -2592,8 +2705,8 @@ function spawnCrate(x, y, tier){
     x: x !== undefined ? x : Math.max(30, Math.min(WORLD_W-30, boat.x + rnd(-1,1)*rnd(200, 500))),
     y: y !== undefined ? y : Math.max(30, Math.min(WORLD_H-30, boat.y + rnd(-1,1)*rnd(200, 500))),
     vx: rnd(-2, 2), vy: rnd(-2, 2),
-    life: [150, 190, 240][tier], tier: tier, name: kindNames[tier], loot: loot,
-    item: item, gear: gear, seed: Math.random()*10
+    life: marked ? 120 : [150, 190, 240][tier], tier: tier, name: kindNames[tier], loot: loot,
+    item: item, gear: gear, seed: Math.random()*10, marked: !!marked
   });
 }
 function updateCrates(dt){
@@ -3915,6 +4028,10 @@ function drawCrew(c, t){
   }
 }
 function drawCrate(c, t){
+  if(c.marked){
+    ctx.strokeStyle = 'rgba(255,215,74,' + (0.5 + 0.35*Math.sin(t*4)).toFixed(2) + ')';
+    ctx.beginPath(); ctx.arc(Math.round(c.x - cam.x), Math.round(c.y - cam.y + Math.sin(t*2 + c.seed)), 7, 0, Math.PI*2); ctx.stroke();
+  }
   const x = Math.round(c.x - cam.x), y = Math.round(c.y - cam.y + Math.sin(t*2 + c.seed));
   const tier = c.tier || 0;
   const bob = Math.round(Math.sin(t*2.4 + c.seed));
