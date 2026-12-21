@@ -842,9 +842,12 @@ function upCost(k){
   const l = state.up[k];
   if(k==='hull')   return l < 5 ? {wood: 16*l, stone: 10*l} : {wood: 24*l, stone: 16*l, fiber: 8*l};
   if(k==='sail')   return l < 5 ? {wood: 8*l,  fiber: 12*l} : {wood: 12*l, fiber: 20*l, food: 8*l};
-  if(k==='crew')   return l < 5 ? {wood: 6*l, fiber: 4*l, food: 3*l} // 前5级便宜，开局顺滑
-                   : l < 20 ? {wood: 30*l, fiber: 16*l, food: 10*l, stone: 12*l}
-                   : {wood: 45*l, fiber: 20*l, food: 14*l, stone: 18*l};
+  if(k==='crew'){
+    if(l < 5) return {wood: 6*l, fiber: 4*l, food: 3*l}; // 前5级便宜，开局顺滑
+    const c = {wood: 8*l + 16, fiber: 4*l + 8, food: 2*l + 4}; // 压平：中后期一级一两百
+    if(l >= 15) c.stone = 4*l;
+    return c;
+  }
   if(k==='tools')  return l < 5 ? {wood: 10*l, stone: 8*l} : {wood: 16*l, stone: 14*l, fiber: 6*l};
   return [{wood:20,stone:25},{wood:30,stone:40},{wood:40,stone:60},
           {wood:55,stone:80,fiber:25},{wood:70,stone:100,fiber:40}][l]; // cannon
