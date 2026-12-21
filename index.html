@@ -3696,7 +3696,7 @@ function drawIsland(o, t){
       const blv = bd.level || 1;
       for(let li=0; li<blv; li++){ ctx.fillStyle = '#ffd94a'; ctx.fillRect(bx-5+li*3, Math.round(bd.pos.y-cam.y)+6, 2, 1); }
       if(blv >= 2){
-        const sy = Math.round(Math.sin(t*2 + bx)*1);
+        const sy = Math.round(Math.sin(t*2 + bd.pos.x)*1);
         ctx.fillStyle = 'rgba(220,220,230,0.55)';
         ctx.fillRect(bx+4, Math.round(bd.pos.y-cam.y)-11-sy, 2, 2);
         ctx.fillRect(bx+6, Math.round(bd.pos.y-cam.y)-15-sy, 2, 2);
@@ -5026,8 +5026,9 @@ function loop(ts){
     pan.x -= pan.x * Math.min(1, dt*3);
     pan.y -= pan.y * Math.min(1, dt*3);
   }
-  cam.x = Math.max(0, Math.min(WORLD_W-viewW(), boat.x - viewW()/2 + pan.x));
-  cam.y = Math.max(0, Math.min(WORLD_H-viewH(), boat.y - viewH()/2 + pan.y));
+  // 渲染相机统一取整：岛体/建筑/树/资源点共享同一基准，消除 ±1px 抖动
+  cam.x = Math.round(Math.max(0, Math.min(WORLD_W-viewW(), boat.x - viewW()/2 + pan.x)));
+  cam.y = Math.round(Math.max(0, Math.min(WORLD_H-viewH(), boat.y - viewH()/2 + pan.y)));
 
   render(t);
   drawMini();
