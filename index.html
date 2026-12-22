@@ -6,15 +6,15 @@
 <style>
 /* ========== 海岛小船 UI tokens（v3.3） ========== */
 :root{
-  --ui-bg: rgba(7, 22, 38, .95);
-  --ui-card: rgba(13, 36, 58, .92);
-  --ui-card-2: rgba(17, 45, 72, .90);
-  --ui-line: #365f85;
-  --ui-line-soft: rgba(94, 143, 190, .35);
-  --ui-gold: #ffd97a;
+  --ui-bg: rgba(7, 22, 38, .97);
+  --ui-card: rgba(13, 36, 58, .68);
+  --ui-card-2: rgba(17, 45, 72, .88);
+  --ui-line: #5482a5;
+  --ui-line-soft: rgba(94, 143, 190, .32);
+  --ui-gold: #e8c979;
   --ui-text: #edf6ff;
   --ui-dim: #a9c6df;
-  --ui-muted: #7f9db8;
+  --ui-muted: #8ba8bf;
   --ui-good: #9fe08a;
   --ui-bad: #ff8f8f;
   --ui-warn: #ffc857;
@@ -194,6 +194,86 @@ button:not(:disabled):hover{background:#3a86c8;border-color:var(--ui-gold);}
   color:#ffe9a8;padding:10px 22px;font-size:clamp(13px,2.2vmin,19px);display:none;
   white-space:normal;max-width:min(72%,860px);line-height:1.4;text-align:center;z-index:30;}
 
+/* ---------- v3.23 航海日志与黄铜仪表（DESIGN.md） ---------- */
+.panel{border:1px solid var(--ui-line);border-top:3px solid var(--ui-gold);border-radius:2px;
+  box-shadow:4px 4px 0 rgba(2,10,18,.48);clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,0 100%);}
+.panel h3{position:sticky;top:-12px;z-index:2;margin:-2px 0 8px;padding:3px 38px 8px 0;
+  background:var(--ui-bg);border-bottom:1px solid var(--ui-line-soft);letter-spacing:.05em;}
+.panelHint{float:right;color:var(--ui-muted);font-size:.68em;font-weight:400;letter-spacing:0;}
+#hud{border-top:1px solid var(--ui-line);border-left:3px solid var(--ui-gold);clip-path:none;
+  background:rgba(7,22,38,.93);box-shadow:3px 3px 0 rgba(2,10,18,.38);}
+#hud .hudRow{gap:4px;margin-bottom:4px;}
+.hudLabel{flex:none;min-width:2.2em;color:var(--ui-gold);font-size:.68em;font-weight:700;letter-spacing:.12em;}
+.chip{border-radius:1px;background:rgba(13,36,58,.72);border-color:rgba(84,130,165,.38);padding:1px 7px;}
+.chip.ok,.chip.bad,.chip.gold{border-left-width:2px;}
+.item.zero{color:#8299aa;border-color:#3d5366;background:rgba(13,25,38,.65);}
+button{border:1px solid #6f9cbc;border-radius:2px;background:#173d5c;padding:4px 13px;
+  box-shadow:none;letter-spacing:.02em;transition:background-color .12s,border-color .12s,color .12s;}
+button:not(:disabled):hover{background:#245572;border-color:var(--ui-gold);color:#ffe5a0;}
+button:focus-visible,select:focus-visible,.row.pick:focus-visible{outline:2px solid #ffe5a0;outline-offset:2px;}
+button:active:not(:disabled){background:#102f49;}
+button:disabled{background:#263442;border-color:#465d6e;color:#a4b4c0;opacity:.8;}
+.btnMini{border-color:#52738b;background:#142e43;}
+.closeX{border:1px solid transparent;color:var(--ui-dim);z-index:4;}
+.closeX:hover{border-color:var(--ui-gold);}
+.card{border:0;border-left:2px solid rgba(84,130,165,.55);border-bottom:1px solid var(--ui-line-soft);
+  border-radius:0;background:rgba(13,36,58,.45);margin:0;padding:9px 10px;}
+.card.locked{opacity:1;border-left-style:dashed;background:rgba(20,34,47,.58);}
+.card.locked .cardTitle{color:#c3d0d9;}
+.cardHead{gap:7px;flex-wrap:wrap;}
+.cardActions{margin-left:auto;}
+.cardSub{color:var(--ui-dim);}
+.chips{gap:4px;}
+.tag,.badge,.evTag{border-radius:1px;}
+.goalRow{box-shadow:inset 3px 0 0 var(--ui-gold);background:rgba(70,59,31,.28);}
+.secTitle,.sectionTitle{border-top:1px solid rgba(232,201,121,.35);color:var(--ui-gold);
+  letter-spacing:.06em;margin-top:15px;padding-top:9px;}
+.row.pick{border-radius:1px;padding:4px;}
+.row.pick:hover{background:rgba(84,130,165,.16);}
+.bar{border-radius:1px;border-color:#42647e;height:7px;}
+.crewRow{border:0;border-left:2px solid rgba(84,130,165,.55);border-bottom:1px solid var(--ui-line-soft);
+  border-radius:0;background:rgba(13,36,58,.45);}
+.gearCard{border:0;border-left:3px solid var(--rar,#5482a5);border-bottom:1px solid var(--ui-line-soft);
+  border-radius:0;background:rgba(13,36,58,.5);flex-wrap:wrap;}
+.gearCard.glow{box-shadow:none;}
+.gearAssign{margin-left:auto;display:flex;gap:5px;align-items:center;flex-wrap:wrap;}
+select{appearance:auto;background:#0d243a;color:var(--ui-text);border:1px solid #52738b;border-radius:1px;
+  font:inherit;font-size:.84em;min-height:30px;padding:3px 7px;max-width:100%;}
+select option{background:#0d243a;color:var(--ui-text);}
+select:disabled{color:#93a6b4;background:#263442;}
+.evChoice{border-radius:1px;border:1px solid rgba(84,130,165,.45);border-left:3px solid #5482a5;
+  background:rgba(17,45,72,.72);padding:9px 11px;}
+.evChoice:not(:disabled):hover{background:#173a52;border-color:var(--ui-gold);}
+.evChoice:disabled{opacity:1;background:rgba(26,39,51,.78);border-left-color:#5a6a72;color:#aab8c2;}
+.evChoice .evLine{font-size:.82em;}
+.evTimer{border-radius:1px;border-color:#42647e;}
+.milestoneBar{border-radius:1px;border:0;border-left:3px solid var(--ui-gold);background:rgba(70,59,31,.30);}
+#eventPanel{border-top-color:#8fd3ff;}
+#upPanel,#gearPanel{border-top-color:var(--ui-gold);}
+#prompt{border:1px solid var(--ui-gold);border-radius:1px;box-shadow:3px 3px 0 rgba(2,10,18,.4);}
+#help{color:#c3d8e8;background:rgba(7,22,38,.82);border-left:2px solid var(--ui-gold);
+  padding:3px 8px;max-width:calc(100% - 16px);line-height:1.45;}
+#banner{border:1px solid var(--ui-gold);border-left:4px solid var(--ui-gold);border-radius:2px;
+  box-shadow:4px 4px 0 rgba(2,10,18,.42);}
+.floatTxt{border-radius:2px;box-shadow:2px 2px 0 rgba(2,10,18,.42);}
+#mapWrap{position:absolute;top:8px;right:8px;width:15%;z-index:10;pointer-events:none;}
+#mapWrap #minimap{position:static;width:100%;border:1px solid #7a97a9;border-radius:0;
+  box-shadow:3px 3px 0 rgba(2,10,18,.4);}
+#mapNorth,#mapCaption{position:absolute;color:#ffe5a0;background:rgba(7,22,38,.82);
+  font-size:clamp(10px,1.4vmin,14px);line-height:1.3;padding:2px 5px;letter-spacing:.08em;}
+#mapNorth{top:4px;left:4px;}
+#mapCaption{right:4px;top:4px;bottom:auto;color:#a9c6df;}
+#mapWrap #navInfo{display:block;width:max-content;max-width:100%;margin:4px 0 0 auto;background:rgba(7,22,38,.88);
+  font-size:clamp(10px,1.35vmin,14px);white-space:normal;text-align:right;}
+::-webkit-scrollbar{width:8px;height:8px;}
+::-webkit-scrollbar-thumb{background:#52738b;border:2px solid #0d243a;border-radius:0;}
+::-webkit-scrollbar-track{background:#0d243a;}
+@media(max-width:700px){
+  .hudLabel{display:none;}
+  .gearAssign{width:100%;margin-left:0;}
+  .panel{padding:10px 11px;}
+}
+
   </style>
 </head>
 <body>
@@ -201,7 +281,8 @@ button:not(:disabled):hover{background:#3a86c8;border-color:var(--ui-gold);}
   <div id="stage">
     <canvas id="game" width="480" height="270"></canvas>
     <div id="hud" class="panel">
-      <div class="hudRow">
+      <div class="hudRow resourceRow">
+        <span class="hudLabel">物资</span>
         <span class="chip">🪵 木材 <b id="rWood">0</b></span>
         <span class="chip">🪨 石料 <b id="rStone">0</b></span>
         <span class="chip">🌿 纤维 <b id="rFiber">0</b></span>
@@ -209,14 +290,15 @@ button:not(:disabled):hover{background:#3a86c8;border-color:var(--ui-gold);}
         <span class="chip">💧 水 <b id="rWater">0</b></span>
         <span id="hungerWarn"></span>
       </div>
-      <div class="hudRow">
+      <div class="hudRow statusRow">
+        <span class="hudLabel">航行</span>
         <span class="chip">❤ 耐久 <b id="hullHp">40/40</b><span id="leakWarn"></span></span>
         <span class="chip">👥 船员 <b id="crewN">1</b></span>
         <span class="chip" id="weather">☀ 晴朗</span>
         <span class="chip" id="omenInfo"></span>
-        <span class="chip" id="navInfo"></span>
       </div>
-      <div class="hudRow">
+      <div class="hudRow actionRow">
+        <span class="hudLabel">操作</span>
         <span class="chip item zero" id="itMed" title="1 · 治疗所有船员">💊×0</span>
         <span class="chip item zero" id="itKeg" title="2 · 炸伤附近敌人">💣×0</span>
         <span class="chip item zero" id="itFix" title="3 · 修船+堵漏">🔧×0</span>
@@ -226,7 +308,11 @@ button:not(:disabled):hover{background:#3a86c8;border-color:var(--ui-gold);}
         <button id="btnAudio" title="音频：点击切换 全开→仅音效→全关">🔊</button>
       </div>
     </div>
-    <canvas id="minimap" width="120" height="90"></canvas>
+    <div id="mapWrap" aria-label="航海图，上方为北">
+      <canvas id="minimap" width="120" height="90"></canvas>
+      <span id="mapNorth">N ↑</span><span id="mapCaption">航海图</span>
+      <span class="chip" id="navInfo"></span>
+    </div>
     <div id="prompt"></div>
     <div id="dockPanel" class="panel"></div>
     <div id="eventPanel" class="panel"></div>
@@ -1377,6 +1463,7 @@ $('dockPanel').addEventListener('click', e => {
   }
   const btn = e.target.closest('button');
   if(!btn || btn.disabled) return;
+  if(btn.id === 'dockClose'){ closePanels(); return; }
   const o = state.docked;
   if(!o) return;
   const d = btn.dataset;
@@ -1407,6 +1494,11 @@ $('dockPanel').addEventListener('click', e => {
     const r2Sel = panel.querySelector('select[data-shipr2="' + d.route + '"]');
     if(!destSel || !r1Sel || !r2Sel) return;
     setRoute(ship, +destSel.value, r1Sel.value, r2Sel.value);
+  }
+});
+$('dockPanel').addEventListener('keydown', e => {
+  if((e.code === 'Enter' || e.code === 'Space') && e.target.classList.contains('row')){
+    e.preventDefault(); e.stopPropagation(); e.target.click();
   }
 });
 $('itMed').onclick = () => useMedkit();
@@ -6309,11 +6401,12 @@ function updateDockPanel(force){
   const bossAlive = o.boss && o.boss.hp > 0;
   const cannonInfo = !state.up.cannon ? '未安装船炮'
     : cannonT > 0 ? '冷却 ' + cannonT.toFixed(1) + 's' : '就绪（空格）';
-  let html = '<h3>🏝 ' + o.name + (o.cave ? ' 🕳' : '') + '</h3>';
+  let html = '<button class="closeX" id="dockClose" title="关闭面板 (Esc)">×</button>' +
+    '<h3>🏝 ' + o.name + (o.cave ? ' 🕳' : '') + '<span class="panelHint">Esc 关闭</span></h3>';
   html += '<div class="dim" style="font-size:.78em;margin-bottom:2px">点资源行设优先级：· 普通 → ★ 优先 → ✕ 禁采</div>';
   html += Object.keys(RES_CN).map(k => {
     const pct = o.max[k] ? o.res[k]/o.max[k]*100 : 0;
-    return '<div class="row pick" data-k="' + k + '">' +
+    return '<div class="row pick" data-k="' + k + '" role="button" tabindex="0" aria-label="调整' + RES_CN[k] + '采集优先级">' +
       '<span class="resName">' + RES_CN[k] + '</span>' +
       '<span class="mark ' + prio[k] + '">' + MARK[prio[k]] + '</span>' +
       '<div class="bar"><i style="width:' + pct.toFixed(0) + '%"></i></div>' +
@@ -6450,7 +6543,7 @@ function renderGearPanel(force){
       '<span><span class="gname">' + g.name + '</span> ' +
       '<span style="color:' + r.color + ';font-size:.8em">[' + r.name + ']</span><br>' +
       '<span class="gstat">' + gearStatText(g) + '</span></span>' +
-      '<span style="margin-left:auto;display:flex;gap:4px;align-items:center;flex-wrap:wrap">' +
+      '<span class="gearAssign">' +
       (n > 0 ? ('<select data-eqsel="' + g.id + '">' + crewOptions + '</select>' +
         '<button class="btnMini" data-equip="' + g.id + '">装备</button>') :
         '<span class="tip">无空闲船员</span>') +
@@ -6474,13 +6567,13 @@ function renderGearPanel(force){
       '<span><span class="gname">' + g.name + '</span> ' +
       '<span style="color:' + r.color + ';font-size:.8em">[' + r.name + ']</span><br>' +
       '<span class="gstat">' + SHIP_GEAR_TYPES[g.slot].name + ' · ' + shipGearStatText(g) + '</span></span>' +
-      '<span style="margin-left:auto">' +
+      '<span class="gearAssign">' +
       (equipped ? '<span class="tag ok">已装备</span>' : '<button class="btnMini" data-sequip="' + g.id + '">装备</button>') +
       '</span></div>';
   }).join('');
   $('gearPanel').innerHTML =
     '<button class="closeX" id="gearClose">×</button>' +
-    '<h3>⚔ 装备库与船员配装 (G 关闭)</h3>' +
+    '<h3>⚔ 装备库与船员配装<span class="panelHint">G / Esc</span></h3>' +
     '<div class="tip">在船 ' + n + ' 人 · 装备库 ' + state.gear.length + '/' + GEAR_CAP +
       ' · 工具伤害+武器攻击，护甲提高生命并减伤</div>' +
     '<div class="sectionTitle">船员配装</div>' +
@@ -6532,7 +6625,7 @@ function renderUpPanel(force){
     (trophyCount() >= 4 ? ' → 👑 深渊之主已苏醒！' : ' → 集齐可挑战深渊之主') + '</div>';
   $('upPanel').innerHTML =
     '<button class="closeX" id="upClose">×</button>' +
-    '<h3>⚓ 船只升级 (U 关闭)</h3>' +
+    '<h3>⚓ 船只升级<span class="panelHint">U / Esc</span></h3>' +
     mileBar +
     Object.keys(UP_INFO).map(k => {
       const l = state.up[k], max = l >= MAX_UP[k];

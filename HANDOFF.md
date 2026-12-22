@@ -4,9 +4,18 @@
 - 仓库：https://github.com/Heartunderbladde/island-game （分支 `main`，tag 管理可回退版本）
 - 在线试玩（GitHub Pages，main 根目录自动部署）：**https://heartunderbladde.github.io/island-game/**
 - 下一阶段设计：`DESIGN_EVENTS.md`（事件导演 / 潮讯 / 里程碑激励 / 挑战与机遇事件，v2.8–v3.0）
-- 当前最新 tag：**v3.22**（`main` 与 tag 均已推送）
+- 当前最新 tag：**v3.23**（`main` 与 tag 均已推送）
 - 日期：2026-12-22
 - 历史：Kimi 初版 → DeepSeek 接手（装备/货船武装/宝箱分级/美术）→ Kimi 继续（v2.1–v2.4）→ DeepSeek 修复与平衡（v2.5–v2.6）→ Kimi Code（v2.7、v3.3 UI、v3.5–v3.10）
+
+## v3.23 按 game-ui manifest 的航海日志 UI 精修
+- 新增 `DESIGN.md` 锁定“航海日志+黄铜船用仪表”：固定深海/黄铜/航线蓝调色板、中文字体、禁紫蓝渐变/发光/嵌套圆角卡、无外部素材；遵循 render→screenshot→critique 三轮循环，未引入外部框架
+- CSS：面板直角切角/实色偏移阴影、卡片改分隔线+左色条、按钮改深色黄铜/航线蓝、禁用对比提升、装备稀有度取消DOM发光投影、事件/里程碑/船员行统一扁平层级
+- 完整 select 深色样式与 option；button/select/资源行 `focus-visible`；滚动条方形航海风；panel h3 sticky，关闭按钮z-index提升
+- HUD 加“物资/航行/操作”标签；navInfo 从HUD移到小地图下方，减少一行；小地图加 `N ↑` 与“航海图”，第二轮修复caption/nav重叠后移至地图右上
+- 停靠面板新增 × 和 Esc 提示；资源行 role=button/tabindex/aria-label，可用Enter/Space切换且阻止开炮；升级/装备标题统一快捷键提示；装备分配使用 `.gearAssign` 窄屏换行
+- 保留所有ID/data-*/U/G/E/Space与UI滚轮隔离；11项断言覆盖关闭、键盘、Esc、模板、导航、滚轮、禁渐变/外部资源
+- 真实浏览器三轮审查：1280 HUD/停靠/事件/升级/装备，2048停靠+事件/升级，长成本换行无重叠；截图 `ui-audit/v323-{dock,event,gear}-1280.png`、`v323-{dock,upgrade}-2048.png`
 
 ## v3.22 四方向风与动态顺逆风
 - 天气 `tailwind/headwind` 移除，改 `windN/windE/windS/windW`；箭头表示风吹去方向，地图上为北、右为东、下为南、左为西；天气轮换只含四方向风/晴/雨/雷暴
