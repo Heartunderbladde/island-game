@@ -3121,6 +3121,7 @@ const NORMAL_MONSTERS = [
 const bossLairs = MONSTER_TYPES.map((type, i) => ({
   type, x: i % 2 ? 13200 : 2800, y: i < 2 ? 2500 : 9500, respawnT: 0
 }));
+let roamingBossReadyDay = 4;
 // 巢穴位置固定；若某张旧地图恰好在这里生成了岛，只沿最近岸线向外推，不消耗随机数
 for(const l of bossLairs) collideIslands(l, 90);
 function trophyCount(){ return MONSTER_TYPES.filter(m => state.trophies[m.id]).length; }
@@ -3179,6 +3180,17 @@ function updateBossLairs(dt){
     if(!near) near = ships.some(s => s.hp > 0 && Math.hypot(s.x-l.x, s.y-l.y) < 340);
     if(near){ spawnSeaBoss(l.type.id); break; }
   }
+}
+function spawnRoamingBoss(onlyUncollected){
+  if(monster || state.docked) return false;
+  const pool = onlyUncollected ? MONSTER_TYPES.filter(t => !state.trophies[t.id]) : MONSTER_TYPES.slice();
+  if(!pool.length) return false;
+  const type = pool[ri(0, pool.length-1)];
+  spawnMonster(boat, type);
+  monster.roaming = true;
+  roamingBossReadyDay = day + 2;
+  banner('☠ 近场 Boss 遭遇【' + type.name + '】！其余三只仍守在各自海域');
+  return true;
 }
 // ================= 海怪技能（v3.5） =================
 const MONSTER_SKILLS = {
@@ -3367,7 +3379,10 @@ function updateMonster(dt){
       let center = null;
       if(ships.length && (state.docked || Math.random() < 0.6)) center = ships[ri(0, ships.length-1)];
       else if(!state.docked) center = boat;
-      if(center) spawnMonster(center);
+      if(center){
+        const nearPlayer = center === boat && day >= roamingBossReadyDay;
+        if(!(nearPlayer && Math.random() < 0.22 && spawnRoamingBoss(false))) spawnMonster(center);
+      }
     }
   }
   if(!monster) return;
@@ -3954,15 +3969,15 @@ EVENTS.fleet = {
 EVENTS.monsterTracks = {
   family: 'opportunity', icon: '🐙', name: '海怪踪迹', minDay: 5, minAct: 3,
   cool: 5, timeLimit: 40, baseWeight: 30,
-  avail(){ return crewCount() >= 15 && trophyCount() < 4 && !monster; },
+  avail(){ return crewCount() >= 15 && trophyCount() < 4 && !monster && !state.docked; },
   make(){
     return {
       desc: '岛民说，附近海域有海怪出没，还没拿到的战利品可能就在前面。',
       choices: [
-        {label: '追踪', hint: '呼唤一只未击败过的海怪',
+        {label: '追踪', hint: '引来一只未击败的近场 Boss',
          apply(){
-           spawnMonster();
-           toast('🐙 海怪被引出来了！迎战拿战利品');
+           if(spawnRoamingBoss(true)) toast('☠ 海域 Boss 被引出来了！迎战拿战利品');
+           else toast('🐙 海怪没有现身');
            SFX.play('monster');
          }},
         {label: '不追', hint: '无事发生', apply(){}}
@@ -4241,12 +4256,15 @@ function spawnCrate(x, y, tier, marked){
     item: item, gear: gear, sgear: sgear, seed: Math.random()*10, marked: !!marked
   });
 }
+function rollSeaCrateTier(roll){
+  // 自然海面刷新：基础 90% / 中级 9.5% / 高级 0.5%；Boss、事件指定箱不走这里
+  return roll < 0.90 ? 0 : roll < 0.995 ? 1 : 2;
+}
 function updateCrates(dt){
   crateT -= dt;
   if(crateT <= 0 && crates.length < 3){
     crateT = rnd(22, 40);
-    const roll = Math.random();
-    spawnCrate(undefined, undefined, roll < 0.76 ? 0 : roll < 0.96 ? 1 : 2);
+    spawnCrate(undefined, undefined, rollSeaCrateTier(Math.random()));
   }
   for(let i=crates.length-1; i>=0; i--){
     const c = crates[i];
@@ -6333,8 +6351,9 @@ function drawMini(){
   mctx.fillStyle = '#5ee0c0';
   for(const s of ships) mctx.fillRect(s.x*sx-1, s.y*sy-1, 2, 2);
   if(monster){
-    mctx.fillStyle = '#b45ae0';
-    mctx.fillRect(monster.x*sx-1.5, monster.y*sy-1.5, 3, 3);
+    mctx.fillStyle = monster.boss ? '#ffd94a' : '#b45ae0';
+    const r = monster.boss ? 2 : 1.5;
+    mctx.fillRect(monster.x*sx-r, monster.y*sy-r, r*2, r*2);
   }
   mctx.strokeStyle = 'rgba(255,255,255,0.35)';
   mctx.strokeRect(cam.x*sx, cam.y*sy, viewW()*sx, viewH()*sy);
@@ -6368,7 +6387,7 @@ if(DEV_MODE){
   if(qp('monster')){
     const id = qp('monster');
     const type = MONSTER_TYPES.concat(NORMAL_MONSTERS).find(t => t.id === id);
-    spawnMonster(boat, type);
+    if(id === 'roaming') spawnRoamingBoss(false); else spawnMonster(boat, type);
   }
   if(qp('sgear')){ for(let i=0;i<Math.max(1,+qp('sgear'));i++) addShipGear(rollShipGear(2)); }
   if(qp('garrison')){ islands[0].garrison = Math.max(0, +qp('garrison')); }
