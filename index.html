@@ -2092,6 +2092,29 @@ function updateBoatStatus(dt){
   boatStatus.rootT = Math.max(0, boatStatus.rootT - dt);
   boatStatus.rootImmT = Math.max(0, boatStatus.rootImmT - dt);
   bossStormT = Math.max(0, bossStormT - dt);
+  if(boatStatus.tether){
+    const th = boatStatus.tether;
+    th.t -= dt;
+    const tp = th.pirate;
+    if(!tp || tp.hp <= 0 || tp.retreat || pirates.indexOf(tp) < 0){
+      boatStatus.tether = null;
+    } else {
+      boatSlow(0.35, 0.3);
+      th.px = tp.x; th.py = tp.y;
+      const d = Math.hypot(boat.x - th.px, boat.y - th.py);
+      if(d > 6){
+        const sp = Math.min(d, 40*dt);
+        boat.x += (th.px - boat.x)/d*sp;
+        boat.y += (th.py - boat.y)/d*sp;
+      }
+      if(d <= 45 && !boarding){
+        boatStatus.tether = null;
+        startBoarding(tp);
+      } else if(th.t <= 0){
+        boatStatus.tether = null;
+      }
+    }
+  }
 }
 function boatSpeedStatusMul(){
   let m = 1;
@@ -2203,6 +2226,8 @@ function updateVortexes(dt){
 function updateShots(dt){
   for(let i = bossShots.length-1; i >= 0; i--){
     const p = bossShots[i];
+    p.life = (p.life === undefined ? 6 : p.life) - dt;
+    if(p.life <= 0){ bossShots.splice(i, 1); continue; }
     p.x += p.dx * p.speed * dt;
     p.y += p.dy * p.speed * dt;
     if(Math.hypot(p.x - boat.x, p.y - boat.y) < (p.r || 7)){
@@ -2314,7 +2339,7 @@ addEventListener('mousemove', e => {
 });
 addEventListener('mouseup', () => pan.dragging = false);
 function fireCannon(){
-  if(!state.up.cannon || cannonT > 0) return;
+  if(!state.up.cannon || cannonT > 0 || boarding) return;
   // 手动瞄准：朝鼠标指针方向发射（dev 模式下可自动锁定最近敌人）
   let tx = mouse.wx, ty = mouse.wy;
   if(state._dev && (state._dev.aim || state._dev.infAmmo)){
@@ -2393,6 +2418,7 @@ function pickPirateKind(){
   return PIRATE_KINDS[0];
 }
 function sinkPirate(p){
+  if(window.__dbgLog) window.__dbgLog('sink ' + (p.kind ? p.kind.id : '?'));
   const i = pirates.indexOf(p);
   if(i >= 0) pirates.splice(i, 1);
   const k = p.kind || PIRATE_KINDS[0];
@@ -2446,6 +2472,199 @@ function pickPirateTarget(p){
 function pirateSpawnBlocked(){
   return piratePeaceActive() || pirates.some(p => p.event);
 }
+// ================= 海盗技能与接舷战（v3.6） =================
+// 齐射/钩索（仅对主船）
+function pirateSkills(p, t, dt){
+  if(t !== boat) return; // 目标是货船时保持原单发逻辑
+  if(p.retreat || p.hp <= 0 || boarding) return;
+  const k = p.kind;
+  // 集炮齐射（有射程，太远不放）
+  p.volleyT = (p.volleyT || 0) - dt;
+  const volleyRange = 210;
+  if(p.volleyT <= 0 && Math.hypot(boat.x - p.x, boat.y - p.y) < volleyRange){
+    const cd = k.id === 'sloop' ? 7 : k.id === 'brig' ? 9 : 11;
+    p.volleyT = cd;
+    const n = k.id === 'sloop' ? 2 : k.id === 'brig' ? 3 : 5;
+    const dmg = k.id === 'sloop' ? 3 : k.id === 'brig' ? 3 : 4;
+    const base = Math.atan2(boat.y - p.y, boat.x - p.x) + rnd(-0.1, 0.1);
+    for(let i = 0; i < n; i++){
+      const a = base + (i - (n-1)/2)*0.1;
+      bossShots.push({x: p.x, y: p.y, dx: Math.cos(a), dy: Math.sin(a),
+        speed: 85, dmg: dmg, color: '255,160,80', r: 7, src: k.name + '齐射', leak: 0, life: 4});
+    }
+    floatText(p.x, p.y - 10, '集炮齐射！', '#ffa050');
+    SFX.play('pirate');
+  }
+  // 钩索（brig/galleon）
+  if(k.id !== 'sloop' && !boatStatus.tether && !p.boarding){
+    p.hookT = (p.hookT || 0) - dt;
+    const range = k.id === 'brig' ? 140 : 170;
+    if(p.hookT <= 0){
+      p.hookT = k.id === 'brig' ? 14 : 12;
+      if(Math.hypot(boat.x - p.x, boat.y - p.y) < range){
+        p.hook = {t: 1.0, a: Math.atan2(boat.y - p.y, boat.x - p.x)};
+        if(window.__dbgLog) window.__dbgLog('hook');
+        floatText(p.x, p.y - 10, '钩索！', '#ff8f8f');
+        SFX.play('eventBad');
+      }
+    }
+    if(p.hook){
+      p.hook.t -= dt;
+      if(p.hook.t <= 0){
+        const d = Math.hypot(boat.x - p.x, boat.y - p.y);
+        if(d < range + 25 && !p.boarding){
+          boatStatus.tether = {px: p.x, py: p.y, t: Math.min(5, d/40 + 1), pirate: p};
+          if(window.__dbgLog) window.__dbgLog('tether d=' + d.toFixed(0));
+          floatText(boat.x, boat.y - 10, '被钩住了！', '#ff8f8f');
+          SFX.play('eventBad');
+        }
+        p.hook = null;
+      }
+    }
+  }
+}
+
+// 接舷战
+let boarding = null;
+function startBoarding(p){
+  if(boarding) return;
+  const kindN = p.kind.id === 'galleon' ? (p.event ? 4 : 3) : 2;
+  // 出海时船员是抽象的（docked 才实例化）：按活跃船员数生成登船队，装备读 state.equip
+  const n = Math.min(5, activeCrew());
+  if(n <= 0){
+    // 船上无人抵抗：海盗抢一波就走，没有战斗
+    const stealTxt = [];
+    for(const k of ['wood', 'food', 'water']){
+      const amt = Math.min(30, Math.floor(state.res[k]*0.1));
+      if(amt > 0){ state.res[k] -= amt; stealTxt.push(RES_CN[k] + '-' + amt); }
+    }
+    banner('☠ 船上无人抵抗！' + (stealTxt.length ? '海盗抢走 ' + stealTxt.join(' ') + ' 后离开' : '海盗搜刮一番后离开'));
+    if(window.__dbgLog) window.__dbgLog('board-empty-steal');
+    p.retreat = true;
+    save();
+    return;
+  }
+  const ours = [];
+  for(let i = 0; i < n; i++){
+    const c = {idx: i, x: boat.x + rnd(-3, 3), y: boat.y + rnd(-3, 3)};
+    const maxHp = crewMaxHp(c);
+    ours.push({c, hp: maxHp, maxHp, atkT: rnd(0.2, 0.7)});
+  }
+  const enemyHp = [12, 16, 18][Math.min(kindN-2, 2)];
+  boarding = {
+    p, ours,
+    enemies: Array.from({length: kindN}, (_, i) => ({
+      hp: enemyHp, maxHp: enemyHp, atk: kindN >= 3 ? 3 : 2,
+      atkT: rnd(0.2, 0.7), x: p.x + rnd(-4, 4), y: p.y + rnd(-4, 4)
+    })),
+    t: 0
+  };
+  p.boarding = true;
+  if(window.__dbgLog) window.__dbgLog('board ' + ours.length + 'v' + kindN);
+  banner('⚔ ' + (p.event ? '黑帆' : '') + '海盗跳帮登船！' + kindN + ' 名海盗与 ' + ours.length + ' 名船员展开接舷战！');
+  SFX.play('pirate');
+}
+function updateBoarding(dt){
+  if(!boarding) return;
+  boarding.t += dt;
+  const ourAlive = boarding.ours.filter(o => o.hp > 0);
+  const enAlive = boarding.enemies.filter(o => o.hp > 0);
+  if(!enAlive.length){ endBoarding(true); return; }
+  if(!ourAlive.length){ endBoarding(false); return; }
+  if(boarding.t > 30){
+    const ourSum = ourAlive.reduce((s, o) => s + o.hp, 0);
+    const enSum = enAlive.reduce((s, o) => s + o.hp, 0);
+    endBoarding(ourSum >= enSum);
+    return;
+  }
+  for(const o of ourAlive){
+    o.atkT -= dt;
+    if(o.atkT <= 0){
+      o.atkT = 0.7;
+      const tgt = enAlive[ri(0, enAlive.length-1)];
+      const dmg = crewAtk(o.c);
+      tgt.hp -= dmg;
+      flashes.push({x: tgt.x, y: tgt.y, r: 2, life: 0.15, color: '255,220,120'});
+    }
+  }
+  for(const e of enAlive){
+    e.atkT -= dt;
+    if(e.atkT <= 0){
+      e.atkT = 0.7;
+      const tgt = ourAlive[ri(0, ourAlive.length-1)];
+      const dmg = Math.max(1, e.atk - crewDefense(tgt.c));
+      tgt.hp -= dmg;
+      flashes.push({x: tgt.c.x, y: tgt.c.y, r: 2, life: 0.15, color: '255,80,80'});
+    }
+  }
+}
+function endBoarding(win){
+  const p = boarding.p;
+  if(window.__dbgLog) window.__dbgLog(win ? 'end-win' : 'end-lose');
+  const down = boarding.ours.filter(o => o.hp <= 0).length;
+  if(win){
+    banner('⚔ 接舷战胜利！' + (p.event ? '黑帆' : '') + '海盗船受创撤退！');
+    p.retreat = true;
+    p.hp = Math.min(p.hp, 1);
+    spawnCrate(p.x, p.y, 1);
+    if(down > 0){
+      // 挂彩船员只是受挫：短暂效率下降，绝不永久减员
+      crewSlowT = Math.max(crewSlowT, 6);
+      floatText(boat.x, boat.y - 12, down + ' 名船员挂彩（短暂效率下降）', '#ff8f8f');
+    }
+  } else {
+    const stealTxt = [];
+    for(const k of ['wood', 'food', 'water']){
+      const amt = Math.min(30, Math.floor(state.res[k]*0.1));
+      if(amt > 0){ state.res[k] -= amt; stealTxt.push(RES_CN[k] + '-' + amt); }
+    }
+    banner('⚔ 接舷战败！' + (stealTxt.length ? '海盗抢走 ' + stealTxt.join(' ') : '海盗离开了') +
+      (down > 0 ? '，' + down + ' 名船员挂彩' : ''));
+    if(down > 0) crewSlowT = Math.max(crewSlowT, 10);
+    p.retreat = true;
+  }
+  p.boarding = false;
+  boarding = null;
+  save();
+}
+function drawBoarding(t){
+  if(!boarding) return;
+  // 甲板上的敌我小人
+  const bx = Math.round(boat.x - cam.x), by = Math.round(boat.y - cam.y);
+  boarding.ours.forEach((o, i) => {
+    const x = bx - 3 + i*2, y = by + 3;
+    ctx.fillStyle = o.hp > 0 ? '#3f6fd1' : '#5a5a5a';
+    ctx.fillRect(x, y, 2, 2);
+  });
+  boarding.enemies.forEach((e, i) => {
+    const x = bx - 3 + i*2, y = by - 5;
+    ctx.fillStyle = e.hp > 0 ? '#c03a2a' : '#5a5a5a';
+    ctx.fillRect(x, y, 2, 2);
+  });
+  // 血条面板
+  const px = Math.round(VW/2 - 90), py = 20;
+  ctx.fillStyle = 'rgba(7,22,38,0.85)';
+  ctx.fillRect(px-4, py-4, 188, 34 + boarding.enemies.length*7);
+  ctx.fillStyle = '#ffd94a';
+  ctx.font = '6px monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('⚔ 接舷战 ' + Math.ceil(Math.max(0, 30 - boarding.t)) + 's', px+90, py+4);
+  ctx.textAlign = 'left';
+  boarding.ours.forEach((o, i) => {
+    ctx.fillStyle = '#5a1a1a'; ctx.fillRect(px, py+10+i*7, 80, 3);
+    ctx.fillStyle = '#5ee05a'; ctx.fillRect(px, py+10+i*7, Math.max(0, 80*o.hp/o.maxHp), 3);
+    ctx.fillStyle = '#9fc3e0'; ctx.font = '5px monospace';
+    ctx.fillText('船员' + (i+1), px+84, py+13+i*7);
+  });
+  const base = py + 12 + boarding.ours.length*7;
+  boarding.enemies.forEach((e, i) => {
+    ctx.fillStyle = '#5a1a1a'; ctx.fillRect(px, base+i*7, 80, 3);
+    ctx.fillStyle = '#e04040'; ctx.fillRect(px, base+i*7, Math.max(0, 80*e.hp/e.maxHp), 3);
+    ctx.fillStyle = '#ff9a9a'; ctx.font = '5px monospace';
+    ctx.fillText('海盗' + (i+1), px+84, base+3+i*7);
+  });
+}
+
 function updatePirates(dt){
   pirateT -= dt;
   if(pirateT <= 0){
@@ -2463,7 +2682,7 @@ function updatePirates(dt){
       // 放弃追逐：驶离目标，够远就消失
       const t = p.target || boat;
       const dx = p.x - t.x, dy = p.y - t.y, d = Math.hypot(dx, dy);
-      if(d > 700){ pirates.splice(pi, 1); continue; }
+      if(d > 700){ if(window.__dbgLog) window.__dbgLog('splice700'); pirates.splice(pi, 1); continue; }
       if(d > 0.01){
         p.x += dx/d * p.speed*1.3*dt;
         p.y += dy/d * p.speed*1.3*dt;
@@ -2481,18 +2700,20 @@ function updatePirates(dt){
       banner('☠ ' + p.kind.name + '追不上你，放弃了追逐');
     }
     if(t){
+      const anchored = (boatStatus.tether && boatStatus.tether.pirate === p) || p.boarding;
       const dx = t.x-p.x, dy = t.y-p.y, d = Math.hypot(dx, dy);
       const cur = Math.atan2(dy, dx);
       const des = d > 90 ? cur : cur + 0.35;
       const td = 70 + (p.size - 1)*12;
       const tx = t.x - Math.cos(des)*td, ty = t.y - Math.sin(des)*td;
       const tdx = tx-p.x, tdy = ty-p.y, tdd = Math.hypot(tdx, tdy);
-      if(tdd > 3){
+      if(!anchored && tdd > 3){
         const s = Math.min(tdd, p.speed*dt);
         p.x += tdx/tdd*s; p.y += tdy/tdd*s;
         p.angle = Math.atan2(tdy, tdx);
       }
-      collideIslands(p, 8); // 海盗船也不能上岸
+      pirateSkills(p, t, dt);
+    collideIslands(p, 8); // 海盗船也不能上岸
       p.fireT -= dt;
       if(d < 110 + (p.size-1)*15 && p.fireT <= 0){
         p.fireT = p.kind.fireCD + rnd(-0.3, 0.3);
@@ -3813,7 +4034,7 @@ function updateTorch(dt){
 const wake = [];
 let wakeT = 0, devAutoFireT = 0;
 function updateBoat(dt){
-  if(state.docked) return;
+  if(state.docked || boarding) return;
   let ix = 0, iy = 0;
   if(keys.KeyW || keys.ArrowUp)    iy -= 1;
   if(keys.KeyS || keys.ArrowDown)  iy += 1;
@@ -5012,6 +5233,7 @@ function render(t){
   drawBossFx(t);
   if(monster) drawMonster(monster, t);
   drawBoat(t);
+  drawBoarding(t);
   if(nearIsl && !state.docked){
     ctx.strokeStyle = 'rgba(255,255,255,' + (0.35 + 0.25*Math.sin(t*3)).toFixed(2) + ')';
     ctx.setLineDash([3, 3]);
@@ -5566,6 +5788,25 @@ if(DEV_MODE){
   }
   if(qp('trophy')){ MONSTER_TYPES.forEach(m => state.trophies[m.id] = true); awakenFinalBoss(); }
   if(qp('monster')) spawnMonster();
+  if(qp('debug')){
+    window.__dbg = [];
+    const log = m => { window.__dbg.push((performance.now()/1000).toFixed(1) + ' ' + m); if(window.__dbg.length > 12) window.__dbg.shift(); };
+    window.__dbgLog = log;
+    setInterval(() => {
+      const ps = pirates.map(p => p.kind.id + '@' + Math.hypot(boat.x-p.x, boat.y-p.y).toFixed(0) +
+        (p.retreat ? 'R' : '') + (p.boarding ? 'B' : '') + (p.hook ? 'hook' : '') + 'hp' + p.hp).join(' ');
+      document.title = 'hp' + boat.hp.toFixed(0) + ' teth' + (boatStatus.tether ? boatStatus.tether.t.toFixed(1) : '-') +
+        ' board' + (boarding ? boarding.enemies.filter(e => e.hp > 0).length + 'v' + boarding.ours.filter(o => o.hp > 0).length : '-') +
+        ' [' + ps + '] ' + window.__dbg.slice(-3).join(' | ');
+    }, 500);
+  }
+  if(qp('pirate')){
+    const pk = qp('pkind');
+    for(let i = 0; i < Math.max(1, +qp('pirate')); i++){
+      spawnPirate(boat);
+      if(pk){ const k = PIRATE_KINDS.find(k => k.id === pk); if(k) pirates[pirates.length-1].kind = k; }
+    }
+  }
   window.CHEAT = {
     res(n){ Object.keys(state.res).forEach(k => state.res[k] = n || 99999); },
     up(){ Object.keys(MAX_UP).forEach(k => state.up[k] = MAX_UP[k]); boat.hp = maxHp(); },
@@ -5573,6 +5814,7 @@ if(DEV_MODE){
     day(n){ day = n; }, god(v){ state._dev.god = v !== false; boat.hp = maxHp(); },
     speed(m){ state._dev.speed = m || 6; }, aim(v){ state._dev.aim = v !== false; },
     monster(){ spawnMonster(); }, boss(){ awakenFinalBoss(); },
+    pirate(k){ spawnPirate(boat); if(k){ const t = PIRATE_KINDS.find(t => t.id === k); if(t) pirates[pirates.length-1].kind = t; } },
     trophy(){ MONSTER_TYPES.forEach(m => state.trophies[m.id] = true); },
     warp(x, y){ boat.x = x; boat.y = y; },
     infRes(v){ state._dev.infRes = v !== false; },
@@ -5653,6 +5895,7 @@ function loop(ts){
   updateBeasts(dt);
   updateCannonballs(dt);
   updatePirates(dt);
+  updateBoarding(dt);
   updateMonster(dt);
   updateZones(dt);
   updateRings(dt);
