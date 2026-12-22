@@ -1645,12 +1645,26 @@ const SHIP_NAMES = ['海燕号','信天翁号','飞鱼号','青鲨号','海雀�
   '星辰号','破浪号','赤帆号','远望号','珊瑚号','雾航号','金鳞号','长鲸号'];
 function shipCannonDmg(){ return 3 + Math.floor(state.up.cannon / 2); }
 function shipMaxHp(){ return 65 + 5*state.up.hull + 5*state.up.cannon; }
+function buildingPlot(o){
+  const occupied = o.buildings.filter(b => b.pos).map(b => b.pos);
+  if(o.smithyPos) occupied.push(o.smithyPos);
+  if(o.armoryPos) occupied.push(o.armoryPos);
+  if(o.cavePos) occupied.push(o.cavePos);
+  let best = null, bestD = -1;
+  for(let i=0;i<40;i++){
+    const p = sampleOn(o, 26);
+    const d = occupied.length ? Math.min.apply(null, occupied.map(q => Math.hypot(p.x-q.x,p.y-q.y))) : 999;
+    if(d > 54) return p;
+    if(d > bestD){ bestD = d; best = p; }
+  }
+  return best || sampleOn(o, 26);
+}
 function build(o, type){
   const def = BUILDINGS[type];
   if(crewCount() < def.unlock){ banner('🏠 需要 ' + def.unlock + ' 人口解锁' + def.name); return; }
   if(!canAfford(def.cost)) return;
   pay(def.cost);
-  const nb = {type: type, t: 0, pos: shorePointNear(o)};
+  const nb = {type: type, t: 0, pos: buildingPlot(o)};
   o.buildings.push(nb);
   SFX.play('build');
   buildBurst(nb.pos.x, nb.pos.y);
@@ -1740,7 +1754,7 @@ function buildWorkshop(o, kind){
   if(!canAfford(cost)) return;
   pay(cost);
   o[kind] = true;
-  o[kind + 'Pos'] = shorePointNear(o);
+  o[kind + 'Pos'] = buildingPlot(o);
   SFX.play('build');
   banner(kind === 'smithy' ? '⚒ 铁匠铺建成：可锻造剑与铠甲' : '🗡 武器铺建成：可铸造火枪');
   save(); updateDockPanel(); updateHUD();
@@ -4961,85 +4975,141 @@ function drawBuilding(bx, by, kind, t, level){
   level = level || 1;
   ctx.save();
   ctx.translate(bx, by);
-  const bsc = 1 + (level-1)*0.18;
+  const bsc = 1 + (level-1)*0.12;
   ctx.scale(bsc, bsc);
-  ctx.translate(-bx, -by);
-  ctx.fillStyle = 'rgba(0,0,0,0.18)';
-  ell(bx, by+3, 9, 3);
-  ctx.fillStyle = '#5c4a36'; ctx.fillRect(bx-7, by+1, 14, 2);
-  if(kind === 'lumber'){
-    ctx.fillStyle = '#7a5230'; ctx.fillRect(bx-5, by-4, 10, 6);
-    ctx.fillStyle = '#9a6a3c'; ctx.fillRect(bx-5, by-4, 10, 1);
-    ctx.fillStyle = '#55351c'; ctx.fillRect(bx-6, by-5, 12, 2); ctx.fillRect(bx-3, by-7, 6, 2);
-    ctx.fillStyle = '#2a2018'; ctx.fillRect(bx-2, by-1, 3, 3);
-    ctx.fillStyle = '#c8c8d0'; ctx.fillRect(bx+3, by-3, 3, 3);
-    ctx.fillStyle = '#8a8a92'; ctx.fillRect(bx+4, by-2, 1, 1);
-    ctx.fillStyle = '#6d4424'; ctx.fillRect(bx-8, by+2, 4, 2); ctx.fillRect(bx-7, by-2, 4, 2);
-    ctx.fillStyle = '#c79a5e'; ctx.fillRect(bx-8, by+2, 1, 2); ctx.fillRect(bx-7, by-2, 1, 2);
-  } else if(kind === 'quarry'){
-    ctx.fillStyle = '#86868e'; ctx.fillRect(bx-5, by-4, 10, 6);
-    ctx.fillStyle = '#b0b0b8'; ctx.fillRect(bx-5, by-4, 10, 1);
-    ctx.fillStyle = '#666a72'; ctx.fillRect(bx-5, by-1, 10, 1);
-    ctx.fillStyle = '#5c4a36'; ctx.fillRect(bx-6, by-5, 12, 2);
-    ctx.fillStyle = '#9a9aa2'; ctx.fillRect(bx+5, by+1, 4, 2); ctx.fillRect(bx-8, by+1, 3, 2);
-    ctx.fillStyle = '#6a4a2a'; ctx.fillRect(bx+7, by-5, 1, 6);
-    ctx.fillStyle = '#c8c8d0'; ctx.fillRect(bx+5, by-6, 4, 1);
-    ctx.fillStyle = '#2a2018'; ctx.fillRect(bx-2, by-1, 3, 3);
-  } else if(kind === 'fiberworks'){
-    ctx.fillStyle = '#6a4a2a'; ctx.fillRect(bx-6, by-5, 1, 7); ctx.fillRect(bx+5, by-5, 1, 7);
-    ctx.fillRect(bx-6, by-5, 12, 1);
+  const R = (x,y,w,h,c) => { ctx.fillStyle = c; ctx.fillRect(x,y,w,h); };
+  const E = (x,y,rx,ry,c) => { ctx.fillStyle = c; ell(x,y,rx,ry); };
+  const roof = (x,y,w,c) => {
+    R(x-2,y+3,w+4,2,'rgba(30,20,15,0.35)');
+    R(x,y+1,w,3,c);R(x+2,y-2,w-4,3,c);R(x+4,y-4,w-8,2,c);
+    R(x+2,y-2,w-4,1,'rgba(255,255,255,0.16)');
+  };
+  const log = (x,y,w) => {
+    R(x,y,w,3,'#6d4424');R(x+1,y,w-2,1,'#a97646');R(x,y,2,3,'#d1a66c');R(x+1,y+1,1,1,'#6d4424');
+  };
+  const barrel = (x,y,c) => {
+    R(x,y,5,6,c||'#7a5230');R(x-1,y+1,7,1,'#3e3a36');R(x-1,y+4,7,1,'#3e3a36');R(x+1,y,1,1,'rgba(255,255,255,0.25)');
+  };
+  const smoke = (x,y,seed) => {
+    ctx.save();
     for(let i=0;i<4;i++){
-      ctx.fillStyle = i%2 ? '#4fae52' : '#3d9548'; ctx.fillRect(bx-4+i*2, by-4, 1, 3);
-      ctx.fillStyle = '#d8e8a0'; ctx.fillRect(bx-4+i*2, by-4, 1, 1);
+      const p=(t*0.35+i*0.24+seed)%1;
+      ctx.globalAlpha=(1-p)*0.42;
+      E(x+Math.round(Math.sin(p*5+i)*2),y-Math.round(p*14),1+p*2,1+p*1.4,'#e4e8e8');
     }
-    ctx.fillStyle = '#8b5a2b'; ctx.fillRect(bx-3, by+1, 6, 2);
-    ctx.fillStyle = '#c79a5e'; ctx.fillRect(bx-3, by+1, 1, 2);
-    ctx.fillStyle = '#2e8b3d'; ctx.fillRect(bx+5, by+1, 3, 2);
+    ctx.restore();
+  };
+  E(0,5,19,6,'rgba(0,0,0,0.22)');
+  E(0,2,18,5,'rgba(92,70,42,0.22)');
+  if(kind === 'lumber'){
+    R(-18,2,36,3,'#5c4a36');R(-16,2,32,1,'#9a815a');
+    // 开放式锯木棚、木柱与木板墙
+    R(-13,-12,20,13,'#7a5230');R(-12,-11,18,3,'#a97646');
+    R(-11,-7,7,7,'#3b2b1d');R(-3,-7,7,7,'#8b5a2b');
+    for(let i=0;i<3;i++)R(-2,-6+i*2,5,1,'#b08050');
+    R(-14,-13,2,15,'#4a301c');R(5,-13,2,15,'#4a301c');
+    roof(-15,-15,24,'#4c3525');
+    // 锯台、旋转锯片与待加工原木
+    R(-1,-3,13,3,'#5a3a24');R(0,-4,12,1,'#c29a62');R(1,0,2,4,'#3d2b20');R(9,0,2,4,'#3d2b20');
+    log(1,-6,10);E(7,-4,3,3,'#aab0b8');E(7,-4,1,1,'#3f454d');
+    R(7,-7,1,2,Math.sin(t*10)>0?'#f4fbff':'#737b84');
+    // 木料堆、树桩、斧头和碎木屑
+    log(-18,0,10);log(-17,-3,9);log(-16,-6,7);log(9,1,9);
+    R(12,-3,5,5,'#6a4325');E(14,-3,3,1,'#c79a5e');R(15,-9,1,7,'#8a6a42');R(14,-10,3,2,'#c8d0d4');
+    R(-8,4,1,1,'#d8b45a');R(-5,3,2,1,'#c79a5e');R(3,4,1,1,'#d8b45a');
+    smoke(-7,-19,0.12);
+  } else if(kind === 'quarry'){
+    // 分层采矿坑与矿石台阶
+    E(-6,1,13,6,'#555960');E(-6,0,11,5,'#8b8f96');E(-6,0,8,3,'#3f444b');
+    R(-17,1,6,2,'#b0b0b8');R(-15,-3,5,2,'#777c84');R(-9,2,5,2,'#686d75');
+    R(-16,-6,5,4,'#92979e');R(-15,-7,3,1,'#d0d3d8');R(-12,-4,3,3,'#666b72');
+    // 木吊架、滑轮、吊绳和吊桶
+    R(9,-19,3,22,'#5a3a22');R(3,-19,14,2,'#7a5230');R(4,-20,12,1,'#b08a58');
+    ctx.strokeStyle='#6a4a2a';ctx.beginPath();ctx.moveTo(10,-16);ctx.lineTo(4,-5);ctx.stroke();
+    E(14,-17,2,2,'#3f454b');R(14,-15,1,10,'#2d2925');
+    R(11,-6,6,4,'#5a4632');R(12,-6,4,1,'#b0b0b8');R(12,-3,4,2,'#777c84');
+    // 轨道与矿车
+    for(let i=-15;i<15;i+=5)R(i,4,3,1,'#5a4632');
+    R(-17,5,34,1,'#aab0b8');R(-17,7,34,1,'#737b84');
+    R(1,-1,8,5,'#4b5058');R(2,-2,6,1,'#9a9fa6');R(3,-3,3,2,'#c2c6cc');
+    E(3,5,2,2,'#24282e');E(8,5,2,2,'#24282e');
+    R(15,1,4,3,'#9a9fa6');R(16,0,3,1,'#d0d3d8');
+    if(Math.sin(t*3)>0.35){R(-7,-4,1,1,'#d5c6a8');R(-4,-2,2,1,'#c5b496')}
+  } else if(kind === 'fiberworks'){
+    R(-18,2,36,3,'#6a5238');
+    // 编织棚与 stepped 草顶
+    R(-16,-10,12,12,'#8b6a3c');R(-14,-7,8,8,'#3e3324');
+    for(let i=0;i<4;i++)R(-15+i*3,-9,1,8,'#b59258');
+    roof(-17,-14,14,'#7b6a38');
+    // 大型晾晒架，纤维束分色并随风摆动
+    R(-2,-13,2,16,'#5a3a22');R(16,-13,2,16,'#5a3a22');R(-3,-14,22,2,'#7a5230');
+    for(let i=0;i<7;i++){
+      const sway=Math.sin(t*2+i)>0.55?1:0;
+      R(1+i*2,-11,1,7+(i%2),'#d8d098');R(1+i*2+sway,-5+(i%2),2,2,i%2?'#7fae54':'#b8c978');
+      R(1+i*2,-12,2,1,'#eee4b0');
+    }
+    // 织机、线轴与成品纤维篮
+    R(-2,-2,10,4,'#6a4a2a');R(-1,-5,1,7,'#9a7040');R(6,-5,1,7,'#9a7040');
+    for(let i=0;i<5;i++)R(i,-4,1,5,i%2?'#d8e8a0':'#7fae54');
+    E(12,1,5,3,'#8b5a2b');E(12,0,4,2,'#4fae52');R(10,-1,5,1,'#d8e8a0');
+    barrel(-11,0,'#9a7040');
   } else if(kind === 'ranch'){
-    ctx.fillStyle = '#8b2f2a'; ctx.fillRect(bx-6, by-4, 12, 6);
-    ctx.fillStyle = '#b24a3a'; ctx.fillRect(bx-6, by-4, 12, 1);
-    ctx.fillStyle = '#4a2018'; ctx.fillRect(bx-7, by-5, 14, 2); ctx.fillRect(bx-4, by-7, 8, 2);
-    ctx.fillStyle = '#f0e0d0'; ctx.fillRect(bx-4, by-2, 2, 3); ctx.fillRect(bx+2, by-2, 2, 3);
-    ctx.fillStyle = '#2a2018'; ctx.fillRect(bx-1, by-2, 2, 4);
-    ctx.fillStyle = '#e8e0d0'; ctx.fillRect(bx+7, by+1, 1, 3); ctx.fillRect(bx+9, by+1, 1, 3);
-    ctx.fillRect(bx+7, by+2, 3, 1);
-    ctx.fillStyle = '#f0f0e8'; ctx.fillRect(bx+4, by-1, 3, 2);
-    ctx.fillStyle = '#2a2a2a'; ctx.fillRect(bx+5, by-1, 1, 1);
+    // 牧场围栏
+    for(let x=-18;x<=18;x+=6){R(x,-1,2,8,'#7a5a38');R(x,-2,2,1,'#c29a62')}
+    R(-18,1,38,2,'#9a7048');R(-18,5,38,1,'#7a5230');
+    // 红谷仓、白门框与干草阁楼
+    R(-16,-13,17,15,'#8b2f2a');R(-15,-12,15,3,'#b24a3a');roof(-17,-17,19,'#4a2923');
+    R(-12,-7,9,9,'#f0e0d0');R(-11,-6,7,8,'#6d2b27');R(-8,-6,1,8,'#f0e0d0');
+    R(-11,-12,7,4,'#3c241e');R(-10,-11,5,2,'#d8b45a');
+    // 干草、饲料槽和两只不同牲畜
+    R(-1,-1,7,5,'#c79a45');R(0,-2,5,1,'#eed077');R(1,0,1,4,'#8b6a2d');
+    R(8,1,10,3,'#6a4a2a');R(9,1,8,1,'#4aa8e0');
+    E(7,-3,5,3,'#f0f0e8');R(5,-6,4,3,'#f0f0e8');R(6,-6,2,1,'#2a2a2a');R(10,-4,2,2,'#2a2a2a');
+    R(5,-1,1,3,'#3a3028');R(10,-1,1,3,'#3a3028');
+    E(15,-4,3,2,'#b07a4a');R(15,-7,3,3,'#b07a4a');R(17,-6,1,1,'#f0e0d0');
+    R(14,-2,1,3,'#5a3a28');R(17,-2,1,3,'#5a3a28');
+    if(Math.sin(t*3)>0.4)R(18,-5,1,1,'#ffd94a');
   } else if(kind === 'distillery'){
-    ctx.fillStyle = '#8a5a2b'; ctx.fillRect(bx-4, by-5, 8, 7);
-    ctx.fillStyle = '#c07a3a'; ctx.fillRect(bx-3, by-5, 2, 6);
-    ctx.fillStyle = '#5a3a2a'; ctx.fillRect(bx-5, by+1, 10, 1);
-    ctx.fillStyle = '#a0a0a8'; ctx.fillRect(bx+4, by-3, 4, 1); ctx.fillRect(bx+7, by-3, 1, 4);
-    const ph = Math.floor(t*2 + bx*0.01) % 3;
-    ctx.fillStyle = 'rgba(230,240,250,0.6)';
-    for(let i=0;i<3;i++) if((ph+i)%3 !== 0) ctx.fillRect(bx-2 + (i%2), by-9-i*3, 2, 2);
-    ctx.fillStyle = '#ffd94a'; ctx.fillRect(bx-1, by-2, 2, 2);
+    // 砖石耐热地基
+    R(-18,1,36,4,'#5a4a3c');for(let x=-16;x<17;x+=6)R(x,2,4,1,'#9a8270');
+    // 铜制加热釜与炉火
+    R(-14,-10,13,12,'#a86032');E(-7,-10,7,3,'#d08a4a');R(-13,-8,2,8,'#e0a060');
+    R(-12,-4,8,6,'#4a3026');R(-10,-3,5,4,'#ff8a3a');R(-9,-2,3,2,'#ffd94a');
+    R(-9,-17,3,7,'#6a4a3a');smoke(-7,-20,0.42);
+    // 冷凝罐、完整铜管、阀门与淡水滴
+    R(4,-14,9,16,'#7f8b91');E(8,-14,5,2,'#c4d0d4');R(5,-12,2,11,'#aebdc2');
+    R(-1,-12,6,2,'#c07a3a');R(-2,-12,2,6,'#c07a3a');R(0,-8,2,7,'#c07a3a');R(0,-3,7,2,'#c07a3a');
+    E(1,-7,3,3,'#6a4a2a');E(1,-7,1,1,'#ffd94a');
+    R(13,-8,2,8,'#aebdc2');R(13,-1,5,2,'#aebdc2');barrel(14,0,'#6a8aa8');
+    R(16,1,1,2,Math.sin(t*5)>0?'#7fd4f5':'#4aa8e0');
+    R(6,-8,4,3,'#e8f0f0');R(7,-7,2,1,'#4aa8e0');
   } else if(kind === 'smithy'){
-    ctx.fillStyle = '#5a5a62'; ctx.fillRect(bx-6, by-4, 12, 6);
-    ctx.fillStyle = '#7a7a82'; ctx.fillRect(bx-6, by-4, 12, 1);
-    ctx.fillStyle = '#3e3226'; ctx.fillRect(bx-7, by-5, 14, 2); ctx.fillRect(bx-4, by-7, 8, 2);
-    ctx.fillStyle = '#4a3a2a'; ctx.fillRect(bx+2, by-9, 3, 5);
-    ctx.fillStyle = '#201810'; ctx.fillRect(bx-2, by-1, 5, 3);
-    ctx.fillStyle = '#ff9a3a'; ctx.fillRect(bx-1, by-1, 3, 2);
-    ctx.fillStyle = '#ffd94a'; ctx.fillRect(bx, by-1, 1, 1);
-    ctx.fillStyle = '#2a2a30'; ctx.fillRect(bx+4, by+1, 4, 2); ctx.fillRect(bx+5, by-1, 2, 2);
-    const ph = Math.floor(t*2 + bx*0.02) % 4;
-    ctx.fillStyle = 'rgba(230,235,240,0.55)';
-    if(ph !== 0) ctx.fillRect(bx+3, by-11, 2, 2);
-    if(ph === 2) ctx.fillRect(bx+4, by-14, 2, 2);
+    R(-18,2,36,3,'#555158');
+    // 石砌锻炉、烟囱与开放炉火
+    R(-17,-11,18,13,'#66636a');R(-16,-10,16,2,'#929098');roof(-18,-15,20,'#3e3226');
+    R(-13,-21,6,11,'#4a4442');R(-14,-22,8,2,'#737078');smoke(-10,-24,0.25);
+    R(-14,-6,11,8,'#241d1a');R(-12,-4,7,5,'#c44b2e');R(-11,-3,5,4,'#ff8a3a');R(-9,-2,2,2,'#ffd94a');
+    // 铁砧、锻锤、淬火桶与工具架
+    R(4,-3,9,3,'#292d33');R(6,-6,5,3,'#3e454d');R(5,0,6,3,'#24282e');R(6,-6,4,1,'#b8c0c8');
+    R(10,-11,1,7,'#7a5230');R(8,-12,5,2,'#aab0b8');
+    barrel(13,0,'#4a6070');R(14,0,3,1,'#7fd4f5');
+    R(0,-11,2,11,'#6a4a2a');R(0,-10,5,1,'#9a7048');R(3,-9,1,5,'#c8d0d8');R(1,-8,1,4,'#8a8a92');
+    if(Math.sin(t*8)>0.25){R(7,-8,1,1,'#ffd94a');R(10,-6,1,1,'#ff9a3a');R(5,-10,1,1,'#fff0a0')}
   } else if(kind === 'armory'){
-    ctx.fillStyle = '#6a523a'; ctx.fillRect(bx-6, by-4, 12, 6);
-    ctx.fillStyle = '#8a6a4a'; ctx.fillRect(bx-6, by-4, 12, 1);
-    ctx.fillStyle = '#34465a'; ctx.fillRect(bx-7, by-5, 14, 2); ctx.fillRect(bx-4, by-7, 8, 2);
-    ctx.fillStyle = '#2a2018'; ctx.fillRect(bx-1, by-1, 3, 3);
-    ctx.fillStyle = '#e8f0ff'; ctx.fillRect(bx-5, by-8, 1, 4); ctx.fillRect(bx+4, by-8, 1, 4);
-    ctx.fillStyle = '#d8b45a'; ctx.fillRect(bx-6, by-7, 3, 1); ctx.fillRect(bx+3, by-7, 3, 1);
-    ctx.fillStyle = '#7a5a30'; ctx.fillRect(bx-8, by+1, 3, 2); ctx.fillRect(bx+5, by+1, 3, 2);
-    ctx.fillStyle = '#b08040'; ctx.fillRect(bx-8, by+1, 1, 2); ctx.fillRect(bx+5, by+1, 1, 2);
+    R(-18,2,36,3,'#4a4640');
+    // 加固武器库与蓝钢屋顶
+    R(-17,-12,19,14,'#6a523a');for(let i=0;i<4;i++)R(-16,-10+i*3,17,1,'#8a6a4a');
+    roof(-18,-16,21,'#34465a');R(-14,-7,8,9,'#2a2018');R(-12,-6,4,7,'#5a3a28');
+    // 交叉火枪招牌与金属包角
+    R(-15,-18,1,8,'#c8d0d8');R(-11,-18,1,8,'#c8d0d8');R(-16,-17,4,1,'#d8b45a');R(-12,-12,4,1,'#d8b45a');
+    R(-17,-12,2,2,'#aab0b8');R(0,-12,2,2,'#aab0b8');
+    // 射击靶、武器架与弹药箱
+    R(11,-13,2,15,'#6a4a2a');E(12,-12,6,6,'#d8cfb0');E(12,-12,4,4,'#b84a3a');E(12,-12,2,2,'#f0e0c0');E(12,-12,1,1,'#b84a3a');
+    R(3,-3,8,2,'#6a4a2a');R(4,-8,1,6,'#2f333b');R(7,-9,1,7,'#5a3a1e');R(9,-7,1,5,'#aab0b8');
+    R(2,0,6,4,'#7a5a30');R(3,0,4,1,'#b08040');R(10,1,5,3,'#5a4632');
+    R(14,-11,1,1,Math.sin(t*4)>0.7?'#2a2a2a':'#d8cfb0');
   } else {
-    ctx.fillStyle = '#6a523a'; ctx.fillRect(bx-6, by-4, 12, 6);
-    ctx.fillStyle = '#3e3226'; ctx.fillRect(bx-7, by-5, 14, 2);
-    ctx.fillStyle = '#2a2018'; ctx.fillRect(bx-1, by-1, 3, 3);
+    R(-16,-11,28,13,'#6a523a');roof(-17,-15,30,'#3e3226');R(-4,-6,7,8,'#2a2018');barrel(11,0);
   }
   ctx.restore();
 }
@@ -5052,17 +5122,30 @@ function drawDock(o, t){
   ctx.save();
   ctx.translate(px, py);
   ctx.rotate(ang);
-  ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.fillRect(0, 4, 20, 3);
-  ctx.fillStyle = '#7a6248'; ctx.fillRect(0, -3, 20, 6);
-  ctx.fillStyle = '#5a4632'; ctx.fillRect(0, -3, 20, 1); ctx.fillRect(0, 2, 20, 1);
-  for(let i=0;i<5;i++){
-    ctx.fillStyle = i%2 ? '#9a7a54' : '#8a6a46';
-    ctx.fillRect(4+i*3, -2, 1, 4);
+  ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(-2, 6, 46, 5);
+  // 加宽加长的木码头，独立铺板、钉孔与桥桩
+  ctx.fillStyle = '#4a3828'; ctx.fillRect(-1, -5, 44, 11);
+  ctx.fillStyle = '#8a6a46'; ctx.fillRect(0, -4, 42, 9);
+  for(let i=0;i<14;i++){
+    ctx.fillStyle = i%2 ? '#a98256' : '#967349';
+    ctx.fillRect(i*3, -3, 2, 7);
+    ctx.fillStyle = '#3e3328'; ctx.fillRect(i*3+1, -2, 1, 1); ctx.fillRect(i*3+1, 2, 1, 1);
   }
-  ctx.fillStyle = '#3e2e1e'; ctx.fillRect(3, 1, 2, 5); ctx.fillRect(15, 1, 2, 5);
-  ctx.fillStyle = '#4a3a2a'; ctx.fillRect(18, -10, 1, 9);
-  ctx.fillStyle = Math.sin(t*4) > 0 ? '#ffd94a' : '#e8b83a';
-  ctx.fillRect(19, -10, 4, 3);
+  ctx.fillStyle = '#3e2e1e';
+  for(const x of [3,15,28,39]){ctx.fillRect(x,-8,3,5);ctx.fillRect(x,5,3,7)}
+  ctx.fillStyle = '#c29a62'; for(const x of [3,15,28,39]){ctx.fillRect(x,-8,3,1);ctx.fillRect(x,5,3,1)}
+  // 系船柱、绳索、货箱与吊货木架
+  ctx.fillStyle = '#2f333b'; ctx.fillRect(18,-6,2,3);ctx.fillRect(18,4,2,3);
+  ctx.strokeStyle='#c4a46a';ctx.beginPath();ctx.moveTo(19,-4);ctx.quadraticCurveTo(25,-9,31,-4);ctx.stroke();
+  ctx.fillStyle='#7a5a30';ctx.fillRect(7,-8,7,5);ctx.fillRect(24,3,7,5);
+  ctx.fillStyle='#b08040';ctx.fillRect(8,-8,5,1);ctx.fillRect(25,3,5,1);
+  ctx.fillStyle='#3e2e1e';ctx.fillRect(10,-8,1,5);ctx.fillRect(27,3,1,5);
+  ctx.fillStyle='#6a4a2a';ctx.fillRect(33,-16,2,13);ctx.fillRect(33,-16,9,2);
+  ctx.fillStyle='#2d2925';ctx.fillRect(40,-14,1,7);ctx.fillRect(38,-8,5,3);
+  // 信号灯与码头旗
+  ctx.fillStyle='#4a3a2a';ctx.fillRect(39,-23,2,8);
+  ctx.fillStyle=Math.sin(t*4)>0?'#ffd94a':'#e8b83a';ctx.fillRect(41,-22,6,4);
+  ctx.fillStyle='#fff0b0';ctx.fillRect(42,-22,2,1);
   ctx.restore();
 }
 function drawIsland(o, t){
@@ -5179,16 +5262,16 @@ function drawIsland(o, t){
     drawBuilding(bx, by, bd.type, t, bd.level || 1);
     {
       const blv = bd.level || 1;
-      for(let li=0; li<blv; li++){ ctx.fillStyle = '#ffd94a'; ctx.fillRect(bx-5+li*3, Math.round(bd.pos.y-cam.y)+6, 2, 1); }
+      for(let li=0; li<blv; li++){ ctx.fillStyle = '#ffd94a'; ctx.fillRect(bx-7+li*4, Math.round(bd.pos.y-cam.y)+12, 3, 2); }
       if(blv >= 2){
         const sy = Math.round(Math.sin(t*2 + bd.pos.x)*1);
         ctx.fillStyle = 'rgba(220,220,230,0.55)';
-        ctx.fillRect(bx+4, Math.round(bd.pos.y-cam.y)-11-sy, 2, 2);
-        ctx.fillRect(bx+6, Math.round(bd.pos.y-cam.y)-15-sy, 2, 2);
+        ctx.fillRect(bx+6, Math.round(bd.pos.y-cam.y)-23-sy, 2, 2);
+        ctx.fillRect(bx+8, Math.round(bd.pos.y-cam.y)-28-sy, 3, 3);
       }
       if(blv >= 4){
         ctx.strokeStyle = 'rgba(255,217,74,' + (0.4 + 0.3*Math.sin(t*3)).toFixed(2) + ')';
-        ctx.strokeRect(bx-11, Math.round(bd.pos.y-cam.y)-12, 22, 20);
+        ctx.strokeRect(bx-27, Math.round(bd.pos.y-cam.y)-32, 54, 45);
       }
     }
   }
@@ -6560,6 +6643,17 @@ if(DEV_MODE){
   }
   if(qp('sgear')){ for(let i=0;i<Math.max(1,+qp('sgear'));i++) addShipGear(rollShipGear(2)); }
   if(qp('garrison')){ islands[0].garrison = Math.max(0, +qp('garrison')); }
+  if(qp('showcase')){
+    const o = islands[0], kinds = Object.keys(BUILDINGS), rr = Math.min(72, o.R*0.38);
+    o.buildings = kinds.map((type,i) => {
+      const a = i/kinds.length*Math.PI*2;
+      let p = {x:o.x+Math.cos(a)*rr, y:o.y+Math.sin(a)*rr};
+      if(!insideIsland(o,p.x,p.y)) p = sampleOn(o,28);
+      return {type,level:1+i%4,t:0,pos:p};
+    });
+    o.smithy = o.armory = o.dock = true;
+    o.smithyPos = sampleOn(o,28); o.armoryPos = sampleOn(o,28); o.garrison = 8;
+  }
   if(qp('debug')){
     window.__dbg = [];
     const log = m => { window.__dbg.push((performance.now()/1000).toFixed(1) + ' ' + m); if(window.__dbg.length > 12) window.__dbg.shift(); };
