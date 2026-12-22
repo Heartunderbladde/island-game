@@ -730,7 +730,7 @@ function makeIsland(x, y, r, type, name){
   const bn = o.R > 700 ? 6 : o.R > 550 ? 4 : o.R > 420 ? 3 : 2;
   for(let i=0;i<bn;i++){
     const p = sampleOn(o, 10);
-    o.beasts.push({x: p.x, y: p.y, tx: p.x, ty: p.y, hp: 3, wt: 0, cool: 0, atkT: 0,
+    o.beasts.push({x: p.x, y: p.y, tx: p.x, ty: p.y, hp: 4, wt: 0, cool: 0, atkT: 0,
                    respawnT: 0, aggro: false, flip: 1, seed: Math.random()*10});
   }
   if(Math.random() < 0.55){
@@ -1980,7 +1980,7 @@ function updateCrew(dt){
       let assist = null, bd = Infinity;
       for(const b of foes){
         if(b.hp <= 0 || !b.aggro) continue;
-        const rad = b.isFinal ? 220 : b.isBoss ? 150 : 85;
+        const rad = b.isFinal ? 220 : b.isBoss ? 150 : 60;
         const d = Math.hypot(b.x-c.x, b.y-c.y);
         if(d < rad && d < bd){ bd = d; assist = b; }
       }
@@ -2037,7 +2037,7 @@ function updateCrew(dt){
     } else if(c.st === 'fight'){
       const b = c.target;
       if(!b || b.hp <= 0){ c.target = null; c.st = 'shore'; newShoreTarget(c); }
-      else if(c.hp <= 5){ c.st = 'flee'; }
+      else if(c.hp <= crewMaxHp(c)*0.45){ c.st = 'flee'; } // 低血撤退：掉近半血就回船
       else {
         const w = crewWeapon(c);
         const range = w ? w.range : 6;
@@ -2067,11 +2067,11 @@ function updateCrew(dt){
       if(moveTo(c, boat.x, boat.y, 18, dt)){ c.st = 'injured'; c.t = 15; }
     } else if(c.st === 'injured'){
       c.t -= dt;
-      if(c.t <= 0){ c.hp = 10; c.st = 'rest'; c.t = 2; }
+      if(c.t <= 0){ c.hp = Math.max(c.hp, Math.min(crewMaxHp(c), 10)); c.st = 'rest'; c.t = 2; } // 恢复不压低现有血量
     } else if(c.st === 'rest'){
       c.hp = Math.min(crewMaxHp(c), c.hp + dt*2);
       c.t -= dt;
-      if(c.t <= 0 && c.hp >= 12){ c.st = 'shore'; newShoreTarget(c); }
+      if(c.t <= 0 && c.hp >= crewMaxHp(c)*0.62){ c.st = 'shore'; newShoreTarget(c); } // 回到六成血再出工
     } else if(c.st === 'explore'){
       if(!c.hidden){
         if(moveTo(c, o.cavePos.x, o.cavePos.y, crewSpd(), dt)){
@@ -2207,7 +2207,7 @@ function fireIslandBossSkill(b, o, id){
   } else if(id === 'callBeasts'){
     if(o.beasts.length < 5){
       const p = sampleOn(o, 12);
-      o.beasts.push({x: p.x, y: p.y, tx: p.x, ty: p.y, hp: 3, wt: 0, cool: 0, atkT: 0,
+      o.beasts.push({x: p.x, y: p.y, tx: p.x, ty: p.y, hp: 4, wt: 0, cool: 0, atkT: 0,
         respawnT: 0, aggro: false, flip: 1, seed: Math.random()*10});
       floatText(b.x, b.y - 10, '唤兽！', '#ff8f8f');
       banner('🐗 ' + name + '召唤了野兽增援！');
@@ -2284,6 +2284,7 @@ function islandBossSkills(b, o, dt){
   }
 }
 
+let fractureCd = 0; // 骨折全局冷却：避免多只野兽瞬间把全队咬残
 function updateBeasts(dt){
   if(!state.docked) return;
   const o = state.docked;
@@ -2295,14 +2296,14 @@ function updateBeasts(dt){
     const aggroR = boss ? 100000 : 14;
     const enraged = finalBoss && b.hp < b.maxHp*0.35;
     const chaseSp = (boss ? (finalBoss ? 24 : 16) : 18) * (enraged ? 1.35 : 1);
-    const biteDmg = boss ? (finalBoss ? 11 : 5) : 2;
+    const biteDmg = boss ? (finalBoss ? 11 : 5) : 3;
     if(b.isBoss) islandBossSkills(b, o, dt);
     if(b.hp <= 0){
       b.respawnT -= dt;
       if(b.respawnT <= 0){
         const p = sampleOn(o, 10);
         b.x = p.x; b.y = p.y; b.tx = p.x; b.ty = p.y;
-        b.hp = boss ? b.maxHp : 3; b.aggro = false; b.wt = 0; b.cool = 0;
+        b.hp = boss ? b.maxHp : 4; b.aggro = false; b.wt = 0; b.cool = 0;
         if(boss) banner(b.isFinal ? '👑 深渊之主再次苏醒了！' : '👑 巨兽回来了！');
       }
       continue;
@@ -2351,12 +2352,24 @@ function updateBeasts(dt){
       }
       b.atkT -= dt;
       if(d < (boss ? 6 : 4) && b.atkT <= 0){
-        b.atkT = boss ? (finalBoss ? 1.15 : 1.4) : 1.0;
+        b.atkT = boss ? (finalBoss ? 1.15 : 1.4) : 0.9;
         const dmg = Math.max(1, biteDmg - crewDefense(target));
         target.hp -= dmg;
         floatText(target.x, target.y-10, '-' + dmg, '#ff6a6a');
         flashes.push({x: target.x, y: target.y, r: 2, life: 0.15, color: '255,80,80'});
         if(target.hp <= 0){ target.st = 'down'; target.carry = null; target.target = null; }
+        else {
+          // 骨折：被咬伤的船员 30s 不能移动/工作（全局冷却 7s，避免全队瞬间瘫痪；最终 Boss 不加）
+          const fracCh = finalBoss ? 0 : boss ? 0.22 : 0.13;
+          if(fracCh > 0 && fractureCd <= 0 && Math.random() < fracCh){
+            fractureCd = 7;
+            target.st = 'injured'; target.t = 30;
+            target.carry = null; target.target = null;
+            floatText(target.x, target.y - 14, '🦴 骨折！30s', '#ffc857');
+            banner('🦴 一名船员被野兽咬成骨折，30 秒内不能移动和工作！');
+            SFX.play('eventBad');
+          }
+        }
       }
     } else {
       b.aggro = false;
@@ -5060,7 +5073,7 @@ function drawBeast(b, t){
   }
   ctx.restore();
   // 血条与名字
-  const maxH = boss ? b.maxHp : 3;
+  const maxH = boss ? b.maxHp : 4;
   const w = finalB ? 40 : boss ? 26 : 10;
   const barY = Math.round(y - (finalB ? 48 : boss ? 31 : 16));
   if(boss){
@@ -5840,7 +5853,10 @@ function updateDockPanel(force){
       '<div class="bar"><i style="width:' + pct.toFixed(0) + '%"></i></div>' +
       '<span class="num">' + o.res[k] + '</span></div>';
   }).join('');
-  html += '<div class="tip">船员 ' + busy + '/' + crew.length + ' 工作 · 野兽 ' + beastsAlive + '/' + o.beasts.length +
+  const hurt = crew.filter(c => c.st === 'injured' || c.st === 'down');
+  const hurtTxt = hurt.length
+    ? ' · <span style="color:#ffc857">🦴 伤员 ' + hurt.map(c => Math.ceil(c.t) + 's').join(' ') + '</span>' : '';
+  html += '<div class="tip">船员 ' + busy + '/' + crew.length + ' 工作' + hurtTxt + ' · 野兽 ' + beastsAlive + '/' + o.beasts.length +
     (bossAlive ? ' · <span style="color:#ff6a6a">👑巨兽 ' + o.boss.hp + '/' + o.boss.maxHp + '</span>' : '') +
     ' · 船炮 ' + cannonInfo + '</div>';
   if(goal){
@@ -6299,6 +6315,7 @@ function loop(ts){
   updateShots(dt);
   updateBoatStatus(dt);
   crewSlowT = Math.max(0, crewSlowT - dt);
+  fractureCd = Math.max(0, fractureCd - dt);
   updateCrates(dt);
   updateGarrison(dt);
   updateBuildings(dt);
