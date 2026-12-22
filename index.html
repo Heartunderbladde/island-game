@@ -504,7 +504,7 @@ const ISLAND_TYPES = ['round','ellipse','blob','crescent','atoll'];
 // 陆地 = rIn < d < rOut 的环带；实心岛 rIn=0；月牙湾/环礁有开口水道（rIn>=rOut 的扇区）
 // 海岸在岛屿中心确定后生成（独立确定性流），不改变 makeIslands 的 rnd 消费序列，
 // 因此旧地图种子的岛中心/布局完全不变；落在水里的地表内容会被移回陆地
-const COAST_K = 72;
+const COAST_K = 96; // 更细的海岸线采样
 function buildCoast(o, idx){
   const K = COAST_K;
   const rOut = new Array(K), rIn = new Array(K);
@@ -515,7 +515,7 @@ function buildCoast(o, idx){
     for(let h = 2; h <= 5; h++) hs.push({h, a: amp*(0.55 + rng()*0.45)/Math.pow(h, 0.9), p: rng()*Math.PI*2});
     return th => hs.reduce((s, x) => s + x.a*Math.sin(x.h*th + x.p), 0);
   }
-  const nOut = makeNoise(o.type === 'round' ? 0.06 : 0.11);
+  const nOut = makeNoise(o.type === 'round' ? 0.06 : o.type === 'ellipse' ? 0.15 : 0.11); // 椭圆噪声更大，长条/半岛感
   const nIn = makeNoise(0.07);
   // 解析求射线与各瓣叶椭圆的并集外沿
   function lobeExit(th){
@@ -708,10 +708,11 @@ function makeIsland(x, y, r, type, name){
   }
   o.R = Math.max.apply(null, o.lobes.map(l => Math.hypot(l.dx, l.dy) + Math.max(l.rx, l.ry)));
   const area = Math.PI * r * r;
-  const tn = Math.min(260, Math.max(26, Math.round(area / 9000)));
+  // 面积约为旧版 1/4（半径减半）后的内容密度：按面积比例，保底下调避免秃岛
+  const tn = Math.min(260, Math.max(14, Math.round(area / 9000)));
   for(let i=0;i<tn;i++){ const p = sampleOn(o, 8);
     o.trees.push({dx: p.x-x, dy: p.y-y, kind: ri(0, 2), s: rnd(0.85, 1.25)}); }
-  const dn = Math.min(140, Math.max(16, Math.round(area / 18000)));
+  const dn = Math.min(140, Math.max(10, Math.round(area / 18000)));
   for(let i=0;i<dn;i++){ const p = sampleOn(o, 6);
     o.deco.push({dx: p.x-x, dy: p.y-y, kind: Math.random()<0.5?'rock':'bush'}); }
   // 地表细节：草簇、花、沙砾、小贝壳等，让大岛不再是一块纯色
@@ -722,12 +723,12 @@ function makeIsland(x, y, r, type, name){
     o.patches.push({x:p.x, y:p.y, kind:kindWheel[ri(0, kindWheel.length-1)], seed:rnd(0,10)});
   }
   // 大块草地色斑，打破成片纯色
-  const gn = Math.min(220, Math.max(24, Math.round(area / 20000)));
+  const gn = Math.min(220, Math.max(14, Math.round(area / 20000)));
   for(let i=0;i<gn;i++){
     const p = sampleOn(o, 20);
     o.ground.push({x:p.x, y:p.y, rx:rnd(18, 68), ry:rnd(12, 44), tone:ri(0, 2)});
   }
-  const bn = o.R > 700 ? 6 : o.R > 550 ? 4 : o.R > 420 ? 3 : 2;
+  const bn = Math.max(2, Math.round(area / 150000)); // 野兽按面积缩放
   for(let i=0;i<bn;i++){
     const p = sampleOn(o, 10);
     o.beasts.push({x: p.x, y: p.y, tx: p.x, ty: p.y, hp: 4, wt: 0, cool: 0, atkT: 0,
@@ -764,9 +765,9 @@ function makeIslands(){
   const arr = [];
   let guard = 0;
   while(arr.length < 16 && guard++ < 9000){
-    const x = rnd(1000, WORLD_W-1000), y = rnd(1000, WORLD_H-1000), r = rnd(400, 850);
+    const x = rnd(1000, WORLD_W-1000), y = rnd(1000, WORLD_H-1000), r = rnd(200, 425); // 半径减半 ≈ 面积 1/4
     if(Math.hypot(x-WORLD_W/2, y-WORLD_H/2) < 1600) continue;
-    if(arr.some(o => Math.hypot(o.x-x, o.y-y) < o.R + r*1.2 + 1200)) continue;
+    if(arr.some(o => Math.hypot(o.x-x, o.y-y) < o.R + r*1.2 + 700)) continue;
     const type = ISLAND_TYPES[arr.length % ISLAND_TYPES.length];
     arr.push(makeIsland(x, y, r, type, NAMES[arr.length % NAMES.length]));
   }
@@ -778,7 +779,7 @@ function makeIslands(){
       let placed = false;
       for(let ai = 0; ai < 24 && !placed; ai++){
         const a = rnd(0, Math.PI*2);
-        const r = rnd(320, 400);
+        const r = rnd(160, 200);
         const d = r + rnd(80, 200); // 岸边距离 80~200，开局十几秒可达
         const x = cx + Math.cos(a)*d, y = cy + Math.sin(a)*d;
         if(arr.some(o => Math.hypot(o.x-x, o.y-y) < o.R + r + 200)) continue;
@@ -897,8 +898,8 @@ function load(){
     boat.x = d.pos[0]; boat.y = d.pos[1];
     if(typeof d.hp === 'number') boat.hp = d.hp;
     boat.leak = !!d.leak;
-    if(d.isl && d.isl.length === islands.length)
-      d.isl.forEach((r,i) => {
+    if(d.isl)
+      d.isl.slice(0, islands.length).forEach((r,i) => {
         if(r.res) islands[i].res = r.res;
         if(typeof r.garrison === 'number') islands[i].garrison = r.garrison;
         if(r.stock) islands[i].stock = r.stock;
@@ -4836,9 +4837,10 @@ function drawIsland(o, t){
     ctx.fillRect(Math.round(x + Math.cos(th)*(c.rOut+11)), Math.round(y + Math.sin(th)*(c.rOut+11)), 2, 1);
     if(i % 3 === 0) ctx.fillRect(Math.round(x + Math.cos(th)*(c.rOut+14)), Math.round(y + Math.sin(th)*(c.rOut+14)), 1, 1);
   }
-  // 沙滩与草地，多一层过渡色
+  // 沙滩与草地，多一层过渡色；blob/atoll 加岩石层（礁岩感）
   ctx.fillStyle = '#ecd797'; bandPath(4); ctx.fill();
   ctx.fillStyle = '#d8bd74'; bandPath(1); ctx.fill();
+  if(o.type === 'blob' || o.type === 'atoll'){ ctx.fillStyle = '#8f8f7e'; bandPath(-2); ctx.fill(); }
   ctx.fillStyle = '#4fae52'; bandPath(-4); ctx.fill();
   ctx.fillStyle = '#3f9647'; bandPath(-15); ctx.fill();
   // 内水（月牙湾/潟湖）：把 rIn 内侧填回海水，形成可通航的湾/湖
