@@ -1234,9 +1234,27 @@ const RES_COLOR = {wood: '#8b5a2b', stone: '#9a9a9a', fiber: '#6fce62', food: '#
 const CREW_COLORS = ['#3f6fd1', '#4fae52', '#e08a3a', '#9a5ad1', '#d14a6a'];
 const HAIR_COLORS = ['#4a3520', '#1a1a1a', '#b8863a', '#a04a2a', '#6a6a72'];
 const CREW_HP = 20;
-function weatherSpeedMul(){ return weather === 'tailwind' ? 1.25 : weather === 'headwind' ? 0.75 : 1; }
+function isWindy(){ return weather === 'windN' || weather === 'windE' || weather === 'windS' || weather === 'windW'; }
+function windVector(){
+  return weather === 'windN' ? {x:0,y:-1} : weather === 'windS' ? {x:0,y:1} :
+    weather === 'windE' ? {x:1,y:0} : weather === 'windW' ? {x:-1,y:0} : {x:0,y:0};
+}
+function windSpeedMul(dx,dy){
+  if(!isWindy()) return 1;
+  const d = Math.hypot(dx,dy);
+  if(d < 0.001) return 1;
+  const w = windVector(), alignment = (dx*w.x+dy*w.y)/d;
+  return 1 + 0.25*alignment;
+}
+function windHudStatus(){
+  if(!isWindy()) return '';
+  const d = Math.hypot(boat.vx,boat.vy);
+  if(d < 1) return ' · 待航';
+  const w = windVector(), a = (boat.vx*w.x+boat.vy*w.y)/d;
+  return ' · ' + (a > 0.25 ? '顺风' : a < -0.25 ? '逆风' : '侧风') + ' ' + Math.round(windSpeedMul(boat.vx,boat.vy)*100) + '%';
+}
 function weatherWorkMul(){ return (weather === 'rain' || weather === 'storm') ? 1.4 : 1; }
-function maxSpeed(){ const sl = shipEquipOf('sails'); return 40 * (1 + 0.15*(state.up.sail-1)) * (1 + 0.04*(state.up.hull-1)) * (1 + 0.10*(state.relics.chart||0)) * (sl ? sl.spdMul : 1) * weatherSpeedMul() * (state._dev ? state._dev.speed : 1) * boatSpeedStatusMul(); }
+function maxSpeed(){ const sl = shipEquipOf('sails'); return 40 * (1 + 0.15*(state.up.sail-1)) * (1 + 0.04*(state.up.hull-1)) * (1 + 0.10*(state.relics.chart||0)) * (sl ? sl.spdMul : 1) * (state._dev ? state._dev.speed : 1) * boatSpeedStatusMul(); }
 function maxHp(){ const p = shipEquipOf('plate'); return 30 + 10*state.up.hull + 15*(state.relics.charm||0) + (p ? p.hp : 0); }
 function itemSlots(){ return 2 + 2*state.up.hull; }
 function itemCount(){ return state.items.medkit + state.items.keg + state.items.fixkit; }
@@ -1933,7 +1951,7 @@ function updateShips(dt){
     const port = islandShorePoint(target, s.x, s.y, 18);
     const dx = port.x - s.x, dy = port.y - s.y, d = Math.hypot(dx, dy);
     if(d > 1.5){
-      const sp = Math.min(d, 45*dt);
+      const sp = Math.min(d, 45*windSpeedMul(dx,dy)*dt);
       s.x += dx/d*sp; s.y += dy/d*sp;
       s.angle = Math.atan2(dy, dx);
       collideIslands(s, 12); // 货船也不能上岸
@@ -3626,16 +3644,19 @@ function awakenFinalBoss(){
 }
 
 // ================= 天气 =================
-let weather = 'sunny'; // sunny|tailwind|headwind|rain|storm
+let weather = 'sunny'; // sunny|windN/windE/windS/windW|rain|storm
 let weatherT = 45, lightningT = 0;
 let lightningFlash = 0, lightningBolt = null;
-const WEATHER_CN = {sunny: '☀ 晴朗', tailwind: '🌬 顺风', headwind: '💨 逆风', rain: '🌧 下雨', storm: '⛈ 雷暴'};
+const WEATHER_CN = {sunny: '☀ 晴朗', windN: '🌬 北风 ↑', windE: '🌬 东风 →', windS: '🌬 南风 ↓', windW: '🌬 西风 ←', rain: '🌧 下雨', storm: '⛈ 雷暴'};
+const WIND_TYPES = ['windN','windE','windS','windW'];
 const WEATHER_NEXT = {
-  sunny: ['tailwind', 'headwind', 'rain', 'sunny'],
-  tailwind: ['sunny', 'rain', 'sunny'],
-  headwind: ['sunny', 'rain', 'sunny'],
-  rain: ['sunny', 'storm', 'sunny', 'rain'],
-  storm: ['rain', 'sunny']
+  sunny: ['windN','windE','windS','windW','rain','sunny','sunny'],
+  windN: ['sunny','rain','windN','windE','windW'],
+  windE: ['sunny','rain','windN','windE','windS'],
+  windS: ['sunny','rain','windE','windS','windW'],
+  windW: ['sunny','rain','windN','windS','windW'],
+  rain: ['sunny','storm','sunny','rain'],
+  storm: ['rain','sunny']
 };
 // 雷暴状态：单场劈死人数上限与首劈延迟
 let stormDeaths = 0;
@@ -3645,6 +3666,10 @@ function updateWeather(dt){
     const next = WEATHER_NEXT[weather];
     weather = next[ri(0, next.length-1)];
     weatherT = rnd(40, 85);
+    if(isWindy()){
+      const hint = {windN:'向上',windE:'向右',windS:'向下',windW:'向左'}[weather];
+      banner(WEATHER_CN[weather] + '：' + hint + '航行顺风，相反方向逆风，侧向为侧风');
+    }
     if(weather === 'storm'){
       stormDeaths = 0;
       lightningT = rnd(4, 8); // 首劈延迟
@@ -4669,7 +4694,8 @@ function updateBoat(dt){
   if(keys.KeyD || keys.ArrowRight) ix += 1;
   const l = Math.hypot(ix, iy) || 1;
   ix /= l; iy /= l;
-  const sp = maxSpeed();
+  const hasHeadingInput = Math.abs(ix) > 0.01 || Math.abs(iy) > 0.01;
+  const sp = maxSpeed() * windSpeedMul(hasHeadingInput ? ix : boat.vx, hasHeadingInput ? iy : boat.vy);
   const k = Math.min(1, dt*2.5);
   boat.vx += (ix*sp - boat.vx) * k;
   boat.vy += (iy*sp - boat.vy) * k;
@@ -4680,7 +4706,6 @@ function updateBoat(dt){
   // 岛屿碰撞：不能开上陆地
   collideIslands(boat, 10);
   const s = Math.hypot(boat.vx, boat.vy);
-  const hasHeadingInput = Math.abs(ix) > 0.01 || Math.abs(iy) > 0.01;
   const heading = hasHeadingInput ? Math.atan2(iy, ix) : (s > 4 ? Math.atan2(boat.vy, boat.vx) : null);
   if(!Number.isFinite(boat.angle)) boat.angle = heading === null ? 0 : heading;
   if(heading !== null){
@@ -4782,6 +4807,19 @@ function drawWaves(t){
         ctx.fillRect(x+2, y-2, 1, 1);
       }
     }
+  }
+}
+function drawWind(t){
+  if(!isWindy()) return;
+  const w = windVector(), W = viewW(), H = viewH();
+  ctx.strokeStyle = 'rgba(210,240,250,0.34)'; ctx.lineWidth = 1;
+  for(let i=0;i<38;i++){
+    const speed = 42 + hash(i*17,3)*35;
+    const bx = hash(i*31,7)*W, by = hash(i*47,11)*H;
+    const x = ((bx+w.x*t*speed)%W+W)%W, y = ((by+w.y*t*speed)%H+H)%H;
+    const len = 5 + Math.floor(hash(i*13,19)*7);
+    ctx.beginPath();ctx.moveTo(Math.round(x),Math.round(y));
+    ctx.lineTo(Math.round(x-w.x*len),Math.round(y-w.y*len));ctx.stroke();
   }
 }
 function drawRain(t){
@@ -6016,6 +6054,7 @@ function render(t){
   ctx.fillStyle = weather === 'storm' ? '#155a88' : '#1c6ea8';
   ctx.fillRect(0, 0, viewW(), viewH());
   drawWaves(t);
+  drawWind(t);
   for(const c of crates) drawCrate(c, t);
   for(const o of islands) drawIsland(o, t);
   for(const p of wake){
@@ -6111,7 +6150,7 @@ function updateHUD(){
   $('rWater').className = thirsty() ? 'warn' : '';
   $('hungerWarn').textContent = hungry() || thirsty() ? ' ⚠ 缺' + (hungry()?'食物':'') + (hungry()&&thirsty()?'和':'') + (thirsty()?'水':'') + '，采集变慢' : '';
   $('omenInfo').textContent = ev.omenId ? '🧭 ' + OMENS[ev.omenId].icon + OMENS[ev.omenId].name : '';
-  $('weather').textContent = WEATHER_CN[weather] + ' · ' + (isNight() ? '🌙' : '☀') + '第' + day + '天' +
+  $('weather').textContent = WEATHER_CN[weather] + windHudStatus() + ' · ' + (isNight() ? '🌙' : '☀') + '第' + day + '天' +
     (bossStormT > 0 ? ' ⛈风暴' + Math.ceil(bossStormT) + 's' : '') +
     (boatStatus.slowT > 0 ? ' 🌊减速' + Math.ceil(boatStatus.slowT) + 's' : '') +
     (boatStatus.rootT > 0 ? ' 🪝缠绕' + Math.ceil(boatStatus.rootT) + 's' : '') +
@@ -6636,6 +6675,10 @@ if(DEV_MODE){
     const id = qp('monster');
     const type = MONSTER_TYPES.concat(NORMAL_MONSTERS).find(t => t.id === id);
     if(id === 'roaming') spawnRoamingBoss(false); else spawnMonster(boat, type);
+  }
+  if(qp('wind')){
+    const w = 'wind' + qp('wind').toUpperCase();
+    if(WIND_TYPES.includes(w)){ weather = w; weatherT = 999; }
   }
   if(qp('trade')){
     const card = EVENTS.trader.make();
