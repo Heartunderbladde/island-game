@@ -4,9 +4,16 @@
 - 仓库：https://github.com/Heartunderbladde/island-game （分支 `main`，tag 管理可回退版本）
 - 在线试玩（GitHub Pages，main 根目录自动部署）：**https://heartunderbladde.github.io/island-game/**
 - 下一阶段设计：`DESIGN_EVENTS.md`（事件导演 / 潮讯 / 里程碑激励 / 挑战与机遇事件，v2.8–v3.0）
-- 当前最新 tag：**v3.18**（`main` 与 tag 均已推送）
+- 当前最新 tag：**v3.18.1**（`main` 与 tag 均已推送）
 - 日期：2026-12-22
 - 历史：Kimi 初版 → DeepSeek 接手（装备/货船武装/宝箱分级/美术）→ Kimi 继续（v2.1–v2.4）→ DeepSeek 修复与平衡（v2.5–v2.6）→ Kimi Code（v2.7、v3.3 UI、v3.5–v3.10）
+
+## v3.18.1 商队交换负数资源热修
+- 根因：`evChoice` 已对 `ch.cost` 执行 `pay`，岛民商队 `apply` 又按 give 扣第二次；资源只够单笔时第二次扣成负数
+- 商队 apply 只发放 get 奖励，扣费统一由事件入口执行；`pay` 增加原子校验，不足返回 false 且不做部分扣款，足够返回 true
+- 旧档兼容：载入资源统一 `Math.max(0,value)`，已经负数的存档恢复为0，天数/船体/其它进度保留，可重新采集
+- 回归覆盖所有随机报价恰好够/充足/不足、无部分扣款、按钮禁用、旧档清零；真实浏览器食物10换木材18→食物0、木材正确+18
+- dev 新增 `?trade=1` 直接打开岛民商队测试卡（仅 dev）
 
 ## v3.18 鼠标指针中心缩放
 - 画布滚轮记录指针归一化位置与其世界坐标，改 `viewScale` 后重算 `pan/cam`，让指针下的岛屿/海面在缩放前后保持原位（整数相机误差≤0.5世界像素）；中心缩放不产生额外偏移

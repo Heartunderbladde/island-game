@@ -903,7 +903,7 @@ function load(){
   try{
     const d = JSON.parse(localStorage.getItem(SAVE_KEY));
     if(!d) return;
-    Object.keys(state.res).forEach(k => { if(typeof d.res[k] === 'number') state.res[k] = d.res[k]; });
+    Object.keys(state.res).forEach(k => { if(typeof d.res[k] === 'number') state.res[k] = Math.max(0, d.res[k]); });
     Object.keys(state.up).forEach(k => { if(typeof d.up[k] === 'number') state.up[k] = d.up[k]; });
     if(d.items) Object.keys(state.items).forEach(k => { if(typeof d.items[k] === 'number') state.items[k] = d.items[k]; });
     if(d.relics) state.relics = d.relics;
@@ -1292,7 +1292,11 @@ function upCost(k){
           {wood:55,stone:80,fiber:25},{wood:70,stone:100,fiber:40}][l]; // cannon
 }
 function canAfford(c){ return Object.keys(c).every(k => state.res[k] >= c[k]); }
-function pay(c){ Object.keys(c).forEach(k => state.res[k] -= c[k]); }
+function pay(c){
+  if(!canAfford(c)) return false;
+  Object.keys(c).forEach(k => state.res[k] -= c[k]);
+  return true;
+}
 
 // ================= 输入 =================
 const keys = {};
@@ -3897,7 +3901,6 @@ const EVENTS = {
           label: '以 ' + txt(of.give) + ' 换 ' + txt(of.get),
           cost: Object.keys(of.give).reduce((o,k) => (o[k] = Math.round(of.give[k]*mul), o), {}),
           apply(){
-            Object.keys(of.give).forEach(k => state.res[k] -= Math.round(of.give[k]*mul));
             Object.keys(of.get).forEach(k => gainRes(k, Math.round(of.get[k]*mul)));
             sparkBurst(boat.x, boat.y, '#ffd94a', 12);
             SFX.play('eventGood');
@@ -6532,6 +6535,13 @@ if(DEV_MODE){
     const id = qp('monster');
     const type = MONSTER_TYPES.concat(NORMAL_MONSTERS).find(t => t.id === id);
     if(id === 'roaming') spawnRoamingBoss(false); else spawnMonster(boat, type);
+  }
+  if(qp('trade')){
+    const card = EVENTS.trader.make();
+    ev.active = {id: 'trader', icon: EVENTS.trader.icon, name: EVENTS.trader.name, desc: card.desc,
+      choices: card.choices, left: EVENTS.trader.timeLimit, timeLimit: EVENTS.trader.timeLimit,
+      defaultChoice: card.defaultChoice};
+    refreshEventPanel(true);
   }
   if(qp('sgear')){ for(let i=0;i<Math.max(1,+qp('sgear'));i++) addShipGear(rollShipGear(2)); }
   if(qp('garrison')){ islands[0].garrison = Math.max(0, +qp('garrison')); }
