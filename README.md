@@ -48,7 +48,7 @@
 | 切换音频 | HUD 音频按钮 |
 | 打开航海日志与世界设定 | HUD「航海日志」按钮 |
 
-提示：鼠标位于 UI 面板时，滚轮只滚动面板内容，不会缩放地图。
+提示：鼠标位于 UI 面板时，滚轮只滚动面板内容，不会缩放地图。画布内平时以黑色小圆点指示鼠标位置，左键或空格开炮时短暂显示完整标靶。
 
 ## 本地运行
 
@@ -81,7 +81,7 @@ http://localhost:8000/index.html
 
 ## 版本管理
 
-当前游戏版本为 **v3.29**。主要版本通过 Git tag 保留，可在 [GitHub 仓库](https://github.com/Heartunderbladde/island-game) 中查看历史提交与可回退版本。
+当前游戏版本为 **v3.29.1**。主要版本通过 Git tag 保留，可在 [GitHub 仓库](https://github.com/Heartunderbladde/island-game) 中查看历史提交与可回退版本。
 
 ## 技术说明
 

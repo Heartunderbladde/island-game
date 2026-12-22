@@ -25,7 +25,7 @@ html,body{height:100%;background:#0a1a2a;overflow:hidden;color:var(--ui-text);
   font-family:"Microsoft YaHei UI","PingFang SC","Noto Sans SC","Segoe UI",system-ui,sans-serif;}
 #wrap{width:100vw;height:100vh;display:flex;align-items:center;justify-content:center;}
 #stage{position:relative;width:min(100vw,177.78vh);height:min(56.25vw,100vh);}
-#game{width:100%;height:100%;image-rendering:pixelated;display:block;background:#1c6ea8;}
+#game{width:100%;height:100%;image-rendering:pixelated;display:block;background:#1c6ea8;cursor:none;}
 ::-webkit-scrollbar{width:8px;height:8px;}
 ::-webkit-scrollbar-thumb{background:#2c4f74;border-radius:4px;}
 ::-webkit-scrollbar-track{background:transparent;}
@@ -2940,20 +2940,21 @@ const FIRST_PIRATE_DELAY = 300; // 开局至少 5 分钟才出现首个自然海
 let cannonT = 0, pirateT = FIRST_PIRATE_DELAY, lastFireT = 0, aimActiveT = 0;
 const FIRST_MONSTER_DELAY = 300; // 开局至少 5 分钟才出现首个自然海怪
 let monster = null, monsterT = FIRST_MONSTER_DELAY;
-const mouse = {x: VW/2, y: VH/2, wx: WORLD_W/2, wy: WORLD_H/2};
+const mouse = {x: VW/2, y: VH/2, wx: WORLD_W/2, wy: WORLD_H/2, inside: false};
 canvas.addEventListener('mousemove', e => {
-  aimActiveT=0.6;
+  mouse.inside=true;
   const r = canvas.getBoundingClientRect();
   mouse.x = (e.clientX - r.left) * viewW() / r.width;
   mouse.y = (e.clientY - r.top) * viewH() / r.height;
   mouse.wx = mouse.x + cam.x;
   mouse.wy = mouse.y + cam.y;
 });
+canvas.addEventListener('mouseleave',()=>{mouse.inside=false});
 // 鼠标拖动平移视角（右键/中键拖动，松手后缓回船位）
 const pan = {x: 0, y: 0, dragging: false, lastT: 0, zoomHoldT: 0};
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 canvas.addEventListener('mousedown', e => {
-  if(e.button === 0) fireCannon();
+  if(e.button === 0){ aimActiveT=0.45; fireCannon(); }
   else { pan.dragging = true; pan.zoomHoldT = 0; pan.lastT = performance.now()/1000; }
 });
 addEventListener('mousemove', e => {
@@ -6488,8 +6489,9 @@ function render(t){
     ctx.setLineDash([]);
   }
   if(state.docked) for(const c of crew) drawCrew(c, t);
-  // 高对比瞄准/冷却 UI：锁定变色、超程置灰、命中闪现 X
-  if(state.up.cannon > 0 && !upOpen && !gearOpen && (aimActiveT>0||hitMarkerT>0)){
+  // 平时仅是黑色小圆点；左键/开炮时才短暂展示完整标靶
+  const pointerVisible=mouse.inside&&!upOpen&&!gearOpen&&!loreOpen;
+  if(pointerVisible&&state.up.cannon>0&&(aimActiveT>0||hitMarkerT>0)){
     let lock=false;const candidates=[];for(const p of pirates)if(p.hp>0)candidates.push(p);if(monster&&monster.state==='active')candidates.push(monster);
     for(const o of islands){for(const b of o.beasts)if(b.hp>0)candidates.push(b);if(o.boss&&o.boss.hp>0)candidates.push(o.boss)}
     for(const e of candidates)if(Math.hypot(e.x-mouse.wx,e.y-mouse.wy)<12&&Math.hypot(e.x-boat.x,e.y-boat.y)<=150){lock=true;break}
@@ -6501,6 +6503,8 @@ function render(t){
     ctx.font='5px sans-serif';ctx.textAlign='left';ctx.fillStyle='rgba(7,22,38,.85)';ctx.fillRect(x+13,y+8,53,14);ctx.fillStyle=col;
     ctx.fillText(cannonT>0?'冷却 '+cannonT.toFixed(1)+'s':out?'超出射程':lock?'目标锁定':'炮就绪',x+16,y+14);ctx.fillStyle='#edf6ff';ctx.fillText('空格/左键',x+16,y+20);
     if(hitMarkerT>0){ctx.strokeStyle='#fff';ctx.lineWidth=2;for(const s of [-1,1]){ctx.beginPath();ctx.moveTo(x-7,y-7*s);ctx.lineTo(x+7,y+7*s);ctx.stroke()}ctx.lineWidth=1}
+  }else if(pointerVisible){
+    ctx.fillStyle='#050505';ctx.beginPath();ctx.arc(Math.round(mouse.x),Math.round(mouse.y),2,0,Math.PI*2);ctx.fill();
   }
   // 弹道与炮弹
   for(const tr of traces){
