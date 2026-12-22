@@ -4215,9 +4215,46 @@ function updateCrates(dt){
 }
 
 // ================= 驻守采集 =================
+// ---- 驻守小人动画（v3.13）：纯视觉，产出仍按 o.garrison 计算 ----
+const GW_CAP = 8; // 每岛最多显示的驻守小人（再多就挤了）
+function syncGWorkers(o){
+  if(!o.gw) o.gw = [];
+  const n = Math.min(o.garrison, GW_CAP);
+  while(o.gw.length < n){
+    const p = sampleOn(o, 10);
+    o.gw.push({x: p.x, y: p.y, tx: p.x, ty: p.y, t: rnd(0, 3), seed: rnd(0, 10), working: false});
+  }
+  if(o.gw.length > n) o.gw.length = n;
+}
+// 目标点：资源点/建筑/工坊/洞穴优先（分散工位），其次随机岸点
+function gwTarget(o, w){
+  const cands = [];
+  for(const nd of o.nodes) if(o.res[nd.kind] > 0) cands.push(nd);
+  for(const b of o.buildings) if(b.pos) cands.push(b.pos);
+  if(o.smithyPos) cands.push(o.smithyPos);
+  if(o.armoryPos) cands.push(o.armoryPos);
+  if(o.cave && o.cavePos) cands.push(o.cavePos);
+  const p = cands.length && Math.random() < 0.75 ? cands[ri(0, cands.length-1)] : sampleOn(o, 12);
+  w.tx = p.x + rnd(-6, 6); w.ty = p.y + rnd(-6, 6);
+}
+function updateGWorkers(o, dt){
+  syncGWorkers(o);
+  for(const w of o.gw){
+    if(w.working){
+      w.t -= dt;
+      if(w.t <= 0){ gwTarget(o, w); w.working = false; }
+      continue;
+    }
+    const dx = w.tx - w.x, dy = w.ty - w.y, d = Math.hypot(dx, dy);
+    if(d < 1.5){ w.working = true; w.t = rnd(3, 7); continue; }
+    const s = Math.min(d, 26*dt);
+    w.x += dx/d*s; w.y += dy/d*s;
+  }
+}
 function updateGarrison(dt){
   for(const o of islands){
     if(o.garrison <= 0) continue;
+    updateGWorkers(o, dt);
     const beastsAlive = o.beasts.some(b => b.hp > 0) || (o.boss && o.boss.hp > 0);
     const interval = (beastsAlive ? 14 : 7) * weatherWorkMul();
     o.prodT += dt;
@@ -4906,6 +4943,8 @@ function drawIsland(o, t){
       ctx.fillStyle = '#e05a4a'; ctx.fillRect(dx, dy-2, 1, 1); ctx.fillRect(dx+2, dy-1, 1, 1);
     }
   }
+  // 驻守小人：离岛后也持续在岛上走动劳作（位置分散到资源点/建筑/工坊）
+  if(o.gw) for(const w of o.gw) drawGWorker(w, t);
   if(o.cave){
     const cx = Math.round(o.cavePos.x - cam.x), cy = Math.round(o.cavePos.y - cam.y);
     ctx.fillStyle = '#5a4a38'; ctx.fillRect(cx-7, cy-5, 14, 9);
@@ -5408,9 +5447,36 @@ function drawMonster(m, t){
   ctx.fillStyle = '#5ee05a';
   ctx.fillRect(Math.round(x-w/2), barY, Math.max(1, Math.round(w*m.hp/(m.maxHp || 14))), 2);
 }
+// 驻守小人：简化版劳作小人（走腿/俯身挥手）
+function drawGWorker(w, t){
+  const x = Math.round(w.x - cam.x), y = Math.round(w.y - cam.y);
+  if(x < -6 || x > viewW()+6 || y < -12 || y > viewH()+6) return;
+  const f = Math.floor((w.working ? t*5 : t*8) + w.seed) % 2;
+  ctx.fillStyle = 'rgba(0,0,0,0.22)'; ell(x, y+1, 3, 1);
+  // 腿
+  ctx.fillStyle = '#2a3a5a';
+  if(w.working || f === 0){ ctx.fillRect(x-2, y-2, 2, 2); ctx.fillRect(x+1, y-2, 2, 2); }
+  else { ctx.fillRect(x-2, y-3, 2, 3); ctx.fillRect(x+1, y-1, 2, 1); }
+  // 工作服
+  ctx.fillStyle = '#7a5a3a'; ctx.fillRect(x-2, y-6, 5, 4);
+  ctx.fillStyle = 'rgba(255,255,255,0.14)'; ctx.fillRect(x-2, y-6, 5, 1);
+  // 手臂（劳作时摆动）
+  ctx.fillStyle = '#f0c090';
+  if(w.working){
+    if(f === 0) ctx.fillRect(x+2, y-5, 2, 1);
+    else ctx.fillRect(x+2, y-6, 2, 1);
+    ctx.fillRect(x-4, y-5, 2, 1);
+  } else {
+    ctx.fillRect(x-3, y-5, 1, 2); ctx.fillRect(x+2, y-5, 1, 2);
+  }
+  // 头与草帽
+  ctx.fillStyle = '#f0c090'; ctx.fillRect(x-2, y-9, 4, 3);
+  ctx.fillStyle = '#6a4a2a'; ctx.fillRect(x-1, y-8, 1, 1); ctx.fillRect(x+1, y-8, 1, 1);
+  ctx.fillStyle = '#d8b45a'; ctx.fillRect(x-3, y-10, 6, 1); ctx.fillRect(x-2, y-11, 4, 1);
+}
+
 function drawCrew(c, t){
-  if(c.hidden) return;
-  const x = Math.round(c.x - cam.x), y = Math.round(c.y - cam.y);
+  if(c.hidden) return;  const x = Math.round(c.x - cam.x), y = Math.round(c.y - cam.y);
   const down = c.st === 'down' || c.st === 'injured';
   const moving = c.st === 'shore' || c.st === 'boat' || c.st === 'flee' ||
     c.st === 'toPickup' || c.st === 'explore' || c.st === 'fight';
@@ -6202,6 +6268,7 @@ if(DEV_MODE){
   if(qp('trophy')){ MONSTER_TYPES.forEach(m => state.trophies[m.id] = true); awakenFinalBoss(); }
   if(qp('monster')) spawnMonster();
   if(qp('sgear')){ for(let i=0;i<Math.max(1,+qp('sgear'));i++) addShipGear(rollShipGear(2)); }
+  if(qp('garrison')){ islands[0].garrison = Math.max(0, +qp('garrison')); }
   if(qp('debug')){
     window.__dbg = [];
     const log = m => { window.__dbg.push((performance.now()/1000).toFixed(1) + ' ' + m); if(window.__dbg.length > 12) window.__dbg.shift(); };
