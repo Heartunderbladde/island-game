@@ -232,7 +232,7 @@ button:not(:disabled):hover{background:#3a86c8;border-color:var(--ui-gold);}
     <div id="eventPanel" class="panel"></div>
     <div id="upPanel" class="panel"></div>
     <div id="gearPanel" class="panel"></div>
-    <div id="help">WASD / 方向键 移动 · E 停靠/起航 · 滚轮 指针缩放 · U 升级 · G 装备 · 空格/左键 瞄准开炮 · 1/2/3 使用道具</div>
+    <div id="help">WASD / 方向键 移动 · E 停靠/起航 · Esc 关闭面板 · 滚轮 指针缩放 · U 升级 · G 装备 · 空格/左键 瞄准开炮 · 1/2/3 使用道具</div>
     <div id="banner"></div>
     <div id="floatLayer"></div>
   </div>
@@ -2342,9 +2342,9 @@ function updateBeasts(dt){
     const boss = !!b.isBoss;
     const finalBoss = !!b.isFinal;
     // Boss 不再等船员贴脸才仇恨：只要玩家在 Boss 岛停靠，Boss 就会主动索敌，船员按 150/220 支援半径参战
-    const aggroR = boss ? 100000 : 14;
+    const aggroR = boss ? 100000 : 85;
     const enraged = finalBoss && b.hp < b.maxHp*0.35;
-    const chaseSp = (boss ? (finalBoss ? 24 : 16) : 18) * (enraged ? 1.35 : 1);
+    const chaseSp = (boss ? (finalBoss ? 24 : 16) : 24) * (enraged ? 1.35 : 1);
     const biteDmg = boss ? (finalBoss ? 11 : 5) : 3;
     if(b.isBoss) islandBossSkills(b, o, dt);
     if(b.hp <= 0){
@@ -2378,11 +2378,11 @@ function updateBeasts(dt){
         }
       }
     }
-    let target = null, best = aggroR;
+    let target = null, best = !boss && b.aggro ? 140 : aggroR;
     if(b.cool <= 0){
       for(const c of crew){
         if(c.delay > 0 || c.hidden || c.aboard) continue;
-        if(c.st !== 'shore' && c.st !== 'gather' && c.st !== 'wait' && c.st !== 'fight' && c.st !== 'toPickup') continue;
+        if(c.st !== 'shore' && c.st !== 'gather' && c.st !== 'wait' && c.st !== 'fight' && c.st !== 'toPickup' && c.st !== 'flee') continue;
         const d = Math.hypot(c.x-b.x, c.y-b.y);
         if(d < best){ best = d; target = c; }
       }
@@ -4680,10 +4680,12 @@ function updateBoat(dt){
   // 岛屿碰撞：不能开上陆地
   collideIslands(boat, 10);
   const s = Math.hypot(boat.vx, boat.vy);
-  if(!Number.isFinite(boat.angle)) boat.angle = s > 4 ? Math.atan2(boat.vy, boat.vx) : 0;
-  if(s > 4){
-    const ta = Math.atan2(boat.vy, boat.vx);
-    boat.angle += angDiff(boat.angle, ta) * Math.min(1, dt*8);
+  const hasHeadingInput = Math.abs(ix) > 0.01 || Math.abs(iy) > 0.01;
+  const heading = hasHeadingInput ? Math.atan2(iy, ix) : (s > 4 ? Math.atan2(boat.vy, boat.vx) : null);
+  if(!Number.isFinite(boat.angle)) boat.angle = heading === null ? 0 : heading;
+  if(heading !== null){
+    boat.angle += angDiff(boat.angle, heading) * Math.min(1, dt*12);
+    boat.angle = angDiff(0, boat.angle);
   }
   if(s > 12){
     wakeT -= dt;
@@ -5475,7 +5477,7 @@ function drawBoat(t){
   ctx.restore();
   ctx.save();
   ctx.translate(bx, by);
-  ctx.rotate(boat.angle);
+  ctx.rotate(Number.isFinite(boat.angle) ? boat.angle : 0);
   // 船体暗色描边
   ctx.fillStyle = '#2a180e';
   ctx.fillRect(-L/2-2, -W/2-1, L+2, W+2);
@@ -6376,6 +6378,7 @@ function toggleGearPanel(){
 function closePanels(){
   if(upOpen){ upOpen = false; $('upPanel').style.display = 'none'; }
   if(gearOpen){ gearOpen = false; $('gearPanel').style.display = 'none'; }
+  if(state.docked){ $('dockPanel').style.display = 'none'; dockInteractT = 3; }
 }
 function renderGearPanel(force){
   const sig = JSON.stringify(state.gear) + JSON.stringify(state.equip) +
