@@ -4,9 +4,22 @@
 - 仓库：https://github.com/Heartunderbladde/island-game （分支 `main`，tag 管理可回退版本）
 - 在线试玩（GitHub Pages，main 根目录自动部署）：**https://heartunderbladde.github.io/island-game/**
 - 下一阶段设计：`DESIGN_EVENTS.md`（事件导演 / 潮讯 / 里程碑激励 / 挑战与机遇事件，v2.8–v3.0）
-- 当前最新 tag：**v3.8**（`main` 与 tag 均已推送）
+- 当前最新 tag：**v3.10**（`main` 与 tag 均已推送）
 - 日期：2026-12-22
-- 历史：Kimi 初版 → DeepSeek 接手（装备/货船武装/宝箱分级/美术）→ Kimi 继续（v2.1–v2.4）→ DeepSeek 修复与平衡（v2.5–v2.6）→ Kimi Code（v2.7、v3.3 UI、v3.5–v3.8）
+- 历史：Kimi 初版 → DeepSeek 接手（装备/货船武装/宝箱分级/美术）→ Kimi 继续（v2.1–v2.4）→ DeepSeek 修复与平衡（v2.5–v2.6）→ Kimi Code（v2.7、v3.3 UI、v3.5–v3.10）
+
+## v3.10 野兽威胁提升（原 v3.4 队列）
+- 骨折：普通兽咬中 13%、岛上巨兽 22% → `injured` 30s 不能移动/工作（清搬运/目标）；全局冷却 7s；受伤不被选中；恢复不压血量（`max(现有, min(10, maxHp))`）；最终 Boss 与巨浪不变
+- 低血撤退：`hp<=5` → 45% maxHp 撤退回船；rest 到 62% maxHp 再出工
+- 数值：普通兽 HP 3→4（生成/重生/血条上限同步）、咬伤 2→3、攻击间隔 1.0→0.9s、援手半径 85→60
+- 船坞面板船员行显示「🦴 伤员 Ns」倒计时
+- 模拟：无装备 1v1 胜 82.7%/骨折 17%/均掉血 8.5；2v1 全胜；不 crewDied、总人数不变、药包可治
+
+## v3.9 船用装备系统
+- 3 类：船载火炮（伤害+atk、冷却×cdMul）/加强钢板（耐久+hp、平减伤 def，至少1）/特制帆（航速×spdMul），5 档稀有度
+- 独立体系：`state.shipGear`（上限12）+ `state.shipEquip` 三槽位；掉落独立概率不挤占船员装备（宝箱 10/30/55%、洞穴 30%、远洋商船新增购买项，事件默认项索引→3）
+- 挂点：maxHp/cannonDmg/cannonCd/maxSpeed/damageBoat；G 面板船体装备槽+装备库卡片；存档含校验
+- dev：`?sgear=N`、`CHEAT.sgear(n)`
 
 ## v3.8 有机海岸：月牙湾/环礁可通航
 - 岛形从圆/椭圆瓣叶改为**极坐标有机海岸**：COAST_K=72 半径采样 + 2~5 阶谐波噪声（seededRandom(mapSeed^idx) 独立流）
