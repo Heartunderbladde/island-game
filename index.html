@@ -1320,6 +1320,22 @@ const RES_COLOR = {wood: '#8b5a2b', stone: '#9a9a9a', fiber: '#6fce62', food: '#
 const CREW_COLORS = ['#3f6fd1', '#4fae52', '#e08a3a', '#9a5ad1', '#d14a6a'];
 const HAIR_COLORS = ['#4a3520', '#1a1a1a', '#b8863a', '#a04a2a', '#6a6a72'];
 const CREW_HP = 20;
+function smooth01(x){ x=Math.max(0,Math.min(1,x)); return x*x*(3-2*x); }
+function threatGrowth(){
+  const days=smooth01((day-1)/59), people=smooth01((crewCount()-2)/38);
+  const developed=(state.up.hull-1)+(state.up.sail-1)+(state.up.tools-1)+state.up.cannon;
+  return Math.max(0,Math.min(1,0.60*days+0.25*people+0.15*smooth01(developed/26)));
+}
+function beastGrowthStats(){
+  const g=threatGrowth();
+  return {g,hp:Math.round(4*(1+0.75*g)),dmg:3*(1+0.5*g),speed:24*(1+0.15*g),
+    aggro:85+25*g,memory:140+30*g,scale:1+0.25*g};
+}
+function pirateGrowthStats(kind, growth){
+  const g=growth===undefined?threatGrowth():growth;
+  return {g,hp:Math.round(kind.hp*(1+0.9*g)),dmg:kind.dmg*(1+0.5*g),
+    speed:kind.speed*(1+0.12*g),size:kind.size*(1+0.12*g)};
+}
 function isWindy(){ return weather === 'windN' || weather === 'windE' || weather === 'windS' || weather === 'windW'; }
 function windVector(){
   return weather === 'windN' ? {x:0,y:-1} : weather === 'windS' ? {x:0,y:1} :
@@ -2342,7 +2358,7 @@ function beastDeath(o, b){
     banner('👑 击败了巨兽！岛上掉落了遗物和宝藏！');
     return;
   }
-  b.respawnT = 60;
+  b.respawnT = 60-20*(b.growth || 0);
   b.aggro = false;
   dropPickup(o, b.x, b.y, 'meat', ri(2, 3));
   if(Math.random() < 0.3) dropPickup(o, b.x, b.y, 'item', 1);
@@ -2493,11 +2509,16 @@ function updateBeasts(dt){
   for(const b of foes){
     const boss = !!b.isBoss;
     const finalBoss = !!b.isFinal;
-    // Boss 不再等船员贴脸才仇恨：只要玩家在 Boss 岛停靠，Boss 就会主动索敌，船员按 150/220 支援半径参战
-    const aggroR = (b.isRaider || boss) ? 100000 : 85;
+    const bs = !boss && !b.isRaider ? beastGrowthStats() : null;
+    if(bs){
+      if(b.hp > 0 && b.maxHp && bs.hp > b.maxHp) b.hp += bs.hp-b.maxHp;
+      b.maxHp = bs.hp; b.growth = bs.g;
+    }
+    // Boss 与登岛海盗主动索敌；普通陆兽随成长平滑提高警戒与追击
+    const aggroR = (b.isRaider || boss) ? 100000 : bs.aggro;
     const enraged = finalBoss && b.hp < b.maxHp*0.35;
-    const chaseSp = b.isRaider ? (b.raidSpeed || 25) : (boss ? (finalBoss ? 24 : 16) : 24) * (enraged ? 1.35 : 1);
-    const biteDmg = b.isRaider ? (b.raiderDmg || 3) : boss ? (finalBoss ? 11 : 5) : 3;
+    const chaseSp = b.isRaider ? (b.raidSpeed || 25) : boss ? (finalBoss ? 24 : 16)*(enraged ? 1.35 : 1) : bs.speed;
+    const biteDmg = b.isRaider ? (b.raiderDmg || 3) : boss ? (finalBoss ? 11 : 5) : bs.dmg;
     if(b.isBoss) islandBossSkills(b, o, dt);
     if(b.hp <= 0){
       if(b.isRaider) continue;
@@ -2505,7 +2526,7 @@ function updateBeasts(dt){
       if(b.respawnT <= 0){
         const p = sampleOn(o, 10);
         b.x = p.x; b.y = p.y; b.tx = p.x; b.ty = p.y;
-        b.hp = boss ? b.maxHp : 4; b.aggro = false; b.wt = 0; b.cool = 0;
+        b.hp = boss ? b.maxHp : (b.maxHp || bs.hp); b.aggro = false; b.wt = 0; b.cool = 0;
         if(boss) banner(b.isFinal ? '👑 深渊之主再次苏醒了！' : '👑 巨兽回来了！');
       }
       continue;
@@ -2531,7 +2552,7 @@ function updateBeasts(dt){
         }
       }
     }
-    let target = null, best = !boss && b.aggro ? 140 : aggroR;
+    let target = null, best = (b.isRaider || boss) ? aggroR : (b.aggro ? bs.memory : bs.aggro);
     if(b.cool <= 0){
       for(const c of crew){
         if(c.delay > 0 || c.hidden || c.aboard) continue;
@@ -2560,16 +2581,16 @@ function updateBeasts(dt){
         target.st = 'fight';
       }
       b.atkT -= dt;
-      if(d < (b.isRaider ? 6 : boss ? 6 : 4) && b.atkT <= 0){
-        b.atkT = b.isRaider ? 1.0 : boss ? (finalBoss ? 1.15 : 1.4) : 0.9;
-        const dmg = Math.max(1, biteDmg - crewDefense(target));
+      if(d < (b.isRaider ? 6+2*(b.growth || 0) : boss ? 6 : 4+2*bs.g) && b.atkT <= 0){
+        b.atkT = b.isRaider ? 1.0-0.1*(b.growth || 0) : boss ? (finalBoss ? 1.15 : 1.4) : 0.9-0.15*bs.g;
+        const dmg = Math.max(1, Math.round(biteDmg) - crewDefense(target));
         target.hp -= dmg;
         floatText(target.x, target.y-10, '-' + dmg, '#ff6a6a');
         flashes.push({x: target.x, y: target.y, r: 2, life: 0.15, color: '255,80,80'});
         if(target.hp <= 0){ killCrewInCombat(target,b); }
         else {
-          // 骨折：被咬伤的船员 30s 不能移动/工作（全局冷却 7s，避免全队瞬间瘫痪；最终 Boss 与登岛海盗不加）
-          const fracCh = finalBoss || b.isRaider ? 0 : boss ? 0.22 : 0.13;
+          // 骨折只保留给非战斗伤员；fight 状态不会自动 injured/rest
+          const fracCh = target.st === 'fight' || finalBoss || b.isRaider ? 0 : boss ? 0.22 : 0.13;
           if(fracCh > 0 && fractureCd <= 0 && Math.random() < fracCh){
             fractureCd = 7;
             target.st = 'injured'; target.t = 30;
@@ -2953,10 +2974,10 @@ const PIRATE_KINDS = [
   {id: 'galleon', name: '海盗旗舰', hp: 30, dmg: 6, speed: 15, fireCD: 2.3, size: 1.85, tier: 2}
 ];
 function pickPirateKind(){
-  const r = Math.random();
-  const late = Math.min(0.2, Math.max(0, (day-1)*0.012) + state.up.cannon*0.015);
-  if(r < 0.12 + late) return PIRATE_KINDS[2];
-  if(r < 0.45 + late) return PIRATE_KINDS[1];
+  const r = Math.random(), g = threatGrowth();
+  const galleon = 0.25*g, brig = 0.30+0.25*g;
+  if(r < galleon) return PIRATE_KINDS[2];
+  if(r < galleon+brig) return PIRATE_KINDS[1];
   return PIRATE_KINDS[0];
 }
 function sinkPirate(p){
@@ -2980,13 +3001,14 @@ function sinkPirate(p){
 function spawnPirate(center){
   center = center || boat;
   const k = pickPirateKind();
+  const ps = pirateGrowthStats(k);
   const a = rnd(0, Math.PI*2);
   const d = rnd(300, 420);
   const x = Math.max(40, Math.min(WORLD_W-40, center.x + Math.cos(a)*d));
   const y = Math.max(40, Math.min(WORLD_H-40, center.y + Math.sin(a)*d));
-  pirates.push({x, y, hp: k.hp, maxHp: k.hp, angle: 0, fireT: rnd(1.2, 2.6),
-    seed: Math.random()*10, isPirate: true, kind: k, size: k.size, dmg: k.dmg,
-    speed: k.speed, target: null, targetIsBoat: false,
+  pirates.push({x, y, hp: ps.hp, maxHp: ps.hp, angle: 0, fireT: rnd(1.2, 2.6),
+    seed: Math.random()*10, isPirate: true, kind: k, size: ps.size, dmg: ps.dmg,
+    speed: ps.speed, growth: ps.g, target: null, targetIsBoat: false,
     life: 70, retreat: false}); // 追不上就会放弃
   const where = center === boat ? '附近' : '货船「' + center.name + '」附近';
   banner('☠ 发现' + k.name + '（' + where + '）！用船炮（空格/左键）迎战');
@@ -3015,15 +3037,17 @@ function deployRaiders(p, o){
   if(p.raided || state.docked !== o) return;
   p.raided = true;
   const count = p.kind.id === 'galleon' ? 4 : p.kind.id === 'brig' ? 3 : 2;
-  const hp = p.kind.id === 'galleon' ? 18 : p.kind.id === 'brig' ? 14 : 10;
-  const dmg = p.kind.id === 'sloop' ? 3 : 4;
+  const g = p.growth === undefined ? threatGrowth() : p.growth;
+  const baseHp = p.kind.id === 'galleon' ? 18 : p.kind.id === 'brig' ? 14 : 10;
+  const hp = Math.round(baseHp*(0.55+0.75*g));
+  const dmg = (p.kind.id === 'sloop' ? 3 : 4)*(0.55+0.65*g);
   const landing = islandShorePoint(o, p.x, p.y, -8);
   for(let i=0;i<count;i++){
     let x = landing.x + rnd(-8,8), y = landing.y + rnd(-8,8);
     if(!insideIsland(o,x,y)){ const q = sampleOn(o,10); x=q.x; y=q.y; }
     o.beasts.push({x,y,tx:landing.x,ty:landing.y,hp,maxHp:hp,wt:0,cool:0,atkT:rnd(0.2,0.8),
-      respawnT:999999,aggro:true,flip:1,seed:Math.random()*10,isRaider:true,home:p,
-      raiderDmg:dmg,raidSpeed:24+p.kind.tier*2});
+      respawnT:999999,aggro:true,flip:1,seed:Math.random()*10,isRaider:true,home:p,growth:g,
+      raiderDmg:dmg,raidSpeed:(24+p.kind.tier*2)*(1+0.15*g)});
   }
   p.retreat = true;
   p.target = null;
@@ -3125,11 +3149,13 @@ function startBoarding(p){
       ranged: !!(w && w.type === 'musket'), speed: 18,
       x: 22 + (i%2)*10, y: formationY(i, n), flash: 0, lunge: 0});
   }
-  const enemyHp = p.event ? 30 : (kindN === 5 ? 26 : 20);
+  const boardG = p.growth === undefined ? threatGrowth() : p.growth;
+  const enemyHp = Math.round((p.event ? 30 : (kindN === 5 ? 26 : 20))*(0.75+0.5*boardG));
+  const enemyAtk = (kindN >= 5 ? 5 : 4)*(0.25+0.95*boardG);
   boarding = {
     p, ours, kindN,
     enemies: Array.from({length: kindN}, (_, i) => ({
-      side: 1, hp: enemyHp, maxHp: enemyHp, atk: kindN >= 5 ? 5 : 4,
+      side: 1, hp: enemyHp, maxHp: enemyHp, atk: enemyAtk, growth: boardG,
       atkT: rnd(0.25, 0.75), cd: i%3 === 2 ? 1.15 : (p.event ? 0.78 : 0.86),
       range: i%3 === 2 ? 42 : 9, ranged: i%3 === 2, speed: 15,
       x: 208 - (i%2)*10, y: formationY(i, kindN), flash: 0, lunge: 0
@@ -3309,6 +3335,8 @@ function drawBoarding(t){
     ctx.fillRect(x-3,y-7,6,6);
     ctx.fillStyle = '#efbd8b';ctx.fillRect(x-2,y-11,4,4);
     ctx.fillStyle = f.side === 0 ? '#d8b45a' : '#29242c';ctx.fillRect(x-4,y-12,8,2);
+    if(f.side===1&&(f.growth||0)>0.4){ctx.fillStyle='#ffd76a';ctx.fillRect(x-3,y-7,1,1);ctx.fillRect(x+2,y-7,1,1)}
+    if(f.side===1&&(f.growth||0)>0.7){ctx.fillStyle='#b52e2e';ctx.fillRect(x+2,y-15,1,3)}
     // 武器朝向目标：近战短刃，火枪长枪管
     const dir = f.target && f.target.x < f.x ? -1 : 1;
     ctx.fillStyle = '#d9e2e8';
@@ -5564,7 +5592,8 @@ function drawGarrison(o, t){
 function drawRaider(b, t){
   if(b.hp <= 0) return;
   const x = Math.round(b.x-cam.x), y = Math.round(b.y-cam.y);
-  const step = Math.floor(t*8+b.seed)%2, slash = b.atkT > 0.72;
+  const step = Math.floor(t*8+b.seed)%2, slash = b.atkT > 0.72, g = b.growth || 0;
+  ctx.save();ctx.translate(x,y);ctx.scale(1+0.15*g,1+0.15*g);ctx.translate(-x,-y);
   ctx.fillStyle='rgba(0,0,0,0.25)';ell(x,y+1,4,1.5);
   ctx.fillStyle='#242b38';ctx.fillRect(x-2,y-2,2,3+step);ctx.fillRect(x+1,y-2,2,4-step);
   ctx.fillStyle='#a93632';ctx.fillRect(x-3,y-8,6,6);ctx.fillStyle='#d5c6a8';ctx.fillRect(x-1,y-8,2,3);
@@ -5578,11 +5607,15 @@ function drawRaider(b, t){
   ctx.fillStyle='rgba(0,0,0,0.55)';ctx.fillRect(x-7,y-20,14,3);
   ctx.fillStyle='#e04040';ctx.fillRect(x-6,y-20,Math.max(1,Math.round(12*b.hp/b.maxHp)),1);
   ctx.fillStyle='#ff8f8f';ctx.font='5px monospace';ctx.textAlign='center';ctx.fillText('☠',x,y-22);
+  if(g>0.35){ctx.fillStyle='#ffd76a';ctx.fillRect(x-4,y-8,2,1);ctx.fillRect(x+2,y-8,2,1)}
+  if(g>0.65){ctx.fillStyle='#171a24';ctx.fillRect(x-5,y-16,2,3);ctx.fillRect(x+3,y-17,2,4)}
+  ctx.restore();
 }
 function drawBeast(b, t){
   if(b.hp <= 0) return;
   const x = Math.round(b.x - cam.x), y = Math.round(b.y - cam.y);
   const boss = !!b.isBoss, finalB = !!b.isFinal;
+  const growth = boss ? 0 : (b.growth || 0);
   const seed = b.seed || 0;
   if(finalB){
     ctx.save();
@@ -5593,12 +5626,13 @@ function drawBeast(b, t){
     ctx.restore();
   }
   ctx.fillStyle = 'rgba(0,0,0,0.2)';
-  ell(x, y + (boss ? 4 : 2), finalB ? 17 : boss ? 11 : 5, finalB ? 6 : boss ? 4 : 2);
+  ell(x, y + (boss ? 4 : 2), finalB ? 17 : boss ? 11 : 5*(1+0.25*growth), finalB ? 6 : boss ? 4 : 2*(1+0.25*growth));
   ctx.save();
   ctx.translate(x, y);
   if(boss) ctx.scale(finalB ? 3.0 : 2.0, finalB ? 3.0 : 2.0);
+  else ctx.scale(1+0.25*growth,1+0.25*growth);
   if(b.flip < 0) ctx.scale(-1, 1);
-  const bob = Math.round(Math.sin(t*(boss ? 3 : 6) + seed)*0.5);
+  const bob = Math.round(Math.sin(t*(boss ? 3 : 6+2*growth) + seed)*0.5);
   if(!boss){
     const kind = Math.floor(seed) % 3;
     if(kind === 0){ // 野猪
@@ -5627,6 +5661,17 @@ function drawBeast(b, t){
       ctx.fillStyle = b.aggro ? '#ff5a4a' : '#e8d86a'; ctx.fillRect(4, -3+bob, 1, 1);
       ctx.fillStyle = '#2f4722'; ctx.fillRect(-4, -1+bob, 1, 2); ctx.fillRect(1, -1+bob, 1, 2);
       ctx.fillStyle = '#2f4722'; ctx.fillRect(-7, -2+bob, 2, 1);
+    }
+    if(growth > 0.20){
+      ctx.fillStyle='#f0e0c8';ctx.fillRect(5,-1+bob,3,1);ctx.fillRect(6,-3+bob,2,1);
+    }
+    if(growth > 0.45){
+      ctx.fillStyle='#d8d0b0';ctx.fillRect(2,-9+bob,1,3);ctx.fillRect(5,-8+bob,1,3);
+      ctx.fillStyle='#8a4a3a';ctx.fillRect(-4,-6+bob,5,1);
+    }
+    if(growth > 0.70){
+      ctx.fillStyle='#c8c0a8';ctx.fillRect(-4,-8+bob,1,3);ctx.fillRect(-1,-8+bob,1,3);
+      ctx.fillStyle='#7a2f2f';ctx.fillRect(-6,-5+bob,2,2);
     }
   } else {
     // 巨兽 / 深渊之主
@@ -5660,9 +5705,9 @@ function drawBeast(b, t){
   }
   ctx.restore();
   // 血条与名字
-  const maxH = boss ? b.maxHp : 4;
-  const w = finalB ? 40 : boss ? 26 : 10;
-  const barY = Math.round(y - (finalB ? 48 : boss ? 31 : 16));
+  const maxH = b.maxHp || (boss ? 80 : 4);
+  const w = finalB ? 40 : boss ? 26 : 10+4*growth;
+  const barY = Math.round(y - (finalB ? 48 : boss ? 31 : 16+4*growth));
   if(boss){
     ctx.font = '5px monospace'; ctx.textAlign = 'center';
     ctx.fillStyle = finalB ? '#e2b4ff' : '#ffe9a8';
@@ -5898,7 +5943,7 @@ function drawShip(s, t){
 function drawPirate(p, t){
   const x = Math.round(p.x - cam.x), y = Math.round(p.y - cam.y + Math.sin(t*2 + p.seed)*0.6);
   const k = p.kind || PIRATE_KINDS[0];
-  const size = p.size || k.size || 1;
+  const size = p.size || k.size || 1, growth = p.growth || 0;
   ctx.save();
   ctx.globalAlpha = 0.18; ctx.fillStyle = '#061e35';
   ell(x, y + 5*size, 9*size, 4*size);
@@ -5926,6 +5971,16 @@ function drawPirate(p, t){
   // 侧炮
   ctx.fillStyle = '#111119'; ctx.fillRect(-6, 3, 3, 2); ctx.fillRect(2, 3, 4, 2);
   ctx.fillStyle = '#7a7a84'; ctx.fillRect(-6, 3, 3, 1); ctx.fillRect(2, 3, 4, 1);
+  if(growth > 0.25){
+    ctx.fillStyle='#7f2430';ctx.fillRect(-4,-9,8,2);ctx.fillStyle='#ffd76a';ctx.fillRect(-1,-8,2,1);
+  }
+  if(growth > 0.50){
+    ctx.fillStyle='#6d7480';ctx.fillRect(-8,-2,3,2);ctx.fillRect(3,-2,4,2);ctx.fillStyle='#b8c0c8';ctx.fillRect(-8,-2,3,1);
+  }
+  if(growth > 0.75){
+    ctx.fillStyle='#c8c0a8';ctx.fillRect(-9,-5,1,3);ctx.fillRect(7,-5,1,3);
+    ctx.fillStyle='#b52e2e';ctx.fillRect(-1,-18,5,2);
+  }
   // 舷侧水花
   if(Math.sin(t*3 + p.seed) > 0.2){
     ctx.fillStyle = 'rgba(200,235,255,0.65)';
@@ -5935,7 +5990,7 @@ function drawPirate(p, t){
   const barY = Math.round(y - 15*size - 7);
   const w = 18 + size*5;
   ctx.font = '4px monospace'; ctx.textAlign = 'center';
-  ctx.fillStyle = '#ffb0b0'; ctx.fillText(k.name, x, barY - 3);
+  ctx.fillStyle = '#ffb0b0'; ctx.fillText(k.name + (growth > 0.55 ? ' · 精锐' : ''), x, barY - 3);
   ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(Math.round(x-w/2)-1, barY-1, w+2, 4);
   ctx.fillStyle = '#5a1a1a'; ctx.fillRect(Math.round(x-w/2), barY, w, 2);
   ctx.fillStyle = '#e04040';
