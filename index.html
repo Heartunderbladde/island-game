@@ -2126,6 +2126,28 @@ function moveTo(c, tx, ty, sp, dt){
   c.x += dx/d*s; c.y += dy/d*s;
   return d - s < 1.5;
 }
+function finishCombat(c){
+  c.target = null;
+  if(c.hp <= crewMaxHp(c)*0.62){ c.st = 'flee'; floatText(c.x,c.y-12,'战斗结束 · 回船疗伤','#8fd3ff'); }
+  else { c.st = 'shore'; newShoreTarget(c); }
+}
+function tryCoveredRetreat(c, b){
+  let cover = null, best = Infinity;
+  for(const other of crew){
+    if(other === c || other.aboard || other.hp <= 0 || other.hidden) continue;
+    if(other.st !== 'fight' || other.target !== b) continue;
+    const d = Math.hypot(other.x-b.x,other.y-b.y);
+    if(d <= Math.max(10,crewAtkRange(other)+2) && d < best){ best=d; cover=other; }
+  }
+  if(!cover) return false;
+  c.st = 'flee'; c.target = null; c.coverBy = cover;
+  cover.st = 'fight'; cover.target = b; cover.atkT = Math.min(cover.atkT,0.25);
+  b.target = cover; b.coverTarget = cover; b.coverVictim = c; b.coverT = 6;
+  floatText(cover.x,cover.y-13,'🛡 掩护 ' + (c.idx+1) + '号','#8fd3ff');
+  floatText(c.x,c.y-13,'换手撤退','#9fe08a');
+  banner('🛡 ' + (cover.idx+1) + '号船员挡住敌人，掩护 ' + (c.idx+1) + '号回船疗伤');
+  return true;
+}
 function updateCrew(dt){
   if(!state.docked) return;
   const o = state.docked;
@@ -2195,14 +2217,14 @@ function updateCrew(dt){
       if(c.t <= 0){ c.st = 'shore'; newShoreTarget(c); }
     } else if(c.st === 'fight'){
       const b = c.target;
-      if(!b || b.hp <= 0){ c.target = null; c.st = 'shore'; newShoreTarget(c); }
-      else if(c.hp <= crewMaxHp(c)*0.45){ c.st = 'flee'; } // 低血撤退：掉近半血就回船
+      if(!b || b.hp <= 0){ finishCombat(c); }
+      else if(c.hp <= crewMaxHp(c)*0.45 && tryCoveredRetreat(c,b)){ /* 仅实际接手同敌人时允许撤退 */ }
       else {
         const w = crewWeapon(c);
         const range = w ? w.range : 6;
         const cd = w ? w.cd : 0.8;
         const d = Math.hypot(b.x-c.x, b.y-c.y);
-        if(d > range + 24){ c.target = null; c.st = 'shore'; newShoreTarget(c); }
+        if(d > range + 24){ finishCombat(c); }
         else {
           if(d > range - 1) moveTo(c, b.x, b.y, crewSpd(), dt);
           c.atkT -= dt;
@@ -2221,7 +2243,7 @@ function updateCrew(dt){
         }
       }
     } else if(c.st === 'flee'){
-      if(moveTo(c, boat.x, boat.y, crewSpd()*1.8, dt)){ c.st = 'rest'; c.t = 2; }
+      if(moveTo(c, boat.x, boat.y, crewSpd()*1.8, dt)){ c.st = 'rest'; c.t = 2; c.coverBy = null; }
     } else if(c.st === 'down'){
       if(moveTo(c, boat.x, boat.y, 18, dt)){ c.st = 'injured'; c.t = 15; }
     } else if(c.st === 'injured'){
@@ -2331,8 +2353,8 @@ function beastDeath(o, b){
 // ================= 岛屿 Boss 技能（v3.5） =================
 let crewSlowT = 0; // 战吼：船员动作变慢
 function groundRing(b, o, z, radius){
-  // 地面冲击环：命中圈内船员（按现有防御，不致死）
-  for(const c of crew){
+  // 地面冲击环：沿用防御减伤；战斗中的致命伤真实减员
+  for(const c of crew.slice()){
     if(c.hidden || c.aboard) continue;
     if(c.st === 'down' || c.st === 'injured' || c.st === 'rest') continue;
     const d = Math.hypot(c.x - z.x, c.y - z.y);
@@ -2340,19 +2362,19 @@ function groundRing(b, o, z, radius){
       const dmg = Math.max(2, (b.isFinal ? 10 : 8) - crewDefense(c));
       c.hp -= dmg;
       floatText(c.x, c.y - 8, '-' + dmg, '#ff8f8f');
-      if(c.hp <= 0){ c.st = 'down'; c.carry = null; c.target = null; }
+      if(c.hp <= 0) killCrewInCombat(c,b);
     }
   }
 }
 function jetsHitCrew(z, dmgBase){
-  for(const c of crew){
+  for(const c of crew.slice()){
     if(c.hidden || c.aboard) continue;
     if(c.st === 'down' || c.st === 'injured' || c.st === 'rest') continue;
     if(Math.hypot(c.x - z.x, c.y - z.y) < z.r){
       const dmg = Math.max(2, dmgBase - crewDefense(c));
       c.hp -= dmg;
       floatText(c.x, c.y - 8, '-' + dmg, '#8fd3ff');
-      if(c.hp <= 0){ c.st = 'down'; c.carry = null; c.target = null; }
+      if(c.hp <= 0) killCrewInCombat(c,z.src || '岛屿 Boss');
     }
   }
 }
@@ -2452,14 +2474,15 @@ function islandBossSkills(b, o, dt){
 }
 
 let fractureCd = 0; // 骨折全局冷却：避免多只野兽瞬间把全队咬残
-function killCrewByRaider(c){
+function killCrewInCombat(c, source){
   const i = crew.indexOf(c);
   if(i < 0) return;
   crew.splice(i,1);
   state.stats.crewLost = (state.stats.crewLost || 0) + 1;
   crewDied(1);
+  const sourceName = typeof source === 'string' ? source : source && source.isRaider ? '登岛海盗' : source && source.isBoss ? '岛屿 Boss' : '野兽';
   floatText(c.x,c.y-10,'☠ 船员战死','#ff8f8f');
-  banner('☠ 一名船员被登岛海盗击杀！当前船员 ' + crewCount() + ' 人');
+  banner('☠ 一名船员被' + sourceName + '击杀！当前船员 ' + crewCount() + ' 人');
   SFX.play('breach');
   save(); updateHUD(); if(state.docked) updateDockPanel();
 }
@@ -2502,7 +2525,7 @@ function updateBeasts(dt){
             const dmg = Math.max(2, 12 - crewDefense(v));
             v.hp -= dmg;
             floatText(v.x, v.y-10, '深渊震荡 -' + dmg, '#c27bff');
-            if(v.hp <= 0){ v.st = 'down'; v.carry = null; v.target = null; }
+            if(v.hp <= 0) killCrewInCombat(v,b);
           }
           banner('🌊 深渊之主掀起巨浪！五名船员必须顶住');
         }
@@ -2517,8 +2540,15 @@ function updateBeasts(dt){
         if(d < best){ best = d; target = c; }
       }
     }
+    if(b.coverT > 0){
+      b.coverT -= dt;
+      const cv = b.coverTarget;
+      if(cv && cv.hp > 0 && cv.st === 'fight' && cv.target === b && crew.indexOf(cv) >= 0) target = cv;
+      else { b.coverTarget = null; b.coverVictim = null; b.coverT = 0; }
+    }
     if(target){
       b.aggro = true;
+      b.target = target;
       b.flip = target.x < b.x ? -1 : 1;
       const d = Math.hypot(target.x-b.x, target.y-b.y);
       if(d > 0.5){
@@ -2536,10 +2566,7 @@ function updateBeasts(dt){
         target.hp -= dmg;
         floatText(target.x, target.y-10, '-' + dmg, '#ff6a6a');
         flashes.push({x: target.x, y: target.y, r: 2, life: 0.15, color: '255,80,80'});
-        if(target.hp <= 0){
-          if(b.isRaider) killCrewByRaider(target);
-          else { target.st = 'down'; target.carry = null; target.target = null; }
-        }
+        if(target.hp <= 0){ killCrewInCombat(target,b); }
         else {
           // 骨折：被咬伤的船员 30s 不能移动/工作（全局冷却 7s，避免全队瞬间瘫痪；最终 Boss 与登岛海盗不加）
           const fracCh = finalBoss || b.isRaider ? 0 : boss ? 0.22 : 0.13;
@@ -3207,8 +3234,14 @@ function endBoarding(win){
   const p = boarding.p;
   if(window.__dbgLog) window.__dbgLog(win ? 'end-win' : 'end-lose');
   const down = boarding.ours.filter(o => o.hp <= 0).length;
+  const casualties = boarding.ours.filter(o => o.hp <= 0 && o.c.idx > 0).length;
+  if(casualties){
+    crewDied(casualties);
+    state.stats.crewLost = (state.stats.crewLost || 0) + casualties;
+  }
+  const casualtyTxt = casualties ? '，' + casualties + ' 名船员战死' : '';
   if(win){
-    banner('⚔ 接舷战胜利！' + (p.event ? '黑帆' : '') + '海盗船受创撤退！');
+    banner('⚔ 接舷战胜利！' + (p.event ? '黑帆' : '') + '海盗船受创撤退' + casualtyTxt + '！');
     p.retreat = true;
     p.hp = Math.min(p.hp, 1);
     spawnCrate(p.x, p.y, 1);
@@ -3226,7 +3259,7 @@ function endBoarding(win){
       if(amt > 0){ state.res[k] -= amt; stealTxt.push(RES_CN[k] + '-' + amt); }
     }
     banner('⚔ 接舷战败！船体耐久-' + hullDamage + '，幸存船员撤回舱内。' + (stealTxt.length ? '海盗抢走 ' + stealTxt.join(' ') : '海盗离开了') +
-      (down > 0 ? '，' + down + ' 名船员挂彩' : ''));
+      casualtyTxt + (down > 0 ? '，' + down + ' 名船员挂彩' : ''));
     crewSlowT = Math.max(crewSlowT, 10);
     p.retreat = true;
   }
@@ -6161,6 +6194,13 @@ function drawCrew(c, t){
   ctx.fillStyle = '#4a1a1a'; ctx.fillRect(x-5, barY, 11, 1);
   ctx.fillStyle = ratio > 0.55 ? '#5ee05a' : ratio > 0.28 ? '#ffb04a' : '#ff4a4a';
   ctx.fillRect(x-5, barY, Math.max(1, Math.round(11*ratio)), 1);
+  const combatLabel = c.st === 'fight' && c.target && c.target.coverTarget === c ? '🛡 掩护' :
+    c.st === 'fight' && ratio <= 0.45 ? '⚔ 死战' : c.st === 'flee' && c.coverBy ? '↩ 撤退' : '';
+  if(combatLabel){
+    ctx.font='4px sans-serif';ctx.textAlign='center';
+    ctx.fillStyle=combatLabel.includes('死战')?'#ff8f8f':combatLabel.includes('掩护')?'#8fd3ff':'#9fe08a';
+    ctx.fillText(combatLabel,x,barY-3);
+  }
   // 高稀有装备的流光粒子
   if(topR >= 2 && !down){
     ctx.fillStyle = glowDef.color;
