@@ -232,7 +232,7 @@ button:not(:disabled):hover{background:#3a86c8;border-color:var(--ui-gold);}
     <div id="eventPanel" class="panel"></div>
     <div id="upPanel" class="panel"></div>
     <div id="gearPanel" class="panel"></div>
-    <div id="help">WASD / 方向键 移动 · E 停靠/起航 · U 升级 · G 装备 · 空格/左键 瞄准开炮 · 1/2/3 使用道具</div>
+    <div id="help">WASD / 方向键 移动 · E 停靠/起航 · 滚轮 指针缩放 · U 升级 · G 装备 · 空格/左键 瞄准开炮 · 1/2/3 使用道具</div>
     <div id="banner"></div>
     <div id="floatLayer"></div>
   </div>
@@ -254,7 +254,27 @@ function viewW(){ return VW / viewScale; }
 function viewH(){ return VH / viewScale; }
 addEventListener('wheel', e => {
   if(e.target !== canvas) return; // UI 面板滚轮只滚动内容，不触发地图缩放
-  viewScale = Math.max(0.5, Math.min(2.5, viewScale * (e.deltaY < 0 ? 1.15 : 1/1.15)));
+  const oldW = viewW(), oldH = viewH();
+  const r = canvas.getBoundingClientRect();
+  const hasPointer = Number.isFinite(e.clientX) && Number.isFinite(e.clientY) && r.width > 0 && r.height > 0;
+  const nx = Math.max(0, Math.min(1, hasPointer ? (e.clientX-r.left)/r.width : mouse.x/oldW));
+  const ny = Math.max(0, Math.min(1, hasPointer ? (e.clientY-r.top)/r.height : mouse.y/oldH));
+  const focusX = cam.x + nx*oldW, focusY = cam.y + ny*oldH;
+  const next = Math.max(0.5, Math.min(2.5, viewScale * (e.deltaY < 0 ? 1.15 : 1/1.15)));
+  if(next === viewScale) return;
+  viewScale = next;
+  const newW = viewW(), newH = viewH();
+  // 让指针下的世界坐标在缩放前后保持不动，镜头仍沿用现有的平移/回船机制
+  pan.x = focusX - nx*newW - (boat.x-newW/2);
+  pan.y = focusY - ny*newH - (boat.y-newH/2);
+  pan.x = Math.max(-400, Math.min(400, pan.x));
+  pan.y = Math.max(-400, Math.min(400, pan.y));
+  pan.lastT = performance.now()/1000;
+  pan.zoomHoldT = 4;
+  cam.x = Math.round(Math.max(0, Math.min(WORLD_W-newW, boat.x-newW/2+pan.x)));
+  cam.y = Math.round(Math.max(0, Math.min(WORLD_H-newH, boat.y-newH/2+pan.y)));
+  mouse.x = nx*newW; mouse.y = ny*newH;
+  mouse.wx = mouse.x+cam.x; mouse.wy = mouse.y+cam.y;
 }, {passive: true});
 
 function rnd(a,b){ return a + Math.random()*(b-a); }
@@ -2658,11 +2678,11 @@ canvas.addEventListener('mousemove', e => {
   mouse.wy = mouse.y + cam.y;
 });
 // 鼠标拖动平移视角（右键/中键拖动，松手后缓回船位）
-const pan = {x: 0, y: 0, dragging: false, lastT: 0};
+const pan = {x: 0, y: 0, dragging: false, lastT: 0, zoomHoldT: 0};
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 canvas.addEventListener('mousedown', e => {
   if(e.button === 0) fireCannon();
-  else { pan.dragging = true; pan.lastT = performance.now()/1000; }
+  else { pan.dragging = true; pan.zoomHoldT = 0; pan.lastT = performance.now()/1000; }
 });
 addEventListener('mousemove', e => {
   if(!pan.dragging) return;
@@ -6688,8 +6708,9 @@ function loop(ts){
   }
   if(typeof lightningFlash !== 'undefined') lightningFlash = Math.max(0, lightningFlash - dt);
 
-  // 拖动平移：松手超过1.2秒缓回船位
-  if(!pan.dragging && t - pan.lastT > 1.2){
+  // 拖动平移：松手超过1.2秒缓回船位；指针缩放后先保持4秒构图
+  pan.zoomHoldT = Math.max(0, pan.zoomHoldT - dt);
+  if(!pan.dragging && pan.zoomHoldT <= 0 && t - pan.lastT > 1.2){
     pan.x -= pan.x * Math.min(1, dt*3);
     pan.y -= pan.y * Math.min(1, dt*3);
   }
