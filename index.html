@@ -279,6 +279,12 @@ select:disabled{color:#93a6b4;background:#263442;}
   border-left:2px solid var(--ui-gold);font-size:clamp(10px,1.15vmin,13px);line-height:1.4;color:var(--ui-text);}
 #mapLegend span{white-space:nowrap;}#mapLegend span:nth-child(1){color:#ffe5a0}#mapLegend span:nth-child(2){color:#ff8f8f}
 #eventPanel{top:32%;}
+#lorePanel{display:none;}
+#lorePanel,#prologuePanel{left:50%;top:50%;transform:translate(-50%,-50%);width:min(90%,680px);max-height:84%;overflow-y:auto;z-index:35;}
+#prologuePanel{width:min(88%,560px);z-index:40;border-top-color:var(--ui-gold);}
+#prologueText{font-size:1.05em;line-height:1.8;color:var(--ui-text);}
+.loreEntry{border-left:2px solid var(--ui-line);padding:7px 10px;margin:5px 0;background:rgba(13,36,58,.4);}
+.loreEntry b{color:var(--ui-gold);}.loreEntry p{margin-top:3px;color:var(--ui-dim);font-size:.9em;}
 /* ---------- v3.27 新手教程 ---------- */
 #tutorialPanel{position:absolute;top:8px;right:calc(15% + 18px);width:min(30%,380px);z-index:18;
   background:rgba(7,22,38,.96);border:1px solid var(--ui-gold);border-left:3px solid var(--ui-gold);
@@ -315,6 +321,7 @@ select:disabled{color:#93a6b4;background:#263442;}
         <span class="chip">❤ 耐久 <b id="hullHp">40/40</b><span id="leakWarn"></span></span>
         <span class="chip">👥 船员 <b id="crewN">1</b></span>
         <span class="chip" id="weather">☀ 晴朗</span>
+        <span class="chip gold" id="actInfo">第一幕·余潮</span>
         <span class="chip" id="omenInfo"></span>
       </div>
       <div class="hudRow actionRow">
@@ -326,6 +333,7 @@ select:disabled{color:#93a6b4;background:#263442;}
         <button id="btnTorch" title="夜间船员是否打火把出工">🌙出工:开</button>
         <button id="btnGear">装备 (G)</button>
         <button id="btnAudio" title="音频：点击切换 全开→仅音效→全关">🔊</button>
+        <button id="btnLore" title="大融冰与方舟计划">航海日志</button>
       </div>
     </div>
     <div id="tutorialPanel" style="display:none">
@@ -337,13 +345,15 @@ select:disabled{color:#93a6b4;background:#263442;}
       <span id="mapNorth">N ↑</span><span id="mapCaption">航海图</span>
       <span class="chip" id="navInfo"></span>
       <button id="mapMode" title="切换全图 / 跟随">跟随</button>
-      <div id="mapLegend"><span>◆ 四海霸主</span><span>♛ 深渊领主</span><span>▲ 你</span><span>● 海盗</span><span>□ 宝箱</span></div>
+      <div id="mapLegend"><span>◆ 霸主·潮汐守卫</span><span>♛ 深渊·方舟之心</span><span>▲ 你</span><span>● 海盗</span><span>□ 宝箱</span></div>
     </div>
     <div id="prompt"></div>
     <div id="dockPanel" class="panel"></div>
     <div id="eventPanel" class="panel"></div>
     <div id="upPanel" class="panel"></div>
     <div id="gearPanel" class="panel"></div>
+    <div id="lorePanel" class="panel"></div>
+    <div id="prologuePanel" class="panel" style="display:none"><h3>大融冰 · 序章</h3><div id="prologueText"></div><div class="btnRow"><button id="prologueNext">继续</button><button id="prologueSkip" class="btnMini">跳过</button></div></div>
     <div id="help">WASD / 方向键 移动 · E 停靠/起航 · Esc 关闭面板 · 滚轮 指针缩放 · U 升级 · G 装备 · 空格/左键 瞄准开炮 · 1/2/3 使用道具</div>
     <div id="banner"></div>
     <div id="floatLayer"></div>
@@ -993,6 +1003,8 @@ if(DEV_MODE && /[?&]cleardata=1/.test(location.search)){
 }
 const HAS_SAVE_AT_BOOT = (() => { try{return !!localStorage.getItem(SAVE_KEY)}catch(e){return false} })();
 const tutorial = {active: !HAS_SAVE_AT_BOOT, step: 0, done: HAS_SAVE_AT_BOOT, skipped: false, target: null};
+const story = {seen: HAS_SAVE_AT_BOOT};
+let loreOpen = false, prologuePage = 0, lastStoryAct = 0;
 let tutorialBuoy = null, tutorialFadeT = 0, tutorialUiSig = '';
 let suppressSave = false; // 重新开局/沉船重开时禁止自动保存，避免 beforeunload 把旧存档又写回去
 function save(){
@@ -1013,7 +1025,7 @@ function save(){
         res1: s.res1, res2: s.res2, x: s.x, y: s.y, cargo: s.cargo, leg: s.leg,
         state: s.state, name: s.name, crew: s.crew, hp: s.hp, maxHp: s.maxHp, leak: !!s.leak})),
       prio: prio, goal: goal, won: state.won, ev: ev, finalWon: state.finalWon,
-      tutorial: {step: tutorial.step, done: tutorial.done, skipped: tutorial.skipped, target: tutorial.target}
+      tutorial: {step: tutorial.step, done: tutorial.done, skipped: tutorial.skipped, target: tutorial.target}, storySeen: story.seen
     }));
   }catch(e){}
 }
@@ -1031,6 +1043,7 @@ function load(){
     } else {
       tutorial.active = false; tutorial.done = true; // 老存档没有教程字段时默认跳过
     }
+    story.seen = typeof d.storySeen === 'boolean' ? d.storySeen : true;
     Object.keys(state.res).forEach(k => { if(typeof d.res[k] === 'number') state.res[k] = Math.max(0, d.res[k]); });
     Object.keys(state.up).forEach(k => { if(typeof d.up[k] === 'number') state.up[k] = d.up[k]; });
     if(d.items) Object.keys(state.items).forEach(k => { if(typeof d.items[k] === 'number') state.items[k] = d.items[k]; });
@@ -2381,8 +2394,7 @@ function beastDeath(o, b){
     for(let i=0;i<5;i++) dropPickup(o, b.x+rnd(-8,8), b.y+rnd(-8,8), 'item', 1);
     for(let i=0;i<8;i++) dropPickup(o, b.x+rnd(-10,10), b.y+rnd(-10,10), 'meat', ri(3, 6));
     state.finalWon = true;
-    banner('🏆 你击败了深渊之主，成为海洋霸主！历时 ' + fmtTime(state.stats.time) +
-           ' · 总采集 ' + state.stats.gathered, 3);
+    banner('🏆 四枚潮汐密钥在方舟之心共鸣。深渊之主沉入海沟，旧世界最后的灯塔亮起，指向云顶高原上尚未被海水吞没的『新岸』。你把航迹分享给所有仍在漂流的人。海平面不会立刻退去，但人类终于有了下一个家。历时 ' + fmtTime(state.stats.time),3);
     SFX.play('goal');
     save();
     return;
@@ -2925,11 +2937,12 @@ const cannonballs = [];
 const pballs = [];
 const pirates = [];
 const FIRST_PIRATE_DELAY = 300; // 开局至少 5 分钟才出现首个自然海盗
-let cannonT = 0, pirateT = FIRST_PIRATE_DELAY, lastFireT = 0;
+let cannonT = 0, pirateT = FIRST_PIRATE_DELAY, lastFireT = 0, aimActiveT = 0;
 const FIRST_MONSTER_DELAY = 300; // 开局至少 5 分钟才出现首个自然海怪
 let monster = null, monsterT = FIRST_MONSTER_DELAY;
 const mouse = {x: VW/2, y: VH/2, wx: WORLD_W/2, wy: WORLD_H/2};
 canvas.addEventListener('mousemove', e => {
+  aimActiveT=0.6;
   const r = canvas.getBoundingClientRect();
   mouse.x = (e.clientX - r.left) * viewW() / r.width;
   mouse.y = (e.clientY - r.top) * viewH() / r.height;
@@ -2955,6 +2968,7 @@ addEventListener('mousemove', e => {
 addEventListener('mouseup', () => pan.dragging = false);
 function fireCannon(){
   if(!state.up.cannon || cannonT > 0 || boarding) return;
+  aimActiveT=0.45;
   // 手动瞄准：朝鼠标指针方向发射（dev 模式下可自动锁定最近敌人）
   let tx = mouse.wx, ty = mouse.wy;
   if(state._dev && (state._dev.aim || state._dev.infAmmo)){
@@ -2981,7 +2995,7 @@ function fireCannon(){
 }
 let hitMarkerT = 0;
 function updateShotFeedback(dt){
-  hitMarkerT=Math.max(0,hitMarkerT-dt);
+  hitMarkerT=Math.max(0,hitMarkerT-dt);aimActiveT=Math.max(0,aimActiveT-dt);
   const tick=e=>{if(e){e.flashT=Math.max(0,(e.flashT||0)-dt);e.hpFlashT=Math.max(0,(e.hpFlashT||0)-dt)}};
   pirates.forEach(tick);tick(monster);for(const o of islands){o.beasts.forEach(tick);tick(o.boss)}
 }
@@ -3123,15 +3137,31 @@ function updateShoreRaid(p, dt){
   if(!o || p.raided) return;
   const sp = islandShorePoint(o, p.x, p.y, 18);
   const dx = sp.x-p.x, dy = sp.y-p.y, d = Math.hypot(dx,dy);
+  p.raidApproachT=(p.raidApproachT||0)+dt;
+  if(p.raidApproachT>18){if(d<200)deployRaiders(p,o);else{p.retreat=true;setPirateEscape(p)}return;}
   if(d > 28){
     const step = Math.min(d, Math.max(10,p.speed*0.65)*dt);
     p.x += dx/d*step; p.y += dy/d*step;
     p.angle = Math.atan2(dy,dx);
   } else deployRaiders(p,o);
 }
+function pirateSupportFire(p,dt){
+  const cands=ships.filter(s=>s.hp>0).concat([boat]);let best=null,bd=Infinity;
+  for(const t of cands){const d=Math.hypot(t.x-p.x,t.y-p.y);if(d<bd){bd=d;best=t}}
+  p.target=best;p.targetIsBoat=best===boat;p.fireT-=dt;
+  if(best&&bd<175&&p.fireT<=0){p.fireT=p.kind.fireCD+rnd(-0.2,0.3);pballs.push({x:p.x,y:p.y,tx:best.x,ty:best.y,target:best,targetIsBoat:best===boat,dmg:p.dmg})}
+  if(best===boat&&!state.docked&&!p.retreat)pirateSkills(p,best,dt);
+}
+function setPirateEscape(p){
+  let o=p.raidIsland||(state.docked&&Math.hypot(p.x-state.docked.x,p.y-state.docked.y)<300?state.docked:null);
+  let a=o?Math.atan2(p.y-o.y,p.x-o.x):Math.atan2(p.y-boat.y,p.x-boat.x);
+  if(!Number.isFinite(a))a=0;p.escape={dx:Math.cos(a),dy:Math.sin(a)};p.retreatT=0;
+}
 function updateGarrisonRaid(p,dt){
   const o=p.raidIsland;if(!o||p.raided)return;
   const sp=islandShorePoint(o,p.x,p.y,18),dx=sp.x-p.x,dy=sp.y-p.y,d=Math.hypot(dx,dy);
+  p.raidApproachT=(p.raidApproachT||0)+dt;
+  if(p.raidApproachT>18){if(d<200)deployRaiders(p,o);else{p.retreat=true;setPirateEscape(p)}return;}
   if(d>28){const step=Math.min(d,Math.max(10,p.speed*.65)*dt);p.x+=dx/d*step;p.y+=dy/d*step;p.angle=Math.atan2(dy,dx)}
   else deployRaiders(p,o);
 }
@@ -3450,26 +3480,22 @@ function updatePirates(dt){
   }
   for(let pi=pirates.length-1; pi>=0; pi--){
     const p = pirates[pi];
+    if(p.hp<p.maxHp*.35&&!p.retreat){p.retreat=true;setPirateEscape(p)}
     if(p.retreat){
-      // 放弃追逐：驶离目标，够远就消失
-      const t = p.target || boat;
-      const dx = p.x - t.x, dy = p.y - t.y, d = Math.hypot(dx, dy);
-      if(d > 700){ if(window.__dbgLog) window.__dbgLog('splice700'); pirates.splice(pi, 1); continue; }
-      if(d > 0.01){
-        p.x += dx/d * p.speed*1.3*dt;
-        p.y += dy/d * p.speed*1.3*dt;
-        p.angle = Math.atan2(dy, dx);
-      }
-      collideIslands(p, 8);
+      if(!p.escape)setPirateEscape(p);
+      const ox=p.x,oy=p.y;p.retreatT=(p.retreatT||0)+dt;
+      p.x+=p.escape.dx*p.speed*1.35*dt;p.y+=p.escape.dy*p.speed*1.35*dt;p.angle=Math.atan2(p.escape.dy,p.escape.dx);
+      collideIslands(p,8);
+      if(Math.hypot(p.x-ox,p.y-oy)<p.speed*dt*.15){const a=Math.atan2(p.escape.dy,p.escape.dx)+Math.PI/2;p.escape={dx:Math.cos(a),dy:Math.sin(a)}}
+      pirateSupportFire(p,dt);
+      if(p.retreatT>16||Math.hypot(p.x-boat.x,p.y-boat.y)>700){pirates.splice(pi,1);continue}
       continue;
     }
     if(p.raidIsland && !p.raided){
-      updateGarrisonRaid(p,dt);collideIslands(p,8);continue;
+      updateGarrisonRaid(p,dt);pirateSupportFire(p,dt);collideIslands(p,8);continue;
     }
     if(state.docked && !p.raided){
-      updateShoreRaid(p, dt);
-      collideIslands(p, 8);
-      continue;
+      updateShoreRaid(p, dt);pirateSupportFire(p,dt);collideIslands(p,8);continue;
     }
     if(!pirateTargetValid(p.target)) pickPirateTarget(p);
     const t = p.target;
@@ -3512,7 +3538,7 @@ function updatePirates(dt){
     if(d <= Math.max(3, s)){
       pballs.splice(i, 1);
       const t = b.target;
-      const hit = pirateTargetValid(t) && Math.hypot(b.tx-t.x, b.ty-t.y) < 10;
+      const hit = (pirateTargetValid(t) || t === boat) && Math.hypot(b.tx-t.x, b.ty-t.y) < 10;
       if(hit){
         if(t === boat){
           const dmg = b.dmg || 4;
@@ -3932,7 +3958,7 @@ function awakenFinalBoss(){
   bo.boss.respawnT = 0;
   bo.boss.slamT = 4;
   bo.name = '👑 深渊之主';
-  banner('👑 集齐四件战利品！深渊之主在巨兽岛苏醒了！准备五名全副武装的船员');
+  banner('👑 四枚潮汐密钥齐聚方舟之心，深渊之主苏醒！准备五名全副武装的船员');
   SFX.play('monster');
   save();
 }
@@ -4091,7 +4117,7 @@ function bossFight(){
 }
 function evPaused(){
   return over || pirates.length > 0 || (monster && monster.state === 'active') ||
-         bossFight() || upOpen || gearOpen;
+         bossFight() || upOpen || gearOpen || loreOpen;
 }
 function piratePeaceActive(){ return day < ev.piratePeaceUntil; }
 
@@ -4293,7 +4319,7 @@ EVENTS.bottle = {
   avail(){ return crewCount() >= 10; },
   make(){
     return {
-      desc: '浪把一只封着蜡的漂流瓶推上甲板，里面是一张手绘海图。',
+      desc: '浪把一只封着蜡的漂流瓶推上甲板，里面是一张手绘海图，角落写着『方舟港』。',
       choices: [
         {label: '按图寻找', hint: '标记高级宝箱（120秒）',
          apply(){
@@ -4318,7 +4344,7 @@ EVENTS.tribute = {
   avail(){ return crewCount() >= 5; },
   make(){
     return {
-      desc: '一艘挂着黑帆的海盗船横在前方，船长要你留下买路财。',
+      desc: '失去港口的旧海岸警卫与难民扬起了黑帆。一艘挂着黑帆的海盗船横在前方，船长要你留下买路财。',
       choices: [
         {label: '迎战', hint: '击沉旗舰有额外高级宝箱',
          apply(){ spawnEventFleet(); }},
@@ -4349,7 +4375,7 @@ EVENTS.merchant = {
     const sgearFull = state.shipGear.length >= SHIP_GEAR_CAP;
     const relicFull = !Object.keys(RELICS).some(k => (state.relics[k]||0) < RELICS[k].max);
     return {
-      desc: '一艘吃水深、挂满彩旗的远洋商船靠近了你。',
+      desc: '打捞自旧世港口的货物在甲板上发亮。一艘吃水深、挂满彩旗的远洋商船靠近了你。',
       choices: [
         {label: '精选装备箱', hint: gearFull ? '装备库已满' : '→ 稀有以上装备×1',
          cost: {wood: 30, stone: 25, fiber: 15}, disabled: gearFull,
@@ -4543,7 +4569,7 @@ let evPanelSig = '';
 const EV_FAM_CN = {supply: '补给', people: '人群', trade: '贸易', opportunity: '机遇', challenge: '挑战'};
 function refreshEventPanel(force){
   const panel = $('eventPanel');
-  if(upOpen || gearOpen){ panel.style.display = 'none'; evPanelSig = ''; return; }
+  if(upOpen || gearOpen || loreOpen){ panel.style.display = 'none'; evPanelSig = ''; return; }
   if(!ev.active){ panel.style.display = 'none'; evPanelSig = ''; return; }
   const a = ev.active;
   const pct = Math.max(0, a.left / a.timeLimit * 100).toFixed(0);
@@ -6463,7 +6489,7 @@ function render(t){
   }
   if(state.docked) for(const c of crew) drawCrew(c, t);
   // 高对比瞄准/冷却 UI：锁定变色、超程置灰、命中闪现 X
-  if(state.up.cannon > 0 && !upOpen && !gearOpen){
+  if(state.up.cannon > 0 && !upOpen && !gearOpen && (aimActiveT>0||hitMarkerT>0)){
     let lock=false;const candidates=[];for(const p of pirates)if(p.hp>0)candidates.push(p);if(monster&&monster.state==='active')candidates.push(monster);
     for(const o of islands){for(const b of o.beasts)if(b.hp>0)candidates.push(b);if(o.boss&&o.boss.hp>0)candidates.push(o.boss)}
     for(const e of candidates)if(Math.hypot(e.x-mouse.wx,e.y-mouse.wy)<12&&Math.hypot(e.x-boat.x,e.y-boat.y)<=150){lock=true;break}
@@ -6814,6 +6840,8 @@ function closePanels(){
   if(upOpen){ upOpen = false; $('upPanel').style.display = 'none'; }
   if(gearOpen){ gearOpen = false; $('gearPanel').style.display = 'none'; }
   if(state.docked){ $('dockPanel').style.display = 'none'; dockInteractT = 3; }
+  if(loreOpen){loreOpen=false;$('lorePanel').style.display='none';refreshEventPanel(true)}
+  if(!story.seen)closePrologue();
 }
 function renderGearPanel(force){
   const sig = JSON.stringify(state.gear) + JSON.stringify(state.equip) +
@@ -6922,9 +6950,9 @@ function renderUpPanel(force){
     .filter(k => state.relics[k])
     .map(k => '<span class="chip gold">' + RELICS[k].icon + RELICS[k].name + '×' + state.relics[k] + '</span>')
     .join(' ');
-  const trophyHtml = '<div class="tip">🏆 海怪战利品（' + trophyCount() + '/4）：' +
+  const trophyHtml = '<div class="tip">🗝 潮汐密钥（' + trophyCount() + '/4）：' +
     MONSTER_TYPES.map(m => '<span style="color:' + (state.trophies[m.id] ? '#9fe08a' : '#5a6a7a') + '">' +
-      m.trophy + (state.trophies[m.id] ? '✓' : '✗') + '</span>').join(' ') +
+      m.trophy + '·' + TROPHY_KEYS[m.id] + (state.trophies[m.id] ? '✓' : '✗') + '</span>').join(' ') +
     (trophyCount() >= 4 ? ' → 👑 深渊之主已苏醒！' : ' → 集齐可挑战深渊之主') + '</div>';
   $('upPanel').innerHTML =
     '<button class="closeX" id="upClose">×</button>' +
@@ -7035,6 +7063,26 @@ function drawMini(){
   mctx.fillStyle='#ffe5a0';mctx.font='7px sans-serif';mctx.textAlign='left';mctx.fillText('你',x+6,y-5);
 }
 
+// ================= 《大融冰》背景故事 =================
+const PROLOGUE=[
+'大融冰之后，格陵兰与南极的冰盖在数十年间崩解，海平面上升了七十多米。旧世界的城市、平原与海岸，只剩零星露出水面的山脊。',
+'人们把这些山脊叫作岛。黑帆海盗在残骸间抢掠，而温暖的深海里，古老的潮汐守卫正在醒来。',
+'你有一艘捡来的旧汽船、两名愿意追随你的船员，还有半张指向『方舟港』的残图。先活下去，再找到那片最后的干地。'];
+const STORY_ACTS=[['第一幕·余潮','旧世界的山脊上，人们重新学会生活。'],['第二幕·黑帆','失去港口的人，也在寻找方舟。'],['第三幕·深潮','潮汐守卫守着旧世留下的密钥。'],['第四幕·旧世','灯塔的机械仍在海底等待。'],['第五幕·新岸','海没有退去，但人可以有新的家。']];
+const TROPHY_KEYS={kraken:'涡潮之钥',leviathan:'冰潮之钥',serpent:'暗潮之钥',crab:'甲潮之钥'};
+function closePrologue(){story.seen=true;$('prologuePanel').style.display='none';save();}
+$('prologueNext').onclick=()=>{if(prologuePage<2){prologuePage++;renderPrologue()}else closePrologue()};
+$('prologueSkip').onclick=closePrologue;
+function renderPrologue(){if(story.seen){$('prologuePanel').style.display='none';return}$('prologuePanel').style.display='block';$('prologueText').textContent=PROLOGUE[prologuePage];$('prologueNext').textContent=prologuePage===2?'起航':'继续'}
+function renderLore(){
+ const entries=[['大融冰','21世纪后期，气候变暖越过临界点。格陵兰与南极冰盖崩解，海平面上升七十余米。'],['岛与船','城市、平原与海岸沉入海中，旧山脊成为岛。幸存者住在聚落、打捞船和漂流筏上。你的旧汽船叫「拾潮号」。'],['黑帆','失去港口的幸存者、旧海岸警卫和难民组成劫掠者。他们与你冲突，也在寻找同一条方舟航路。'],['四海潮汐守卫','深海巨章、利维坦、幽灵海蛇、远古巨蟹因暖海苏醒，守着方舟主灯塔的四枚潮汐密钥。'],['潮汐密钥与方舟','巨章吸盘=涡潮之钥；利维坦之牙=冰潮之钥；海蛇毒牙=暗潮之钥；巨蟹巨螯=甲潮之钥。方舟保存种子、淡水、资料与潮汐灯塔网络。'],['深渊之主与方舟之心','四枚密钥齐聚时，旧灯塔看门者深渊之主在方舟之心苏醒。击败它，才能点亮灯塔。'],['最后的干地','灯塔指向云顶高原托住的「新岸」。你的目标不只是活下去，还要把航路分享给仍在漂流的人。']];
+ $('lorePanel').innerHTML='<button class="closeX" id="loreClose">×</button><h3>航海日志 · 大融冰</h3>'+STORY_ACTS.map((a,i)=>'<div class="loreEntry"><b>'+a[0]+'</b><p>'+a[1]+'</p></div>').join('')+entries.map(e=>'<div class="loreEntry"><b>'+e[0]+'</b><p>'+e[1]+'</p></div>').join('');$('loreClose').onclick=toggleLore;
+}
+function toggleLore(){loreOpen=!loreOpen;$('lorePanel').style.display=loreOpen?'block':'none';if(loreOpen){upOpen=false;gearOpen=false;$('upPanel').style.display='none';$('gearPanel').style.display='none';renderLore()}refreshEventPanel(true)}
+$('btnLore').onclick=toggleLore;
+function updateStory(){const a=evAct();$('actInfo').textContent=STORY_ACTS[a-1][0];if(a!==lastStoryAct){lastStoryAct=a;toast(STORY_ACTS[a-1][0]+'｜'+STORY_ACTS[a-1][1])}}
+renderPrologue();
+
 // ================= 新手教程（真实新档内引导，v3.27） =================
 const TUTORIAL_TEXT = [
   '用 WASD / 方向键把船开到最近的小岛',
@@ -7087,7 +7135,7 @@ function applyTutorialFocus(){
 }
 function updateTutorialUI(){
   const panel=$('tutorialPanel');
-  if(upOpen || gearOpen){ panel.style.display='none'; return; }
+  if(upOpen || gearOpen || loreOpen){ panel.style.display='none'; return; }
   if(!tutorial.active && tutorialFadeT <= 0){ panel.style.display='none'; return; }
   const sig=tutorial.step+'|'+tutorial.active+'|'+state.res.stone+'|'+state.res.wood+'|'+!!state.docked+'|'+tutorialFadeT.toFixed(1);
   panel.style.display='block';panel.classList.toggle('done',!tutorial.active);
@@ -7333,6 +7381,7 @@ function loop(ts){
   updateTime(dt);
   updateEvents(dt);
   updateTutorial(dt);
+  updateStory();
   regen(dt);
   consume(dt);
   updateTorch(dt);
