@@ -4,9 +4,22 @@
 - 仓库：https://github.com/Heartunderbladde/island-game （分支 `main`，tag 管理可回退版本）
 - 在线试玩（GitHub Pages，main 根目录自动部署）：**https://heartunderbladde.github.io/island-game/**
 - 下一阶段设计：`DESIGN_EVENTS.md`（事件导演 / 潮讯 / 里程碑激励 / 挑战与机遇事件，v2.8–v3.0）
-- 当前最新 tag：**v3.6**（`main` 与 tag 均已推送）
+- 当前最新 tag：**v3.8**（`main` 与 tag 均已推送）
 - 日期：2026-12-22
-- 历史：Kimi 初版 → DeepSeek 接手（装备/货船武装/宝箱分级/美术）→ Kimi 继续（v2.1–v2.4）→ DeepSeek 修复与平衡（v2.5–v2.6）→ Kimi Code（v2.7、v3.3 UI、v3.5/v3.6 战斗）
+- 历史：Kimi 初版 → DeepSeek 接手（装备/货船武装/宝箱分级/美术）→ Kimi 继续（v2.1–v2.4）→ DeepSeek 修复与平衡（v2.5–v2.6）→ Kimi Code（v2.7、v3.3 UI、v3.5–v3.8）
+
+## v3.8 有机海岸：月牙湾/环礁可通航
+- 岛形从圆/椭圆瓣叶改为**极坐标有机海岸**：COAST_K=72 半径采样 + 2~5 阶谐波噪声（seededRandom(mapSeed^idx) 独立流）
+- 陆地 = rIn<d<rOut 环带：实心岛 rIn=0；月牙湾中心是湾水（湾口开向大海）；环礁环带 + ~48° 水道
+- 碰撞（collideIslands）/停靠点（islandShorePoint）/insideIsland/sampleOn/渲染统一海岸函数；湾口水道 rIn>=rOut 无碰撞
+- **兼容性**：makeIslands rnd 序列与 makeIsland 不变 → 旧种子 17 岛中心逐一相等（回归测试实证）；落水树/资源/洞穴/野兽自动移回陆地；旧档湾水里建筑 load 迁移拉回岸边
+- dev 新增 `?warpbay=N` 传进湾心；实测：船停在月牙湾水面上（四周见岸）、E 停靠下船采集正常
+
+## v3.7 音效整体重做（用户反馈刺耳）
+- 主链：音效/音乐双通道 → 低通 2600Hz → 压缩限幅 → 总音量；反馈延迟轻混响（湿声 12%）
+- tone 默认正弦+软起音+指数衰减；noise() 白噪声+滤波扫频（炮/雷/拆除）；全部 20 音效去方波锯齿
+- Boss 音乐：锯齿 → 三角低音+正弦泛音、放慢（320/260ms）、低通 460Hz、走音乐通道
+- HUD 音频三态开关 🔊→🔈(仅音效)→🔇，localStorage 记忆（island-boat-audio，不进存档）
 
 ## v3.6 海盗齐射/钩索/接舷战（BOSS_PIRATE_DESIGN.md 第 7 节第 2 批）
 - 齐射：sloop 双发 / brig 集炮（3 发）/ galleon 重炮（5 发），210 射程门控 + 弹幕 4s 寿命（**修复：此前无射程无寿命，出生即全图狙击**）
