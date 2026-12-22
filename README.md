@@ -9,6 +9,7 @@
 
 ## 主要玩法
 
+- 新档内置约 2 分钟无缝新手教程，完成后直接继续同一局游戏。
 - 有机海岸、月牙湾、环礁与可自由航行的大型地图。
 - 木材、石料、纤维、食物和水五类资源；船员需要进食与饮水。
 - 船体、船帆、船员、工具和船炮升级，以及船员装备和船用装备。
@@ -67,7 +68,7 @@ http://localhost:8000/index.html
 
 ## 版本管理
 
-当前游戏版本为 **v3.26**。主要版本通过 Git tag 保留，可在 [GitHub 仓库](https://github.com/Heartunderbladde/island-game) 中查看历史提交与可回退版本。
+当前游戏版本为 **v3.27**。主要版本通过 Git tag 保留，可在 [GitHub 仓库](https://github.com/Heartunderbladde/island-game) 中查看历史提交与可回退版本。
 
 ## 技术说明
 

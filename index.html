@@ -274,6 +274,21 @@ select:disabled{color:#93a6b4;background:#263442;}
   .panel{padding:10px 11px;}
 }
 
+/* ---------- v3.27 新手教程 ---------- */
+#tutorialPanel{position:absolute;top:8px;right:calc(15% + 18px);width:min(30%,380px);z-index:18;
+  background:rgba(7,22,38,.96);border:1px solid var(--ui-gold);border-left:3px solid var(--ui-gold);
+  padding:8px 11px;color:var(--ui-text);font-size:clamp(12px,1.55vmin,16px);line-height:1.45;
+  box-shadow:3px 3px 0 rgba(2,10,18,.4);transition:opacity .45s;pointer-events:auto;}
+#tutorialPanel.done{opacity:0;pointer-events:none;}
+.tutorialHead{display:flex;align-items:center;gap:7px;color:var(--ui-gold);font-weight:700;}
+#tutorialStep{margin-left:auto;font-variant-numeric:tabular-nums;}
+#tutorialSkip{min-height:22px;padding:0 6px;font-size:.72em;background:transparent;color:var(--ui-dim);}
+#tutorialText{margin-top:4px;}
+#tutorialProgress{color:#ffe5a0;font-size:.88em;margin-top:3px;font-variant-numeric:tabular-nums;}
+.tutorialFocus{outline:2px solid var(--ui-gold)!important;outline-offset:2px;animation:tutorialPulse 1.2s ease-in-out infinite;}
+@keyframes tutorialPulse{0%,100%{background-color:rgba(70,59,31,.18)}50%{background-color:rgba(232,201,121,.28)}}
+@media(max-width:700px){#tutorialPanel{right:calc(15% + 10px);width:38%;padding:6px 8px}}
+
   </style>
 </head>
 <body>
@@ -307,6 +322,10 @@ select:disabled{color:#93a6b4;background:#263442;}
         <button id="btnGear">装备 (G)</button>
         <button id="btnAudio" title="音频：点击切换 全开→仅音效→全关">🔊</button>
       </div>
+    </div>
+    <div id="tutorialPanel" style="display:none">
+      <div class="tutorialHead">新手教程 <span id="tutorialStep">1/5</span><button id="tutorialSkip">跳过</button></div>
+      <div id="tutorialText"></div><div id="tutorialProgress"></div>
     </div>
     <div id="mapWrap" aria-label="航海图，上方为北">
       <canvas id="minimap" width="120" height="90"></canvas>
@@ -964,6 +983,9 @@ const SAVE_KEY = DEV_MODE ? 'island-boat-save-dev' : 'island-boat-save-v5';
 if(DEV_MODE && /[?&]cleardata=1/.test(location.search)){
   try{ localStorage.removeItem(SAVE_KEY); }catch(e){}
 }
+const HAS_SAVE_AT_BOOT = (() => { try{return !!localStorage.getItem(SAVE_KEY)}catch(e){return false} })();
+const tutorial = {active: !HAS_SAVE_AT_BOOT, step: 0, done: HAS_SAVE_AT_BOOT, skipped: false, target: null};
+let tutorialBuoy = null, tutorialFadeT = 0, tutorialUiSig = '';
 let suppressSave = false; // 重新开局/沉船重开时禁止自动保存，避免 beforeunload 把旧存档又写回去
 function save(){
   if(suppressSave) return;
@@ -982,7 +1004,8 @@ function save(){
       ships: ships.map(s => ({a: islands.indexOf(s.a), b: s.b ? islands.indexOf(s.b) : -1,
         res1: s.res1, res2: s.res2, x: s.x, y: s.y, cargo: s.cargo, leg: s.leg,
         state: s.state, name: s.name, crew: s.crew, hp: s.hp, maxHp: s.maxHp, leak: !!s.leak})),
-      prio: prio, goal: goal, won: state.won, ev: ev, finalWon: state.finalWon
+      prio: prio, goal: goal, won: state.won, ev: ev, finalWon: state.finalWon,
+      tutorial: {step: tutorial.step, done: tutorial.done, skipped: tutorial.skipped, target: tutorial.target}
     }));
   }catch(e){}
 }
@@ -990,6 +1013,16 @@ function load(){
   try{
     const d = JSON.parse(localStorage.getItem(SAVE_KEY));
     if(!d) return;
+    if(d.tutorial){
+      tutorial.step = Math.max(0,Math.min(4,Math.floor(d.tutorial.step || 0)));
+      tutorial.done = !!d.tutorial.done;
+      tutorial.skipped = !!d.tutorial.skipped;
+      tutorial.active = !tutorial.done && !tutorial.skipped;
+      tutorial.target = d.tutorial.target && Number.isFinite(d.tutorial.target.x) && Number.isFinite(d.tutorial.target.y)
+        ? {x:d.tutorial.target.x,y:d.tutorial.target.y} : null;
+    } else {
+      tutorial.active = false; tutorial.done = true; // 老存档没有教程字段时默认跳过
+    }
     Object.keys(state.res).forEach(k => { if(typeof d.res[k] === 'number') state.res[k] = Math.max(0, d.res[k]); });
     Object.keys(state.up).forEach(k => { if(typeof d.up[k] === 'number') state.up[k] = d.up[k]; });
     if(d.items) Object.keys(state.items).forEach(k => { if(typeof d.items[k] === 'number') state.items[k] = d.items[k]; });
@@ -2503,7 +2536,7 @@ function killCrewInCombat(c, source){
   save(); updateHUD(); if(state.docked) updateDockPanel();
 }
 function updateBeasts(dt){
-  if(!state.docked) return;
+  if(!state.docked || tutorial.active) return;
   const o = state.docked;
   const foes = o.boss ? o.beasts.concat([o.boss]) : o.beasts;
   for(const b of foes){
@@ -2934,6 +2967,7 @@ function updateCannonballs(dt){
     const s = ball.speed * dt;
     ball.x += ball.dx * s; ball.y += ball.dy * s;
     ball.traveled += s;
+    if(hitTutorialBuoy(ball.x,ball.y)){ cannonballs.splice(i,1); continue; }
     // 直线飞行，碰到敌人才爆炸
     let hit = null;
     if(state.docked){
@@ -3360,6 +3394,7 @@ function drawBoarding(t){
 }
 
 function updatePirates(dt){
+  if(tutorial.active) return;
   pirateT -= dt;
   if(pirateT <= 0){
     pirateT = rnd(90, 150);
@@ -3734,6 +3769,7 @@ function monsterSkills(m, dt){
 }
 
 function updateMonster(dt){
+  if(tutorial.active) return;
   if(!monster) updateBossLairs(dt);
   if(!monster){
     monsterT -= dt;
@@ -4571,7 +4607,7 @@ function pumpToast(){
 // ---- 导演主循环 ----
 let evPanelT = 0;
 function updateEvents(dt){
-  if(over) return;
+  if(over || tutorial.active) return;
   if(!ev.omenId) rollOmen(); // 开局补抽今日潮讯
   checkMilestones();
   if(ev.active){
@@ -6332,6 +6368,7 @@ function render(t){
   for(const s of ships) drawShip(s, t);
   for(const p of pirates) drawPirate(p, t);
   drawBossFx(t);
+  drawTutorial(t);
   if(monster) drawMonster(monster, t);
   drawBoat(t);
   drawBoarding(t);
@@ -6807,7 +6844,7 @@ function renderUpPanel(force){
     mileBar +
     Object.keys(UP_INFO).map(k => {
       const l = state.up[k], max = l >= MAX_UP[k];
-      return '<div class="card' + (goal === k ? ' goalRow' : '') + '">' +
+      return '<div class="card' + (goal === k ? ' goalRow' : '') + '" data-upitem="' + k + '">' +
         '<div class="cardHead"><span class="cardTitle">' + UP_INFO[k].name +
           '<span class="lvTag">Lv.' + l + (max ? ' MAX' : ' / ' + MAX_UP[k]) + '</span></span>' +
           '<span class="upBtns">' +
@@ -6913,11 +6950,112 @@ function drawMini(){
     const r = monster.boss ? 2 : 1.5;
     mctx.fillRect(monster.x*sx-r, monster.y*sy-r, r*2, r*2);
   }
+  if(tutorialBuoy){
+    mctx.fillStyle='#ffe5a0';mctx.fillRect(tutorialBuoy.x*sx-2,tutorialBuoy.y*sy-2,4,4);
+  }
   mctx.strokeStyle = 'rgba(255,255,255,0.35)';
   mctx.strokeRect(cam.x*sx, cam.y*sy, viewW()*sx, viewH()*sy);
   mctx.fillStyle = '#ffffff';
   mctx.fillRect(boat.x*sx-1, boat.y*sy-1, 2, 2);
 }
+
+// ================= 新手教程（真实新档内引导，v3.27） =================
+const TUTORIAL_TEXT = [
+  '用 WASD / 方向键把船开到最近的小岛',
+  '按 E 停靠小岛，船员会自动下船采集',
+  '点一下「石料」设为优先，攒够 25 石料',
+  '按 U 打开升级面板，安装船炮（20木+25石）',
+  '按 E 起航，瞄准教练浮标，按空格或左键开炮'
+];
+function clearTutorialTarget(){ tutorialBuoy = null; tutorial.target = null; }
+function setTutorialStep(n){
+  n = Math.max(tutorial.step,Math.min(4,n));
+  if(n === tutorial.step) return;
+  tutorial.step = n; tutorialUiSig = ''; save();
+}
+function finishTutorial(skipped){
+  if(!tutorial.active) return;
+  tutorial.active = false; tutorial.done = true; tutorial.skipped = !!skipped;
+  clearTutorialTarget(); tutorialFadeT = skipped ? 0 : 1.2; tutorialUiSig = '';
+  save(); updateHUD();
+  toast(skipped ? '已跳过新手教程，继续自由航行' : '教程完成，继续你的航程吧！');
+}
+function spawnTutorialBuoy(){
+  if(tutorialBuoy || !tutorial.active || tutorial.step !== 4 || state.docked) return;
+  if(!tutorial.target){
+    for(let i=0;i<16;i++){
+      const a = boat.angle + (i===0?0:(i%2?1:-1)*Math.ceil(i/2)*Math.PI/8);
+      const x = Math.max(30,Math.min(WORLD_W-30,boat.x+Math.cos(a)*75));
+      const y = Math.max(30,Math.min(WORLD_H-30,boat.y+Math.sin(a)*75));
+      if(!islands.some(o=>insideIsland(o,x,y))){ tutorial.target={x,y}; break; }
+    }
+    if(!tutorial.target) tutorial.target={x:boat.x+60,y:boat.y};
+  }
+  tutorialBuoy = {x:tutorial.target.x,y:tutorial.target.y,seed:2.4};
+  save();
+}
+function hitTutorialBuoy(x,y){
+  if(!tutorial.active || tutorial.step !== 4 || !tutorialBuoy) return false;
+  if(Math.hypot(x-tutorialBuoy.x,y-tutorialBuoy.y) > 10) return false;
+  flashes.push({x:tutorialBuoy.x,y:tutorialBuoy.y,r:12,life:0.4,color:'255,220,120'});
+  finishTutorial(false); return true;
+}
+function applyTutorialFocus(){
+  document.querySelectorAll('.tutorialFocus').forEach(el=>el.classList.remove('tutorialFocus'));
+  if(!tutorial.active) return;
+  if(tutorial.step === 2 && state.docked){
+    const row=$('dockPanel').querySelector('.row.pick[data-k="stone"]');if(row)row.classList.add('tutorialFocus');
+  } else if(tutorial.step === 3 && upOpen){
+    const card=$('upPanel').querySelector('[data-upitem="cannon"]');if(card)card.classList.add('tutorialFocus');
+  }
+}
+function updateTutorialUI(){
+  const panel=$('tutorialPanel');
+  if(upOpen || gearOpen){ panel.style.display='none'; return; }
+  if(!tutorial.active && tutorialFadeT <= 0){ panel.style.display='none'; return; }
+  const sig=tutorial.step+'|'+tutorial.active+'|'+state.res.stone+'|'+state.res.wood+'|'+!!state.docked+'|'+tutorialFadeT.toFixed(1);
+  panel.style.display='block';panel.classList.toggle('done',!tutorial.active);
+  if(sig===tutorialUiSig)return;tutorialUiSig=sig;
+  $('tutorialStep').textContent=(tutorial.step+1)+'/5';
+  $('tutorialText').textContent=tutorial.step===2&&state.res.wood<20
+    ? '木材不足 20：也把木材设为优先采集；石料需要 25' : TUTORIAL_TEXT[tutorial.step];
+  $('tutorialProgress').textContent=tutorial.step===2 ? '石料 '+state.res.stone+'/25 · 木材 '+state.res.wood+'/20' :
+    tutorial.step===4 ? (state.docked?'等待起航':'教练靶命中 0/1') : '';
+}
+function updateTutorial(dt){
+  if(tutorialFadeT>0)tutorialFadeT=Math.max(0,tutorialFadeT-dt);
+  if(tutorial.active){
+    if(tutorial.step===0&&nearIsl)setTutorialStep(1);
+    if(tutorial.step===1&&state.docked)setTutorialStep(2);
+    if(tutorial.step===2&&state.res.stone>=25&&state.res.wood>=20)setTutorialStep(3);
+    if(tutorial.step===3&&state.up.cannon>=1)setTutorialStep(4);
+    if(tutorial.step===4&&!state.docked)spawnTutorialBuoy();
+    pirateT=Math.max(pirateT,60);monsterT=Math.max(monsterT,60);ev.nextT=Math.max(ev.nextT,15);
+  }
+  updateTutorialUI();applyTutorialFocus();
+}
+function drawTutorial(t){
+  if(!tutorial.active)return;
+  if(tutorial.step<=1){
+    let o=islands[0],bd=Infinity;for(const q of islands){const d=Math.hypot(q.x-boat.x,q.y-boat.y);if(d<bd){bd=d;o=q}}
+    const sp=islandShorePoint(o,boat.x,boat.y,10),x=Math.round(sp.x-cam.x),y=Math.round(sp.y-cam.y);
+    ctx.strokeStyle='rgba(255,217,122,'+(0.55+0.35*Math.sin(t*4)).toFixed(2)+')';ctx.setLineDash([4,3]);
+    ctx.beginPath();ctx.arc(x,y,15+Math.sin(t*3)*2,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle='#ffe5a0';ctx.font='7px sans-serif';ctx.textAlign='center';ctx.fillText('目标岛',x,y-20);
+  }
+  if(tutorial.step===4&&tutorialBuoy){
+    const x=Math.round(tutorialBuoy.x-cam.x),y=Math.round(tutorialBuoy.y-cam.y);
+    if(x>=0&&x<=viewW()&&y>=0&&y<=viewH()){
+      ctx.strokeStyle='#ffe5a0';ctx.beginPath();ctx.arc(x,y,10+Math.sin(t*4)*2,0,Math.PI*2);ctx.stroke();
+      ctx.fillStyle='#6a4a2a';ctx.fillRect(x-3,y-3,7,7);ctx.fillStyle='#d8b45a';ctx.fillRect(x-3,y-3,7,1);
+      ctx.fillStyle='#b52e2e';ctx.fillRect(x,y-12,6,3);ctx.fillStyle='#ffe5a0';ctx.font='5px sans-serif';ctx.textAlign='center';ctx.fillText('教练靶',x,y-16);
+    }else{
+      const ax=Math.max(12,Math.min(viewW()-12,x)),ay=Math.max(12,Math.min(viewH()-12,y));
+      ctx.fillStyle='#ffe5a0';ctx.font='7px sans-serif';ctx.textAlign='center';ctx.fillText('➤ 教练靶',ax,ay);
+    }
+  }
+}
+$('tutorialSkip').onclick=()=>finishTutorial(true);
 
 // ================= dev-only 测试外挂（?dev=1 开启，不进 UI、不存档） =================
 // 用法：index.html?dev=1&god=1&speed=6&res=1&up=1&crew=20&day=6&cannon=1&aim=1
@@ -7116,6 +7254,7 @@ function loop(ts){
   }
   updateTime(dt);
   updateEvents(dt);
+  updateTutorial(dt);
   regen(dt);
   consume(dt);
   updateTorch(dt);
