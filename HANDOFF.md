@@ -4,9 +4,13 @@
 - 仓库：https://github.com/Heartunderbladde/island-game （分支 `main`，tag 管理可回退版本）
 - 在线试玩（GitHub Pages，main 根目录自动部署）：**https://heartunderbladde.github.io/island-game/**
 - 下一阶段设计：`DESIGN_EVENTS.md`（事件导演 / 潮讯 / 里程碑激励 / 挑战与机遇事件，v2.8–v3.0）
-- 当前最新 tag：**v3.16**（`main` 与 tag 均已推送）
+- 当前最新 tag：**v3.16.1**（`main` 与 tag 均已推送）
 - 日期：2026-12-22
 - 历史：Kimi 初版 → DeepSeek 接手（装备/货船武装/宝箱分级/美术）→ Kimi 继续（v2.1–v2.4）→ DeepSeek 修复与平衡（v2.5–v2.6）→ Kimi Code（v2.7、v3.3 UI、v3.5–v3.10）
+
+## v3.16.1 UI 滚轮与地图缩放隔离
+- 全局 wheel 处理器仅在 `event.target === canvas` 时调整 `viewScale`；升级、装备、停靠、事件、HUD、dev 等 UI 区域滚轮不再缩放地图，面板保留原生滚动
+- Node 捕获真实事件处理器验证 6 个 UI 区域均不缩放、画布上下滚轮缩放正常；真实浏览器升级面板可滚动到底部且地图比例不变
 
 ## v3.16 接舷战独立甲板演出与难度（第三批第 5 项）
 - 规模：战船 3 名海盗、旗舰/事件旗舰 5 名；己方按船上实际人数最多5人，支持真实 3v3 与 5v5，沿用船员武器/护甲/攻击冷却

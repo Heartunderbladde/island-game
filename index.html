@@ -253,6 +253,7 @@ let viewScale = 1; // 滚轮缩放视野
 function viewW(){ return VW / viewScale; }
 function viewH(){ return VH / viewScale; }
 addEventListener('wheel', e => {
+  if(e.target !== canvas) return; // UI 面板滚轮只滚动内容，不触发地图缩放
   viewScale = Math.max(0.5, Math.min(2.5, viewScale * (e.deltaY < 0 ? 1.15 : 1/1.15)));
 }, {passive: true});
 
