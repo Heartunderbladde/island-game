@@ -4,9 +4,14 @@
 - 仓库：https://github.com/Heartunderbladde/island-game （分支 `main`，tag 管理可回退版本）
 - 在线试玩（GitHub Pages，main 根目录自动部署）：**https://heartunderbladde.github.io/island-game/**
 - 下一阶段设计：`DESIGN_EVENTS.md`（事件导演 / 潮讯 / 里程碑激励 / 挑战与机遇事件，v2.8–v3.0）
-- 当前最新 tag：**v3.18.1**（`main` 与 tag 均已推送）
+- 当前最新 tag：**v3.18.2**（`main` 与 tag 均已推送）
 - 日期：2026-12-22
 - 历史：Kimi 初版 → DeepSeek 接手（装备/货船武装/宝箱分级/美术）→ Kimi 继续（v2.1–v2.4）→ DeepSeek 修复与平衡（v2.5–v2.6）→ Kimi Code（v2.7、v3.3 UI、v3.5–v3.10）
+
+## v3.18.2 靠岸后船向永久异常热修
+- 根因：有机海岸版 `islandShorePoint` 返回值丢失 `cx/cy`，靠岸执行 `atan2(sp.y-sp.cy,sp.x-sp.cx)` 得到 NaN；之后 `angDiff/ctx.rotate` 持续使用 NaN，船向无法再随移动恢复
+- 岸点统一补 `cx=o.x/cy=o.y`，同步修复主船靠岸、新货船、货船返港与码头朝向；`updateBoat` 对既有非法 angle 自恢复（有速度取速度方向，否则归0）
+- 回归：全部17岛岸点中心、连续6次靠岸/起航、WASD四方向角度收敛、NaN自恢复、货船与码头；真实浏览器靠岸再起航显示正常
 
 ## v3.18.1 商队交换负数资源热修
 - 根因：`evChoice` 已对 `ch.cost` 执行 `pay`，岛民商队 `apply` 又按 give 扣第二次；资源只够单笔时第二次扣成负数
