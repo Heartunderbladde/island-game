@@ -2863,12 +2863,11 @@ function pirateSkills(p, t, dt){
 // 接舷战
 let boarding = null;
 function startBoarding(p){
-  if(boarding) return;
-  const kindN = p.kind.id === 'galleon' ? (p.event ? 4 : 3) : 2;
-  // 出海时船员是抽象的（docked 才实例化）：按活跃船员数生成登船队，装备读 state.equip
+  if(boarding || !p || p.hp <= 0) return;
+  const kindN = p.kind.id === 'galleon' ? 5 : 3;
+  // 出海时船员是抽象的：按当前船上人数组队，装备仍读 state.equip
   const n = Math.min(5, activeCrew());
   if(n <= 0){
-    // 船上无人抵抗：海盗抢一波就走，没有战斗
     const stealTxt = [];
     for(const k of ['wood', 'food', 'water']){
       const amt = Math.min(30, Math.floor(state.res[k]*0.1));
@@ -2880,58 +2879,119 @@ function startBoarding(p){
     save();
     return;
   }
+  const formationY = (i, count) => count === 1 ? 38 : 12 + i*52/(count-1);
   const ours = [];
   for(let i = 0; i < n; i++){
-    const c = {idx: i, x: boat.x + rnd(-3, 3), y: boat.y + rnd(-3, 3)};
-    const maxHp = crewMaxHp(c);
-    ours.push({c, hp: maxHp, maxHp, atkT: rnd(0.2, 0.7)});
+    const c = {idx: i, x: boat.x, y: boat.y};
+    const maxHp = crewMaxHp(c), w = crewWeapon(c);
+    ours.push({c, side: 0, hp: maxHp, maxHp, atkT: rnd(0.25, 0.75),
+      cd: crewAtkCd(c), range: Math.min(54, Math.max(9, crewAtkRange(c)*0.65)),
+      ranged: !!(w && w.type === 'musket'), speed: 18,
+      x: 22 + (i%2)*10, y: formationY(i, n), flash: 0, lunge: 0});
   }
-  const enemyHp = [12, 16, 18][Math.min(kindN-2, 2)];
+  const enemyHp = p.event ? 30 : (kindN === 5 ? 26 : 20);
   boarding = {
-    p, ours,
+    p, ours, kindN,
     enemies: Array.from({length: kindN}, (_, i) => ({
-      hp: enemyHp, maxHp: enemyHp, atk: kindN >= 3 ? 3 : 2,
-      atkT: rnd(0.2, 0.7), x: p.x + rnd(-4, 4), y: p.y + rnd(-4, 4)
+      side: 1, hp: enemyHp, maxHp: enemyHp, atk: kindN >= 5 ? 5 : 4,
+      atkT: rnd(0.25, 0.75), cd: i%3 === 2 ? 1.15 : (p.event ? 0.78 : 0.86),
+      range: i%3 === 2 ? 42 : 9, ranged: i%3 === 2, speed: 15,
+      x: 208 - (i%2)*10, y: formationY(i, kindN), flash: 0, lunge: 0
     })),
-    t: 0
+    shots: [], texts: [], intro: 1.4, t: 0, result: null, resultT: 0
   };
   p.boarding = true;
+  p.hook = null;
   if(window.__dbgLog) window.__dbgLog('board ' + ours.length + 'v' + kindN);
-  banner('⚔ ' + (p.event ? '黑帆' : '') + '海盗跳帮登船！' + kindN + ' 名海盗与 ' + ours.length + ' 名船员展开接舷战！');
+  banner('⚔ 跳板搭接！' + ours.length + 'v' + kindN + ' 甲板战：船员会自动走位，装备与人数决定胜负');
   SFX.play('pirate');
+}
+function queueBoardingEnd(win){
+  if(!boarding || boarding.result) return;
+  boarding.result = win ? 'win' : 'lose';
+  boarding.resultT = 1.6;
+  boarding.shots.length = 0;
 }
 function updateBoarding(dt){
   if(!boarding) return;
-  boarding.t += dt;
-  const ourAlive = boarding.ours.filter(o => o.hp > 0);
-  const enAlive = boarding.enemies.filter(o => o.hp > 0);
-  if(!enAlive.length){ endBoarding(true); return; }
-  if(!ourAlive.length){ endBoarding(false); return; }
-  if(boarding.t > 30){
-    const ourSum = ourAlive.reduce((s, o) => s + o.hp, 0);
-    const enSum = enAlive.reduce((s, o) => s + o.hp, 0);
-    endBoarding(ourSum >= enSum);
+  const b = boarding;
+  if(pirates.indexOf(b.p) < 0 || b.p.hp <= 0){ boarding = null; boatStatus.tether = null; return; }
+  if(b.result){
+    b.resultT -= dt;
+    if(b.resultT <= 0) endBoarding(b.result === 'win');
     return;
   }
-  for(const o of ourAlive){
-    o.atkT -= dt;
-    if(o.atkT <= 0){
-      o.atkT = 0.7;
-      const tgt = enAlive[ri(0, enAlive.length-1)];
-      const dmg = crewAtk(o.c);
-      tgt.hp -= dmg;
-      flashes.push({x: tgt.x, y: tgt.y, r: 2, life: 0.15, color: '255,220,120'});
+  if(b.intro > 0){ b.intro -= dt; return; }
+  b.t += dt;
+  const ourAlive = b.ours.filter(o => o.hp > 0);
+  const enAlive = b.enemies.filter(o => o.hp > 0);
+  if(!enAlive.length){ queueBoardingEnd(true); return; }
+  if(!ourAlive.length){ queueBoardingEnd(false); return; }
+  if(ourAlive.length <= Math.max(1, Math.floor(b.ours.length*0.25)) && enAlive.length > ourAlive.length){
+    queueBoardingEnd(false); return;
+  }
+  if(b.t > 45){
+    const ourSum = ourAlive.reduce((s, o) => s + o.hp, 0);
+    const enSum = enAlive.reduce((s, o) => s + o.hp, 0);
+    queueBoardingEnd(ourSum >= enSum);
+    return;
+  }
+  for(const f of b.ours.concat(b.enemies)){
+    f.flash = Math.max(0, f.flash - dt);
+    f.lunge = Math.max(0, f.lunge - dt);
+  }
+  for(const side of [0, 1]){
+    const fighters = side === 0 ? ourAlive : enAlive;
+    const foes = side === 0 ? enAlive : ourAlive;
+    for(const f of fighters){
+      let tgt = f.target && f.target.hp > 0 ? f.target : null;
+      if(!tgt){
+        let bd = Infinity;
+        for(const e of foes){
+          const d = Math.hypot(e.x-f.x, e.y-f.y);
+          if(d < bd){ bd = d; tgt = e; }
+        }
+        f.target = tgt;
+      }
+      if(!tgt) continue;
+      const dx = tgt.x-f.x, dy = tgt.y-f.y, d = Math.max(0.001, Math.hypot(dx, dy));
+      if(d > f.range){
+        const sp = Math.min(d-f.range, f.speed*dt);
+        f.x += dx/d*sp; f.y += dy/d*sp;
+        f.x = Math.max(5, Math.min(225, f.x));
+        f.y = Math.max(5, Math.min(71, f.y));
+      } else {
+        f.atkT -= dt;
+        if(f.atkT <= 0){
+          f.atkT = f.cd;
+          const dmg = side === 0 ? crewAtk(f.c) : Math.max(1, f.atk - crewDefense(tgt.c));
+          const survivorFloor = side === 1 && ourAlive.length === 1 && enAlive.length > 1 ? 1 : 0;
+          tgt.hp = Math.max(survivorFloor, tgt.hp - dmg);
+          tgt.flash = 0.2;
+          if(f.ranged) b.shots.push({x: f.x, y: f.y, tx: tgt.x, ty: tgt.y, life: 0.18, max: 0.18, side});
+          else f.lunge = 0.2;
+          b.texts.push({x: tgt.x, y: tgt.y-8, text: '-' + dmg, life: 0.7, color: side === 0 ? '#ffd94a' : '#ff8f8f'});
+          if(Math.random() < 0.25) SFX.play('hit');
+        }
+      }
     }
   }
-  for(const e of enAlive){
-    e.atkT -= dt;
-    if(e.atkT <= 0){
-      e.atkT = 0.7;
-      const tgt = ourAlive[ri(0, ourAlive.length-1)];
-      const dmg = Math.max(1, e.atk - crewDefense(tgt.c));
-      tgt.hp -= dmg;
-      flashes.push({x: tgt.c.x, y: tgt.c.y, r: 2, life: 0.15, color: '255,80,80'});
+  // 轻量队形分离，避免近战全部叠在同一点；仍允许隔着跳板互相攻击
+  const standing = ourAlive.concat(enAlive);
+  for(let i=0;i<standing.length;i++) for(let j=i+1;j<standing.length;j++){
+    const a=standing[i], c=standing[j];
+    let dx=c.x-a.x, dy=c.y-a.y, d=Math.hypot(dx,dy);
+    if(d < 7){
+      if(d < 0.01){dx=(i%2?1:-1);dy=(j%2?1:-1);d=Math.hypot(dx,dy)}
+      const push=(7-d)*0.12, nx=dx/d, ny=dy/d;
+      a.x-=nx*push;a.y-=ny*push;c.x+=nx*push;c.y+=ny*push;
+      a.y=Math.max(5,Math.min(71,a.y));c.y=Math.max(5,Math.min(71,c.y));
     }
+  }
+  for(let i=b.shots.length-1;i>=0;i--){ b.shots[i].life -= dt; if(b.shots[i].life <= 0) b.shots.splice(i,1); }
+  for(let i=b.texts.length-1;i>=0;i--){
+    const ft = b.texts[i]; ft.life -= dt; ft.y -= dt*5;
+    if(ft.life <= 0) b.texts.splice(i,1);
   }
 }
 function endBoarding(win){
@@ -2954,9 +3014,9 @@ function endBoarding(win){
       const amt = Math.min(30, Math.floor(state.res[k]*0.1));
       if(amt > 0){ state.res[k] -= amt; stealTxt.push(RES_CN[k] + '-' + amt); }
     }
-    banner('⚔ 接舷战败！' + (stealTxt.length ? '海盗抢走 ' + stealTxt.join(' ') : '海盗离开了') +
+    banner('⚔ 接舷战败！幸存船员撤回舱内。' + (stealTxt.length ? '海盗抢走 ' + stealTxt.join(' ') : '海盗离开了') +
       (down > 0 ? '，' + down + ' 名船员挂彩' : ''));
-    if(down > 0) crewSlowT = Math.max(crewSlowT, 10);
+    crewSlowT = Math.max(crewSlowT, 10);
     p.retreat = true;
   }
   p.boarding = false;
@@ -2965,40 +3025,66 @@ function endBoarding(win){
 }
 function drawBoarding(t){
   if(!boarding) return;
-  // 甲板上的敌我小人
-  const bx = Math.round(boat.x - cam.x), by = Math.round(boat.y - cam.y);
-  boarding.ours.forEach((o, i) => {
-    const x = bx - 3 + i*2, y = by + 3;
-    ctx.fillStyle = o.hp > 0 ? '#3f6fd1' : '#5a5a5a';
-    ctx.fillRect(x, y, 2, 2);
-  });
-  boarding.enemies.forEach((e, i) => {
-    const x = bx - 3 + i*2, y = by - 5;
-    ctx.fillStyle = e.hp > 0 ? '#c03a2a' : '#5a5a5a';
-    ctx.fillRect(x, y, 2, 2);
-  });
-  // 血条面板
-  const px = Math.round(VW/2 - 90), py = 20;
-  ctx.fillStyle = 'rgba(7,22,38,0.85)';
-  ctx.fillRect(px-4, py-4, 188, 34 + boarding.enemies.length*7);
-  ctx.fillStyle = '#ffd94a';
-  ctx.font = '6px monospace';
-  ctx.textAlign = 'center';
-  ctx.fillText('⚔ 接舷战 ' + Math.ceil(Math.max(0, 30 - boarding.t)) + 's', px+90, py+4);
-  ctx.textAlign = 'left';
-  boarding.ours.forEach((o, i) => {
-    ctx.fillStyle = '#5a1a1a'; ctx.fillRect(px, py+10+i*7, 80, 3);
-    ctx.fillStyle = '#5ee05a'; ctx.fillRect(px, py+10+i*7, Math.max(0, 80*o.hp/o.maxHp), 3);
-    ctx.fillStyle = '#9fc3e0'; ctx.font = '5px monospace';
-    ctx.fillText('船员' + (i+1), px+84, py+13+i*7);
-  });
-  const base = py + 12 + boarding.ours.length*7;
-  boarding.enemies.forEach((e, i) => {
-    ctx.fillStyle = '#5a1a1a'; ctx.fillRect(px, base+i*7, 80, 3);
-    ctx.fillStyle = '#e04040'; ctx.fillRect(px, base+i*7, Math.max(0, 80*e.hp/e.maxHp), 3);
-    ctx.fillStyle = '#ff9a9a'; ctx.font = '5px monospace';
-    ctx.fillText('海盗' + (i+1), px+84, base+3+i*7);
-  });
+  const b = boarding, W = 270, H = 142;
+  const px = Math.round((VW-W)/2), py = Math.round(VH-H-18);
+  const ox = px+15, oy = py+43;
+  ctx.fillStyle = 'rgba(5,16,29,0.94)'; ctx.fillRect(px, py, W, H);
+  ctx.strokeStyle = '#d8b45a'; ctx.lineWidth = 2; ctx.strokeRect(px+1, py+1, W-2, H-2); ctx.lineWidth = 1;
+  const ao = b.ours.filter(o=>o.hp>0).length, ae = b.enemies.filter(e=>e.hp>0).length;
+  ctx.fillStyle = '#ffd94a'; ctx.font = '8px sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText('⚔ 甲板接舷战  ' + b.ours.length + 'v' + b.enemies.length, px+W/2, py+13);
+  ctx.font = '6px sans-serif'; ctx.fillStyle = '#a9c7de';
+  ctx.fillText('蓝方 ' + ao + ' 人  ·  海盗 ' + ae + ' 人  ·  ' + Math.ceil(Math.max(0,45-b.t)) + 's', px+W/2, py+25);
+  // 独立近景：两条甲板、木板纹理与中间跳板
+  ctx.fillStyle = '#6d4a2c'; ctx.fillRect(px+12, py+36, 112, 82); ctx.fillRect(px+146, py+36, 112, 82);
+  ctx.fillStyle = '#9b7142'; ctx.fillRect(px+15, py+39, 106, 76); ctx.fillRect(px+149, py+39, 106, 76);
+  ctx.fillStyle = 'rgba(60,35,20,0.35)';
+  for(let yy=py+45;yy<py+114;yy+=9){ctx.fillRect(px+15,yy,106,1);ctx.fillRect(px+149,yy,106,1)}
+  ctx.fillStyle = '#c29a5c'; ctx.fillRect(px+121, py+69, 28, 13);
+  ctx.fillStyle = '#6d4a2c'; for(let xx=px+123;xx<px+148;xx+=5)ctx.fillRect(xx,py+69,1,13);
+  ctx.fillStyle = '#3f6fd1'; ctx.fillRect(px+15,py+39,3,76);
+  ctx.fillStyle = '#c03a2a'; ctx.fillRect(px+252,py+39,3,76);
+  // 射手弹线在近景甲板内绘制，伤害在出招瞬间结算但过程可见
+  for(const s of b.shots){
+    ctx.strokeStyle = s.side === 0 ? 'rgba(255,225,130,'+(s.life/s.max)+')' : 'rgba(255,100,80,'+(s.life/s.max)+')';
+    ctx.beginPath();ctx.moveTo(ox+s.x,oy+s.y-4);ctx.lineTo(ox+s.tx,oy+s.ty-4);ctx.stroke();
+  }
+  const drawFighter = (f, i) => {
+    let x = Math.round(ox+f.x), y = Math.round(oy+f.y);
+    if(f.hp <= 0){
+      ctx.fillStyle = '#4c5157';ctx.fillRect(x-4,y-2,9,3);
+      ctx.fillStyle = '#c8d0d8';ctx.fillRect(x+3,y-4,3,3);
+      ctx.fillStyle = '#e06a60';ctx.fillRect(x-1,y-3,1,1);
+      return;
+    }
+    if(f.lunge > 0 && f.target) x += f.target.x >= f.x ? 2 : -2;
+    const step = Math.floor(t*9+i)%2;
+    ctx.fillStyle = 'rgba(0,0,0,0.25)';ctx.fillRect(x-3,y+1,7,2);
+    ctx.fillStyle = '#26364d';ctx.fillRect(x-2,y-1,2,3+step);ctx.fillRect(x+1,y-1,2,4-step);
+    ctx.fillStyle = f.flash > 0 ? '#ffffff' : (f.side === 0 ? '#3f6fd1' : '#b84034');
+    ctx.fillRect(x-3,y-7,6,6);
+    ctx.fillStyle = '#efbd8b';ctx.fillRect(x-2,y-11,4,4);
+    ctx.fillStyle = f.side === 0 ? '#d8b45a' : '#29242c';ctx.fillRect(x-4,y-12,8,2);
+    // 武器朝向目标：近战短刃，火枪长枪管
+    const dir = f.target && f.target.x < f.x ? -1 : 1;
+    ctx.fillStyle = '#d9e2e8';
+    if(f.ranged){ctx.fillRect(x+(dir>0?3:-7),y-6,4,1);ctx.fillRect(x+(dir>0?6:-8),y-7,2,1)}
+    else ctx.fillRect(x+(dir>0?3:-5),y-7,2,4);
+    ctx.fillStyle = '#321d22';ctx.fillRect(x-5,y-16,10,2);
+    ctx.fillStyle = f.side === 0 ? '#65d66f' : '#e05b50';ctx.fillRect(x-5,y-16,Math.max(0,10*f.hp/f.maxHp),2);
+  };
+  b.ours.forEach(drawFighter);b.enemies.forEach(drawFighter);
+  ctx.font = '6px sans-serif';ctx.textAlign = 'center';
+  for(const ft of b.texts){ctx.fillStyle=ft.color;ctx.fillText(ft.text,ox+ft.x,oy+ft.y-8)}
+  if(b.intro > 0){
+    ctx.fillStyle='rgba(5,16,29,0.75)';ctx.fillRect(px+50,py+66,W-100,24);
+    ctx.fillStyle='#ffd94a';ctx.font='8px sans-serif';ctx.fillText('搭接跳板，海盗登船！',px+W/2,py+81);
+  }
+  if(b.result){
+    ctx.fillStyle='rgba(5,16,29,0.78)';ctx.fillRect(px+55,py+62,W-110,32);
+    ctx.fillStyle=b.result==='win'?'#8fe08a':'#ff8f8f';ctx.font='12px sans-serif';
+    ctx.fillText(b.result==='win'?'接舷胜利':'接舷失利',px+W/2,py+83);
+  }
 }
 
 function updatePirates(dt){
@@ -3030,7 +3116,7 @@ function updatePirates(dt){
     if(!pirateTargetValid(p.target)) pickPirateTarget(p);
     const t = p.target;
     // 追太久没结果就放弃（没有有效目标时同样计时，防止近海漂浮海盗永久卡住事件导演）
-    p.life -= dt;
+    if(!p.boarding) p.life -= dt;
     if(p.life <= 0 && !p.retreat){
       p.retreat = true;
       banner('☠ ' + p.kind.name + '追不上你，放弃了追逐');
@@ -3051,7 +3137,7 @@ function updatePirates(dt){
       pirateSkills(p, t, dt);
     collideIslands(p, 8); // 海盗船也不能上岸
       p.fireT -= dt;
-      if(d < 110 + (p.size-1)*15 && p.fireT <= 0){
+      if(!p.boarding && d < 110 + (p.size-1)*15 && p.fireT <= 0){
         p.fireT = p.kind.fireCD + rnd(-0.3, 0.3);
         // 瞄的是开炮瞬间的目标位置，可以扭开
         pballs.push({x: p.x, y: p.y, tx: t.x, ty: t.y, target: t,
@@ -6409,6 +6495,14 @@ if(DEV_MODE){
       spawnPirate(boat);
       if(pk){ const k = PIRATE_KINDS.find(k => k.id === pk); if(k) pirates[pirates.length-1].kind = k; }
     }
+  }
+  if(qp('board')){
+    const k = PIRATE_KINDS.find(k => k.id === qp('board')) || PIRATE_KINDS[2];
+    spawnPirate(boat);
+    const p = pirates[pirates.length-1];
+    Object.assign(p, {kind: k, hp: k.hp, maxHp: k.hp, dmg: k.dmg, speed: k.speed, size: k.size,
+      x: boat.x+32, y: boat.y, event: qp('event') === '1'});
+    startBoarding(p);
   }
   window.CHEAT = {
     res(n){ Object.keys(state.res).forEach(k => state.res[k] = n || 99999); },
