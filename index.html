@@ -853,6 +853,9 @@ let day = 1, dayTime = 0.25; // dayTime 0..1
 // dev 外挂用独立存档键：作弊数据不会污染正常存档
 const DEV_MODE = /[?&]dev=1/.test(location.search);
 const SAVE_KEY = DEV_MODE ? 'island-boat-save-dev' : 'island-boat-save-v5';
+if(DEV_MODE && /[?&]cleardata=1/.test(location.search)){
+  try{ localStorage.removeItem(SAVE_KEY); }catch(e){}
+}
 let suppressSave = false; // 重新开局/沉船重开时禁止自动保存，避免 beforeunload 把旧存档又写回去
 function save(){
   if(suppressSave) return;
@@ -1805,9 +1808,10 @@ function updateShipBalls(dt){
     }
     const dx = t.x-b.x, dy = t.y-b.y, d = Math.hypot(dx, dy);
     if(d < 9){
-      t.hp -= b.dmg;
+      const dealt = t.isMonster ? monsterHitDamage(t, b.dmg, true) : b.dmg;
+      t.hp -= dealt;
       flashes.push({x:t.x, y:t.y, r: t.isPirate ? 5 : 7, life:0.22, color:'255,180,80'});
-      floatText(t.x, t.y-10, '重炮 -' + b.dmg, '#ffd94a');
+      floatText(t.x, t.y-10, '重炮 -' + dealt, '#ffd94a');
       SFX.play('hit');
       if(t.hp <= 0){
         if(t.isPirate) sinkPirate(t);
@@ -2719,7 +2723,8 @@ function updateCannonballs(dt){
          Math.hypot(monster.x-ball.x, monster.y-ball.y) < 9) hit = monster;
     }
     if(hit){
-      hit.hp -= cannonDmg();
+      const dealt = hit.isMonster ? monsterHitDamage(hit, cannonDmg(), false) : cannonDmg();
+      hit.hp -= dealt;
       flashes.push({x: ball.x, y: ball.y, r: 3, life: 0.2, color: '255,220,120'});
       SFX.play('hit');
       if(hit.hp <= 0){
@@ -3102,22 +3107,28 @@ function breach(){
   setTimeout(() => location.reload(), 3000);
 }
 
-// ---- 海怪（四种命名海怪，分海域刷新） ----
+// ---- 海怪：普通随机遇袭与四片固定海域的战利品 Boss 分开 ----
 const MONSTER_TYPES = [
-  {id: 'kraken',    name: '深海巨章', trophy: '巨章吸盘',   hp: 16, dmg: 4, speed: 18, color: '#2a6a4a'},
-  {id: 'leviathan', name: '利维坦',   trophy: '利维坦之牙', hp: 18, dmg: 5, speed: 20, color: '#3a5a8a'},
-  {id: 'serpent',   name: '幽灵海蛇', trophy: '海蛇毒牙',   hp: 14, dmg: 3, speed: 25, color: '#6a4a9a'},
-  {id: 'crab',      name: '远古巨蟹', trophy: '巨蟹巨螯',   hp: 14, dmg: 4, speed: 12, color: '#a05a3a'}
+  {id: 'kraken',    name: '深海巨章', trophy: '巨章吸盘',   hp: 96,  dmg: 12, speed: 36, color: '#2a6a4a'},
+  {id: 'leviathan', name: '利维坦',   trophy: '利维坦之牙', hp: 108, dmg: 13, speed: 38, color: '#3a5a8a'},
+  {id: 'serpent',   name: '幽灵海蛇', trophy: '海蛇毒牙',   hp: 92,  dmg: 11, speed: 46, color: '#6a4a9a'},
+  {id: 'crab',      name: '远古巨蟹', trophy: '巨蟹巨螯',   hp: 116, dmg: 13, speed: 32, color: '#a05a3a'}
 ];
+const NORMAL_MONSTERS = [
+  {id: 'shark', name: '礁鲨', hp: 10, dmg: 3, speed: 24, color: '#52798a'},
+  {id: 'eel',   name: '盲鳗', hp: 12, dmg: 2, speed: 27, color: '#7a8a52'}
+];
+const bossLairs = MONSTER_TYPES.map((type, i) => ({
+  type, x: i % 2 ? 13200 : 2800, y: i < 2 ? 2500 : 9500, respawnT: 0
+}));
+// 巢穴位置固定；若某张旧地图恰好在这里生成了岛，只沿最近岸线向外推，不消耗随机数
+for(const l of bossLairs) collideIslands(l, 90);
 function trophyCount(){ return MONSTER_TYPES.filter(m => state.trophies[m.id]).length; }
-function pickMonsterType(px, py){
-  px = px === undefined ? boat.x : px; py = py === undefined ? boat.y : py;
-  const region = px > WORLD_W/2 ? (py > WORLD_H/2 ? 3 : 1) : (py > WORLD_H/2 ? 2 : 0);
-  const t = MONSTER_TYPES[region];
-  if(!state.trophies[t.id]) return t;
-  const left = MONSTER_TYPES.filter(m => !state.trophies[m.id]);
-  if(left.length) return left[ri(0, left.length-1)];
-  return MONSTER_TYPES[ri(0, 3)];
+function monsterHitDamage(m, dmg, fromCargo){
+  let dealt = dmg;
+  if(m.boss && fromCargo) dealt *= 0.45;
+  if(m.boss && m.shellT > 0) dealt *= 0.45;
+  return Math.max(1, Math.round(dealt));
 }
 function monsterTargetValid(t){
   if(!t) return false;
@@ -3137,28 +3148,47 @@ function pickMonsterTarget(x, y){
   }
   return {target: best, isBoat: isBoat};
 }
-function spawnMonster(center){
+function spawnMonster(center, forcedType){
   center = center || boat;
-  const type = pickMonsterType(center.x, center.y);
+  const type = forcedType || NORMAL_MONSTERS[ri(0, NORMAL_MONSTERS.length-1)];
+  const isBoss = !!type.trophy;
   const a = rnd(0, Math.PI*2);
   const sel = pickMonsterTarget(center.x, center.y);
-  monster = {x: center.x + Math.cos(a)*240, y: center.y + Math.sin(a)*240,
-             hp: type.hp, maxHp: type.hp, type: type, state: 'warn', t: 5,
-             atkT: 2.5, life: 60, seed: Math.random()*10, isMonster: true,
+  monster = {x: center.x + Math.cos(a)*(isBoss ? 80 : 240), y: center.y + Math.sin(a)*(isBoss ? 80 : 240),
+             hp: type.hp, maxHp: type.hp, type: type, state: 'warn', t: isBoss ? 4 : 3,
+             atkT: 2.5, life: isBoss ? 240 : 65, seed: Math.random()*10, isMonster: true, boss: isBoss,
              target: sel.target, targetIsBoat: sel.isBoat};
   const where = sel.target && sel.target !== boat ? '货船「' + sel.target.name + '」附近' : '附近';
-  banner('⚠ ' + type.name + '在' + where + '游动……');
+  banner(isBoss ? '☠ 海域 Boss【' + type.name + '】被惊动了！注意冲撞与技能预警' :
+    '⚠ 普通海怪「' + type.name + '」在' + where + '游动……');
   SFX.play('monster');
+}
+function spawnSeaBoss(id){
+  if(monster) return false;
+  const lair = bossLairs.find(l => l.type.id === id);
+  if(!lair || lair.respawnT > 0) return false;
+  spawnMonster(lair, lair.type);
+  return true;
+}
+function updateBossLairs(dt){
+  for(const l of bossLairs) l.respawnT = Math.max(0, l.respawnT - dt);
+  if(monster) return;
+  for(const l of bossLairs){
+    if(l.respawnT > 0) continue;
+    let near = !state.docked && Math.hypot(boat.x-l.x, boat.y-l.y) < 420;
+    if(!near) near = ships.some(s => s.hp > 0 && Math.hypot(s.x-l.x, s.y-l.y) < 340);
+    if(near){ spawnSeaBoss(l.type.id); break; }
+  }
 }
 // ================= 海怪技能（v3.5） =================
 const MONSTER_SKILLS = {
-  kraken:    ['shockRings', 'vortex', 'inkFan'],
-  leviathan: ['storm', 'waveLine', 'waterJets'],
-  serpent:   ['dash', 'coil', 'venom'],
-  crab:      ['shell', 'shockRings', 'undertow']
+  kraken:    ['charge', 'shockRings', 'vortex', 'inkFan'],
+  leviathan: ['charge', 'storm', 'waveLine', 'waterJets'],
+  serpent:   ['charge', 'dash', 'coil', 'venom'],
+  crab:      ['charge', 'shell', 'shockRings', 'undertow']
 };
 function monsterSkillCd(id){
-  return {shockRings: 9, vortex: 13, inkFan: 8, storm: 18, waveLine: 10, waterJets: 9,
+  return {charge: 10, shockRings: 9, vortex: 13, inkFan: 8, storm: 18, waveLine: 10, waterJets: 9,
     dash: 8, coil: 14, venom: 9, shell: 16, undertow: 13}[id] || 10;
 }
 function monsterAim(m){
@@ -3218,6 +3248,16 @@ function fireMonsterSkill(m, id){
         r: 36, warn: 1.2, activeT: 0.25, dmg: 6, leak: 0,
         src: src + '·水柱喷发', color: '140,220,255'});
     }
+  } else if(id === 'charge'){
+    const ang = Math.atan2(a.y - m.y, a.x - m.x);
+    addZone({type: 'line', x: m.x, y: m.y, a: ang, len: 340, w: 48,
+      warn: 1.25, activeT: 0.1, dmg: 0, src: src + '·蓄势冲撞', color: '255,190,90',
+      onFire: z => {
+        m.charge = {dx: Math.cos(z.a), dy: Math.sin(z.a), t: 1.05, hitBoat: false, hitShips: []};
+        floatText(m.x, m.y - 16, '冲撞！', '#ffb060');
+        SFX.play('monster');
+      }});
+    floatText(m.x, m.y - 16, '蓄势冲撞', '#ffd94a');
   } else if(id === 'dash'){
     const ang = Math.atan2(a.y - m.y, a.x - m.x);
     addZone({type: 'line', x: m.x, y: m.y, a: ang, len: 500, w: 40,
@@ -3260,7 +3300,29 @@ function fireMonsterSkill(m, id){
 }
 let coilDpsT = 0;
 function monsterSkills(m, dt){
-  if(m.state !== 'active') return;
+  if(m.state !== 'active' || !m.boss) return;
+  // 通用蓄势冲撞：预警只画路线，生效后才移动与判定；每艘船每次冲撞最多命中一次
+  if(m.charge){
+    const c = m.charge;
+    c.t -= dt;
+    const sp = Math.max(260, m.type.speed * 7) * dt;
+    m.x += c.dx * sp; m.y += c.dy * sp;
+    collideIslands(m, 10);
+    if(!c.hitBoat && !state.docked && Math.hypot(boat.x-m.x, boat.y-m.y) < 24){
+      c.hitBoat = true;
+      damageBoat(m.type.dmg + 4, m.type.name + '冲撞', 0.3);
+      boat.x += c.dx * 18; boat.y += c.dy * 18;
+    }
+    for(const s of ships.slice()){
+      if(c.hitShips.indexOf(s) >= 0) continue;
+      if(Math.hypot(s.x-m.x, s.y-m.y) < 23){
+        c.hitShips.push(s);
+        damageShip(s, m.type.dmg + 5, m.type.name + '冲撞');
+      }
+    }
+    if(c.t <= 0) m.charge = null;
+  }
+  if(m.charge) return;
   // 缠绕持续伤害
   if(coilDpsT > 0){
     coilDpsT -= dt;
@@ -3297,6 +3359,7 @@ function monsterSkills(m, dt){
 }
 
 function updateMonster(dt){
+  if(!monster) updateBossLairs(dt);
   if(!monster){
     monsterT -= dt;
     if(monsterT <= 0){
@@ -3315,6 +3378,7 @@ function updateMonster(dt){
   }
   const t = m.target;
   if(!t){
+    clearBossFx();
     monster = null;
     banner('🐙 ' + m.type.name + '消失在了远海');
     return;
@@ -3335,6 +3399,7 @@ function updateMonster(dt){
   // active：环绕并拍打
   m.life -= dt;
   if(m.life <= 0){
+    clearBossFx();
     monster = null;
     banner('🐙 ' + m.type.name + '放弃了，潜回深海');
     return;
@@ -3343,15 +3408,18 @@ function updateMonster(dt){
   const td = 26;
   const tx = t.x - Math.cos(des)*td, ty = t.y - Math.sin(des)*td;
   const tdx = tx-m.x, tdy = ty-m.y, tdd = Math.hypot(tdx, tdy);
-  if(tdd > 2){
-    const s = Math.min(tdd, (m.type.speed || 20)*dt);
+  if(!m.charge && tdd > 2){
+    let chase = m.type.speed || 20;
+    if(m.boss && m.hp <= m.maxHp/2) chase *= 1.15;
+    if(m.boss && m.type.id === 'leviathan' && bossStormT > 0) chase *= 1.25;
+    const s = Math.min(tdd, chase*dt);
     m.x += tdx/tdd*s; m.y += tdy/tdd*s;
   }
   collideIslands(m, 10); // 海怪也不能上岸
   monsterSkills(m, dt);
   m.atkT -= dt;
-  if(d < 36 && m.atkT <= 0){
-    m.atkT = 2.5;
+  if(!m.charge && d < 36 && m.atkT <= 0){
+    m.atkT = m.boss && m.hp <= m.maxHp/2 ? 1.7 : 2.2;
     const dmg = m.type.dmg || 4;
     if(t === boat){
       boat.hp -= dmg;
@@ -3372,6 +3440,15 @@ function killMonster(){
   clearBossFx();
   const m = monster;
   floatText(m.x, m.y - 8, '击退' + m.type.name + '！', '#ffd94a');
+  if(!m.boss){
+    state.res.wood += 4; state.res.fiber += 2; state.res.food += 3;
+    banner('🐟 击退普通海怪：木材+4、纤维+2、食物+3');
+    monster = null;
+    save();
+    return;
+  }
+  const lair = bossLairs.find(l => l.type.id === m.type.id);
+  if(lair) lair.respawnT = DAY_LEN * 3;
   spawnCrate(m.x, m.y, 2);
   spawnCrate(m.x + 14, m.y + 8, 2);
   if(!state.trophies[m.type.id]){
@@ -5418,6 +5495,21 @@ function drawMonster(m, t){
     ctx.fillStyle = '#ffd94a'; ctx.fillRect(x+12, y-5, 1, 1);
     ctx.fillStyle = '#b0f0e6'; ctx.fillRect(x+8, y-7, 1, 3); ctx.fillRect(x+10, y-8, 1, 2);
     ctx.fillStyle = '#d8f4ff'; ctx.fillRect(x+5, y+2, 2, 2);
+  } else if(id === 'shark'){
+    ctx.fillStyle = '#38586a'; ell(x-2, y-2, 10, 3);
+    ctx.fillStyle = col; ell(x+5, y-3, 6, 3);
+    ctx.fillStyle = '#c0d8df'; ctx.fillRect(x-6, y, 12, 1);
+    ctx.fillStyle = col;
+    ctx.beginPath(); ctx.moveTo(x-1, y-4); ctx.lineTo(x-5, y-10); ctx.lineTo(x+3, y-4); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(x-10, y-2); ctx.lineTo(x-16, y-7); ctx.lineTo(x-14, y+3); ctx.fill();
+    ctx.fillStyle = '#f4e8c8'; ctx.fillRect(x+9, y-4, 1, 1);
+  } else if(id === 'eel'){
+    for(let i=0;i<5;i++){
+      const ex = x-12+i*5, ey = y-2+Math.round(Math.sin(t*4+m.seed+i)*2);
+      ctx.fillStyle = i%2 ? col : '#59663d'; ell(ex, ey, 4, 2);
+    }
+    ctx.fillStyle = '#dce8a8'; ctx.fillRect(x+10, y-4, 1, 1);
+    ctx.fillStyle = '#394525'; ctx.fillRect(x+12, y-1, 4, 1);
   } else {
     // 远古巨蟹
     for(let i=0;i<3;i++){
@@ -5439,9 +5531,10 @@ function drawMonster(m, t){
     ctx.fillRect(x-13, y+5, 3, 1); ctx.fillRect(x+10, y+4, 2, 1);
   }
   // 血条与名字
-  const w = 26, barY = Math.round(y - 20);
-  ctx.font = '4px monospace'; ctx.textAlign = 'center';
-  ctx.fillStyle = '#c8f0e0'; ctx.fillText(m.type ? m.type.name : '海怪', x, barY - 3);
+  const w = m.boss ? 38 : 26, barY = Math.round(y - 20);
+  ctx.font = (m.boss ? '5' : '4') + 'px monospace'; ctx.textAlign = 'center';
+  ctx.fillStyle = m.boss ? '#ffd94a' : '#c8f0e0';
+  ctx.fillText((m.boss ? '☠ ' : '') + (m.type ? m.type.name : '海怪'), x, barY - 3);
   ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(Math.round(x-w/2)-1, barY-1, w+2, 4);
   ctx.fillStyle = '#5a1a1a'; ctx.fillRect(Math.round(x-w/2), barY, w, 2);
   ctx.fillStyle = '#5ee05a';
@@ -6226,6 +6319,13 @@ function drawMini(){
       mctx.fillRect(o.x*sx-1, o.y*sy-3, 2, 1);
     }
   }
+  // 四个海域 Boss 巢穴：金色菱形；已击杀的冷却期变暗，刷新后恢复
+  for(const l of bossLairs){
+    const x = Math.round(l.x*sx), y = Math.round(l.y*sy);
+    mctx.fillStyle = l.respawnT > 0 ? '#66576b' : '#ffd94a';
+    mctx.fillRect(x-1, y-3, 3, 7); mctx.fillRect(x-3, y-1, 7, 3);
+    mctx.fillStyle = '#3a2430'; mctx.fillRect(x, y, 1, 1);
+  }
   mctx.fillStyle = '#e0b84a';
   for(const c of crates) mctx.fillRect(c.x*sx-1, c.y*sy-1, 2, 2);
   mctx.fillStyle = '#e04040';
@@ -6248,7 +6348,6 @@ if(DEV_MODE){
   const qp = p => new URLSearchParams(location.search).get(p);
   state._dev = {speed: +(qp('speed') || 1), god: qp('god') === '1', aim: qp('aim') === '1',
     infRes: qp('infres') === '1', infAmmo: qp('infammo') === '1', oneshot: qp('oneshot') === '1'};
-  if(qp('cleardata')){ localStorage.removeItem(SAVE_KEY); }
   if(qp('res')) Object.keys(state.res).forEach(k => state.res[k] = +(qp('res') || 99999));
   if(qp('up')) Object.keys(MAX_UP).forEach(k => state.up[k] = MAX_UP[k]);
   if(qp('crew')) state.up.crew = +qp('crew');
@@ -6266,7 +6365,11 @@ if(DEV_MODE){
     boat.y = o.y + (o.carve ? o.carve.dy*0.9 : 0);
   }
   if(qp('trophy')){ MONSTER_TYPES.forEach(m => state.trophies[m.id] = true); awakenFinalBoss(); }
-  if(qp('monster')) spawnMonster();
+  if(qp('monster')){
+    const id = qp('monster');
+    const type = MONSTER_TYPES.concat(NORMAL_MONSTERS).find(t => t.id === id);
+    spawnMonster(boat, type);
+  }
   if(qp('sgear')){ for(let i=0;i<Math.max(1,+qp('sgear'));i++) addShipGear(rollShipGear(2)); }
   if(qp('garrison')){ islands[0].garrison = Math.max(0, +qp('garrison')); }
   if(qp('debug')){
@@ -6294,7 +6397,7 @@ if(DEV_MODE){
     crew(n){ state.up.crew = n; if(state.docked) spawnCrew(); },
     day(n){ day = n; }, god(v){ state._dev.god = v !== false; boat.hp = maxHp(); },
     speed(m){ state._dev.speed = m || 6; }, aim(v){ state._dev.aim = v !== false; },
-    monster(){ spawnMonster(); }, boss(){ awakenFinalBoss(); },
+    monster(k){ const t = MONSTER_TYPES.concat(NORMAL_MONSTERS).find(t => t.id === k); spawnMonster(boat, t); }, boss(){ awakenFinalBoss(); },
     pirate(k){ spawnPirate(boat); if(k){ const t = PIRATE_KINDS.find(t => t.id === k); if(t) pirates[pirates.length-1].kind = t; } },
     sgear(n){ for(let i=0;i<(n||3);i++) addShipGear(rollShipGear(2)); },
     trophy(){ MONSTER_TYPES.forEach(m => state.trophies[m.id] = true); },
