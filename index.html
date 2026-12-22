@@ -1924,7 +1924,7 @@ function spawnCrew(){
     const c = {x: boat.x, y: boat.y, st: 'shore', tx: 0, ty: 0, t: 0,
                carry: null, pick: null, delay: i*0.6, idx: i, phase: rnd(0, 6),
                hp: CREW_HP, atkT: 0, target: null, hidden: false,
-               aboard: i === 0}; // 第 1 人留守船上（操船/开炮）
+               aboard: i === 0}; // 第 1 人为船长：固定留守主船（操船/开炮）
     c.hp = crewMaxHp(c);
     if(c.aboard) c.st = 'aboard';
     else newShoreTarget(c);
@@ -1977,7 +1977,7 @@ function updateCrew(dt){
   if(!state.docked) return;
   const o = state.docked;
   for(const c of crew){
-    if(c.aboard){ c.x = boat.x; c.y = boat.y; continue; } // 留守船上
+    if(c.aboard){ c.x = boat.x; c.y = boat.y; continue; } // 船长永不下船
     if(c.delay > 0){ c.delay -= dt; continue; }
     // 反击本能：附近有正在攻击的野兽/ Boss 时，其他船员自动放下手头工作参战
     if(c.hp > 0 && !c.hidden && !c.carry &&
@@ -5315,6 +5315,33 @@ function drawBeast(b, t){
     ctx.fillText('!', x, barY - 3);
   }
 }
+function drawCaptainFigure(t){
+  const look = Math.sin(t*1.6) > 0.45;
+  ctx.fillStyle = 'rgba(0,0,0,0.25)'; ell(0, 1, 4, 1.5);
+  // 长靴与深蓝船长制服
+  ctx.fillStyle = '#151d2c'; ctx.fillRect(-3, -1, 2, 3); ctx.fillRect(1, -1, 2, 3);
+  ctx.fillStyle = '#1c3d64'; ctx.fillRect(-3, -7, 6, 7); ctx.fillRect(-4, -2, 8, 2);
+  ctx.fillStyle = '#2f5f8f'; ctx.fillRect(-3, -7, 6, 2);
+  // 白衬衣、金扣与肩章
+  ctx.fillStyle = '#f2ead8'; ctx.fillRect(-1, -7, 2, 4);
+  ctx.fillStyle = '#ffd76a';
+  ctx.fillRect(-4, -7, 2, 1); ctx.fillRect(2, -7, 2, 1);
+  ctx.fillRect(-2, -4, 1, 1); ctx.fillRect(1, -4, 1, 1); ctx.fillRect(-2, -2, 1, 1);
+  // 手臂与望远镜，偶尔举起眺望
+  ctx.fillStyle = '#1c3d64'; ctx.fillRect(-5, -6, 2, 4); ctx.fillRect(3, -6, 2, 4);
+  ctx.fillStyle = '#e8b083'; ctx.fillRect(-5, -3, 2, 1); ctx.fillRect(3, look ? -8 : -3, 2, 1);
+  ctx.fillStyle = '#8b642e';
+  if(look){ ctx.fillRect(4, -10, 5, 1); ctx.fillRect(8, -11, 2, 2); }
+  else { ctx.fillRect(4, -5, 5, 1); ctx.fillRect(8, -6, 2, 2); }
+  ctx.fillStyle = '#ffd76a'; ctx.fillRect(5, look ? -10 : -5, 3, 1);
+  // 面孔、白胡须与醒目的双角船长帽
+  ctx.fillStyle = '#e8b083'; ctx.fillRect(-2, -11, 4, 4);
+  ctx.fillStyle = '#2a1a12'; ctx.fillRect(-1, -10, 1, 1); ctx.fillRect(1, -10, 1, 1);
+  ctx.fillStyle = '#e7e0d2'; ctx.fillRect(-2, -8, 4, 2); ctx.fillRect(-1, -6, 2, 1);
+  ctx.fillStyle = '#111a29'; ctx.fillRect(-5, -14, 10, 3); ctx.fillRect(-3, -16, 6, 2);
+  ctx.fillStyle = '#ffd76a'; ctx.fillRect(-5, -13, 10, 1); ctx.fillRect(-1, -16, 2, 1);
+  ctx.fillStyle = '#f2ead8'; ctx.fillRect(4, -17, 1, 3); ctx.fillRect(5, -16, 1, 1);
+}
 function drawBoat(t){
   const bob = state.docked ? Math.sin(t*2) : 0;
   const bx = Math.round(boat.x - cam.x), by = Math.round(boat.y - cam.y + bob);
@@ -5425,7 +5452,16 @@ function drawBoat(t){
     ctx.fillRect(-L/2+4, W/2-1, 1, 1);
     ctx.fillRect(-L/2+1, W/2, 1, 1 + Math.round(Math.abs(Math.sin(t*4))*2));
   }
+  // 船长是现有第 1 名留守船员：航行/停靠都固定在甲板上，不另占人口
+  ctx.save();
+  ctx.translate(-L/2+4, 1);
+  drawCaptainFigure(t);
   ctx.restore();
+  ctx.restore();
+  const labelY = Math.round(by + W/2 + 13);
+  ctx.fillStyle = 'rgba(7,22,38,0.76)'; ctx.fillRect(bx-12, labelY-6, 24, 8);
+  ctx.fillStyle = '#ffe08a'; ctx.font = '5px sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText('船长', bx, labelY);
 }
 function drawShip(s, t){
   const x = Math.round(s.x - cam.x), y = Math.round(s.y - cam.y + Math.sin(t*2 + s.seed));
@@ -5674,7 +5710,8 @@ function drawGWorker(w, t){
 }
 
 function drawCrew(c, t){
-  if(c.hidden) return;  const x = Math.round(c.x - cam.x), y = Math.round(c.y - cam.y);
+  if(c.hidden || c.aboard) return; // 船长由 drawBoat 固定绘制，避免停靠时重复
+  const x = Math.round(c.x - cam.x), y = Math.round(c.y - cam.y);
   const down = c.st === 'down' || c.st === 'injured';
   const moving = c.st === 'shore' || c.st === 'boat' || c.st === 'flee' ||
     c.st === 'toPickup' || c.st === 'explore' || c.st === 'fight';
@@ -6188,7 +6225,7 @@ function updateDockPanel(force){
 const UP_INFO = {
   hull:   {name: '船体', desc: l => '道具栏 ' + (2+2*l) + ' → ' + (2+2*(l+1)) + '，耐久 ' + (30+10*l) + ' → ' + (40+10*l) + '，外观进化'},
   sail:   {name: '船帆', desc: l => '航速 +' + ((l-1)*15) + '% → +' + (l*15) + '%，帆面更华丽'},
-  crew:   {name: '船员', desc: l => '船员人数 ' + l + ' → ' + (l+1) + (l >= 5 ? '（高价档）' : '') + '（第1人留守船上）'},
+  crew:   {name: '船员', desc: l => '船员人数 ' + l + ' → ' + (l+1) + (l >= 5 ? '（高价档）' : '') + '（船长固定留守主船）'},
   tools:  {name: '工具', desc: l => '采集速度 +' + ((l-1)*25) + '% → +' + (l*25) + '%，武器伤害' + (1+Math.floor((l-1)/2)) + '→' + (1+Math.floor(l/2)) + '，工具变色'},
   cannon: {name: '船炮', desc: l => [
     '安装船炮：鼠标瞄准发射（伤害1 冷却1.6s）',
@@ -6233,7 +6270,7 @@ function renderGearPanel(force){
     const e = state.equip[i] || {};
     const w = e.weapon, a = e.armor;
     crewRows += '<div class="crewRow">' +
-      '<div class="crewLine1"><b>船员 ' + (i+1) + '</b> · 攻击 ' + crewDmg() + (w ? '+' + w.atk : '') +
+      '<div class="crewLine1"><b>' + (i === 0 ? '船长' : '船员 ' + (i+1)) + '</b> · 攻击 ' + crewDmg() + (w ? '+' + w.atk : '') +
         ' · 生命 ' + CREW_HP + (a ? '+' + a.hp : '') +
         ' · 护甲 ' + (a ? a.def : 0) + (w ? ' · ⚔战斗型' : '') + '</div>' +
       '<div class="crewLine2">武器：' + gearName(w) + ' · 护甲：' + gearName(a) +
@@ -6242,7 +6279,7 @@ function renderGearPanel(force){
       '</div></div>';
   }
   const crewOptions = Array.from({length: n}, (_, i) =>
-    '<option value="' + i + '">船员' + (i+1) + '</option>').join('');
+    '<option value="' + i + '">' + (i === 0 ? '船长' : '船员' + (i+1)) + '</option>').join('');
   const cards = state.gear.map(g => {
     const r = RARITIES[g.rarity];
     return '<div class="gearCard' + (r.glow ? ' glow' : '') + '" style="--rar:' + r.color + '">' +
