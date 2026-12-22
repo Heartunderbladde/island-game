@@ -4,9 +4,15 @@
 - 仓库：https://github.com/Heartunderbladde/island-game （分支 `main`，tag 管理可回退版本）
 - 在线试玩（GitHub Pages，main 根目录自动部署）：**https://heartunderbladde.github.io/island-game/**
 - 下一阶段设计：`DESIGN_EVENTS.md`（事件导演 / 潮讯 / 里程碑激励 / 挑战与机遇事件，v2.8–v3.0）
-- 当前最新 tag：**v3.18.2**（`main` 与 tag 均已推送）
+- 当前最新 tag：**v3.19**（`main` 与 tag 均已推送）
 - 日期：2026-12-22
 - 历史：Kimi 初版 → DeepSeek 接手（装备/货船武装/宝箱分级/美术）→ Kimi 继续（v2.1–v2.4）→ DeepSeek 修复与平衡（v2.5–v2.6）→ Kimi Code（v2.7、v3.3 UI、v3.5–v3.10）
+
+## v3.19 接舷战败重伤与驻守物资回船
+- 接舷战败新增船体重创：战船30%、旗舰40%、黑帆旗舰45%最大耐久（钢板减伤仍生效），35%概率漏水；走统一 `damageBoat`，可正常沉船，仍无永久船员减员；`damageBoat` 返回实际扣量用于横幅
+- 驻守人工采集与生产建筑仍先进入本岛 `stock`，每20秒整批等量转入主船 `state.res`，清空当批岛库、不重复发放；toast显示岛名与分项，船边浮字显示总量；靠岸仍立即收回未发出库存
+- 建筑因此直接提高每批回船产量；停靠面板说明改为“每20秒运回主船”
+- 回归：三档战败比例/沉船/胜利无伤/无减员、人工7秒采集/20秒运输、空库不重复、伐木场增益、靠岸收回；真实浏览器战船战败耐久-12、椰风岛驻守运输木材+1水+1并进入主船HUD
 
 ## v3.18.2 靠岸后船向永久异常热修
 - 根因：有机海岸版 `islandShorePoint` 返回值丢失 `cx/cy`，靠岸执行 `atan2(sp.y-sp.cy,sp.x-sp.cx)` 得到 NaN；之后 `angDiff/ctx.rotate` 持续使用 NaN，船向无法再随移动恢复

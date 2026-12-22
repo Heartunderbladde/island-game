@@ -1447,12 +1447,16 @@ function undock(){
   $('dockPanel').style.display = 'none';
   save();
 }
-function reclaimStock(o){
+function reclaimStock(o, shipped){
   const got = Object.keys(o.stock).filter(k => o.stock[k] > 0);
   if(!got.length) return;
   const parts = got.map(k => RES_CN[k] + '+' + o.stock[k]);
+  const total = got.reduce((n,k) => n + o.stock[k], 0);
   got.forEach(k => { gainRes(k, o.stock[k]); o.stock[k] = 0; });
-  banner('⛺ 收回物资：' + parts.join(' '));
+  if(shipped){
+    toast('⛵ ' + o.name + ' 驻守运输送回：' + parts.join(' '));
+    floatText(boat.x, boat.y - 12, '⛵ 驻守物资 +' + total, '#9fe08a');
+  } else banner('⛺ 收回物资：' + parts.join(' '));
 }
 
 // ================= 道具 =================
@@ -2440,6 +2444,7 @@ function damageBoat(amount, srcName, leakChance){
     SFX.play('leak');
   }
   if(boat.hp <= 0) breach();
+  return amount;
 }
 function boatSlow(mult, dur){
   if(mult < boatStatus.slowMul || boatStatus.slowT <= 0){
@@ -3035,12 +3040,14 @@ function endBoarding(win){
       floatText(boat.x, boat.y - 12, down + ' 名船员挂彩（短暂效率下降）', '#ff8f8f');
     }
   } else {
+    const hullRatio = p.event ? 0.45 : (p.kind.id === 'galleon' ? 0.40 : 0.30);
+    const hullDamage = damageBoat(Math.ceil(maxHp()*hullRatio), '海盗接舷破坏', 0.35);
     const stealTxt = [];
     for(const k of ['wood', 'food', 'water']){
       const amt = Math.min(30, Math.floor(state.res[k]*0.1));
       if(amt > 0){ state.res[k] -= amt; stealTxt.push(RES_CN[k] + '-' + amt); }
     }
-    banner('⚔ 接舷战败！幸存船员撤回舱内。' + (stealTxt.length ? '海盗抢走 ' + stealTxt.join(' ') : '海盗离开了') +
+    banner('⚔ 接舷战败！船体耐久-' + hullDamage + '，幸存船员撤回舱内。' + (stealTxt.length ? '海盗抢走 ' + stealTxt.join(' ') : '海盗离开了') +
       (down > 0 ? '，' + down + ' 名船员挂彩' : ''));
     crewSlowT = Math.max(crewSlowT, 10);
     p.retreat = true;
@@ -4423,6 +4430,7 @@ function updateCrates(dt){
 // ================= 驻守采集 =================
 // ---- 驻守小人动画（v3.13）：纯视觉，产出仍按 o.garrison 计算 ----
 const GW_CAP = 8; // 每岛最多显示的驻守小人（再多就挤了）
+const GARRISON_SHIP_INTERVAL = 20;
 function syncGWorkers(o){
   if(!o.gw) o.gw = [];
   const n = Math.min(o.garrison, GW_CAP);
@@ -4470,6 +4478,11 @@ function updateGarrison(dt){
         const pick = pickRes(o);
         if(pick){ o.res[pick]--; o.stock[pick]++; }
       }
+    }
+    o.shipT = (o.shipT || 0) + dt;
+    if(o.shipT >= GARRISON_SHIP_INTERVAL){
+      o.shipT = 0;
+      reclaimStock(o, true);
     }
   }
 }
@@ -6198,7 +6211,7 @@ function updateDockPanel(force){
     (o.cave ? '<button id="btnCave" ' + (o.caveCd > 0 ? 'disabled' : '') + '>探索洞穴' +
       (o.caveCd > 0 ? '(' + Math.ceil(o.caveCd) + 's)' : '') + '</button>' : '') +
     '</div>';
-  if(o.garrison) html += '<div class="tip dim">驻守在产物资，停靠时自动收回</div>';
+  if(o.garrison) html += '<div class="tip dim">驻守持续采集，每20秒运回主船；靠岸立即收回剩余库存</div>';
   html += '<div class="secTitle">🏠 已建建筑（' + o.buildings.length + ' 座' +
     (o.buildings.length && o.garrison <= 0 ? ' · 需驻守≥1人生产' : '') + '）</div>';
   html += o.buildings.map((b, bi) => {
