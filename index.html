@@ -223,6 +223,7 @@ button:not(:disabled):hover{background:#3a86c8;border-color:var(--ui-gold);}
         <button id="btnUp">升级 (U)</button>
         <button id="btnTorch" title="夜间船员是否打火把出工">🌙出工:开</button>
         <button id="btnGear">装备 (G)</button>
+        <button id="btnAudio" title="音频：点击切换 全开→仅音效→全关">🔊</button>
       </div>
     </div>
     <canvas id="minimap" width="120" height="90"></canvas>
@@ -329,27 +330,91 @@ function islandShorePoint(o, x, y, margin){
 // 预留音频替换位：把音频文件放入 audio/ 目录后，在 files 里填上文件名即可用真实音频替换合成音
 // 例如 files: {cannon: 'audio/cannon.mp3', pirate: 'audio/pirate.mp3'}
 const SFX = {
-  ctx: null,
+  ctx: null, master: null, sfxGain: null, musGain: null, verb: null,
   files: {},
+  // 音频偏好：本地存储，不进游戏存档
+  pref: {sfx: true, music: true},
+  loadPref(){
+    try{
+      const p = JSON.parse(localStorage.getItem('island-boat-audio') || 'null');
+      if(p){ this.pref.sfx = p.sfx !== false; this.pref.music = p.music !== false; }
+    }catch(e){}
+  },
+  savePref(){ try{ localStorage.setItem('island-boat-audio', JSON.stringify(this.pref)); }catch(e){} },
+  setSfx(on){ this.pref.sfx = !!on; this.savePref(); if(this.sfxGain) this.sfxGain.gain.value = on ? 1 : 0; },
+  setMusic(on){
+    this.pref.music = !!on; this.savePref();
+    if(this.musGain) this.musGain.gain.value = on ? 0.9 : 0;
+    if(!on) this.bossMusic(false);
+  },
   init(){
     if(!this.ctx){
-      try{ this.ctx = new (window.AudioContext || window.webkitAudioContext)(); }catch(e){}
+      try{
+        this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+        // 主链：音效/音乐两路 → 低通软化 → 压缩限幅 → 总音量（防叠音刺耳）
+        const comp = this.ctx.createDynamicsCompressor();
+        comp.threshold.value = -18; comp.knee.value = 14; comp.ratio.value = 6;
+        comp.attack.value = 0.004; comp.release.value = 0.24;
+        const lp = this.ctx.createBiquadFilter();
+        lp.type = 'lowpass'; lp.frequency.value = 2600; lp.Q.value = 0.4;
+        this.master = this.ctx.createGain(); this.master.gain.value = 0.55;
+        this.sfxGain = this.ctx.createGain(); this.sfxGain.gain.value = this.pref.sfx ? 1 : 0;
+        this.musGain = this.ctx.createGain(); this.musGain.gain.value = this.pref.music ? 0.9 : 0;
+        this.sfxGain.connect(lp); this.musGain.connect(lp);
+        lp.connect(comp); comp.connect(this.master); this.master.connect(this.ctx.destination);
+        // 轻混响：短延迟反馈（少量湿声让音色圆润）
+        this.verb = this.ctx.createDelay(0.5); this.verb.delayTime.value = 0.13;
+        const fb = this.ctx.createGain(); fb.gain.value = 0.22;
+        const wet = this.ctx.createGain(); wet.gain.value = 0.12;
+        this.verb.connect(fb); fb.connect(this.verb); this.verb.connect(wet); wet.connect(comp);
+      }catch(e){}
     }
     if(this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
   },
-  tone(freq, dur, type, vol, slide){
-    if(!this.ctx) return;
+  // 柔和音：默认正弦，软起音 + 指数衰减，可选低通/混响/走音乐通道
+  tone(freq, dur, type, vol, slide, opts){
+    if(!this.ctx || !this.sfxGain) return;
     try{
       const t0 = this.ctx.currentTime;
       const o = this.ctx.createOscillator();
       const g = this.ctx.createGain();
-      o.type = type || 'square';
+      o.type = type || 'sine';
       o.frequency.setValueAtTime(freq, t0);
-      if(slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, slide), t0 + dur);
-      g.gain.setValueAtTime(vol || 0.2, t0);
+      if(slide) o.frequency.exponentialRampToValueAtTime(Math.max(25, slide), t0 + dur);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(vol || 0.14, t0 + Math.min(0.02, dur*0.3));
       g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
-      o.connect(g); g.connect(this.ctx.destination);
-      o.start(t0); o.stop(t0 + dur + 0.02);
+      let head = g;
+      if(opts && opts.lp){
+        const f = this.ctx.createBiquadFilter();
+        f.type = 'lowpass'; f.frequency.value = opts.lp; f.Q.value = 0.4;
+        g.connect(f); head = f;
+      }
+      head.connect((opts && opts.mus) ? this.musGain : this.sfxGain);
+      if(opts && opts.verb && this.verb) head.connect(this.verb);
+      o.connect(g);
+      o.start(t0); o.stop(t0 + dur + 0.03);
+    }catch(e){}
+  },
+  // 噪声（炮击/雷暴/拆除）：白噪声 + 滤波扫频 + 软包络
+  noise(dur, vol, filterType, freq, q, slideTo){
+    if(!this.ctx || !this.sfxGain) return;
+    try{
+      const t0 = this.ctx.currentTime;
+      const len = Math.max(1, Math.floor(this.ctx.sampleRate * dur));
+      const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+      const d = buf.getChannelData(0);
+      for(let i = 0; i < len; i++) d[i] = Math.random()*2 - 1;
+      const src = this.ctx.createBufferSource(); src.buffer = buf;
+      const f = this.ctx.createBiquadFilter();
+      f.type = filterType || 'lowpass'; f.frequency.setValueAtTime(freq || 800, t0); f.Q.value = q || 0.6;
+      if(slideTo) f.frequency.exponentialRampToValueAtTime(Math.max(40, slideTo), t0 + dur);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(vol || 0.2, t0 + Math.min(0.015, dur*0.2));
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+      src.connect(f); f.connect(g); g.connect(this.sfxGain);
+      src.start(t0); src.stop(t0 + dur + 0.02);
     }catch(e){}
   },
   play(name){
@@ -358,53 +423,58 @@ const SFX = {
     const fn = this['s_' + name];
     if(fn) fn.call(this);
   },
-  s_cannon(){ this.tone(160, 0.18, 'square', 0.3, 50); },
-  s_hit(){ this.tone(320, 0.06, 'square', 0.15, 120); },
-  s_pickup(){ this.tone(660, 0.08, 'sine', 0.2, 990); },
-  s_upgrade(){ this.tone(440, 0.1, 'triangle', 0.25, 660); setTimeout(() => this.tone(660, 0.14, 'triangle', 0.2, 880), 90); },
-  s_goal(){ [523,659,784].forEach((f,i) => setTimeout(() => this.tone(f, 0.12, 'triangle', 0.22), i*90)); },
-  s_buildup(){ [392,494,587,784].forEach((f,i) => setTimeout(() => this.tone(f, 0.14, 'triangle', 0.22), i*80)); },
-  s_event(){ this.tone(587, 0.12, 'sine', 0.2, 440); },
-  s_eventGood(){ [523, 784].forEach((f,i) => setTimeout(() => this.tone(f, 0.1, 'triangle', 0.2), i*70)); },
-  s_eventBad(){ this.tone(220, 0.25, 'sawtooth', 0.2, 140); },
-  s_cheer(){ [523,659,784,1047].forEach((f,i) => setTimeout(() => this.tone(f, 0.14, 'triangle', 0.22), i*90)); },
-  s_build(){ this.tone(220, 0.1, 'square', 0.2, 180); },
-  s_demolish(){ this.tone(180, 0.16, 'square', 0.2, 80); setTimeout(() => this.tone(110, 0.12, 'triangle', 0.15, 70), 80); },
-  s_dock(){ this.tone(330, 0.12, 'sine', 0.2, 220); },
-  s_open(){ this.tone(500, 0.06, 'sine', 0.12, 700); },
-  s_pirate(){ this.tone(140, 0.3, 'sawtooth', 0.25, 90); },
-  s_monster(){ this.tone(90, 0.5, 'sawtooth', 0.3, 45); },
-  s_strike(){ this.tone(1200, 0.2, 'sawtooth', 0.3, 100); },
-  s_breach(){ this.tone(100, 0.6, 'square', 0.3, 40); },
-  s_leak(){ this.tone(500, 0.1, 'sine', 0.15, 300); },
-  s_explore(){ this.tone(392, 0.1, 'triangle', 0.18, 523); },
-  // Boss 战音乐（normal / final 两套循环，开始/停止由主循环驱动）
+  s_cannon(){ this.noise(0.22, 0.26, 'lowpass', 480, 0.7, 110); this.tone(92, 0.22, 'sine', 0.2, 40); },
+  s_hit(){ this.tone(230, 0.07, 'triangle', 0.11, 165, {lp: 1100}); },
+  s_pickup(){ this.tone(520, 0.09, 'sine', 0.13, 780, {verb: true}); },
+  s_upgrade(){ this.tone(392, 0.12, 'triangle', 0.15, 587, {verb: true}); setTimeout(() => this.tone(587, 0.17, 'sine', 0.12, 784, {verb: true}), 100); },
+  s_goal(){ [392, 494, 587, 784].forEach((f,i) => setTimeout(() => this.tone(f, 0.24, 'sine', 0.12, null, {verb: true}), i*115)); },
+  s_buildup(){ [330, 392, 494, 659].forEach((f,i) => setTimeout(() => this.tone(f, 0.2, 'triangle', 0.12, null, {verb: true}), i*95)); },
+  s_event(){ this.tone(494, 0.15, 'sine', 0.12, 392, {verb: true}); },
+  s_eventGood(){ [494, 740].forEach((f,i) => setTimeout(() => this.tone(f, 0.15, 'sine', 0.12, null, {verb: true}), i*85)); },
+  s_eventBad(){ this.tone(196, 0.3, 'triangle', 0.13, 130, {lp: 650}); },
+  s_cheer(){ [392, 494, 587, 784].forEach((f,i) => setTimeout(() => this.tone(f, 0.18, 'triangle', 0.12, null, {verb: true}), i*100)); },
+  s_build(){ this.tone(196, 0.1, 'triangle', 0.13, 165, {lp: 850}); },
+  s_demolish(){ this.noise(0.18, 0.15, 'lowpass', 380, 0.6, 90); this.tone(104, 0.18, 'sine', 0.13, 65); },
+  s_dock(){ this.tone(294, 0.15, 'sine', 0.13, 220, {verb: true}); },
+  s_open(){ this.tone(440, 0.07, 'sine', 0.08, 620); },
+  s_pirate(){ this.tone(123, 0.32, 'triangle', 0.14, 82, {lp: 550}); this.tone(185, 0.3, 'sine', 0.07, 110, {lp: 550}); },
+  s_monster(){ this.tone(82, 0.5, 'triangle', 0.15, 55, {lp: 460}); this.tone(110, 0.48, 'sine', 0.09, 73, {lp: 460}); },
+  s_strike(){ this.noise(0.3, 0.22, 'lowpass', 1900, 0.5, 180); this.tone(88, 0.3, 'sine', 0.15, 48); },
+  s_breach(){ this.tone(88, 0.62, 'sine', 0.17, 36, {lp: 380}); this.noise(0.5, 0.13, 'lowpass', 280, 0.6, 75); },
+  s_leak(){ this.tone(392, 0.12, 'sine', 0.09, 262); },
+  s_explore(){ this.tone(349, 0.12, 'triangle', 0.11, 466, {verb: true}); },
+  // Boss 战音乐（normal / final 两套柔和低音循环，开始/停止由主循环驱动）
   bossTimer: null,
   bossMode: null,
   bossMusic(mode){
     if(mode){
+      if(!this.pref.music) return; // 音乐开关关闭时保持静默（开关恢复后由主循环重新启动）
       if(this.bossMode === mode) return;
       if(!this.ctx) return;
       if(this.bossTimer){ clearInterval(this.bossTimer); this.bossTimer = null; }
       this.bossMode = mode;
       let i = 0;
       const final = mode === 'final';
-      const notes = final
-        ? [49, 49, 73.4, 65.4, 49, 61.7, 87.3, 73.4, 49, 49, 104, 92.5]
-        : [55, 55, 82.4, 73.4, 55, 55, 98, 82.4];
-      const step = final ? 190 : 240;
+      // 三角低音 + 正弦泛音，慢速、低音量、低通，去掉旧版锯齿的刺耳感
+      const bass = final
+        ? [49, 49, 58.3, 49, 65.4, 61.7, 49, 55]
+        : [55, 55, 65.4, 55, 73.4, 65.4, 55, 49];
+      const step = final ? 260 : 320;
       this.bossTimer = setInterval(() => {
-        this.tone(notes[i % notes.length], final ? 0.2 : 0.22, 'sawtooth', final ? 0.26 : 0.22);
-        if(final && i % 4 === 2) this.tone(notes[i % notes.length]*2, 0.1, 'square', 0.12);
+        const n = bass[i % bass.length];
+        this.tone(n, 0.3, 'triangle', 0.11, null, {lp: 460, mus: true});
+        this.tone(n*2, 0.26, 'sine', 0.045, null, {lp: 900, mus: true});
+        if(i % 8 === 4) this.tone(n*3, 0.42, 'sine', 0.03, null, {lp: 1200, mus: true, verb: true});
         i++;
       }, step);
-    } else if(!mode && this.bossTimer){
+    } else if(this.bossTimer){
       clearInterval(this.bossTimer);
       this.bossTimer = null;
       this.bossMode = null;
     }
   }
 };
+SFX.loadPref();
 addEventListener('keydown', () => SFX.init());
 addEventListener('mousedown', () => SFX.init());
 
@@ -990,6 +1060,26 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => keys[e.code] = false);
 $('btnUp').onclick = () => toggleUpPanel();
 $('btnGear').onclick = () => toggleGearPanel();
+
+// 音频三态：全开 → 仅音效 → 全关（本地记忆，不进存档）
+const AUDIO_MODES = [
+  {sfx: true, music: true, icon: '🔊', txt: '🔊 音频全开'},
+  {sfx: true, music: false, icon: '🔈', txt: '🔈 仅音效（音乐关）'},
+  {sfx: false, music: false, icon: '🔇', txt: '🔇 全部静音'}
+];
+function syncAudioBtn(){
+  const i = !SFX.pref.sfx ? 2 : (SFX.pref.music ? 0 : 1);
+  $('btnAudio').textContent = AUDIO_MODES[i].icon;
+}
+$('btnAudio').onclick = () => {
+  const cur = !SFX.pref.sfx ? 2 : (SFX.pref.music ? 0 : 1);
+  const m = AUDIO_MODES[(cur + 1) % AUDIO_MODES.length];
+  SFX.init();
+  SFX.setSfx(m.sfx); SFX.setMusic(m.music);
+  syncAudioBtn();
+  banner(m.txt);
+};
+syncAudioBtn();
 
 // 交互宽限：用户点按/改选下拉后 3 秒内暂停面板重绘，选择不再被打断
 let dockInteractT = 0;
