@@ -322,7 +322,8 @@ select:disabled{color:#93a6b4;background:#263442;}
       <div class="hudRow statusRow">
         <span class="hudLabel">航行</span>
         <span class="chip">❤ 耐久 <b id="hullHp">40/40</b><span id="leakWarn"></span></span>
-        <span class="chip">👥 船员 <b id="crewN">1</b></span>
+        <span class="chip">👥 人口 <b id="crewN">2/2</b></span>
+        <span class="chip" id="popGrowth">住房已满</span>
         <span class="chip" id="weather">☀ 晴朗</span>
         <span class="chip gold" id="actInfo">第一幕·余潮</span>
         <span class="chip" id="omenInfo"></span>
@@ -1016,6 +1017,7 @@ const state = {
   relics: {},
   trophies: {},
   up:  {hull: 1, sail: 1, crew: 2, tools: 1, cannon: 0},
+  housing: {legacy: 0, growthT: 0},
   docked: null,
   won: false,
   finalWon: false,
@@ -1058,7 +1060,8 @@ function save(){
         res1: s.res1, res2: s.res2, x: s.x, y: s.y, cargo: s.cargo, leg: s.leg,
         state: s.state, name: s.name, crew: s.crew, hp: s.hp, maxHp: s.maxHp, leak: !!s.leak})),
       prio: prio, goal: goal, won: state.won, ev: ev, finalWon: state.finalWon,
-      tutorial: {step: tutorial.step, done: tutorial.done, skipped: tutorial.skipped, target: tutorial.target}, storySeen: story.seen
+      tutorial: {step: tutorial.step, done: tutorial.done, skipped: tutorial.skipped, target: tutorial.target}, storySeen: story.seen,
+      housing: {legacy: state.housing.legacy, growthT: state.housing.growthT}
     }));
   }catch(e){}
 }
@@ -1079,6 +1082,9 @@ function load(){
     story.seen = typeof d.storySeen === 'boolean' ? d.storySeen : true;
     Object.keys(state.res).forEach(k => { if(typeof d.res[k] === 'number') state.res[k] = Math.max(0, d.res[k]); });
     Object.keys(state.up).forEach(k => { if(typeof d.up[k] === 'number') state.up[k] = d.up[k]; });
+    state.up.crew=Math.max(1,Math.min(100,Math.floor(state.up.crew)));
+    state.housing.legacy=d.housing&&Number.isFinite(d.housing.legacy)?Math.max(0,d.housing.legacy):Math.max(0,state.up.crew-2);
+    state.housing.growthT=d.housing&&Number.isFinite(d.housing.growthT)?Math.max(0,Math.min(30,d.housing.growthT)):0;
     if(d.items) Object.keys(state.items).forEach(k => { if(typeof d.items[k] === 'number') state.items[k] = d.items[k]; });
     if(d.relics) state.relics = d.relics;
     if(d.trophies) state.trophies = d.trophies;
@@ -1401,7 +1407,7 @@ function unequipGear(crewIdx, slot){
 }
 
 // ================= 派生数值 =================
-const MAX_UP = {hull: 8, sail: 8, crew: 100, tools: 8, cannon: 5};
+const MAX_UP = {hull: 8, sail: 8, tools: 8, cannon: 5};
 const RES_CN = {wood: '木材', stone: '石料', fiber: '纤维', food: '食物', water: '水'};
 const RES_COLOR = {wood: '#8b5a2b', stone: '#9a9a9a', fiber: '#6fce62', food: '#e05a4a', water: '#4aa8e0'};
 const CREW_COLORS = ['#3f6fd1', '#4fae52', '#e08a3a', '#9a5ad1', '#d14a6a'];
@@ -1448,6 +1454,31 @@ function maxHp(){ const p = shipEquipOf('plate'); return 30 + 10*state.up.hull +
 function itemSlots(){ return 2 + 2*state.up.hull; }
 function itemCount(){ return state.items.medkit + state.items.keg + state.items.fixkit; }
 function crewCount(){ return state.up.crew; }
+const POPULATION_CAP=100, GROWTH_PERIOD=30, GROWTH_COST={food:4,water:3};
+function houseCapacity(b){return 4+Math.max(0,(b.level||1)-1)*2}
+function housingCap(){
+  let houses=0;for(const o of islands)for(const b of o.buildings)if(b.type==='house')houses+=houseCapacity(b);
+  return Math.min(POPULATION_CAP,2+(state.housing.legacy||0)+houses);
+}
+function populationStatus(){
+  const cap=housingCap();
+  if(crewCount()>=cap)return{reason:'住房已满',cap,progress:0};
+  if(state.res.food<GROWTH_COST.food)return{reason:'食物不足',cap,progress:state.housing.growthT/GROWTH_PERIOD};
+  if(state.res.water<GROWTH_COST.water)return{reason:'饮水不足',cap,progress:state.housing.growthT/GROWTH_PERIOD};
+  return{reason:'增长中',cap,progress:state.housing.growthT/GROWTH_PERIOD};
+}
+function updatePopulation(dt){
+  const s=populationStatus();
+  if(s.reason==='住房已满'){state.housing.growthT=0;return}
+  if(s.reason!=='增长中')return;
+  state.housing.growthT+=dt;
+  if(state.housing.growthT<GROWTH_PERIOD)return;
+  state.housing.growthT-=GROWTH_PERIOD;
+  if(crewCount()>=housingCap()||!pay(GROWTH_COST)){state.housing.growthT=0;return}
+  state.up.crew++;appendAboardCrew();
+  toast('🏠 新居民加入！人口 '+crewCount()+'/'+housingCap()+'（食物-4 水-3）');
+  SFX.play('eventGood');save();updateHUD();if(state.docked)updateDockPanel(true);
+}
 function totalGarrison(){ return islands.reduce((s,o) => s+o.garrison, 0); }
 function totalShipCrew(){ return ships.reduce((n,s) => n + (s.crew || 0), 0); }
 function activeCrew(){ return Math.max(0, crewCount() - totalGarrison() - totalShipCrew()); }
@@ -1489,12 +1520,6 @@ function upCost(k){
   const l = state.up[k];
   if(k==='hull')   return l < 5 ? {wood: 16*l, stone: 10*l} : {wood: 24*l, stone: 16*l, fiber: 8*l};
   if(k==='sail')   return l < 5 ? {wood: 8*l,  fiber: 12*l} : {wood: 12*l, fiber: 20*l, food: 8*l};
-  if(k==='crew'){
-    if(l < 5) return {wood: 6*l, fiber: 4*l, food: 3*l}; // 前5级便宜，开局顺滑
-    const c = {wood: 8*l + 16, fiber: 4*l + 8, food: 2*l + 4}; // 压平：中后期一级一两百
-    if(l >= 15) c.stone = 4*l;
-    return c;
-  }
   if(k==='tools')  return l < 5 ? {wood: 10*l, stone: 8*l} : {wood: 16*l, stone: 14*l, fiber: 6*l};
   return [{wood:20,stone:25},{wood:30,stone:40},{wood:40,stone:60},
           {wood:55,stone:80,fiber:25},{wood:70,stone:100,fiber:40}][l]; // cannon
@@ -1745,6 +1770,7 @@ function checkGoal(){
 
 // ================= 建筑 =================
 const BUILDINGS = {
+  house:      {name: '居民房屋', cost: {wood: 18, stone: 6, fiber: 8}, color: '#d8b45a', unlock: 2, capacity: 4},
   lumber:     {name: '伐木场', cost: {wood: 20, stone: 10}, res: 'wood',  interval: 8,  color: '#8b5a2b', unlock: 5},
   quarry:     {name: '石材厂', cost: {wood: 25, stone: 15}, res: 'stone', interval: 10, color: '#9a9a9a', unlock: 10},
   fiberworks: {name: '纤维厂', cost: {wood: 15, stone: 10}, res: 'fiber', interval: 8,  color: '#6fce62', unlock: 15},
@@ -1901,6 +1927,7 @@ function updateBuildings(dt){
     const beastsAlive = o.beasts.some(b => b.hp > 0) || (o.boss && o.boss.hp > 0);
     const slow = (beastsAlive ? 2 : 1) * weatherWorkMul();
     for(const b of o.buildings){
+      if(!BUILDINGS[b.type].interval)continue;
       b.t += dt;
       const iv = BUILDINGS[b.type].interval * slow / (b.level || 1);
       if(b.t >= iv){ b.t = 0; o.stock[BUILDINGS[b.type].res]++; }
@@ -2188,6 +2215,12 @@ function spawnCrew(){
     else newShoreTarget(c);
     crew.push(c);
   }
+}
+function appendAboardCrew(){
+  if(!state.docked||crew.length>=activeCrew())return;
+  const i=crew.length,c={x:boat.x,y:boat.y,st:'shore',tx:0,ty:0,t:0,carry:null,pick:null,delay:0.4,
+    idx:i,phase:rnd(0,6),hp:CREW_HP,atkT:0,target:null,hidden:false,aboard:i===0};
+  c.hp=crewMaxHp(c);if(c.aboard)c.st='aboard';else newShoreTarget(c);crew.push(c);
 }
 function newShoreTarget(c){
   const pk = nearestPickup(c, 220);
@@ -4061,7 +4094,7 @@ function strike(){
         stormDeaths++;
         crewDied(1);
         spawnCrew();
-        banner('⚡ 闪电夺走了一名船员！重新招募按前一档价格');
+        banner('⚡ 闪电夺走了一名船员！有空住房与补给时可迎来新居民');
       } else {
         c.hp = 0; c.st = 'down'; c.carry = null; c.target = null;
         banner('⚡ 闪电击中了一名船员！');
@@ -4198,8 +4231,8 @@ function evRisk(risk){
   return true;
 }
 function evCrewAdd(n){
-  state.up.crew += n;
-  if(state.docked) spawnCrew();
+  state.up.crew = Math.min(POPULATION_CAP,state.up.crew+n);
+  if(state.docked) appendAboardCrew();
   updateHUD();
   checkMilestones();
   save();
@@ -5511,6 +5544,14 @@ function drawBuilding(bx, by, kind, t, level){
     R(13,-8,2,8,'#aebdc2');R(13,-1,5,2,'#aebdc2');barrel(14,0,'#6a8aa8');
     R(16,1,1,2,Math.sin(t*5)>0?'#7fd4f5':'#4aa8e0');
     R(6,-8,4,3,'#e8f0f0');R(7,-7,2,1,'#4aa8e0');
+  } else if(kind === 'house'){
+    R(-18,2,36,4,'#665440');R(-16,-12,30,15,'#a8794d');
+    for(let i=0;i<4;i++)R(-15,-10+i*3,28,1,'#c49a68');
+    roof(-18,-17,34,'#3f5668');R(-11,-22,5,10,'#76513c');R(-12,-23,7,2,'#9a7156');smoke(-8,-25,0.62);
+    R(-4,-8,8,11,'#35271f');R(-2,-6,2,2,'#d8b45a');
+    R(-13,-8,6,6,'#8fd3ff');R(7,-8,6,6,'#8fd3ff');R(-10,-8,1,6,'#f0e0c0');R(10,-8,1,6,'#f0e0c0');
+    R(-13,-5,6,1,'#f0e0c0');R(7,-5,6,1,'#f0e0c0');barrel(14,-1,'#7a5230');
+    R(-17,0,7,2,'#8b5a2b');R(-16,-2,5,2,'#e8c979');
   } else if(kind === 'smithy'){
     R(-18,2,36,3,'#555158');
     // 石砌锻炉、烟囱与开放炉火
@@ -6632,10 +6673,13 @@ function updateHUD(){
   hpEl.className = boat.hp < maxHp()*0.3 ? 'warn' : '';
   $('leakWarn').textContent = boat.leak ? ' ⚠漏水(按3)' : '';
   $('leakWarn').className = boat.leak ? 'warn' : '';
-  let crewTxt = activeCrew() + '/' + crewCount();
-  if(totalGarrison()) crewTxt += '(+' + totalGarrison() + '驻守)';
-  if(ships.length) crewTxt += ' 🚢' + ships.length;
+  let crewTxt = crewCount() + '/' + housingCap() + ' · 船' + activeCrew();
+  if(totalGarrison()) crewTxt += ' · 驻守' + totalGarrison();
+  if(ships.length) crewTxt += ' · 货船' + ships.length;
   $('crewN').textContent = crewTxt;
+  const ps=populationStatus(),pg=$('popGrowth');
+  pg.textContent=ps.reason==='增长中'?'新居民 '+Math.floor(state.housing.growthT)+'/'+GROWTH_PERIOD+'s':ps.reason;
+  pg.className='chip'+(ps.reason==='增长中'?' ok':' bad');pg.title='出生消耗 食物4 + 水3；房屋提供人口容量';
   $('btnTorch').textContent = '🌙出工:' + (state.torchMode ? '开' : '关');
 }
 function updatePrompt(){
@@ -6750,7 +6794,7 @@ function updateDockPanel(force){
   const sigNow = JSON.stringify([o.res, prio, o.garrison, Math.ceil(o.caveCd),
     o.buildings.map(b => [b.type, b.level || 1]), o.dock, o.smithy, o.armory,
     ships.map(x => [x.name, x.state, Math.ceil(x.hp || 0), !!x.leak, x.cargo, x.leg]),
-    state.res, state.up.cannon, state.up.crew, goal, Math.ceil(cannonT*2)]);
+    state.res, state.up.cannon, state.up.crew, Math.floor(state.housing.growthT), goal, Math.ceil(cannonT*2)]);
   if(!force && sigNow === dockSig) return;
   dockSig = sigNow;
   const busy = crew.filter(c => !c.hidden && c.st !== 'wait' && c.st !== 'rest' && c.st !== 'injured' && c.st !== 'down').length;
@@ -6781,6 +6825,11 @@ function updateDockPanel(force){
     html += '<div class="tip">🎯 目标：' + UP_INFO[goal].name + '</div>' +
       '<div class="chips">' + reqChips(upCost(goal)) + '</div>';
   }
+  const pop=populationStatus();
+  html+='<div class="secTitle">🏠 人口与住房</div><div class="card"><div class="cardHead"><span class="cardTitle">人口 '+crewCount()+' / '+pop.cap+'</span>'+
+    '<span class="tag '+(pop.reason==='增长中'?'ok':'lock')+'">'+pop.reason+'</span></div>'+
+    '<div class="cardSub">房屋无需驻守也提供容量；每30秒迎来1人，消耗食物4、水3。基础营地容量2。</div>'+
+    '<div class="bar"><i style="width:'+Math.min(100,pop.progress*100).toFixed(0)+'%"></i></div></div>';
   html += '<div class="btnRow">' +
     '<button id="btnGarr">留1人驻守(' + o.garrison + ')</button>' +
     '<button id="btnGarrOut" ' + (o.garrison ? '' : 'disabled') + '>撤回1人</button>' +
@@ -6789,11 +6838,11 @@ function updateDockPanel(force){
     '</div>';
   if(o.garrison) html += '<div class="tip dim">驻守 '+o.garrison+' 人 · 在岗 '+availableGarrisonWorkers(o).length+' · 战斗 '+(o.garrisonCrew||[]).filter(g=>g.st==='fight').length+' · 每20秒运回主船</div>';
   html += '<div class="secTitle">🏠 已建建筑（' + o.buildings.length + ' 座' +
-    (o.buildings.length && o.garrison <= 0 ? ' · 需驻守≥1人生产' : '') + '）</div>';
+    (o.buildings.length && o.garrison <= 0 ? ' · 生产建筑需驻守；房屋除外' : '') + '）</div>';
   html += o.buildings.map((b, bi) => {
     const def = BUILDINGS[b.type];
     const lv = b.level || 1;
-    const iv = (def.interval / lv).toFixed(1);
+    const iv = def.interval ? (def.interval / lv).toFixed(1) : '';
     const maxed = lv >= BUILD_MAX_LEVEL;
     const uc = maxed ? null : upgradeCostFor(def, lv);
     return '<div class="card"><div class="cardHead">' +
@@ -6803,11 +6852,11 @@ function updateDockPanel(force){
              : '<button data-up="' + bi + '" ' + (canAfford(uc) ? '' : 'disabled') + '>升级</button>') +
       '<button class="btnMini" data-dem="' + bi + '" title="拆除只返还基础造价的一半（升级投入不返还）">拆除</button>' +
       '</span></div>' +
-      '<div class="cardSub">产出：' + RES_CN[def.res] + ' / ' + iv + 's</div>' +
+      '<div class="cardSub">' + (b.type==='house'?'人口容量 +'+houseCapacity(b)+' · 无需驻守': '产出：' + RES_CN[def.res] + ' / ' + iv + 's') + '</div>' +
       (maxed ? '' : '<div class="chips">' + reqChips(uc) + '</div>') +
       '</div>';
   }).join('') || '<div class="tip dim">还没有建筑。</div>';
-  html += '<div class="secTitle">🛠 生产建筑</div>';
+  html += '<div class="secTitle">🛠 营地与生产建筑</div>';
   html += Object.keys(BUILDINGS).map(k => {
     const def = BUILDINGS[k];
     const locked = crewCount() < def.unlock;
@@ -6817,7 +6866,7 @@ function updateDockPanel(force){
       (locked ? '<span class="tag lock">🔒 需 ' + def.unlock + ' 人口</span>'
               : '<span class="tag ok">可建造</span>') +
       '<button data-b="' + k + '" ' + (dis ? 'disabled' : '') + '>建造</button></div>' +
-      '<div class="cardSub">产出：' + RES_CN[def.res] + ' / ' + def.interval + 's</div>' +
+      '<div class="cardSub">' + (k==='house'?'提供4人口容量；升级每级再+2，无需驻守':'产出：' + RES_CN[def.res] + ' / ' + def.interval + 's') + '</div>' +
       '<div class="chips">' + popChip(def.unlock) + ' ' + reqChips(def.cost) + '</div>' +
       '</div>';
   }).join('');
@@ -6839,7 +6888,6 @@ function updateDockPanel(force){
 const UP_INFO = {
   hull:   {name: '船体', desc: l => '道具栏 ' + (2+2*l) + ' → ' + (2+2*(l+1)) + '，耐久 ' + (30+10*l) + ' → ' + (40+10*l) + '，外观进化'},
   sail:   {name: '船帆', desc: l => '航速 +' + ((l-1)*15) + '% → +' + (l*15) + '%，帆面更华丽'},
-  crew:   {name: '船员', desc: l => '船员人数 ' + l + ' → ' + (l+1) + (l >= 5 ? '（高价档）' : '') + '（船长固定留守主船）'},
   tools:  {name: '工具', desc: l => '采集速度 +' + ((l-1)*25) + '% → +' + (l*25) + '%，武器伤害' + (1+Math.floor((l-1)/2)) + '→' + (1+Math.floor(l/2)) + '，工具变色'},
   cannon: {name: '船炮', desc: l => [
     '安装船炮：鼠标瞄准发射（伤害1 冷却1.6s）',
@@ -6938,7 +6986,7 @@ function renderGearPanel(force){
     '<div class="tip">在船 ' + n + ' 人 · 装备库 ' + state.gear.length + '/' + GEAR_CAP +
       ' · 工具伤害+武器攻击，护甲提高生命并减伤</div>' +
     '<div class="sectionTitle">船员配装</div>' +
-    (crewRows || '<div class="tip">当前没有可配装的船员，先升级船员或停靠海岛。</div>') +
+    (crewRows || '<div class="tip">当前没有可配装的船员，建造房屋增加人口或停靠海岛。</div>') +
     '<div class="sectionTitle">🚢 船体装备</div>' +
     slotRows +
     '<div class="sectionTitle">船用装备库（' + state.shipGear.length + '/' + SHIP_GEAR_CAP + '）</div>' +
@@ -6968,7 +7016,7 @@ function renderGearPanel(force){
 }
 
 function renderUpPanel(force){
-  const sig = JSON.stringify(state.res) + JSON.stringify(state.up) + JSON.stringify(state.items) + JSON.stringify(state.relics) + goal;
+  const sig = JSON.stringify(state.res) + JSON.stringify(state.up) + JSON.stringify(state.items) + JSON.stringify(state.relics) + goal + housingCap() + Math.floor(state.housing.growthT);
   if(!force && sig === upSig) return;
   upSig = sig;
   const nm = nextMilestone();
@@ -6984,10 +7032,13 @@ function renderUpPanel(force){
     MONSTER_TYPES.map(m => '<span style="color:' + (state.trophies[m.id] ? '#9fe08a' : '#5a6a7a') + '">' +
       m.trophy + '·' + TROPHY_KEYS[m.id] + (state.trophies[m.id] ? '✓' : '✗') + '</span>').join(' ') +
     (trophyCount() >= 4 ? ' → 👑 深渊之主已苏醒！' : ' → 集齐可挑战深渊之主') + '</div>';
+  const pop=populationStatus();
+  const housingHtml='<div class="milestoneBar">🏠 人口 '+crewCount()+'/'+pop.cap+' · '+pop.reason+
+    ' · 出生：食物4 + 水3 / 30秒<br><span class="dim">在停靠岛的「营地与生产建筑」建造居民房屋；房屋无需驻守即提供容量。</span></div>';
   $('upPanel').innerHTML =
     '<button class="closeX" id="upClose">×</button>' +
     '<h3>⚓ 船只升级<span class="panelHint">U / Esc</span></h3>' +
-    mileBar +
+    mileBar + housingHtml +
     Object.keys(UP_INFO).map(k => {
       const l = state.up[k], max = l >= MAX_UP[k];
       return '<div class="card' + (goal === k ? ' goalRow' : '') + '" data-upitem="' + k + '">' +
@@ -7029,7 +7080,7 @@ function renderUpPanel(force){
 
 
 function buy(k){
-  if(state.up[k] >= MAX_UP[k]) return;
+  if(!UP_INFO[k]||state.up[k] >= MAX_UP[k]) return;
   const c = upCost(k);
   if(!canAfford(c)) return;
   pay(c);
@@ -7038,7 +7089,6 @@ function buy(k){
   SFX.play('upgrade');
   buildBurst(boat.x, boat.y); // 合成动画
   if(goal === k && state.up[k] >= MAX_UP[k]) goal = null;
-  if(k === 'crew' && state.docked) spawnCrew();
   if(k === 'hull') boat.hp = Math.min(boat.hp + 10, maxHp());
   save();
   renderUpPanel(true);
@@ -7133,7 +7183,7 @@ function finishTutorial(skipped){
   tutorial.active = false; tutorial.done = true; tutorial.skipped = !!skipped;
   clearTutorialTarget(); tutorialFadeT = skipped ? 0 : 1.2; tutorialUiSig = '';
   save(); updateHUD();
-  toast(skipped ? '已跳过新手教程，继续自由航行' : '教程完成，继续你的航程吧！');
+  toast((skipped ? '已跳过新手教程' : '教程完成') + ' · 下一步：停靠并建造第一间房屋，让人口增长');
 }
 function spawnTutorialBuoy(){
   if(tutorialBuoy || !tutorial.active || tutorial.step !== 4 || state.docked) return;
@@ -7416,6 +7466,7 @@ function loop(ts){
   updateStory();
   regen(dt);
   consume(dt);
+  updatePopulation(dt);
   updateTorch(dt);
   checkGoal();
   if(state.docked && state.docked.caveCd > 0)
