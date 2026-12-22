@@ -13,8 +13,8 @@
   --ui-line-soft: rgba(94, 143, 190, .32);
   --ui-gold: #e8c979;
   --ui-text: #edf6ff;
-  --ui-dim: #a9c6df;
-  --ui-muted: #8ba8bf;
+  --ui-dim: #bdd2e2;
+  --ui-muted: #a4bdd0;
   --ui-good: #9fe08a;
   --ui-bad: #ff8f8f;
   --ui-warn: #ffc857;
@@ -25,14 +25,14 @@ html,body{height:100%;background:#0a1a2a;overflow:hidden;color:var(--ui-text);
   font-family:"Microsoft YaHei UI","PingFang SC","Noto Sans SC","Segoe UI",system-ui,sans-serif;}
 #wrap{width:100vw;height:100vh;display:flex;align-items:center;justify-content:center;}
 #stage{position:relative;width:min(100vw,177.78vh);height:min(56.25vw,100vh);}
-#game{width:100%;height:100%;image-rendering:pixelated;display:block;background:#1c6ea8;cursor:none;}
+#game{width:100%;height:100%;image-rendering:auto;display:block;background:#1c6ea8;cursor:none;}
 ::-webkit-scrollbar{width:8px;height:8px;}
 ::-webkit-scrollbar-thumb{background:#2c4f74;border-radius:4px;}
 ::-webkit-scrollbar-track{background:transparent;}
 
 .panel{position:absolute;background:var(--ui-bg);border:2px solid var(--ui-line);
   border-radius:8px;padding:12px 14px;line-height:1.55;box-shadow:0 4px 18px rgba(0,0,0,.45);
-  font-size:clamp(13px, calc(6px + 1.1vmin), 17px);z-index:10;}
+  font-size:clamp(14px, calc(7px + 1.1vmin), 18px);z-index:10;}
 .panel h3{color:var(--ui-gold);font-size:1.1em;margin-bottom:6px;font-weight:700;}
 .num{font-variant-numeric:tabular-nums;font-weight:600;}
 .dim{color:var(--ui-muted);}
@@ -111,7 +111,7 @@ button:not(:disabled):hover{background:#3a86c8;border-color:var(--ui-gold);}
 #prompt{position:absolute;bottom:12%;left:50%;transform:translateX(-50%);
   background:var(--ui-bg);border:2px solid var(--ui-gold);border-radius:6px;padding:5px 14px;
   font-size:clamp(12px,2vmin,17px);color:#ffe9a8;display:none;white-space:nowrap;z-index:11;}
-#help{position:absolute;bottom:8px;left:8px;font-size:clamp(11px,1.6vmin,13.5px);
+#help{position:absolute;bottom:8px;left:8px;font-size:clamp(12px,1.6vmin,14px);
   color:#b9d4ea;pointer-events:none;z-index:9;}
 
 /* ---------- 停靠面板 ---------- */
@@ -181,6 +181,9 @@ button:not(:disabled):hover{background:#3a86c8;border-color:var(--ui-gold);}
 
 /* ---------- DOM 浮字层（宝箱/掉落/摘要） ---------- */
 #floatLayer{position:absolute;inset:0;pointer-events:none;z-index:15;overflow:hidden;}
+#aimHud{position:absolute;z-index:16;display:none;pointer-events:none;max-width:190px;padding:5px 8px;
+  background:rgba(5,16,29,.94);border-left:3px solid var(--ui-gold);color:#f4f7fa;font-size:13px;font-weight:600;
+  line-height:1.35;white-space:nowrap;text-shadow:none;transform:translate(14px,14px);}
 .floatTxt{position:absolute;transform:translate(-50%,-50%);max-width:min(42%,440px);
   background:rgba(7,22,38,.82);border:1px solid var(--ui-line-soft);border-radius:6px;
   padding:2px 10px;line-height:1.4;text-align:center;font-weight:600;
@@ -256,15 +259,15 @@ select:disabled{color:#93a6b4;background:#263442;}
 #banner{border:1px solid var(--ui-gold);border-left:4px solid var(--ui-gold);border-radius:2px;
   box-shadow:4px 4px 0 rgba(2,10,18,.42);}
 .floatTxt{border-radius:2px;box-shadow:2px 2px 0 rgba(2,10,18,.42);}
-#mapWrap{position:absolute;top:8px;right:8px;width:15%;z-index:10;pointer-events:none;}
+#mapWrap{position:absolute;top:8px;right:8px;width:18%;z-index:10;pointer-events:none;}
 #mapWrap #minimap{position:static;width:100%;border:1px solid #7a97a9;border-radius:0;
-  box-shadow:3px 3px 0 rgba(2,10,18,.4);}
-#mapNorth,#mapCaption{position:absolute;color:#ffe5a0;background:rgba(7,22,38,.82);
-  font-size:clamp(10px,1.4vmin,14px);line-height:1.3;padding:2px 5px;letter-spacing:.08em;}
+  image-rendering:auto;box-shadow:3px 3px 0 rgba(2,10,18,.4);}
+#mapNorth,#mapCaption{position:absolute;color:#ffe5a0;background:rgba(7,22,38,.88);
+  font-size:clamp(11px,1.4vmin,15px);line-height:1.3;padding:2px 5px;letter-spacing:.08em;}
 #mapNorth{top:4px;left:4px;}
 #mapCaption{right:4px;top:4px;bottom:auto;color:#a9c6df;}
-#mapWrap #navInfo{display:block;width:max-content;max-width:100%;margin:4px 0 0 auto;background:rgba(7,22,38,.88);
-  font-size:clamp(10px,1.35vmin,14px);white-space:normal;text-align:right;}
+#mapWrap #navInfo{display:block;width:max-content;max-width:100%;margin:4px 0 0 auto;background:rgba(7,22,38,.9);
+  font-size:clamp(11px,1.35vmin,15px);white-space:normal;text-align:right;}
 ::-webkit-scrollbar{width:8px;height:8px;}
 ::-webkit-scrollbar-thumb{background:#52738b;border:2px solid #0d243a;border-radius:0;}
 ::-webkit-scrollbar-track{background:#0d243a;}
@@ -274,9 +277,9 @@ select:disabled{color:#93a6b4;background:#263442;}
   .panel{padding:10px 11px;}
 }
 
-#mapMode{pointer-events:auto;position:absolute;right:3px;bottom:3px;min-height:21px;padding:0 6px;font-size:10px;background:rgba(7,22,38,.9);}
-#mapLegend{display:flex;flex-wrap:wrap;gap:2px 7px;margin-top:4px;padding:4px 6px;background:rgba(7,22,38,.9);
-  border-left:2px solid var(--ui-gold);font-size:clamp(10px,1.15vmin,13px);line-height:1.4;color:var(--ui-text);}
+#mapMode{pointer-events:auto;position:absolute;right:3px;bottom:3px;min-height:24px;padding:1px 7px;font-size:12px;background:rgba(7,22,38,.94);}
+#mapLegend{display:flex;flex-wrap:wrap;gap:3px 7px;margin-top:4px;padding:5px 6px;background:rgba(7,22,38,.94);
+  border-left:2px solid var(--ui-gold);font-size:clamp(12px,1.2vmin,14px);line-height:1.45;color:var(--ui-text);}
 #mapLegend span{white-space:nowrap;}#mapLegend span:nth-child(1){color:#ffe5a0}#mapLegend span:nth-child(2){color:#ff8f8f}
 #eventPanel{top:32%;}
 #lorePanel{display:none;}
@@ -286,7 +289,7 @@ select:disabled{color:#93a6b4;background:#263442;}
 .loreEntry{border-left:2px solid var(--ui-line);padding:7px 10px;margin:5px 0;background:rgba(13,36,58,.4);}
 .loreEntry b{color:var(--ui-gold);}.loreEntry p{margin-top:3px;color:var(--ui-dim);font-size:.9em;}
 /* ---------- v3.27 新手教程 ---------- */
-#tutorialPanel{position:absolute;top:8px;right:calc(15% + 18px);width:min(30%,380px);z-index:18;
+#tutorialPanel{position:absolute;top:8px;right:calc(18% + 18px);width:min(29%,380px);z-index:18;
   background:rgba(7,22,38,.96);border:1px solid var(--ui-gold);border-left:3px solid var(--ui-gold);
   padding:8px 11px;color:var(--ui-text);font-size:clamp(12px,1.55vmin,16px);line-height:1.45;
   box-shadow:3px 3px 0 rgba(2,10,18,.4);transition:opacity .45s;pointer-events:auto;}
@@ -298,14 +301,14 @@ select:disabled{color:#93a6b4;background:#263442;}
 #tutorialProgress{color:#ffe5a0;font-size:.88em;margin-top:3px;font-variant-numeric:tabular-nums;}
 .tutorialFocus{outline:2px solid var(--ui-gold)!important;outline-offset:2px;animation:tutorialPulse 1.2s ease-in-out infinite;}
 @keyframes tutorialPulse{0%,100%{background-color:rgba(70,59,31,.18)}50%{background-color:rgba(232,201,121,.28)}}
-@media(max-width:700px){#tutorialPanel{right:calc(15% + 10px);width:38%;padding:6px 8px}}
+@media(max-width:700px){#tutorialPanel{right:calc(18% + 10px);width:38%;padding:6px 8px}}
 
   </style>
 </head>
 <body>
 <div id="wrap">
   <div id="stage">
-    <canvas id="game" width="480" height="270"></canvas>
+    <canvas id="game" width="960" height="540"></canvas>
     <div id="hud" class="panel">
       <div class="hudRow resourceRow">
         <span class="hudLabel">物资</span>
@@ -341,7 +344,7 @@ select:disabled{color:#93a6b4;background:#263442;}
       <div id="tutorialText"></div><div id="tutorialProgress"></div>
     </div>
     <div id="mapWrap" aria-label="航海图，上方为北">
-      <canvas id="minimap" width="120" height="90"></canvas>
+      <canvas id="minimap" width="240" height="180"></canvas>
       <span id="mapNorth">N ↑</span><span id="mapCaption">航海图</span>
       <span class="chip" id="navInfo"></span>
       <button id="mapMode" title="切换全图 / 跟随">跟随</button>
@@ -357,12 +360,14 @@ select:disabled{color:#93a6b4;background:#263442;}
     <div id="help">WASD / 方向键 移动 · E 停靠/起航 · Esc 关闭面板 · 滚轮 指针缩放 · U 升级 · G 装备 · 空格/左键 瞄准开炮 · 1/2/3 使用道具</div>
     <div id="banner"></div>
     <div id="floatLayer"></div>
+    <div id="aimHud" role="status"></div>
   </div>
 </div>
 <script>
 'use strict';
 // ================= 基础 =================
 const VW = 480, VH = 270;
+const RENDER_SCALE = 2, MAP_SCALE = 2, PERSON_SCALE = 1.3;
 const WORLD_W = 16000, WORLD_H = 12000;
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -374,6 +379,15 @@ const cam = {x:0, y:0};
 let viewScale = 1; // 滚轮缩放视野
 function viewW(){ return VW / viewScale; }
 function viewH(){ return VH / viewScale; }
+function canvasFont(size, weight=600){
+  return weight + ' ' + size + 'px "Microsoft YaHei UI","PingFang SC","Microsoft YaHei",sans-serif';
+}
+function worldLabel(text,x,y,color='#edf6ff',size=6){
+  ctx.save();
+  ctx.font=canvasFont(size);ctx.textAlign='center';ctx.textBaseline='alphabetic';ctx.lineJoin='round';
+  ctx.lineWidth=2;ctx.strokeStyle='rgba(3,10,18,.92)';ctx.strokeText(text,x,y);
+  ctx.fillStyle=color;ctx.fillText(text,x,y);ctx.restore();
+}
 addEventListener('wheel', e => {
   if(e.target !== canvas) return; // UI 面板滚轮只滚动内容，不触发地图缩放
   const oldW = viewW(), oldH = viewH();
@@ -785,7 +799,7 @@ function insideIsland(o, x, y){
   return true;
 }
 function sampleOn(o, inset){
-  for(let i=0;i<10;i++){
+  for(let i=0;i<10&&o.lobes.length;i++){
     const lb = o.lobes[ri(0, o.lobes.length-1)];
     const a = rnd(0, Math.PI*2), d = Math.sqrt(Math.random());
     const px = Math.cos(a)*d*Math.max(3, lb.rx-inset);
@@ -796,18 +810,37 @@ function sampleOn(o, inset){
     if(o.coast && !insideIsland(o, p.x, p.y)) continue;
     return p;
   }
-  // 兜底：沿环带中线找第一个合法点（实心岛退回中心）
+  // 兜底必须仍落在真实陆地，不能把环礁中心的内水当作陆地
   if(o.coast){
-    for(let i = 0; i < COAST_K; i++){
-      const th = i/COAST_K*Math.PI*2;
-      const c = coastAt(o, th);
-      if(c.rOut - c.rIn < inset*2 + 10) continue;
-      const d = (c.rIn + c.rOut)/2;
-      const p = {x: o.x + Math.cos(th)*d, y: o.y + Math.sin(th)*d};
-      if(insideIsland(o, p.x, p.y)) return p;
+    for(let i = 0; i < COAST_K*2; i++){
+      const th = i/(COAST_K*2)*Math.PI*2, c = coastAt(o, th);
+      for(let j = 0; j <= 12; j++){
+        const d = c.rIn + 4.1 + Math.max(0, c.rOut-c.rIn-8.2)*j/12;
+        const p = {x: o.x + Math.cos(th)*d, y: o.y + Math.sin(th)*d};
+        if(insideIsland(o, p.x, p.y)) return p;
+      }
     }
   }
+  for(const lb of o.lobes){
+    const p = {x:o.x+lb.dx,y:o.y+lb.dy};
+    if(insideIsland(o,p.x,p.y)) return p;
+  }
   return {x: o.x, y: o.y};
+}
+function moveOnLand(o, e, nx, ny){
+  if(insideIsland(o,nx,ny)){e.x=nx;e.y=ny;return true}
+  if(insideIsland(o,nx,e.y)){e.x=nx;return true}
+  if(insideIsland(o,e.x,ny)){e.y=ny;return true}
+  if(!insideIsland(o,e.x,e.y)){const p=sampleOn(o,8);e.x=p.x;e.y=p.y;e.tx=p.x;e.ty=p.y}
+  return false;
+}
+function fixedCampPoint(o){
+  for(let i=0;i<COAST_K;i++){
+    const th=i/COAST_K*Math.PI*2,c=coastAt(o,th),d=c.rIn+4.1+Math.max(0,c.rOut-c.rIn-8.2)*0.35;
+    const p={x:o.x+Math.cos(th)*d,y:o.y+Math.sin(th)*d};
+    if(insideIsland(o,p.x,p.y))return p;
+  }
+  return sampleOn(o,8);
 }
 // 在靠近船的岸边取点（小人从沙滩上下船干活）
 function shorePointNear(o){
@@ -1017,7 +1050,7 @@ function save(){
       trophies: state.trophies, pos: [boat.x, boat.y], hp: boat.hp, leak: boat.leak,
       day: day, dayTime: dayTime, stats: state.stats, torchMode: state.torchMode,
       isl: islands.map(i => ({res: i.res, garrison: i.garrison, stock: i.stock, caveCd: i.caveCd,
-        dock: i.dock, smithy: !!i.smithy, smithyPos: i.smithyPos,
+        dock: i.dock, dockPos: i.dockPos, smithy: !!i.smithy, smithyPos: i.smithyPos,
         armory: !!i.armory, armoryPos: i.armoryPos,
         bossFinal: !!(i.boss && i.boss.isFinal),
         buildings: i.buildings.map(b => ({type: b.type, level: b.level || 1, pos: b.pos}))})),
@@ -1069,7 +1102,7 @@ function load(){
         if(typeof r.garrison === 'number') islands[i].garrison = r.garrison;
         if(r.stock) islands[i].stock = r.stock;
         if(typeof r.caveCd === 'number') islands[i].caveCd = r.caveCd;
-        if(r.dock) islands[i].dock = true;
+        if(r.dock){ islands[i].dock = true; islands[i].dockPos = r.dockPos || null; }
         if(r.smithy){ islands[i].smithy = true; islands[i].smithyPos = r.smithyPos || sampleOn(islands[i], 20); }
         if(r.armory){ islands[i].armory = true; islands[i].armoryPos = r.armoryPos || sampleOn(islands[i], 20); }
         if(r.buildings) islands[i].buildings = r.buildings.map(b => ({type: b.type, level: b.level || 1, t: 0, pos: b.pos}));
@@ -1855,6 +1888,8 @@ function buildDock(o){
   if(o.dock || !canAfford(DOCK_COST)) return;
   pay(DOCK_COST);
   o.dock = true;
+  const dp = islandShorePoint(o, boat.x, boat.y, -5);
+  o.dockPos = {x:dp.x,y:dp.y};
   SFX.play('build');
   buildBurst(o.x, o.y);
   save(); updateDockPanel(); updateHUD();
@@ -2189,11 +2224,12 @@ function pickRes(o){
   avail.sort((a,b) => o.res[b] - o.res[a]);
   return Math.random() < 0.7 ? avail[0] : avail[ri(0, avail.length-1)];
 }
-function moveTo(c, tx, ty, sp, dt){
+function moveTo(c, tx, ty, sp, dt, land){
   const dx = tx-c.x, dy = ty-c.y, d = Math.hypot(dx,dy);
   if(d < 1.5) return true;
   const s = Math.min(d, sp*dt);
-  c.x += dx/d*s; c.y += dy/d*s;
+  if(land)moveOnLand(land,c,c.x+dx/d*s,c.y+dy/d*s);
+  else{c.x += dx/d*s; c.y += dy/d*s}
   return d - s < 1.5;
 }
 function finishCombat(c){
@@ -2238,7 +2274,7 @@ function updateCrew(dt){
       if(assist){ c.target = assist; c.st = 'fight'; c.atkT = 0; }
     }
     if(c.st === 'shore'){
-      if(moveTo(c, c.tx, c.ty, crewSpd(), dt)){
+      if(moveTo(c, c.tx, c.ty, crewSpd(), dt, o)){
         if(isNight() && (!state.torchMode || state.res.wood <= 0)){
           // 夜间未开工：不出火把或没木材时停工
           c.st = 'wait'; c.t = 3;
@@ -2269,7 +2305,7 @@ function updateCrew(dt){
       }
     } else if(c.st === 'toPickup'){
       if(!c.pk || pickups.indexOf(c.pk) < 0){ c.st = 'shore'; newShoreTarget(c); }
-      else if(moveTo(c, c.pk.x, c.pk.y, crewSpd()*1.1, dt)){
+      else if(moveTo(c, c.pk.x, c.pk.y, crewSpd()*1.1, dt, o)){
         collectPickup(c.pk);
         c.pk = null;
         c.st = 'shore'; newShoreTarget(c);
@@ -2296,7 +2332,7 @@ function updateCrew(dt){
         const d = Math.hypot(b.x-c.x, b.y-c.y);
         if(d > range + 24){ finishCombat(c); }
         else {
-          if(d > range - 1) moveTo(c, b.x, b.y, crewSpd(), dt);
+          if(d > range - 1) moveTo(c, b.x, b.y, crewSpd(), dt, o);
           c.atkT -= dt;
           if(c.atkT <= 0 && d <= range + 1){
             c.atkT = cd;
@@ -2325,7 +2361,7 @@ function updateCrew(dt){
       if(c.t <= 0 && c.hp >= crewMaxHp(c)*0.62){ c.st = 'shore'; newShoreTarget(c); } // 回到六成血再出工
     } else if(c.st === 'explore'){
       if(!c.hidden){
-        if(moveTo(c, o.cavePos.x, o.cavePos.y, crewSpd(), dt)){
+        if(moveTo(c, o.cavePos.x, o.cavePos.y, crewSpd(), dt, o)){
           c.hidden = true;
           c.t = rnd(12, 20);
         }
@@ -2571,6 +2607,8 @@ function updateBeasts(dt){
   if(!isDocked && !defenders.length) continue;
   const foes = o.boss ? o.beasts.concat([o.boss]) : o.beasts;
   for(const b of foes){
+    if(!insideIsland(o,b.x,b.y)){const p=sampleOn(o,8);b.x=p.x;b.y=p.y;b.tx=p.x;b.ty=p.y}
+    if(!Number.isFinite(b.tx)||!Number.isFinite(b.ty)||!insideIsland(o,b.tx,b.ty)){b.tx=b.x;b.ty=b.y}
     const boss = !!b.isBoss;
     const finalBoss = !!b.isFinal;
     const bs = !boss && !b.isRaider ? beastGrowthStats() : null;
@@ -2638,7 +2676,7 @@ function updateBeasts(dt){
       const d = Math.hypot(target.x-b.x, target.y-b.y);
       if(d > 0.5){
         const s = Math.min(d, chaseSp*dt);
-        b.x += (target.x-b.x)/d*s; b.y += (target.y-b.y)/d*s;
+        moveOnLand(o,b,b.x+(target.x-b.x)/d*s,b.y+(target.y-b.y)/d*s);
       }
       if(target.st === 'work' || target.st === 'shore' || target.st === 'gather' || target.st === 'toPickup'){
         target.target = b;
@@ -2676,7 +2714,7 @@ function updateBeasts(dt){
       if(d > 2){
         b.flip = b.tx < b.x ? -1 : 1;
         const s = Math.min(d, 12*dt);
-        b.x += (b.tx-b.x)/d*s; b.y += (b.ty-b.y)/d*s;
+        if(!moveOnLand(o,b,b.x+(b.tx-b.x)/d*s,b.y+(b.ty-b.y)/d*s))b.wt=0;
       }
     }
   }
@@ -2937,7 +2975,7 @@ const cannonballs = [];
 const pballs = [];
 const pirates = [];
 const FIRST_PIRATE_DELAY = 300; // 开局至少 5 分钟才出现首个自然海盗
-let cannonT = 0, pirateT = FIRST_PIRATE_DELAY, lastFireT = 0, aimActiveT = 0;
+let cannonT = 0, pirateT = FIRST_PIRATE_DELAY, lastFireT = 0, aimActiveT = 0, aimFireT = 0;
 const FIRST_MONSTER_DELAY = 300; // 开局至少 5 分钟才出现首个自然海怪
 let monster = null, monsterT = FIRST_MONSTER_DELAY;
 const mouse = {x: VW/2, y: VH/2, wx: WORLD_W/2, wy: WORLD_H/2, inside: false};
@@ -2954,7 +2992,7 @@ canvas.addEventListener('mouseleave',()=>{mouse.inside=false});
 const pan = {x: 0, y: 0, dragging: false, lastT: 0, zoomHoldT: 0};
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 canvas.addEventListener('mousedown', e => {
-  if(e.button === 0){ aimActiveT=0.45; fireCannon(); }
+  if(e.button === 0){ aimActiveT=0.45;aimFireT=0.45;fireCannon(); }
   else { pan.dragging = true; pan.zoomHoldT = 0; pan.lastT = performance.now()/1000; }
 });
 addEventListener('mousemove', e => {
@@ -2969,7 +3007,7 @@ addEventListener('mousemove', e => {
 addEventListener('mouseup', () => pan.dragging = false);
 function fireCannon(){
   if(!state.up.cannon || cannonT > 0 || boarding) return;
-  aimActiveT=0.45;
+  aimActiveT=0.45;aimFireT=0.45;
   // 手动瞄准：朝鼠标指针方向发射（dev 模式下可自动锁定最近敌人）
   let tx = mouse.wx, ty = mouse.wy;
   if(state._dev && (state._dev.aim || state._dev.infAmmo)){
@@ -2996,7 +3034,7 @@ function fireCannon(){
 }
 let hitMarkerT = 0;
 function updateShotFeedback(dt){
-  hitMarkerT=Math.max(0,hitMarkerT-dt);aimActiveT=Math.max(0,aimActiveT-dt);
+  hitMarkerT=Math.max(0,hitMarkerT-dt);aimActiveT=Math.max(0,aimActiveT-dt);aimFireT=Math.max(0,aimFireT-dt);
   const tick=e=>{if(e){e.flashT=Math.max(0,(e.flashT||0)-dt);e.hpFlashT=Math.max(0,(e.hpFlashT||0)-dt)}};
   pirates.forEach(tick);tick(monster);for(const o of islands){o.beasts.forEach(tick);tick(o.boss)}
 }
@@ -3402,9 +3440,9 @@ function drawBoarding(t){
   ctx.fillStyle = 'rgba(5,16,29,0.94)'; ctx.fillRect(px, py, W, H);
   ctx.strokeStyle = '#d8b45a'; ctx.lineWidth = 2; ctx.strokeRect(px+1, py+1, W-2, H-2); ctx.lineWidth = 1;
   const ao = b.ours.filter(o=>o.hp>0).length, ae = b.enemies.filter(e=>e.hp>0).length;
-  ctx.fillStyle = '#ffd94a'; ctx.font = '8px sans-serif'; ctx.textAlign = 'center';
+  ctx.fillStyle = '#ffd94a'; ctx.font = canvasFont(10,700); ctx.textAlign = 'center';
   ctx.fillText('⚔ 甲板接舷战  ' + b.ours.length + 'v' + b.enemies.length, px+W/2, py+13);
-  ctx.font = '6px sans-serif'; ctx.fillStyle = '#a9c7de';
+  ctx.font = canvasFont(7); ctx.fillStyle = '#a9c7de';
   ctx.fillText('蓝方 ' + ao + ' 人  ·  海盗 ' + ae + ' 人  ·  ' + Math.ceil(Math.max(0,45-b.t)) + 's', px+W/2, py+25);
   // 独立近景：两条甲板、木板纹理与中间跳板
   ctx.fillStyle = '#6d4a2c'; ctx.fillRect(px+12, py+36, 112, 82); ctx.fillRect(px+146, py+36, 112, 82);
@@ -3429,6 +3467,7 @@ function drawBoarding(t){
       return;
     }
     if(f.lunge > 0 && f.target) x += f.target.x >= f.x ? 2 : -2;
+    ctx.save();ctx.translate(x,y);ctx.scale(PERSON_SCALE,PERSON_SCALE);ctx.translate(-x,-y);
     const step = Math.floor(t*9+i)%2;
     ctx.fillStyle = 'rgba(0,0,0,0.25)';ctx.fillRect(x-3,y+1,7,2);
     ctx.fillStyle = '#26364d';ctx.fillRect(x-2,y-1,2,3+step);ctx.fillRect(x+1,y-1,2,4-step);
@@ -3445,17 +3484,18 @@ function drawBoarding(t){
     else ctx.fillRect(x+(dir>0?3:-5),y-7,2,4);
     ctx.fillStyle = '#321d22';ctx.fillRect(x-5,y-16,10,2);
     ctx.fillStyle = f.side === 0 ? '#65d66f' : '#e05b50';ctx.fillRect(x-5,y-16,Math.max(0,10*f.hp/f.maxHp),2);
+    ctx.restore();
   };
   b.ours.forEach(drawFighter);b.enemies.forEach(drawFighter);
-  ctx.font = '6px sans-serif';ctx.textAlign = 'center';
+  ctx.font = canvasFont(7);ctx.textAlign = 'center';
   for(const ft of b.texts){ctx.fillStyle=ft.color;ctx.fillText(ft.text,ox+ft.x,oy+ft.y-8)}
   if(b.intro > 0){
     ctx.fillStyle='rgba(5,16,29,0.75)';ctx.fillRect(px+50,py+66,W-100,24);
-    ctx.fillStyle='#ffd94a';ctx.font='8px sans-serif';ctx.fillText('搭接跳板，海盗登船！',px+W/2,py+81);
+    ctx.fillStyle='#ffd94a';ctx.font=canvasFont(10,700);ctx.fillText('搭接跳板，海盗登船！',px+W/2,py+81);
   }
   if(b.result){
     ctx.fillStyle='rgba(5,16,29,0.78)';ctx.fillRect(px+55,py+62,W-110,32);
-    ctx.fillStyle=b.result==='win'?'#8fe08a':'#ff8f8f';ctx.font='12px sans-serif';
+    ctx.fillStyle=b.result==='win'?'#8fe08a':'#ff8f8f';ctx.font=canvasFont(14,700);
     ctx.fillText(b.result==='win'?'接舷胜利':'接舷失利',px+W/2,py+83);
   }
 }
@@ -4812,7 +4852,8 @@ function gwTarget(o, w){
   if(o.armoryPos) cands.push(o.armoryPos);
   if(o.cave && o.cavePos) cands.push(o.cavePos);
   const p = cands.length && Math.random() < 0.75 ? cands[ri(0, cands.length-1)] : sampleOn(o, 12);
-  w.tx = p.x + rnd(-6, 6); w.ty = p.y + rnd(-6, 6);
+  const tx=p.x+rnd(-6,6),ty=p.y+rnd(-6,6);
+  if(insideIsland(o,tx,ty)){w.tx=tx;w.ty=ty}else{w.tx=p.x;w.ty=p.y}
 }
 function updateGWorkers(o, dt){
   for(const w of o.garrisonCrew){
@@ -4824,8 +4865,7 @@ function updateGWorkers(o, dt){
     }
     const dx = w.tx - w.x, dy = w.ty - w.y, d = Math.hypot(dx, dy);
     if(d < 1.5){ w.working = true; w.t = rnd(3, 7); continue; }
-    const s = Math.min(d, 26*dt);
-    w.x += dx/d*s; w.y += dy/d*s;
+    moveTo(w,w.tx,w.ty,26,dt,o);
   }
 }
 function updateGarrisonCombat(o,dt){
@@ -4841,7 +4881,7 @@ function updateGarrisonCombat(o,dt){
         const cover=o.garrisonCrew.find(h=>h!==g&&h.hp>0&&h.st==='fight'&&h.target===b&&Math.hypot(h.x-b.x,h.y-b.y)<10);
         if(cover){g.st='rest';g.t=5;g.target=null;b.coverTarget=cover;b.coverT=6;cover.target=b;floatText(cover.x,cover.y-10,'🛡 驻守掩护','#8fd3ff');continue}
       }
-      const d=Math.hypot(b.x-g.x,b.y-g.y),range=crewAtkRange(g);if(d>range-1)moveTo(g,b.x,b.y,crewSpd(),dt);
+      const d=Math.hypot(b.x-g.x,b.y-g.y),range=crewAtkRange(g);if(d>range-1)moveTo(g,b.x,b.y,crewSpd(),dt,o);
       g.atkT-=dt;if(g.atkT<=0&&d<=range+1){g.atkT=crewAtkCd(g);const dmg=crewAtk(g);b.hp-=dmg;floatText(b.x,b.y-8,'-'+dmg,'#ffe5a0');if(b.hp<=0)beastDeath(o,b)}
     }else{
       let best=null,bd=Infinity;for(const b of foes){const d=Math.hypot(b.x-g.x,b.y-g.y),rad=b.isRaider||b.isBoss?220:95;if(d<rad&&d<bd){bd=d;best=b}}
@@ -5502,8 +5542,9 @@ function drawBuilding(bx, by, kind, t, level){
   ctx.restore();
 }
 function drawDock(o, t){
-  const sp = islandShorePoint(o, boat.x, boat.y, -5);
-  let ang = Math.atan2(sp.y-sp.cy, sp.x-sp.cx);
+  if(!o.dockPos){const p=islandShorePoint(o,o.x+o.R,o.y,-5);o.dockPos={x:p.x,y:p.y}}
+  const sp = o.dockPos;
+  let ang = Math.atan2(sp.y-o.y, sp.x-o.x);
   if(!isFinite(ang)) ang = 0.6;
   const px = Math.round(sp.x - cam.x);
   const py = Math.round(sp.y - cam.y);
@@ -5697,7 +5738,8 @@ function drawIsland(o, t){
   }
 }
 function drawGarrison(o, t){
-  const sp = islandShorePoint(o, boat.x, boat.y, -70);
+  if(!o.campPos)o.campPos=fixedCampPoint(o);
+  const sp = o.campPos;
   const cx = Math.round(sp.x - cam.x);
   const cy = Math.round(sp.y - cam.y);
   if(cx < -30 || cx > viewW()+30 || cy < -30 || cy > viewH()+30) return;
@@ -5709,28 +5751,14 @@ function drawGarrison(o, t){
   ctx.fillStyle = '#7a5230'; ctx.fillRect(cx-11, cy-5, 15, 6);
   ctx.fillStyle = '#a97646'; ctx.fillRect(cx-9, cy-7, 11, 3);
   ctx.fillStyle = '#5a3a1e'; ctx.fillRect(cx-4, cy-3, 3, 3);
-  // 驻守 crew
-  const shown = Math.min(o.garrison, 5);
-  for(let i=0;i<shown;i++){
-    const gx = cx + 8 + i*5, gy = cy + 2 + (i%2)*2;
-    const f = Math.floor(t*3 + i) % 2;
-    ctx.fillStyle = HAIR_COLORS[i % HAIR_COLORS.length]; ctx.fillRect(gx-1, gy-6, 3, 1);
-    ctx.fillStyle = '#f0c090'; ctx.fillRect(gx-1, gy-5, 3, 1);
-    ctx.fillStyle = CREW_COLORS[i % CREW_COLORS.length]; ctx.fillRect(gx-1, gy-4, 3, 2);
-    ctx.fillStyle = '#2a3a5a';
-    if(f === 0){ ctx.fillRect(gx-1, gy-2, 1, 1); ctx.fillRect(gx+1, gy-2, 1, 1); }
-    else       { ctx.fillRect(gx-1, gy-2, 2, 1); }
-    ctx.fillStyle = '#f0c090'; ctx.fillRect(gx+2, gy-4, 1, 2);
-  }
-  ctx.font = '4px monospace'; ctx.textAlign = 'center';
-  ctx.fillStyle = '#ffe9a8'; ctx.fillText('驻守×' + o.garrison, cx, cy - 20);
+  worldLabel('驻守×' + o.garrison,cx,cy-20,'#ffe9a8',6);
 }
 function drawRaider(b, t){
   if(b.hp <= 0) return;
   const x = Math.round(b.x-cam.x), y = Math.round(b.y-cam.y);
   drawHitFlash(b,x,y,8);
   const step = Math.floor(t*8+b.seed)%2, slash = b.atkT > 0.72, g = b.growth || 0;
-  ctx.save();ctx.translate(x,y);ctx.scale(1+0.15*g,1+0.15*g);ctx.translate(-x,-y);
+  ctx.save();ctx.translate(x,y);ctx.scale(PERSON_SCALE*(1+0.15*g),PERSON_SCALE*(1+0.15*g));ctx.translate(-x,-y);
   ctx.fillStyle='rgba(0,0,0,0.25)';ell(x,y+1,4,1.5);
   ctx.fillStyle='#242b38';ctx.fillRect(x-2,y-2,2,3+step);ctx.fillRect(x+1,y-2,2,4-step);
   ctx.fillStyle='#a93632';ctx.fillRect(x-3,y-8,6,6);ctx.fillStyle='#d5c6a8';ctx.fillRect(x-1,y-8,2,3);
@@ -5743,7 +5771,7 @@ function drawRaider(b, t){
   ctx.fillStyle='#d8b45a';ctx.fillRect(x+2,y-5,3,1);
   ctx.fillStyle='rgba(0,0,0,0.55)';ctx.fillRect(x-7,y-20,14,3);
   ctx.fillStyle='#e04040';ctx.fillRect(x-6,y-20,Math.max(1,Math.round(12*b.hp/b.maxHp)),1);
-  ctx.fillStyle='#ff8f8f';ctx.font='5px monospace';ctx.textAlign='center';ctx.fillText('☠',x,y-22);
+  worldLabel('☠',x,y-22,'#ff8f8f',7);
   if(g>0.35){ctx.fillStyle='#ffd76a';ctx.fillRect(x-4,y-8,2,1);ctx.fillRect(x+2,y-8,2,1)}
   if(g>0.65){ctx.fillStyle='#171a24';ctx.fillRect(x-5,y-16,2,3);ctx.fillRect(x+3,y-17,2,4)}
   ctx.restore();
@@ -5846,18 +5874,14 @@ function drawBeast(b, t){
   const maxH = b.maxHp || (boss ? 80 : 4);
   const w = finalB ? 40 : boss ? 26 : 10+4*growth;
   const barY = Math.round(y - (finalB ? 48 : boss ? 31 : 16+4*growth));
-  if(boss){
-    ctx.font = '5px monospace'; ctx.textAlign = 'center';
-    ctx.fillStyle = finalB ? '#e2b4ff' : '#ffe9a8';
-    ctx.fillText(finalB ? '深渊之主' : '巨兽', x, barY - 3);
-  }
+  if(boss)worldLabel(finalB?'深渊之主':'巨兽',x,barY-3,finalB?'#e2b4ff':'#ffe9a8',7);
   ctx.fillStyle = 'rgba(0,0,0,0.55)';
   ctx.fillRect(Math.round(x-w/2)-1, barY-1, w+2, 4);
   ctx.fillStyle = '#5a1a1a'; ctx.fillRect(Math.round(x-w/2), barY, w, 2);
   ctx.fillStyle = finalB ? '#c27bff' : '#e04040';
   ctx.fillRect(Math.round(x-w/2), barY, Math.max(1, Math.round(w*b.hp/maxH)), 2);
   if(b.aggro && !boss){
-    ctx.fillStyle = '#ff5a4a'; ctx.font = '5px monospace'; ctx.textAlign = 'center';
+    ctx.fillStyle = '#ff5a4a'; ctx.font = canvasFont(7,700); ctx.textAlign = 'center';
     ctx.fillText('!', x, barY - 3);
   }
 }
@@ -6005,13 +6029,11 @@ function drawBoat(t){
   const capX = Math.round(bx + capDx*Math.cos(hullAngle) - capDy*Math.sin(hullAngle));
   const capY = Math.round(by + capDx*Math.sin(hullAngle) + capDy*Math.cos(hullAngle));
   ctx.save();
-  ctx.translate(capX,capY);
+  ctx.translate(capX,capY);ctx.scale(PERSON_SCALE,PERSON_SCALE);
   drawCaptainFigure(t);
   ctx.restore();
   const labelY = Math.round(by + W/2 + 13);
-  ctx.fillStyle = 'rgba(7,22,38,0.76)'; ctx.fillRect(bx-12, labelY-6, 24, 8);
-  ctx.fillStyle = '#ffe08a'; ctx.font = '5px sans-serif'; ctx.textAlign = 'center';
-  ctx.fillText('船长', bx, labelY);
+  worldLabel('船长',bx,labelY,'#ffe08a',6);
 }
 function drawShip(s, t){
   const x = Math.round(s.x - cam.x), y = Math.round(s.y - cam.y + Math.sin(t*2 + s.seed));
@@ -6070,8 +6092,7 @@ function drawShip(s, t){
   // 血条与船名
   if(typeof s.hp === 'number'){
     const w = 24, by = Math.round(y - 22);
-    ctx.font = '4px monospace'; ctx.textAlign = 'center';
-    ctx.fillStyle = '#dbe8f4'; ctx.fillText(s.name || '货船', x, by - 3);
+    worldLabel(s.name || '货船',x,by-3,'#dbe8f4',6);
     ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(x - w/2 - 1, by - 1, w + 2, 4);
     ctx.fillStyle = '#5a1a1a'; ctx.fillRect(x - w/2, by, w, 2);
     ctx.fillStyle = s.leak ? '#ffb04a' : '#5ee05a';
@@ -6128,8 +6149,7 @@ function drawPirate(p, t){
   ctx.restore();
   const barY = Math.round(y - 15*size - 7);
   const w = 18 + size*5;
-  ctx.font = '4px monospace'; ctx.textAlign = 'center';
-  ctx.fillStyle = '#ffb0b0'; ctx.fillText(k.name + (growth > 0.55 ? ' · 精锐' : ''), x, barY - 3);
+  worldLabel(k.name + (growth > 0.55 ? ' · 精锐' : ''),x,barY-3,'#ffb0b0',6);
   ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(Math.round(x-w/2)-1, barY-1, w+2, 4);
   ctx.fillStyle = '#5a1a1a'; ctx.fillRect(Math.round(x-w/2), barY, w, 2);
   ctx.fillStyle = '#e04040';
@@ -6150,7 +6170,7 @@ function drawMonster(m, t){
     ctx.fillRect(x-2, y-8, 4, 5); ctx.fillRect(x-4, y-7, 2, 3); ctx.fillRect(x+2, y-6, 2, 2);
     ctx.fillStyle = 'rgba(200,240,255,0.5)';
     ctx.fillRect(x-1, y-5, 1, 2);
-    ctx.font = '7px monospace'; ctx.textAlign = 'center'; ctx.fillStyle = '#ffd94a';
+    ctx.font = canvasFont(9,700); ctx.textAlign = 'center'; ctx.fillStyle = '#ffd94a';
     ctx.fillText('!', x, y-13);
     return;
   }
@@ -6235,9 +6255,7 @@ function drawMonster(m, t){
   }
   // 血条与名字
   const w = m.boss ? 38 : 26, barY = Math.round(y - 20);
-  ctx.font = (m.boss ? '5' : '4') + 'px monospace'; ctx.textAlign = 'center';
-  ctx.fillStyle = m.boss ? '#ffd94a' : '#c8f0e0';
-  ctx.fillText((m.boss ? '☠ ' : '') + (m.type ? m.type.name : '海怪'), x, barY - 3);
+  worldLabel((m.boss?'☠ ':'')+(m.type?m.type.name:'海怪'),x,barY-3,m.boss?'#ffd94a':'#c8f0e0',m.boss?7:6);
   ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(Math.round(x-w/2)-1, barY-1, w+2, 4);
   ctx.fillStyle = '#5a1a1a'; ctx.fillRect(Math.round(x-w/2), barY, w, 2);
   ctx.fillStyle = '#5ee05a';
@@ -6248,6 +6266,7 @@ function drawGWorker(w, t){
   const x = Math.round(w.x - cam.x), y = Math.round(w.y - cam.y);
   if(x < -6 || x > viewW()+6 || y < -12 || y > viewH()+6) return;
   const f = Math.floor((w.working ? t*5 : t*8) + w.seed) % 2;
+  ctx.save();ctx.translate(x,y);ctx.scale(PERSON_SCALE,PERSON_SCALE);ctx.translate(-x,-y);
   ctx.fillStyle = 'rgba(0,0,0,0.22)'; ell(x, y+1, 3, 1);
   // 腿
   ctx.fillStyle = '#2a3a5a';
@@ -6256,6 +6275,7 @@ function drawGWorker(w, t){
   // 工作服
   ctx.fillStyle = '#7a5a3a'; ctx.fillRect(x-2, y-6, 5, 4);
   ctx.fillStyle = 'rgba(255,255,255,0.14)'; ctx.fillRect(x-2, y-6, 5, 1);
+  ctx.fillStyle='#d8b45a';ctx.fillRect(x-2,y-3,5,.5);
   // 手臂（劳作时摆动）
   ctx.fillStyle = '#f0c090';
   if(w.working){
@@ -6267,17 +6287,21 @@ function drawGWorker(w, t){
   }
   // 头与草帽
   ctx.fillStyle = '#f0c090'; ctx.fillRect(x-2, y-9, 4, 3);
+  ctx.fillStyle='#ffd6ac';ctx.fillRect(x-1.5,y-9,3,.5);
   ctx.fillStyle = '#6a4a2a'; ctx.fillRect(x-1, y-8, 1, 1); ctx.fillRect(x+1, y-8, 1, 1);
+  ctx.fillStyle='#a0614e';ctx.fillRect(x-.5,y-6.5,1,.5);
   ctx.fillStyle = '#d8b45a'; ctx.fillRect(x-3, y-10, 6, 1); ctx.fillRect(x-2, y-11, 4, 1);
   if(w.st==='fight'){
     ctx.fillStyle='#e8f0ff';ctx.fillRect(x+3,y-10,1,7);ctx.fillStyle='#d8b45a';ctx.fillRect(x+2,y-4,3,1);
     ctx.fillStyle='#401a1a';ctx.fillRect(x-5,y-15,10,2);ctx.fillStyle='#6fce62';ctx.fillRect(x-5,y-15,Math.max(0,10*w.hp/crewMaxHp(w)),1);
-  }else if(w.st==='rest'){ctx.fillStyle='#ffc857';ctx.font='4px sans-serif';ctx.textAlign='center';ctx.fillText('休整',x,y-13)}
+  }else if(w.st==='rest')worldLabel('休整',x,y-13,'#ffc857',6);
+  ctx.restore();
 }
 
 function drawCrew(c, t){
   if(c.hidden || c.aboard) return; // 船长由 drawBoat 固定绘制，避免停靠时重复
   const x = Math.round(c.x - cam.x), y = Math.round(c.y - cam.y);
+  ctx.save();ctx.translate(x,y);ctx.scale(PERSON_SCALE,PERSON_SCALE);ctx.translate(-x,-y);
   const down = c.st === 'down' || c.st === 'injured';
   const moving = c.st === 'shore' || c.st === 'boat' || c.st === 'flee' ||
     c.st === 'toPickup' || c.st === 'explore' || c.st === 'fight';
@@ -6326,6 +6350,8 @@ function drawCrew(c, t){
     ctx.fillStyle = '#f0c090'; ctx.fillRect(x-2, y-10, 4, 3);
     ctx.fillStyle = '#d8a070'; ctx.fillRect(x-2, y-8, 4, 1);
     ctx.fillStyle = '#2a1a12'; ctx.fillRect(x-1, y-9, 1, 1); ctx.fillRect(x+1, y-9, 1, 1);
+    ctx.fillStyle='#ffd6ac';ctx.fillRect(x-1.5,y-10,3,.5);
+    ctx.fillStyle='#a0614e';ctx.fillRect(x-.5,y-8.5,1,.5);
     if(c.idx % 4 === 0){ // 草帽
       ctx.fillStyle = '#d8b45a'; ctx.fillRect(x-3, y-11, 6, 1); ctx.fillRect(x-2, y-12, 4, 1);
     } else if(c.idx % 4 === 1){ // 红头巾
@@ -6395,11 +6421,7 @@ function drawCrew(c, t){
   ctx.fillRect(x-5, barY, Math.max(1, Math.round(11*ratio)), 1);
   const combatLabel = c.st === 'fight' && c.target && c.target.coverTarget === c ? '🛡 掩护' :
     c.st === 'fight' && ratio <= 0.45 ? '⚔ 死战' : c.st === 'flee' && c.coverBy ? '↩ 撤退' : '';
-  if(combatLabel){
-    ctx.font='4px sans-serif';ctx.textAlign='center';
-    ctx.fillStyle=combatLabel.includes('死战')?'#ff8f8f':combatLabel.includes('掩护')?'#8fd3ff':'#9fe08a';
-    ctx.fillText(combatLabel,x,barY-3);
-  }
+  if(combatLabel)worldLabel(combatLabel,x,barY-3,combatLabel.includes('死战')?'#ff8f8f':combatLabel.includes('掩护')?'#8fd3ff':'#9fe08a',6);
   // 高稀有装备的流光粒子
   if(topR >= 2 && !down){
     ctx.fillStyle = glowDef.color;
@@ -6407,6 +6429,7 @@ function drawCrew(c, t){
     ctx.fillRect(x-7 + (ph % 5), y-13 + (ph % 3), 1, 1);
     ctx.fillRect(x+5 - (ph % 4), y-8 - (ph % 2), 1, 1);
   }
+  ctx.restore();
 }
 function drawCrate(c, t){
   if(c.marked){
@@ -6462,7 +6485,7 @@ function drawCrate(c, t){
 }
 function render(t){
   ctx.save();
-  ctx.scale(viewScale, viewScale);
+  ctx.scale(RENDER_SCALE*viewScale, RENDER_SCALE*viewScale);
   ctx.fillStyle = weather === 'storm' ? '#155a88' : '#1c6ea8';
   ctx.fillRect(0, 0, viewW(), viewH());
   drawWaves(t);
@@ -6489,23 +6512,26 @@ function render(t){
     ctx.setLineDash([]);
   }
   if(state.docked) for(const c of crew) drawCrew(c, t);
-  // 平时仅是黑色小圆点；左键/开炮时才短暂展示完整标靶
+  // 平时仅显示黑色小圆点；左键/开炮时短暂显示标靶与原生中文状态
   const pointerVisible=mouse.inside&&!upOpen&&!gearOpen&&!loreOpen;
-  if(pointerVisible&&state.up.cannon>0&&(aimActiveT>0||hitMarkerT>0)){
-    let lock=false;const candidates=[];for(const p of pirates)if(p.hp>0)candidates.push(p);if(monster&&monster.state==='active')candidates.push(monster);
+  const firing=pointerVisible&&state.up.cannon>0&&aimFireT>0,x=Math.round(mouse.x),y=Math.round(mouse.y);
+  let lock=false;
+  if(firing){
+    const candidates=[];for(const p of pirates)if(p.hp>0)candidates.push(p);if(monster&&monster.state==='active')candidates.push(monster);
     for(const o of islands){for(const b of o.beasts)if(b.hp>0)candidates.push(b);if(o.boss&&o.boss.hp>0)candidates.push(o.boss)}
     for(const e of candidates)if(Math.hypot(e.x-mouse.wx,e.y-mouse.wy)<12&&Math.hypot(e.x-boat.x,e.y-boat.y)<=150){lock=true;break}
-    const out=Math.hypot(mouse.wx-boat.x,mouse.wy-boat.y)>150,col=lock?'#ff6a5e':out?'#82909a':'#ffe5a0';
-    const x=Math.round(mouse.x),y=Math.round(mouse.y);ctx.lineWidth=3;ctx.strokeStyle='rgba(7,22,38,.85)';ctx.beginPath();ctx.arc(x,y,10,0,Math.PI*2);ctx.stroke();
-    ctx.lineWidth=1.5;ctx.strokeStyle=col;ctx.beginPath();ctx.arc(x,y,10,0,Math.PI*2);ctx.stroke();
-    for(const a of [0,Math.PI/2,Math.PI,Math.PI*1.5]){ctx.beginPath();ctx.moveTo(x+Math.cos(a)*5,y+Math.sin(a)*5);ctx.lineTo(x+Math.cos(a)*13,y+Math.sin(a)*13);ctx.stroke()}
-    if(cannonT>0){ctx.strokeStyle='#8fd3ff';ctx.beginPath();ctx.arc(x,y,14,-Math.PI/2,-Math.PI/2+Math.PI*2*(1-cannonT/cannonCd()));ctx.stroke()}
-    ctx.font='5px sans-serif';ctx.textAlign='left';ctx.fillStyle='rgba(7,22,38,.85)';ctx.fillRect(x+13,y+8,53,14);ctx.fillStyle=col;
-    ctx.fillText(cannonT>0?'冷却 '+cannonT.toFixed(1)+'s':out?'超出射程':lock?'目标锁定':'炮就绪',x+16,y+14);ctx.fillStyle='#edf6ff';ctx.fillText('空格/左键',x+16,y+20);
-    if(hitMarkerT>0){ctx.strokeStyle='#fff';ctx.lineWidth=2;for(const s of [-1,1]){ctx.beginPath();ctx.moveTo(x-7,y-7*s);ctx.lineTo(x+7,y+7*s);ctx.stroke()}ctx.lineWidth=1}
-  }else if(pointerVisible){
-    ctx.fillStyle='#050505';ctx.beginPath();ctx.arc(Math.round(mouse.x),Math.round(mouse.y),2,0,Math.PI*2);ctx.fill();
   }
+  if(pointerVisible){ctx.fillStyle='#050505';ctx.beginPath();ctx.arc(x,y,2,0,Math.PI*2);ctx.fill()}
+  if(firing){
+    const out=Math.hypot(mouse.wx-boat.x,mouse.wy-boat.y)>150,col=lock?'#ff6a5e':out?'#a8b2ba':'#ffe5a0';
+    ctx.lineWidth=1.5;ctx.strokeStyle=col;ctx.beginPath();ctx.arc(x,y,8,0,Math.PI*2);ctx.stroke();
+    for(const a of [0,Math.PI/2,Math.PI,Math.PI*1.5]){ctx.beginPath();ctx.moveTo(x+Math.cos(a)*6,y+Math.sin(a)*6);ctx.lineTo(x+Math.cos(a)*10,y+Math.sin(a)*10);ctx.stroke()}
+    if(cannonT>0){ctx.strokeStyle='#8fd3ff';ctx.beginPath();ctx.arc(x,y,11,-Math.PI/2,-Math.PI/2+Math.PI*2*(1-cannonT/cannonCd()));ctx.stroke()}
+    const ah=$('aimHud');ah.style.display='block';ah.style.left=(mouse.x*viewScale/VW*100).toFixed(2)+'%';ah.style.top=(mouse.y*viewScale/VH*100).toFixed(2)+'%';
+    ah.style.transform=(mouse.x>viewW()-100?'translate(calc(-100% - 12px),':'translate(14px,')+(mouse.y>viewH()-45?'calc(-100% - 12px))':'14px)');
+    ah.textContent=(cannonT>0?'炮击冷却 '+cannonT.toFixed(1)+' 秒':out?'超出射程':lock?'目标锁定':'炮击就绪')+' · 空格/左键 开炮';
+  }else $('aimHud').style.display='none';
+  if(mouse.inside&&!upOpen&&!gearOpen&&!loreOpen&&hitMarkerT>0){ctx.strokeStyle='#fff';ctx.lineWidth=2;for(const s of [-1,1]){ctx.beginPath();ctx.moveTo(x-7,y-7*s);ctx.lineTo(x+7,y+7*s);ctx.stroke()}ctx.lineWidth=1}
   // 弹道与炮弹
   for(const tr of traces){
     ctx.save();
@@ -7041,7 +7067,8 @@ function banner(msg, priority){
 let miniFollow = false;
 $('mapMode').onclick=()=>{miniFollow=!miniFollow;$('mapMode').textContent=miniFollow?'全图':'跟随';};
 function drawMini(){
-  const mw=mini.width,mh=mini.height,spanW=miniFollow?2400:WORLD_W,spanH=miniFollow?1800:WORLD_H;
+  const mw=mini.width/MAP_SCALE,mh=mini.height/MAP_SCALE,spanW=miniFollow?2400:WORLD_W,spanH=miniFollow?1800:WORLD_H;
+  mctx.setTransform(MAP_SCALE,0,0,MAP_SCALE,0,0);
   const left=miniFollow?Math.max(0,Math.min(WORLD_W-spanW,boat.x-spanW/2)):0;
   const top=miniFollow?Math.max(0,Math.min(WORLD_H-spanH,boat.y-spanH/2)):0;
   const sx=mw/spanW,sy=mh/spanH;
@@ -7064,7 +7091,7 @@ function drawMini(){
   const[cx,cy]=P(cam.x,cam.y),[cw]=P(cam.x+viewW(),cam.y),[,ch]=P(cam.x,cam.y+viewH());mctx.strokeStyle='rgba(255,255,255,.35)';mctx.strokeRect(cx,cy,cw-cx,ch-cy);
   const[x,y]=P(boat.x,boat.y);mctx.strokeStyle='rgba(255,229,160,.7)';mctx.beginPath();mctx.arc(x,y,6+Math.sin(state.stats.time*4),0,Math.PI*2);mctx.stroke();
   mctx.save();mctx.translate(x,y);mctx.rotate(boat.angle+Math.PI/2);mctx.fillStyle='#fff';mctx.strokeStyle='#071626';mctx.lineWidth=1.5;mctx.beginPath();mctx.moveTo(0,-6);mctx.lineTo(4,5);mctx.lineTo(0,3);mctx.lineTo(-4,5);mctx.closePath();mctx.fill();mctx.stroke();mctx.restore();
-  mctx.fillStyle='#ffe5a0';mctx.font='7px sans-serif';mctx.textAlign='left';mctx.fillText('你',x+6,y-5);
+  mctx.save();mctx.font=canvasFont(8,700);mctx.textAlign='left';mctx.lineWidth=2;mctx.strokeStyle='rgba(3,10,18,.92)';mctx.strokeText('你',x+7,y-6);mctx.fillStyle='#ffe5a0';mctx.fillText('你',x+7,y-6);mctx.restore();
 }
 
 // ================= 《大融冰》背景故事 =================
@@ -7169,17 +7196,17 @@ function drawTutorial(t){
     const sp=islandShorePoint(o,boat.x,boat.y,10),x=Math.round(sp.x-cam.x),y=Math.round(sp.y-cam.y);
     ctx.strokeStyle='rgba(255,217,122,'+(0.55+0.35*Math.sin(t*4)).toFixed(2)+')';ctx.setLineDash([4,3]);
     ctx.beginPath();ctx.arc(x,y,15+Math.sin(t*3)*2,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);
-    ctx.fillStyle='#ffe5a0';ctx.font='7px sans-serif';ctx.textAlign='center';ctx.fillText('目标岛',x,y-20);
+    worldLabel('目标岛',x,y-20,'#ffe5a0',8);
   }
   if(tutorial.step===4&&tutorialBuoy){
     const x=Math.round(tutorialBuoy.x-cam.x),y=Math.round(tutorialBuoy.y-cam.y);
     if(x>=0&&x<=viewW()&&y>=0&&y<=viewH()){
       ctx.strokeStyle='#ffe5a0';ctx.beginPath();ctx.arc(x,y,10+Math.sin(t*4)*2,0,Math.PI*2);ctx.stroke();
       ctx.fillStyle='#6a4a2a';ctx.fillRect(x-3,y-3,7,7);ctx.fillStyle='#d8b45a';ctx.fillRect(x-3,y-3,7,1);
-      ctx.fillStyle='#b52e2e';ctx.fillRect(x,y-12,6,3);ctx.fillStyle='#ffe5a0';ctx.font='5px sans-serif';ctx.textAlign='center';ctx.fillText('教练靶',x,y-16);
+      ctx.fillStyle='#b52e2e';ctx.fillRect(x,y-12,6,3);worldLabel('教练靶',x,y-16,'#ffe5a0',7);
     }else{
       const ax=Math.max(12,Math.min(viewW()-12,x)),ay=Math.max(12,Math.min(viewH()-12,y));
-      ctx.fillStyle='#ffe5a0';ctx.font='7px sans-serif';ctx.textAlign='center';ctx.fillText('➤ 教练靶',ax,ay);
+      worldLabel('➤ 教练靶',ax,ay,'#ffe5a0',8);
     }
   }
 }
@@ -7190,6 +7217,7 @@ $('tutorialSkip').onclick=()=>finishTutorial(true);
 if(DEV_MODE){
   const qp = p => new URLSearchParams(location.search).get(p);
   if(qp('notutorial')){tutorial.active=false;tutorial.done=true;}
+  if(qp('nostory')){story.seen=true;$('prologuePanel').style.display='none';}
   state._dev = {speed: +(qp('speed') || 1), god: qp('god') === '1', aim: qp('aim') === '1',
     infRes: qp('infres') === '1', infAmmo: qp('infammo') === '1', oneshot: qp('oneshot') === '1'};
   if(qp('res')) Object.keys(state.res).forEach(k => state.res[k] = +(qp('res') || 99999));
