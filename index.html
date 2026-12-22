@@ -274,6 +274,11 @@ select:disabled{color:#93a6b4;background:#263442;}
   .panel{padding:10px 11px;}
 }
 
+#mapMode{pointer-events:auto;position:absolute;right:3px;bottom:3px;min-height:21px;padding:0 6px;font-size:10px;background:rgba(7,22,38,.9);}
+#mapLegend{display:flex;flex-wrap:wrap;gap:2px 7px;margin-top:4px;padding:4px 6px;background:rgba(7,22,38,.9);
+  border-left:2px solid var(--ui-gold);font-size:clamp(10px,1.15vmin,13px);line-height:1.4;color:var(--ui-text);}
+#mapLegend span{white-space:nowrap;}#mapLegend span:nth-child(1){color:#ffe5a0}#mapLegend span:nth-child(2){color:#ff8f8f}
+#eventPanel{top:32%;}
 /* ---------- v3.27 新手教程 ---------- */
 #tutorialPanel{position:absolute;top:8px;right:calc(15% + 18px);width:min(30%,380px);z-index:18;
   background:rgba(7,22,38,.96);border:1px solid var(--ui-gold);border-left:3px solid var(--ui-gold);
@@ -331,6 +336,8 @@ select:disabled{color:#93a6b4;background:#263442;}
       <canvas id="minimap" width="120" height="90"></canvas>
       <span id="mapNorth">N ↑</span><span id="mapCaption">航海图</span>
       <span class="chip" id="navInfo"></span>
+      <button id="mapMode" title="切换全图 / 跟随">跟随</button>
+      <div id="mapLegend"><span>◆ 四海霸主</span><span>♛ 深渊领主</span><span>▲ 你</span><span>● 海盗</span><span>□ 宝箱</span></div>
     </div>
     <div id="prompt"></div>
     <div id="dockPanel" class="panel"></div>
@@ -546,7 +553,8 @@ const SFX = {
     if(fn) fn.call(this);
   },
   s_cannon(){ this.noise(0.22, 0.26, 'lowpass', 480, 0.7, 110); this.tone(92, 0.22, 'sine', 0.2, 40); },
-  s_hit(){ this.tone(230, 0.07, 'triangle', 0.11, 165, {lp: 1100}); },
+  s_hit(){ this.noise(0.09,0.12,'lowpass',900,0.35,220);this.tone(230, 0.09, 'triangle', 0.16, 120, {lp: 1100}); },
+  s_splash(){ this.noise(0.12,0.055,'lowpass',720,0.3,180); },
   s_pickup(){ this.tone(520, 0.09, 'sine', 0.13, 780, {verb: true}); },
   s_upgrade(){ this.tone(392, 0.12, 'triangle', 0.15, 587, {verb: true}); setTimeout(() => this.tone(587, 0.17, 'sine', 0.12, 784, {verb: true}), 100); },
   s_goal(){ [392, 494, 587, 784].forEach((f,i) => setTimeout(() => this.tone(f, 0.24, 'sine', 0.12, null, {verb: true}), i*115)); },
@@ -1841,7 +1849,7 @@ function buildDock(o){
 }
 function updateBuildings(dt){
   for(const o of islands){
-    if(!o.buildings.length || o.garrison <= 0) continue;
+    if(!o.buildings.length || availableGarrisonWorkers(o).length<=0) continue;
     const beastsAlive = o.beasts.some(b => b.hp > 0) || (o.boss && o.boss.hp > 0);
     const slow = (beastsAlive ? 2 : 1) * weatherWorkMul();
     for(const b of o.buildings){
@@ -2403,7 +2411,7 @@ function beastDeath(o, b){
 let crewSlowT = 0; // 战吼：船员动作变慢
 function groundRing(b, o, z, radius){
   // 地面冲击环：沿用防御减伤；战斗中的致命伤真实减员
-  for(const c of crew.slice()){
+  for(const c of (state.docked?crew.concat(state.docked.garrisonCrew||[]):crew).slice()){
     if(c.hidden || c.aboard) continue;
     if(c.st === 'down' || c.st === 'injured' || c.st === 'rest') continue;
     const d = Math.hypot(c.x - z.x, c.y - z.y);
@@ -2416,7 +2424,7 @@ function groundRing(b, o, z, radius){
   }
 }
 function jetsHitCrew(z, dmgBase){
-  for(const c of crew.slice()){
+  for(const c of (state.docked?crew.concat(state.docked.garrisonCrew||[]):crew).slice()){
     if(c.hidden || c.aboard) continue;
     if(c.st === 'down' || c.st === 'injured' || c.st === 'rest') continue;
     if(Math.hypot(c.x - z.x, c.y - z.y) < z.r){
@@ -2464,7 +2472,7 @@ function fireIslandBossSkill(b, o, id){
     crewSlowT = 6;
     banner('⛈ ' + name + '掀起深渊风暴！船员动作变慢');
   } else if(id === 'abyssJets'){
-    const targets = crew.filter(c => !c.hidden && !c.aboard);
+    const targets = crew.concat(o.garrisonCrew||[]).filter(c => !c.hidden && !c.aboard);
     const n = Math.min(targets.length, 2 + (b.phase >= 3 ? 1 : 0));
     for(let i = 0; i < n; i++){
       const c = targets[i];
@@ -2524,6 +2532,14 @@ function islandBossSkills(b, o, dt){
 
 let fractureCd = 0; // 骨折全局冷却：避免多只野兽瞬间把全队咬残
 function killCrewInCombat(c, source){
+  const gIsland = islands.find(o=>o.garrisonCrew&&o.garrisonCrew.indexOf(c)>=0);
+  if(gIsland){
+    const gi=gIsland.garrisonCrew.indexOf(c);gIsland.garrisonCrew.splice(gi,1);
+    gIsland.garrison=Math.max(0,gIsland.garrison-1);
+    state.stats.crewLost=(state.stats.crewLost||0)+1;crewDied(1);
+    toast('☠ '+gIsland.name+' 一名驻守船员战死，剩余 '+gIsland.garrison+' 人');
+    save();updateHUD();if(state.docked===gIsland)updateDockPanel();return;
+  }
   const i = crew.indexOf(c);
   if(i < 0) return;
   crew.splice(i,1);
@@ -2536,8 +2552,11 @@ function killCrewInCombat(c, source){
   save(); updateHUD(); if(state.docked) updateDockPanel();
 }
 function updateBeasts(dt){
-  if(!state.docked || tutorial.active) return;
-  const o = state.docked;
+  if(tutorial.active) return;
+  for(const o of islands){
+  const isDocked = state.docked === o;
+  const defenders = isDocked ? crew.concat(o.garrisonCrew || []) : (o.garrisonCrew || []);
+  if(!isDocked && !defenders.length) continue;
   const foes = o.boss ? o.beasts.concat([o.boss]) : o.beasts;
   for(const b of foes){
     const boss = !!b.isBoss;
@@ -2552,7 +2571,7 @@ function updateBeasts(dt){
     const enraged = finalBoss && b.hp < b.maxHp*0.35;
     const chaseSp = b.isRaider ? (b.raidSpeed || 25) : boss ? (finalBoss ? 24 : 16)*(enraged ? 1.35 : 1) : bs.speed;
     const biteDmg = b.isRaider ? (b.raiderDmg || 3) : boss ? (finalBoss ? 11 : 5) : bs.dmg;
-    if(b.isBoss) islandBossSkills(b, o, dt);
+    if(b.isBoss && isDocked) islandBossSkills(b, o, dt);
     if(b.hp <= 0){
       if(b.isRaider) continue;
       b.respawnT -= dt;
@@ -2570,7 +2589,7 @@ function updateBeasts(dt){
       b.slamT = (b.slamT === undefined ? 4 : b.slamT) - dt;
       if(b.slamT <= 0){
         b.slamT = 5.5;
-        const victims = crew.filter(c => !c.hidden && c.hp > 0 &&
+        const victims = defenders.filter(c => !c.hidden && c.hp > 0 &&
           Math.hypot(c.x-b.x, c.y-b.y) < 48);
         if(victims.length){
           flashes.push({x:b.x, y:b.y, r:48, life:0.7, color:'190,90,255'});
@@ -2587,9 +2606,9 @@ function updateBeasts(dt){
     }
     let target = null, best = (b.isRaider || boss) ? aggroR : (b.aggro ? bs.memory : bs.aggro);
     if(b.cool <= 0){
-      for(const c of crew){
+      for(const c of defenders){
         if(c.delay > 0 || c.hidden || c.aboard) continue;
-        if(c.st !== 'shore' && c.st !== 'gather' && c.st !== 'wait' && c.st !== 'fight' && c.st !== 'toPickup' && c.st !== 'flee') continue;
+        if(c.st !== 'work' && c.st !== 'shore' && c.st !== 'gather' && c.st !== 'wait' && c.st !== 'fight' && c.st !== 'toPickup' && c.st !== 'flee') continue;
         const d = Math.hypot(c.x-b.x, c.y-b.y);
         if(d < best){ best = d; target = c; }
       }
@@ -2597,7 +2616,7 @@ function updateBeasts(dt){
     if(b.coverT > 0){
       b.coverT -= dt;
       const cv = b.coverTarget;
-      if(cv && cv.hp > 0 && cv.st === 'fight' && cv.target === b && crew.indexOf(cv) >= 0) target = cv;
+      if(cv && cv.hp > 0 && cv.st === 'fight' && cv.target === b && defenders.indexOf(cv) >= 0) target = cv;
       else { b.coverTarget = null; b.coverVictim = null; b.coverT = 0; }
     }
     if(target){
@@ -2609,7 +2628,7 @@ function updateBeasts(dt){
         const s = Math.min(d, chaseSp*dt);
         b.x += (target.x-b.x)/d*s; b.y += (target.y-b.y)/d*s;
       }
-      if(target.st === 'shore' || target.st === 'gather' || target.st === 'toPickup'){
+      if(target.st === 'work' || target.st === 'shore' || target.st === 'gather' || target.st === 'toPickup'){
         target.target = b;
         target.st = 'fight';
       }
@@ -2648,6 +2667,7 @@ function updateBeasts(dt){
         b.x += (b.tx-b.x)/d*s; b.y += (b.ty-b.y)/d*s;
       }
     }
+  }
   }
 }
 
@@ -2940,9 +2960,9 @@ function fireCannon(){
   if(state._dev && (state._dev.aim || state._dev.infAmmo)){
     let best = 1e9, foe = null;
     const cands = [];
-    if(state.docked){
-      if(state.docked.boss && state.docked.boss.hp > 0) cands.push(state.docked.boss);
-      for(const b of state.docked.beasts) if(b.hp > 0) cands.push(b);
+    for(const o of islands){
+      for(const b of o.beasts) if(b.hp>0)cands.push(b);
+      if(o.boss&&o.boss.hp>0)cands.push(o.boss);
     }
     for(const p of pirates) if(p.hp > 0) cands.push(p);
     if(monster && monster.state === 'active') cands.push(monster);
@@ -2959,6 +2979,19 @@ function fireCannon(){
                     speed: 110, traveled: 0, range: 150});
   SFX.play('cannon');
 }
+let hitMarkerT = 0;
+function updateShotFeedback(dt){
+  hitMarkerT=Math.max(0,hitMarkerT-dt);
+  const tick=e=>{if(e){e.flashT=Math.max(0,(e.flashT||0)-dt);e.hpFlashT=Math.max(0,(e.hpFlashT||0)-dt)}};
+  pirates.forEach(tick);tick(monster);for(const o of islands){o.beasts.forEach(tick);tick(o.boss)}
+}
+function drawHitFlash(e,x,y,r){if(e&&e.flashT>0){ctx.save();ctx.globalAlpha=Math.min(0.65,e.flashT*3);ctx.fillStyle='#fff';ell(x,y-3,r,r*0.7);ctx.restore()}}
+function cannonHitFeedback(hit,dealt,x,y){
+  hitMarkerT=0.28;hit.flashT=0.22;hit.hpFlashT=1.2;
+  flashes.push({x,y,r:8,life:0.35,color:'255,230,150'});
+  sparkBurst(x,y,'#ffd94a',8);floatText(x,y-12,'💥 -'+dealt,'#ffe5a0');
+  SFX.play('hit');
+}
 function updateCannonballs(dt){
   cannonT = Math.max(0, cannonT - dt);
   lastFireT = Math.max(0, lastFireT - dt);
@@ -2968,36 +3001,33 @@ function updateCannonballs(dt){
     ball.x += ball.dx * s; ball.y += ball.dy * s;
     ball.traveled += s;
     if(hitTutorialBuoy(ball.x,ball.y)){ cannonballs.splice(i,1); continue; }
-    // 直线飞行，碰到敌人才爆炸
-    let hit = null;
-    if(state.docked){
-      const foes = state.docked.boss && state.docked.boss.hp > 0
-        ? state.docked.beasts.concat([state.docked.boss]) : state.docked.beasts;
-      for(const b of foes){
-        if(b.hp > 0 && Math.hypot(b.x-ball.x, b.y-ball.y) < (b.isBoss ? 10 : 6)){ hit = b; break; }
+    let hit = null, hitIsland = null;
+    for(const p of pirates){if(p.hp>0&&Math.hypot(p.x-ball.x,p.y-ball.y)<8){hit=p;break}}
+    if(!hit&&monster&&monster.state==='active'&&Math.hypot(monster.x-ball.x,monster.y-ball.y)<9)hit=monster;
+    if(!hit){
+      for(const o of islands){
+        for(const b of o.beasts){if(b.hp>0&&Math.hypot(b.x-ball.x,b.y-ball.y)<6){hit=b;hitIsland=o;break}}
+        if(!hit&&o.boss&&o.boss.hp>0&&Math.hypot(o.boss.x-ball.x,o.boss.y-ball.y)<10){hit=o.boss;hitIsland=o}
+        if(hit)break;
       }
-    } else {
-      for(const p of pirates){
-        if(p.hp > 0 && Math.hypot(p.x-ball.x, p.y-ball.y) < 8){ hit = p; break; }
-      }
-      if(!hit && monster && monster.state === 'active' &&
-         Math.hypot(monster.x-ball.x, monster.y-ball.y) < 9) hit = monster;
     }
     if(hit){
       const dealt = hit.isMonster ? monsterHitDamage(hit, cannonDmg(), false) : cannonDmg();
       hit.hp -= dealt;
-      flashes.push({x: ball.x, y: ball.y, r: 3, life: 0.2, color: '255,220,120'});
-      SFX.play('hit');
+      cannonHitFeedback(hit,dealt,ball.x,ball.y);
       if(hit.hp <= 0){
+        sparkBurst(hit.x,hit.y,'#ff9a3a',20);flashes.push({x:hit.x,y:hit.y,r:14,life:0.5,color:'255,140,70'});
         if(hit.isPirate) sinkPirate(hit);
         else if(hit.isMonster) killMonster();
-        else beastDeath(state.docked, hit);
+        else beastDeath(hitIsland, hit);
+        SFX.play('goal');
       }
       cannonballs.splice(i, 1);
       continue;
     }
     if(ball.traveled >= ball.range){
-      flashes.push({x: ball.x, y: ball.y, r: 2, life: 0.15, color: '200,220,255'});
+      flashes.push({x: ball.x, y: ball.y, r: 5, life: 0.3, color: '140,220,255'});
+      SFX.play('splash');
       cannonballs.splice(i, 1);
     }
   }
@@ -3044,7 +3074,7 @@ function spawnPirate(center){
     seed: Math.random()*10, isPirate: true, kind: k, size: ps.size, dmg: ps.dmg,
     speed: ps.speed, growth: ps.g, target: null, targetIsBoat: false,
     life: 70, retreat: false}); // 追不上就会放弃
-  const where = center === boat ? '附近' : '货船「' + center.name + '」附近';
+  const where = center === boat ? '附近' : center.island ? '驻守岛「'+center.name+'」附近' : '货船「' + center.name + '」附近';
   banner('☠ 发现' + k.name + '（' + where + '）！用船炮（空格/左键）迎战');
   SFX.play('pirate');
 }
@@ -3068,7 +3098,7 @@ function pickPirateTarget(p){
   return best;
 }
 function deployRaiders(p, o){
-  if(p.raided || state.docked !== o) return;
+  if(p.raided || (state.docked !== o && p.raidIsland !== o)) return;
   p.raided = true;
   const count = p.kind.id === 'galleon' ? 4 : p.kind.id === 'brig' ? 3 : 2;
   const g = p.growth === undefined ? threatGrowth() : p.growth;
@@ -3098,6 +3128,12 @@ function updateShoreRaid(p, dt){
     p.x += dx/d*step; p.y += dy/d*step;
     p.angle = Math.atan2(dy,dx);
   } else deployRaiders(p,o);
+}
+function updateGarrisonRaid(p,dt){
+  const o=p.raidIsland;if(!o||p.raided)return;
+  const sp=islandShorePoint(o,p.x,p.y,18),dx=sp.x-p.x,dy=sp.y-p.y,d=Math.hypot(dx,dy);
+  if(d>28){const step=Math.min(d,Math.max(10,p.speed*.65)*dt);p.x+=dx/d*step;p.y+=dy/d*step;p.angle=Math.atan2(dy,dx)}
+  else deployRaiders(p,o);
 }
 function pirateSpawnBlocked(){
   return piratePeaceActive() || pirates.some(p => p.event);
@@ -3400,9 +3436,16 @@ function updatePirates(dt){
     pirateT = rnd(90, 150);
     if(pirates.length < 2 && !pirateSpawnBlocked()){
       let center = null;
-      if(ships.length && (state.docked || Math.random() < 0.65)) center = ships[ri(0, ships.length-1)];
-      else center = boat;
-      if(center) spawnPirate(center);
+      const garr=islands.filter(o=>o.garrison>0);
+      if(garr.length&&Math.random()<0.35){
+        const isl=garr[ri(0,garr.length-1)],sp=islandShorePoint(isl,isl.x+isl.R,isl.y,30);
+        spawnPirate({x:sp.x,y:sp.y,name:isl.name,island:isl});pirates[pirates.length-1].raidIsland=isl;
+        toast('☠ 海盗船正在逼近 '+isl.name+' 的驻守队！');
+      }else{
+        if(ships.length && (state.docked || Math.random() < 0.65)) center = ships[ri(0, ships.length-1)];
+        else center = boat;
+        if(center) spawnPirate(center);
+      }
     }
   }
   for(let pi=pirates.length-1; pi>=0; pi--){
@@ -3419,6 +3462,9 @@ function updatePirates(dt){
       }
       collideIslands(p, 8);
       continue;
+    }
+    if(p.raidIsland && !p.raided){
+      updateGarrisonRaid(p,dt);collideIslands(p,8);continue;
     }
     if(state.docked && !p.raided){
       updateShoreRaid(p, dt);
@@ -4718,15 +4764,18 @@ function updateCrates(dt){
 // ---- 驻守小人动画（v3.13）：纯视觉，产出仍按 o.garrison 计算 ----
 const GW_CAP = 8; // 每岛最多显示的驻守小人（再多就挤了）
 const GARRISON_SHIP_INTERVAL = 20;
-function syncGWorkers(o){
-  if(!o.gw) o.gw = [];
-  const n = Math.min(o.garrison, GW_CAP);
-  while(o.gw.length < n){
-    const p = sampleOn(o, 10);
-    o.gw.push({x: p.x, y: p.y, tx: p.x, ty: p.y, t: rnd(0, 3), seed: rnd(0, 10), working: false});
+function syncGarrisonRoster(){
+  for(const o of islands){
+    if(!o.garrisonCrew)o.garrisonCrew=[];
+    while(o.garrisonCrew.length<o.garrison){
+      const p=sampleOn(o,10);o.garrisonCrew.push({x:p.x,y:p.y,tx:p.x,ty:p.y,t:rnd(0,3),seed:rnd(0,10),working:false,
+        st:'work',hp:20,atkT:0,target:null,idx:0,delay:0,hidden:false,aboard:false});
+    }
+    if(o.garrisonCrew.length>o.garrison)o.garrisonCrew.length=o.garrison;
   }
-  if(o.gw.length > n) o.gw.length = n;
+  let slot=activeCrew();for(const o of islands)for(const g of o.garrisonCrew){g.idx=slot++;const mh=crewMaxHp(g);g.hp=Math.min(mh,g.hp||mh)}
 }
+function availableGarrisonWorkers(o){return (o.garrisonCrew||[]).filter(g=>g.hp>0&&g.st==='work')}
 // 目标点：资源点/建筑/工坊/洞穴优先（分散工位），其次随机岸点
 function gwTarget(o, w){
   const cands = [];
@@ -4739,8 +4788,8 @@ function gwTarget(o, w){
   w.tx = p.x + rnd(-6, 6); w.ty = p.y + rnd(-6, 6);
 }
 function updateGWorkers(o, dt){
-  syncGWorkers(o);
-  for(const w of o.gw){
+  for(const w of o.garrisonCrew){
+    if(w.st!=='work')continue;
     if(w.working){
       w.t -= dt;
       if(w.t <= 0){ gwTarget(o, w); w.working = false; }
@@ -4752,18 +4801,42 @@ function updateGWorkers(o, dt){
     w.x += dx/d*s; w.y += dy/d*s;
   }
 }
+function updateGarrisonCombat(o,dt){
+  const foes=(o.boss?o.beasts.concat([o.boss]):o.beasts).filter(b=>b.hp>0);
+  for(const g of o.garrisonCrew){
+    if(g.st==='rest'){
+      g.t-=dt;g.hp=Math.min(crewMaxHp(g),g.hp+dt);if(g.t<=0&&g.hp>=crewMaxHp(g)*.6){g.st='work';g.target=null}continue;
+    }
+    if(g.st==='fight'){
+      const b=g.target;
+      if(!b||b.hp<=0){g.st='rest';g.t=2;g.target=null;continue}
+      if(g.hp<=crewMaxHp(g)*.45){
+        const cover=o.garrisonCrew.find(h=>h!==g&&h.hp>0&&h.st==='fight'&&h.target===b&&Math.hypot(h.x-b.x,h.y-b.y)<10);
+        if(cover){g.st='rest';g.t=5;g.target=null;b.coverTarget=cover;b.coverT=6;cover.target=b;floatText(cover.x,cover.y-10,'🛡 驻守掩护','#8fd3ff');continue}
+      }
+      const d=Math.hypot(b.x-g.x,b.y-g.y),range=crewAtkRange(g);if(d>range-1)moveTo(g,b.x,b.y,crewSpd(),dt);
+      g.atkT-=dt;if(g.atkT<=0&&d<=range+1){g.atkT=crewAtkCd(g);const dmg=crewAtk(g);b.hp-=dmg;floatText(b.x,b.y-8,'-'+dmg,'#ffe5a0');if(b.hp<=0)beastDeath(o,b)}
+    }else{
+      let best=null,bd=Infinity;for(const b of foes){const d=Math.hypot(b.x-g.x,b.y-g.y),rad=b.isRaider||b.isBoss?220:95;if(d<rad&&d<bd){bd=d;best=b}}
+      if(best){g.st='fight';g.target=best;g.atkT=0}
+    }
+  }
+}
 function updateGarrison(dt){
+  syncGarrisonRoster();
   for(const o of islands){
     if(o.garrison <= 0) continue;
-    updateGWorkers(o, dt);
+    updateGarrisonCombat(o,dt);updateGWorkers(o, dt);
+    const workers=availableGarrisonWorkers(o);
     const beastsAlive = o.beasts.some(b => b.hp > 0) || (o.boss && o.boss.hp > 0);
     const interval = (beastsAlive ? 14 : 7) * weatherWorkMul();
-    o.prodT += dt;
-    if(o.prodT >= interval){
+    if(workers.length)o.prodT += dt;
+    if(workers.length&&o.prodT >= interval){
       o.prodT = 0;
-      for(let i=0;i<o.garrison;i++){
+      const amount=Math.max(1,Math.floor(carryAmt()/3));
+      for(const g of workers){
         const pick = pickRes(o);
-        if(pick){ o.res[pick]--; o.stock[pick]++; }
+        if(pick){ const n=Math.min(amount,o.res[pick]);o.res[pick]-=n;o.stock[pick]+=n; }
       }
     }
     o.shipT = (o.shipT || 0) + dt;
@@ -4778,14 +4851,14 @@ function leaveGarrison(){
   if(!o) return;
   if(activeCrew() < 2){ banner('⛺ 至少保留 1 名船员在船上'); return; }
   o.garrison++;
-  spawnCrew();
+  syncGarrisonRoster();spawnCrew();
   save(); updateDockPanel(); updateHUD();
 }
 function withdrawGarrison(){
   const o = state.docked;
   if(!o || o.garrison <= 0) return;
   o.garrison--;
-  spawnCrew();
+  syncGarrisonRoster();spawnCrew();
   save(); updateDockPanel(); updateHUD();
 }
 
@@ -5535,7 +5608,7 @@ function drawIsland(o, t){
     }
   }
   // 驻守小人：离岛后也持续在岛上走动劳作（位置分散到资源点/建筑/工坊）
-  if(o.gw) for(const w of o.gw) drawGWorker(w, t);
+  if(o.garrisonCrew) for(const w of o.garrisonCrew) drawGWorker(w, t);
   if(o.cave){
     const cx = Math.round(o.cavePos.x - cam.x), cy = Math.round(o.cavePos.y - cam.y);
     ctx.fillStyle = '#5a4a38'; ctx.fillRect(cx-7, cy-5, 14, 9);
@@ -5628,6 +5701,7 @@ function drawGarrison(o, t){
 function drawRaider(b, t){
   if(b.hp <= 0) return;
   const x = Math.round(b.x-cam.x), y = Math.round(b.y-cam.y);
+  drawHitFlash(b,x,y,8);
   const step = Math.floor(t*8+b.seed)%2, slash = b.atkT > 0.72, g = b.growth || 0;
   ctx.save();ctx.translate(x,y);ctx.scale(1+0.15*g,1+0.15*g);ctx.translate(-x,-y);
   ctx.fillStyle='rgba(0,0,0,0.25)';ell(x,y+1,4,1.5);
@@ -5650,6 +5724,7 @@ function drawRaider(b, t){
 function drawBeast(b, t){
   if(b.hp <= 0) return;
   const x = Math.round(b.x - cam.x), y = Math.round(b.y - cam.y);
+  drawHitFlash(b,x,y,b.isBoss?14:7);
   const boss = !!b.isBoss, finalB = !!b.isFinal;
   const growth = boss ? 0 : (b.growth || 0);
   const seed = b.seed || 0;
@@ -5978,6 +6053,7 @@ function drawShip(s, t){
 }
 function drawPirate(p, t){
   const x = Math.round(p.x - cam.x), y = Math.round(p.y - cam.y + Math.sin(t*2 + p.seed)*0.6);
+  drawHitFlash(p,x,y,12);
   const k = p.kind || PIRATE_KINDS[0];
   const size = p.size || k.size || 1, growth = p.growth || 0;
   ctx.save();
@@ -6034,6 +6110,7 @@ function drawPirate(p, t){
 }
 function drawMonster(m, t){
   const x = Math.round(m.x - cam.x), y = Math.round(m.y - cam.y);
+  drawHitFlash(m,x,y,15);
   const id = m.type ? m.type.id : 'kraken';
   const col = m.type ? m.type.color : '#2a6a4a';
   const light = '#8fe0c8';
@@ -6165,6 +6242,10 @@ function drawGWorker(w, t){
   ctx.fillStyle = '#f0c090'; ctx.fillRect(x-2, y-9, 4, 3);
   ctx.fillStyle = '#6a4a2a'; ctx.fillRect(x-1, y-8, 1, 1); ctx.fillRect(x+1, y-8, 1, 1);
   ctx.fillStyle = '#d8b45a'; ctx.fillRect(x-3, y-10, 6, 1); ctx.fillRect(x-2, y-11, 4, 1);
+  if(w.st==='fight'){
+    ctx.fillStyle='#e8f0ff';ctx.fillRect(x+3,y-10,1,7);ctx.fillStyle='#d8b45a';ctx.fillRect(x+2,y-4,3,1);
+    ctx.fillStyle='#401a1a';ctx.fillRect(x-5,y-15,10,2);ctx.fillStyle='#6fce62';ctx.fillRect(x-5,y-15,Math.max(0,10*w.hp/crewMaxHp(w)),1);
+  }else if(w.st==='rest'){ctx.fillStyle='#ffc857';ctx.font='4px sans-serif';ctx.textAlign='center';ctx.fillText('休整',x,y-13)}
 }
 
 function drawCrew(c, t){
@@ -6381,12 +6462,19 @@ function render(t){
     ctx.setLineDash([]);
   }
   if(state.docked) for(const c of crew) drawCrew(c, t);
-  // 瞄准准星
+  // 高对比瞄准/冷却 UI：锁定变色、超程置灰、命中闪现 X
   if(state.up.cannon > 0 && !upOpen && !gearOpen){
-    ctx.strokeStyle = 'rgba(255,217,74,0.7)';
-    ctx.strokeRect(Math.round(mouse.x)-3, Math.round(mouse.y)-3, 7, 7);
-    ctx.fillStyle = 'rgba(255,217,74,0.7)';
-    ctx.fillRect(Math.round(mouse.x), Math.round(mouse.y), 1, 1);
+    let lock=false;const candidates=[];for(const p of pirates)if(p.hp>0)candidates.push(p);if(monster&&monster.state==='active')candidates.push(monster);
+    for(const o of islands){for(const b of o.beasts)if(b.hp>0)candidates.push(b);if(o.boss&&o.boss.hp>0)candidates.push(o.boss)}
+    for(const e of candidates)if(Math.hypot(e.x-mouse.wx,e.y-mouse.wy)<12&&Math.hypot(e.x-boat.x,e.y-boat.y)<=150){lock=true;break}
+    const out=Math.hypot(mouse.wx-boat.x,mouse.wy-boat.y)>150,col=lock?'#ff6a5e':out?'#82909a':'#ffe5a0';
+    const x=Math.round(mouse.x),y=Math.round(mouse.y);ctx.lineWidth=3;ctx.strokeStyle='rgba(7,22,38,.85)';ctx.beginPath();ctx.arc(x,y,10,0,Math.PI*2);ctx.stroke();
+    ctx.lineWidth=1.5;ctx.strokeStyle=col;ctx.beginPath();ctx.arc(x,y,10,0,Math.PI*2);ctx.stroke();
+    for(const a of [0,Math.PI/2,Math.PI,Math.PI*1.5]){ctx.beginPath();ctx.moveTo(x+Math.cos(a)*5,y+Math.sin(a)*5);ctx.lineTo(x+Math.cos(a)*13,y+Math.sin(a)*13);ctx.stroke()}
+    if(cannonT>0){ctx.strokeStyle='#8fd3ff';ctx.beginPath();ctx.arc(x,y,14,-Math.PI/2,-Math.PI/2+Math.PI*2*(1-cannonT/cannonCd()));ctx.stroke()}
+    ctx.font='5px sans-serif';ctx.textAlign='left';ctx.fillStyle='rgba(7,22,38,.85)';ctx.fillRect(x+13,y+8,53,14);ctx.fillStyle=col;
+    ctx.fillText(cannonT>0?'冷却 '+cannonT.toFixed(1)+'s':out?'超出射程':lock?'目标锁定':'炮就绪',x+16,y+14);ctx.fillStyle='#edf6ff';ctx.fillText('空格/左键',x+16,y+20);
+    if(hitMarkerT>0){ctx.strokeStyle='#fff';ctx.lineWidth=2;for(const s of [-1,1]){ctx.beginPath();ctx.moveTo(x-7,y-7*s);ctx.lineTo(x+7,y+7*s);ctx.stroke()}ctx.lineWidth=1}
   }
   // 弹道与炮弹
   for(const tr of traces){
@@ -6643,7 +6731,7 @@ function updateDockPanel(force){
     (o.cave ? '<button id="btnCave" ' + (o.caveCd > 0 ? 'disabled' : '') + '>探索洞穴' +
       (o.caveCd > 0 ? '(' + Math.ceil(o.caveCd) + 's)' : '') + '</button>' : '') +
     '</div>';
-  if(o.garrison) html += '<div class="tip dim">驻守持续采集，每20秒运回主船；靠岸立即收回剩余库存</div>';
+  if(o.garrison) html += '<div class="tip dim">驻守 '+o.garrison+' 人 · 在岗 '+availableGarrisonWorkers(o).length+' · 战斗 '+(o.garrisonCrew||[]).filter(g=>g.st==='fight').length+' · 每20秒运回主船</div>';
   html += '<div class="secTitle">🏠 已建建筑（' + o.buildings.length + ' 座' +
     (o.buildings.length && o.garrison <= 0 ? ' · 需驻守≥1人生产' : '') + '）</div>';
   html += o.buildings.map((b, bi) => {
@@ -6918,45 +7006,33 @@ function banner(msg, priority){
   clearTimeout(bannerHideTimer);
   bannerHideTimer = setTimeout(() => { b.style.display = 'none'; }, priority >= 3 ? 12000 : 5000);
 }
+let miniFollow = false;
+$('mapMode').onclick=()=>{miniFollow=!miniFollow;$('mapMode').textContent=miniFollow?'全图':'跟随';};
 function drawMini(){
-  const mw = mini.width, mh = mini.height;
-  mctx.fillStyle = '#123c5e';
-  mctx.fillRect(0, 0, mw, mh);
-  const sx = mw/WORLD_W, sy = mh/WORLD_H;
+  const mw=mini.width,mh=mini.height,spanW=miniFollow?2400:WORLD_W,spanH=miniFollow?1800:WORLD_H;
+  const left=miniFollow?Math.max(0,Math.min(WORLD_W-spanW,boat.x-spanW/2)):0;
+  const top=miniFollow?Math.max(0,Math.min(WORLD_H-spanH,boat.y-spanH/2)):0;
+  const sx=mw/spanW,sy=mh/spanH;
+  const P=(x,y,edge)=>{let px=(x-left)*sx,py=(y-top)*sy,inside=px>=0&&px<=mw&&py>=0&&py<=mh;if(edge){px=Math.max(4,Math.min(mw-4,px));py=Math.max(4,Math.min(mh-4,py))}return[px,py,inside]};
+  const diamond=(x,y,col)=>{mctx.fillStyle=col;mctx.beginPath();mctx.moveTo(x,y-4);mctx.lineTo(x+4,y);mctx.lineTo(x,y+4);mctx.lineTo(x-4,y);mctx.closePath();mctx.fill();mctx.fillStyle='#3a2430';mctx.fillRect(x-1,y-1,2,2)};
+  const crown=(x,y)=>{mctx.fillStyle='#fff';mctx.fillRect(x-4,y-4,8,8);mctx.fillStyle='#d83949';mctx.fillRect(x-3,y-2,6,5);mctx.fillRect(x-3,y-4,1,2);mctx.fillRect(x-1,y-4,1,2);mctx.fillRect(x+2,y-4,1,2);mctx.fillStyle='#fff';mctx.fillRect(x-2,y,1,1);mctx.fillRect(x+1,y,1,1)};
+  mctx.fillStyle='#123c5e';mctx.fillRect(0,0,mw,mh);
   for(const o of islands){
-    if(o.boss){ mctx.fillStyle = '#e04040'; mctx.fillRect(o.x*sx-2, o.y*sy-2, 4, 4); continue; }
-    mctx.fillStyle = o.garrison > 0 ? '#ffd94a' : '#4fae52';
-    mctx.fillRect(o.x*sx-1.5, o.y*sy-1.5, 3, 3);
-    if(o.dock){
-      mctx.fillStyle = '#8fd3ff';
-      mctx.fillRect(o.x*sx-1, o.y*sy-3, 2, 1);
-    }
+    const [x,y,inside]=P(o.x,o.y,!!o.boss);if(!inside&&!o.boss)continue;
+    if(o.boss){crown(x,y);continue}
+    mctx.fillStyle=o.garrison>0?'#ffd94a':'#4fae52';mctx.fillRect(x-1.5,y-1.5,3,3);
+    if(o.dock){mctx.fillStyle='#8fd3ff';mctx.fillRect(x-1,y-3,2,1)}
   }
-  // 四个海域 Boss 巢穴：金色菱形；已击杀的冷却期变暗，刷新后恢复
-  for(const l of bossLairs){
-    const x = Math.round(l.x*sx), y = Math.round(l.y*sy);
-    mctx.fillStyle = l.respawnT > 0 ? '#66576b' : '#ffd94a';
-    mctx.fillRect(x-1, y-3, 3, 7); mctx.fillRect(x-3, y-1, 7, 3);
-    mctx.fillStyle = '#3a2430'; mctx.fillRect(x, y, 1, 1);
-  }
-  mctx.fillStyle = '#e0b84a';
-  for(const c of crates) mctx.fillRect(c.x*sx-1, c.y*sy-1, 2, 2);
-  mctx.fillStyle = '#e04040';
-  for(const p of pirates) mctx.fillRect(p.x*sx-1, p.y*sy-1, 2, 2);
-  mctx.fillStyle = '#5ee0c0';
-  for(const s of ships) mctx.fillRect(s.x*sx-1, s.y*sy-1, 2, 2);
-  if(monster){
-    mctx.fillStyle = monster.boss ? '#ffd94a' : '#b45ae0';
-    const r = monster.boss ? 2 : 1.5;
-    mctx.fillRect(monster.x*sx-r, monster.y*sy-r, r*2, r*2);
-  }
-  if(tutorialBuoy){
-    mctx.fillStyle='#ffe5a0';mctx.fillRect(tutorialBuoy.x*sx-2,tutorialBuoy.y*sy-2,4,4);
-  }
-  mctx.strokeStyle = 'rgba(255,255,255,0.35)';
-  mctx.strokeRect(cam.x*sx, cam.y*sy, viewW()*sx, viewH()*sy);
-  mctx.fillStyle = '#ffffff';
-  mctx.fillRect(boat.x*sx-1, boat.y*sy-1, 2, 2);
+  for(const l of bossLairs){const[x,y]=P(l.x,l.y,true);diamond(x,y,l.respawnT>0?'#66576b':'#ffd94a')}
+  mctx.fillStyle='#e0b84a';for(const c of crates){const[x,y,inside]=P(c.x,c.y);if(inside)mctx.fillRect(x-1.5,y-1.5,3,3)}
+  for(const p of pirates){const[x,y,inside]=P(p.x,p.y);if(!inside)continue;mctx.fillStyle='#e04040';mctx.beginPath();mctx.arc(x,y,2,0,Math.PI*2);mctx.fill()}
+  mctx.fillStyle='#5ee0c0';for(const s of ships){const[x,y,inside]=P(s.x,s.y);if(inside)mctx.fillRect(x-1,y-1,2,2)}
+  if(monster){const[x,y,inside]=P(monster.x,monster.y);if(inside){mctx.fillStyle=monster.boss?'#ffd94a':'#b45ae0';mctx.fillRect(x-2,y-2,4,4)}}
+  if(tutorialBuoy){const[x,y,inside]=P(tutorialBuoy.x,tutorialBuoy.y);if(inside){mctx.fillStyle='#ffe5a0';mctx.fillRect(x-2,y-2,4,4)}}
+  const[cx,cy]=P(cam.x,cam.y),[cw]=P(cam.x+viewW(),cam.y),[,ch]=P(cam.x,cam.y+viewH());mctx.strokeStyle='rgba(255,255,255,.35)';mctx.strokeRect(cx,cy,cw-cx,ch-cy);
+  const[x,y]=P(boat.x,boat.y);mctx.strokeStyle='rgba(255,229,160,.7)';mctx.beginPath();mctx.arc(x,y,6+Math.sin(state.stats.time*4),0,Math.PI*2);mctx.stroke();
+  mctx.save();mctx.translate(x,y);mctx.rotate(boat.angle+Math.PI/2);mctx.fillStyle='#fff';mctx.strokeStyle='#071626';mctx.lineWidth=1.5;mctx.beginPath();mctx.moveTo(0,-6);mctx.lineTo(4,5);mctx.lineTo(0,3);mctx.lineTo(-4,5);mctx.closePath();mctx.fill();mctx.stroke();mctx.restore();
+  mctx.fillStyle='#ffe5a0';mctx.font='7px sans-serif';mctx.textAlign='left';mctx.fillText('你',x+6,y-5);
 }
 
 // ================= 新手教程（真实新档内引导，v3.27） =================
@@ -7061,6 +7137,7 @@ $('tutorialSkip').onclick=()=>finishTutorial(true);
 // 用法：index.html?dev=1&god=1&speed=6&res=1&up=1&crew=20&day=6&cannon=1&aim=1
 if(DEV_MODE){
   const qp = p => new URLSearchParams(location.search).get(p);
+  if(qp('notutorial')){tutorial.active=false;tutorial.done=true;}
   state._dev = {speed: +(qp('speed') || 1), god: qp('god') === '1', aim: qp('aim') === '1',
     infRes: qp('infres') === '1', infAmmo: qp('infammo') === '1', oneshot: qp('oneshot') === '1'};
   if(qp('res')) Object.keys(state.res).forEach(k => state.res[k] = +(qp('res') || 99999));
@@ -7232,6 +7309,7 @@ function loop(ts){
   updateCrew(dt);
   updateBeasts(dt);
   updateCannonballs(dt);
+  updateShotFeedback(dt);
   updatePirates(dt);
   updateBoarding(dt);
   updateMonster(dt);
