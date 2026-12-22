@@ -832,6 +832,8 @@ const state = {
   gear: [], // 装备库 {id,type:'sword'|'musket'|'armor',rarity:0..4,name,atk,hp,def,cd,range}
   // 船员被装备武器后即成为战斗型船员；按 G 打开装备库配装
   equip: {}, // 船员配装 {船员序号:{weapon:装备id, armor:装备id}}
+  shipGear: [], // 船用装备库（船载火炮/加强钢板/特制帆）
+  shipEquip: {}, // 船体槽位 {shipcannon: id, plate: id, sails: id}
   relics: {},
   trophies: {},
   up:  {hull: 1, sail: 1, crew: 2, tools: 1, cannon: 0},
@@ -857,6 +859,7 @@ function save(){
     localStorage.setItem(SAVE_KEY, JSON.stringify({
       res: state.res, up: state.up, items: state.items, gear: state.gear,
       equip: state.equip, gearSeq: gearSeq, relics: state.relics,
+      shipGear: state.shipGear, shipEquip: state.shipEquip,
       trophies: state.trophies, pos: [boat.x, boat.y], hp: boat.hp, leak: boat.leak,
       day: day, dayTime: dayTime, stats: state.stats, torchMode: state.torchMode,
       isl: islands.map(i => ({res: i.res, garrison: i.garrison, stock: i.stock, caveCd: i.caveCd,
@@ -882,6 +885,14 @@ function load(){
     if(d.trophies) state.trophies = d.trophies;
     if(Array.isArray(d.gear)) state.gear = d.gear;
     if(d.equip && typeof d.equip === 'object') state.equip = d.equip;
+    if(Array.isArray(d.shipGear)) state.shipGear = d.shipGear;
+    if(d.shipEquip && typeof d.shipEquip === 'object'){
+      // 校验槽位引用还在装备库里
+      Object.keys(d.shipEquip).forEach(k => {
+        const id = d.shipEquip[k];
+        if(state.shipGear.some(g => g.id === id && g.slot === k)) state.shipEquip[k] = id;
+      });
+    }
     if(typeof d.gearSeq === 'number') gearSeq = d.gearSeq;
     boat.x = d.pos[0]; boat.y = d.pos[1];
     if(typeof d.hp === 'number') boat.hp = d.hp;
@@ -1060,6 +1071,87 @@ function addGear(g){
   state.gear.push(g);
   return true;
 }
+
+// ================= 船用装备（v3.9） =================
+// 与船员装备独立的掉落/库存/槽位体系：船载火炮、加强钢板、特制帆
+const SHIP_GEAR_TYPES = {
+  shipcannon: {
+    name: '船载火炮', icon: '💣', slot: 'shipcannon',
+    names: [
+      ['旧铜臼炮','水手小炮','码头老炮'],
+      ['精钢速射炮','双联海炮','鲨颚重炮'],
+      ['潮汐加农','龙骨重炮','碎浪轰鸣'],
+      ['深渊龙息炮','海神雷霆','怒涛龙吟'],
+      ['万海归墟炮','永夜灭世','海神终焉']
+    ],
+    stats: r => ({atk: 1 + Math.ceil(r*0.75), cdMul: +(1 - 0.05*(r+1)).toFixed(2)})
+  },
+  plate: {
+    name: '加强钢板', icon: '⛨', slot: 'plate',
+    names: [
+      ['旧铁板','补丁钢板','码头护板'],
+      ['精钢护甲','双层船板','鲸骨护舷'],
+      ['潮汐钢甲','龙骨护板','碎浪壁垒'],
+      ['深渊龙鳞板','海神护盾','怒涛铁壁'],
+      ['万海不灭甲','永夜神盾','海神王座板']
+    ],
+    stats: r => ({hp: 10 + r*10, def: 1 + r})
+  },
+  sails: {
+    name: '特制帆', icon: '⛵', slot: 'sails',
+    names: [
+      ['补丁帆','旧帆布','水手粗帆'],
+      ['轻风快帆','海鸥之翼','流线白帆'],
+      ['潮汐之翼','龙骨风帆','追风者'],
+      ['深渊暗帆','海神风暴','怒涛疾影'],
+      ['万海归墟帆','永夜天翼','海神垂怜']
+    ],
+    stats: r => ({spdMul: +(1 + 0.08*(r+1)).toFixed(2)})
+  }
+};
+const SHIP_GEAR_CAP = 12;
+function makeShipGear(type, rarity){
+  rarity = Math.max(0, Math.min(RARITIES.length-1, rarity|0));
+  const def = SHIP_GEAR_TYPES[type];
+  const names = def.names[rarity];
+  return Object.assign({id: 'sg' + (++gearSeq), type: type, rarity: rarity,
+    name: names[ri(0, names.length-1)], icon: def.icon, slot: def.slot}, def.stats(rarity));
+}
+function rollShipGear(tier, forcedType, minRarity){
+  tier = Math.max(0, Math.min(2, tier|0));
+  const weights = GEAR_TIER_WEIGHTS[tier];
+  let total = weights.reduce((a,b) => a+b, 0), roll = Math.random()*total, rarity = 0;
+  for(let i=0;i<weights.length;i++){ roll -= weights[i]; if(roll <= 0){ rarity = i; break; } }
+  rarity = Math.max(rarity, minRarity || 0);
+  const types = Object.keys(SHIP_GEAR_TYPES);
+  return makeShipGear(forcedType || types[ri(0, types.length-1)], rarity);
+}
+function addShipGear(g){
+  if(state.shipGear.length >= SHIP_GEAR_CAP){ state.res.wood += 12; return false; }
+  state.shipGear.push(g);
+  return true;
+}
+function shipGearStatText(g){
+  if(g.slot === 'shipcannon') return '炮击伤害+' + g.atk + ' 冷却×' + g.cdMul.toFixed(2);
+  if(g.slot === 'plate') return '耐久上限+' + g.hp + ' 受击减伤 ' + g.def;
+  return '航速 ×' + g.spdMul.toFixed(2);
+}
+function shipGearTitle(g){ return g.icon + ' ' + g.name + ' [' + RARITIES[g.rarity].name + ']'; }
+function shipEquipOf(slot){
+  const id = state.shipEquip[slot];
+  return state.shipGear.find(g => g.id === id) || null;
+}
+function shipPlateDef(){ const p = shipEquipOf('plate'); return p ? p.def : 0; }
+function equipShipGear(g){
+  state.shipEquip[g.slot] = g.id;
+  banner(g.icon + ' 已装上「' + g.name + '」（' + SHIP_GEAR_TYPES[g.slot].name + '）');
+  SFX.play('upgrade');
+  save();
+}
+function unequipShipGear(slot){
+  delete state.shipEquip[slot];
+  save();
+}
 function crewEquipIdx(c){ return c && typeof c.idx === 'number' ? c.idx : null; }
 function equipOf(c, slot){
   const idx = crewEquipIdx(c);
@@ -1118,8 +1210,8 @@ const HAIR_COLORS = ['#4a3520', '#1a1a1a', '#b8863a', '#a04a2a', '#6a6a72'];
 const CREW_HP = 20;
 function weatherSpeedMul(){ return weather === 'tailwind' ? 1.25 : weather === 'headwind' ? 0.75 : 1; }
 function weatherWorkMul(){ return (weather === 'rain' || weather === 'storm') ? 1.4 : 1; }
-function maxSpeed(){ return 40 * (1 + 0.15*(state.up.sail-1)) * (1 + 0.04*(state.up.hull-1)) * (1 + 0.10*(state.relics.chart||0)) * weatherSpeedMul() * (state._dev ? state._dev.speed : 1) * boatSpeedStatusMul(); }
-function maxHp(){ return 30 + 10*state.up.hull + 15*(state.relics.charm||0); }
+function maxSpeed(){ const sl = shipEquipOf('sails'); return 40 * (1 + 0.15*(state.up.sail-1)) * (1 + 0.04*(state.up.hull-1)) * (1 + 0.10*(state.relics.chart||0)) * (sl ? sl.spdMul : 1) * weatherSpeedMul() * (state._dev ? state._dev.speed : 1) * boatSpeedStatusMul(); }
+function maxHp(){ const p = shipEquipOf('plate'); return 30 + 10*state.up.hull + 15*(state.relics.charm||0) + (p ? p.hp : 0); }
 function itemSlots(){ return 2 + 2*state.up.hull; }
 function itemCount(){ return state.items.medkit + state.items.keg + state.items.fixkit; }
 function crewCount(){ return state.up.crew; }
@@ -1132,8 +1224,8 @@ function gatherTime(){ return 2.4 / (1 + 0.25*(state.up.tools-1)) * ((hungry()||
 function carryAmt(){ return 3 + Math.floor((state.up.tools-1)/2) + 2*(state.relics.pack||0); }
 function crewDmg(){ return 1 + Math.floor((state.up.tools-1)/2); }
 function crewSpd(){ return 36 * (1 + 0.15*(state.relics.boots||0)) * (crewSlowT > 0 ? 0.8 : 1); } // 岛变大后提高基础步速；战吼减速
-function cannonDmg(){ if(state._dev && state._dev.oneshot) return 99; return [0,1,1,2,2,3][state.up.cannon]; }
-function cannonCd(){ return [0,1.6,1.0,0.7,0.55,0.45][state.up.cannon] * (1 - 0.15*(state.relics.heart||0)); }
+function cannonDmg(){ if(state._dev && state._dev.oneshot) return 99; const sc = shipEquipOf('shipcannon'); return [0,1,1,2,2,3][state.up.cannon] + (sc ? sc.atk : 0); }
+function cannonCd(){ const sc = shipEquipOf('shipcannon'); return [0,1.6,1.0,0.7,0.55,0.45][state.up.cannon] * (1 - 0.15*(state.relics.heart||0)) * (sc ? sc.cdMul : 1); }
 function mouths(){ return Math.max(1, activeCrew()); }
 // 减员统一入口：扣人后若船上没人，自动把一名驻守撤回保底（船上永远≥1人）
 function crewDied(n){
@@ -2294,8 +2386,7 @@ const boatStatus = {slowT: 0, slowMul: 1, rootT: 0, rootImmT: 0};
 
 // 统一扣船伤害：扣血+浮字+漏水判定+沉船
 function damageBoat(amount, srcName, leakChance){
-  amount = Math.max(0, Math.round(amount));
-  if(amount <= 0) return;
+  amount = Math.max(1, Math.round(amount) - shipPlateDef()); // 钢板减伤，至少受 1 点
   boat.hp -= amount;
   floatText(boat.x, boat.y - 10, '耐久-' + amount, '#ff6a6a');
   flashes.push({x: boat.x, y: boat.y, r: 4, life: 0.25, color: '255,80,80'});
@@ -3698,6 +3789,7 @@ EVENTS.merchant = {
   avail(){ return crewCount() >= 20; },
   make(){
     const gearFull = state.gear.length >= 12;
+    const sgearFull = state.shipGear.length >= SHIP_GEAR_CAP;
     const relicFull = !Object.keys(RELICS).some(k => (state.relics[k]||0) < RELICS[k].max);
     return {
       desc: '一艘吃水深、挂满彩旗的远洋商船靠近了你。',
@@ -3711,6 +3803,15 @@ EVENTS.merchant = {
            SFX.play('eventGood');
            toast('🚢 购得装备：' + g.name);
          }},
+        {label: '船用装备箱', hint: sgearFull ? '船用装备库已满' : '→ 精良以上船用装备×1',
+         cost: {wood: 25, stone: 30}, disabled: sgearFull,
+         apply(){
+           const sg = rollShipGear(2, null, 1);
+           state.shipGear.push(sg);
+           sparkBurst(boat.x, boat.y, '#6fb7ff', 14);
+           SFX.play('eventGood');
+           toast('🚢 购得船用装备：' + sg.name);
+         }},
         {label: '购买遗物', hint: relicFull ? '遗物已集齐' : '→ 随机遗物×1',
          cost: {food: 20, water: 15}, disabled: relicFull,
          apply(){
@@ -3723,7 +3824,7 @@ EVENTS.merchant = {
          }},
         {label: '离开', hint: '无事发生', apply(){}}
       ],
-      defaultChoice: 2
+      defaultChoice: 3
     };
   }
 };
@@ -4032,8 +4133,11 @@ function spawnCrate(x, y, tier, marked){
   const gearChance = [0.13, 0.44, 0.85][tier];
   const relicChance = [0.03, 0.12, 0.25][tier];
   const itemChance = [0.18, 0.36, 0.6][tier];
+  const sgearChance = [0.10, 0.30, 0.55][tier]; // 船用装备独立掉落，不挤占船员装备
   let gear = null;
   if(Math.random() < gearChance) gear = rollGear(tier);
+  let sgear = null;
+  if(Math.random() < sgearChance) sgear = rollShipGear(tier);
   let item = null;
   const roll = Math.random();
   if(roll < relicChance) item = 'relic';
@@ -4043,7 +4147,7 @@ function spawnCrate(x, y, tier, marked){
     y: y !== undefined ? y : Math.max(30, Math.min(WORLD_H-30, boat.y + rnd(-1,1)*rnd(200, 500))),
     vx: rnd(-2, 2), vy: rnd(-2, 2),
     life: marked ? 120 : [150, 190, 240][tier], tier: tier, name: kindNames[tier], loot: loot,
-    item: item, gear: gear, seed: Math.random()*10, marked: !!marked
+    item: item, gear: gear, sgear: sgear, seed: Math.random()*10, marked: !!marked
   });
 }
 function updateCrates(dt){
@@ -4078,6 +4182,15 @@ function updateCrates(dt){
             banner('✨ ' + c.name + '开出：' + gearTitle(c.gear));
           }
         } else parts.push('装备库满→木材+12');
+      }
+      if(c.sgear){
+        if(addShipGear(c.sgear)){
+          parts.push('⛴ ' + shipGearTitle(c.sgear));
+          if(RARITIES[c.sgear.rarity].glow){
+            sparkBurst(c.x, c.y, RARITIES[c.sgear.rarity].color);
+            banner('✨ ' + c.name + '开出船用装备：' + shipGearTitle(c.sgear));
+          }
+        } else parts.push('船用装备库满→木材+12');
       }
       floatText(c.x, c.y - 8, '📦 ' + parts.join(' '), '#ffd94a');
       SFX.play('pickup');
@@ -4148,6 +4261,10 @@ function finishExplore(c, o){
     if(Math.random() < 0.5){
       const g = rollGear(1);
       if(addGear(g)) msg += ' · ' + gearTitle(g);
+    }
+    if(Math.random() < 0.3){ // 船用装备独立掉落
+      const sg = rollShipGear(1);
+      if(addShipGear(sg)) msg += ' · ⛴ ' + shipGearTitle(sg);
     }
     const roll = Math.random();
     if(roll < 0.25){
@@ -5821,6 +5938,7 @@ function closePanels(){
 }
 function renderGearPanel(force){
   const sig = JSON.stringify(state.gear) + JSON.stringify(state.equip) +
+    JSON.stringify(state.shipGear) + JSON.stringify(state.shipEquip) +
     state.up.crew + totalGarrison() + ships.length + state.up.tools;
   if(!force && sig === gearSig) return;
   gearSig = sig;
@@ -5855,6 +5973,28 @@ function renderGearPanel(force){
         '<span class="tip">无空闲船员</span>') +
       '</span></div>';
   }).join('');
+  // 船体装备槽与船用装备库
+  const sgName = g => g ? '<span style="color:' + RARITIES[g.rarity].color + '">' +
+    g.icon + ' ' + g.name + '</span>' : '<span style="color:#5a6a7a">空</span>';
+  const slotRows = [['shipcannon', '💣 火炮位'], ['plate', '⛨ 钢板位'], ['sails', '⛵ 帆位']].map(([slot, label]) => {
+    const g = shipEquipOf(slot);
+    return '<div class="crewRow"><div class="crewLine1"><b>' + label + '</b> · ' + SHIP_GEAR_TYPES[slot].name + '</div>' +
+      '<div class="crewLine2">' + sgName(g) +
+      (g ? ' <span class="gstat">' + shipGearStatText(g) + '</span> <button class="btnMini" data-sunequip="' + slot + '">卸下</button>' : '') +
+      '</div></div>';
+  }).join('');
+  const sgCards = state.shipGear.map(g => {
+    const r = RARITIES[g.rarity];
+    const equipped = state.shipEquip[g.slot] === g.id;
+    return '<div class="gearCard' + (r.glow ? ' glow' : '') + '" style="--rar:' + r.color + '">' +
+      '<span class="gico">' + g.icon + '</span>' +
+      '<span><span class="gname">' + g.name + '</span> ' +
+      '<span style="color:' + r.color + ';font-size:.8em">[' + r.name + ']</span><br>' +
+      '<span class="gstat">' + SHIP_GEAR_TYPES[g.slot].name + ' · ' + shipGearStatText(g) + '</span></span>' +
+      '<span style="margin-left:auto">' +
+      (equipped ? '<span class="tag ok">已装备</span>' : '<button class="btnMini" data-sequip="' + g.id + '">装备</button>') +
+      '</span></div>';
+  }).join('');
   $('gearPanel').innerHTML =
     '<button class="closeX" id="gearClose">×</button>' +
     '<h3>⚔ 装备库与船员配装 (G 关闭)</h3>' +
@@ -5862,6 +6002,10 @@ function renderGearPanel(force){
       ' · 工具伤害+武器攻击，护甲提高生命并减伤</div>' +
     '<div class="sectionTitle">船员配装</div>' +
     (crewRows || '<div class="tip">当前没有可配装的船员，先升级船员或停靠海岛。</div>') +
+    '<div class="sectionTitle">🚢 船体装备</div>' +
+    slotRows +
+    '<div class="sectionTitle">船用装备库（' + state.shipGear.length + '/' + SHIP_GEAR_CAP + '）</div>' +
+    (sgCards || '<div class="tip">暂无船用装备。打开宝箱、探索洞穴、远洋商船购买可获得。</div>') +
     '<div class="sectionTitle">未装备的装备（' + state.gear.length + '/' + GEAR_CAP + '）</div>' +
     (cards || '<div class="tip">暂无装备。探索洞穴、打开海盗/海怪宝箱，或建造铁匠铺/武器铺打造。</div>') +
     '<div class="tip dim">已沉货船 ' + (state.stats.shipsLost || 0) +
@@ -5871,6 +6015,13 @@ function renderGearPanel(force){
     const g = state.gear.find(x => x.id === b.dataset.equip);
     const sel = $('gearPanel').querySelector('select[data-eqsel="' + b.dataset.equip + '"]');
     if(g && sel) equipGear(g, +sel.value);
+  });
+  $('gearPanel').querySelectorAll('button[data-sequip]').forEach(b => b.onclick = () => {
+    const g = state.shipGear.find(x => x.id === b.dataset.sequip);
+    if(g) equipShipGear(g);
+  });
+  $('gearPanel').querySelectorAll('button[data-sunequip]').forEach(b => b.onclick = () => {
+    unequipShipGear(b.dataset.sunequip);
   });
   $('gearPanel').querySelectorAll('button[data-unequip]').forEach(b => b.onclick = () => {
     const parts = b.dataset.unequip.split(':');
@@ -6031,6 +6182,7 @@ if(DEV_MODE){
   }
   if(qp('trophy')){ MONSTER_TYPES.forEach(m => state.trophies[m.id] = true); awakenFinalBoss(); }
   if(qp('monster')) spawnMonster();
+  if(qp('sgear')){ for(let i=0;i<Math.max(1,+qp('sgear'));i++) addShipGear(rollShipGear(2)); }
   if(qp('debug')){
     window.__dbg = [];
     const log = m => { window.__dbg.push((performance.now()/1000).toFixed(1) + ' ' + m); if(window.__dbg.length > 12) window.__dbg.shift(); };
@@ -6058,6 +6210,7 @@ if(DEV_MODE){
     speed(m){ state._dev.speed = m || 6; }, aim(v){ state._dev.aim = v !== false; },
     monster(){ spawnMonster(); }, boss(){ awakenFinalBoss(); },
     pirate(k){ spawnPirate(boat); if(k){ const t = PIRATE_KINDS.find(t => t.id === k); if(t) pirates[pirates.length-1].kind = t; } },
+    sgear(n){ for(let i=0;i<(n||3);i++) addShipGear(rollShipGear(2)); },
     trophy(){ MONSTER_TYPES.forEach(m => state.trophies[m.id] = true); },
     warp(x, y){ boat.x = x; boat.y = y; },
     infRes(v){ state._dev.infRes = v !== false; },
