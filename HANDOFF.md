@@ -4,9 +4,15 @@
 - 仓库：https://github.com/Heartunderbladde/island-game （分支 `main`，tag 管理可回退版本）
 - 在线试玩（GitHub Pages，main 根目录自动部署）：**https://heartunderbladde.github.io/island-game/**
 - 下一阶段设计：`DESIGN_EVENTS.md`（事件导演 / 潮讯 / 里程碑激励 / 挑战与机遇事件，v2.8–v3.0）
-- 当前最新 tag：**v3.24**（`main` 与 tag 均已推送）
+- 当前最新 tag：**v3.24.1**（`main` 与 tag 均已推送）
 - 日期：2026-12-22
 - 历史：Kimi 初版 → DeepSeek 接手（装备/货船武装/宝箱分级/美术）→ Kimi 继续（v2.1–v2.4）→ DeepSeek 修复与平衡（v2.5–v2.6）→ Kimi Code（v2.7、v3.3 UI、v3.5–v3.10）
+
+## v3.24.1 船长转向时头朝下热修
+- 根因：船长绘制位于船体 `ctx.rotate` 的局部坐标内，船体转向90/180度时人物也侧转/倒立
+- 船体仍按WASD正常旋转；结束后按船角旋转甲板偏移得到船长屏幕位置，再以**无旋转局部坐标**绘制人物，帽子/头/身体始终直立且脚下跟随甲板
+- 保留非法船角兜底与Canvas save/restore平衡；dev 新增 `?angle=180` 等角度测试
+- 回归：0/90/180/-90/NaN角度人物均不继承船体旋转、Canvas状态平衡、WASD四方向运动；真实浏览器180°船体反向而船长直立
 
 ## v3.24 海盗登岛劫掠与真实战死
 - 主船停靠后，未撤退海盗船不再丢失目标/原地停住：`updateShoreRaid` 以65%船速持续驶向同一岛真实岸点，距岸28内放人后撤离；自然海盗刷新在停靠时也可选择主船附近

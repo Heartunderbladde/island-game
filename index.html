@@ -5676,6 +5676,7 @@ function drawBoat(t){
   const bx = Math.round(boat.x - cam.x), by = Math.round(boat.y - cam.y + bob);
   const hl = state.up.hull, sl = state.up.sail;
   const L = 12 + hl*3, W = 6 + Math.min(hl, 6);
+  const hullAngle = Number.isFinite(boat.angle) ? boat.angle : 0;
   // 水面投影
   ctx.save();
   ctx.globalAlpha = 0.22; ctx.fillStyle = '#06243f';
@@ -5683,7 +5684,7 @@ function drawBoat(t){
   ctx.restore();
   ctx.save();
   ctx.translate(bx, by);
-  ctx.rotate(Number.isFinite(boat.angle) ? boat.angle : 0);
+  ctx.rotate(hullAngle);
   // 船体暗色描边
   ctx.fillStyle = '#2a180e';
   ctx.fillRect(-L/2-2, -W/2-1, L+2, W+2);
@@ -5781,11 +5782,14 @@ function drawBoat(t){
     ctx.fillRect(-L/2+4, W/2-1, 1, 1);
     ctx.fillRect(-L/2+1, W/2, 1, 1 + Math.round(Math.abs(Math.sin(t*4))*2));
   }
-  // 船长是现有第 1 名留守船员：航行/停靠都固定在甲板上，不另占人口
-  ctx.save();
-  ctx.translate(-L/2+4, 1);
-  drawCaptainFigure(t);
   ctx.restore();
+  // 甲板位置随船体旋转，但船长本人始终保持屏幕直立，避免转向后头朝下
+  const capDx = -L/2+4, capDy = 1;
+  const capX = Math.round(bx + capDx*Math.cos(hullAngle) - capDy*Math.sin(hullAngle));
+  const capY = Math.round(by + capDx*Math.sin(hullAngle) + capDy*Math.cos(hullAngle));
+  ctx.save();
+  ctx.translate(capX,capY);
+  drawCaptainFigure(t);
   ctx.restore();
   const labelY = Math.round(by + W/2 + 13);
   ctx.fillStyle = 'rgba(7,22,38,0.76)'; ctx.fillRect(bx-12, labelY-6, 24, 8);
@@ -6830,6 +6834,7 @@ if(DEV_MODE){
   if(qp('crew')) state.up.crew = +qp('crew');
   if(qp('day')) day = +qp('day');
   if(qp('cannon')) state.up.cannon = Math.max(state.up.cannon, MAX_UP.cannon);
+  if(qp('angle') !== null) boat.angle = (+qp('angle') || 0)*Math.PI/180;
   if(qp('warp') !== null){
     const wi = Math.min(islands.length-1, Math.max(0, +qp('warp')));
     boat.x = islands[wi].x + islands[wi].R + 20;
