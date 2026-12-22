@@ -270,58 +270,53 @@ function angDiff(a,b){
   return d;
 }
 // 把实体推出所有岛屿（船/海盗/海怪/货船都不能上岸）
-// 用每一瓣椭圆做精确碰撞，避免圆形近似让船停在离岸很远的海面
+// 极坐标有机海岸精确碰撞：陆地是 rIn<d<rOut 的环带，外沿推出海面、内沿推回潟湖；
+// 湾口水道（rIn>=rOut 的扇区）无碰撞，船可以开进月牙湾/潟湖
 function collideIslands(ent, margin){
   for(const o of islands){
+    const ddx = ent.x - o.x, ddy = ent.y - o.y;
+    if(Math.hypot(ddx, ddy) > o.R + margin + 2) continue;
     for(let pass = 0; pass < 2; pass++){
-      for(const lb of o.lobes){
-        const cx = o.x + lb.dx, cy = o.y + lb.dy;
-        const rx = Math.max(4, lb.rx + margin), ry = Math.max(4, lb.ry + margin);
-        const nx = (ent.x-cx)/rx, ny = (ent.y-cy)/ry;
-        const d = Math.hypot(nx, ny);
-        if(d < 1){
-          if(d < 0.0001){
-            ent.x = cx + rx; ent.y = cy;
-          } else {
-            ent.x = cx + nx/d*rx;
-            ent.y = cy + ny/d*ry;
-          }
-        }
-      }
+      const dx = ent.x - o.x, dy = ent.y - o.y;
+      const d = Math.hypot(dx, dy);
+      const c = coastAt(o, Math.atan2(dy, dx));
+      if(c.rIn >= c.rOut) continue; // 湾口水道：无陆地，自由通航
+      const outLim = c.rOut + margin, inLim = Math.max(0, c.rIn - margin);
+      if(d >= outLim) continue; // 外海
+      if(c.rIn > 0 && d <= inLim) continue; // 内水（潟湖/湾）
+      // 在陆地带内：推到较近的一侧水线
+      const toOut = outLim - d, toIn = d - inLim;
+      const nd = (c.rIn <= 0 || toOut <= toIn) ? outLim : inLim;
+      if(d < 0.0001){ ent.x = o.x + nd; ent.y = o.y; }
+      else { ent.x = o.x + dx/d*nd; ent.y = o.y + dy/d*nd; }
     }
   }
 }
-// 返回某点朝岛屿方向最近的真实岸边点（考虑月牙湾/潟湖；margin 为负表示向岛内缩）
+// 返回某点朝岛屿方向最近的真实岸边点（含月牙湾/潟湖内侧水线；margin 为负表示向岛内缩）
 function islandShorePoint(o, x, y, margin){
   margin = margin || 0;
-  let best = null, bestD = Infinity, inside = false;
-  const steps = 64;
-  for(const lb of o.lobes){
-    const cx = o.x + lb.dx, cy = o.y + lb.dy;
-    const nx = (x-cx)/Math.max(4, lb.rx+Math.max(0,margin));
-    const ny = (y-cy)/Math.max(4, lb.ry+Math.max(0,margin));
-    if(Math.hypot(nx, ny) <= 1) inside = true;
-    for(let i=0;i<steps;i++){
-      const ang = i / steps * Math.PI * 2;
-      const ca = Math.cos(ang), sa = Math.sin(ang);
-      // 该方向外沿必须是“内为陆地、外为海水”，月牙湾和潟湖方向的候选会被剔除
-      const inX = cx + ca*Math.max(0, lb.rx-6), inY = cy + sa*Math.max(0, lb.ry-6);
-      if(!insideIsland(o, inX, inY)) continue;
-      const outX = cx + ca*(lb.rx+margin+8), outY = cy + sa*(lb.ry+margin+8);
-      if(margin >= 0 && insideIsland(o, outX, outY)) continue;
-      const px = cx + ca*(lb.rx+margin), py = cy + sa*(lb.ry+margin);
-      if(margin < 0 && !insideIsland(o, px, py)) continue;
+  const inside = insideIsland(o, x, y);
+  let best = null, bestD = Infinity;
+  for(let i = 0; i < COAST_K; i++){
+    const th = i/COAST_K*Math.PI*2;
+    const c = coastAt(o, th);
+    // 外岸：内侧为陆、外侧为海
+    if(c.rOut + margin > c.rIn + 6 && c.rOut + margin > 4){
+      const px = o.x + Math.cos(th)*(c.rOut + margin), py = o.y + Math.sin(th)*(c.rOut + margin);
       const dd = Math.hypot(px-x, py-y);
-      if(dd < bestD){
-        bestD = dd;
-        best = {x:px, y:py, lobe:lb, cx:cx, cy:cy};
+      if(dd < bestD){ bestD = dd; best = {x: px, y: py}; }
+    }
+    // 内岸：潟湖/湾内的水线（margin 为负时缩到陆上一侧）
+    if(c.rIn > 8 && c.rOut - c.rIn > 10){
+      const rr = c.rIn - margin;
+      if(rr > 2){
+        const px = o.x + Math.cos(th)*rr, py = o.y + Math.sin(th)*rr;
+        const dd = Math.hypot(px-x, py-y);
+        if(dd < bestD){ bestD = dd; best = {x: px, y: py}; }
       }
     }
   }
-  if(!best){
-    const lb = o.lobes[0];
-    best = {x:o.x, y:o.y, lobe:lb, cx:o.x, cy:o.y};
-  }
+  if(!best) best = {x: o.x, y: o.y, dist: Math.hypot(x-o.x, y-o.y)};
   best.dist = bestD; best.inside = inside;
   return best;
 }
@@ -504,8 +499,135 @@ const NAMES = ['椰风岛','翡翠礁','白沙洲','碎星岛','青苔屿','落�
                '珊瑚岛','迷雾岛','金沙滩','龟背岛','幽灵屿','龙脊岛','沉船湾','秘境岛'];
 const ISLAND_TYPES = ['round','ellipse','blob','crescent','atoll'];
 
-// 判断点是否在岛上（任一瓣叶内）
+// ================= 有机海岸（v3.8） =================
+// 岛形用极坐标海岸线表示：o.coast = {rOut[], rIn[], hasInner}
+// 陆地 = rIn < d < rOut 的环带；实心岛 rIn=0；月牙湾/环礁有开口水道（rIn>=rOut 的扇区）
+// 海岸在岛屿中心确定后生成（独立确定性流），不改变 makeIslands 的 rnd 消费序列，
+// 因此旧地图种子的岛中心/布局完全不变；落在水里的地表内容会被移回陆地
+const COAST_K = 72;
+function buildCoast(o, idx){
+  const K = COAST_K;
+  const rOut = new Array(K), rIn = new Array(K);
+  const rng = seededRandom(((mapSeed ^ Math.imul(idx+1, 0x9e3779b9)) >>> 0) || 1);
+  // 谐波噪声：2~5 阶正弦叠加出自然不规则的海岸线
+  function makeNoise(amp){
+    const hs = [];
+    for(let h = 2; h <= 5; h++) hs.push({h, a: amp*(0.55 + rng()*0.45)/Math.pow(h, 0.9), p: rng()*Math.PI*2});
+    return th => hs.reduce((s, x) => s + x.a*Math.sin(x.h*th + x.p), 0);
+  }
+  const nOut = makeNoise(o.type === 'round' ? 0.06 : 0.11);
+  const nIn = makeNoise(0.07);
+  // 解析求射线与各瓣叶椭圆的并集外沿
+  function lobeExit(th){
+    const ux = Math.cos(th), uy = Math.sin(th);
+    let best = 0;
+    for(const lb of o.lobes){
+      const A = (ux*ux)/(lb.rx*lb.rx) + (uy*uy)/(lb.ry*lb.ry);
+      const B = -2*((ux*lb.dx)/(lb.rx*lb.rx) + (uy*lb.dy)/(lb.ry*lb.ry));
+      const C = (lb.dx*lb.dx)/(lb.rx*lb.rx) + (lb.dy*lb.dy)/(lb.ry*lb.ry) - 1;
+      const disc = B*B - 4*A*C;
+      if(disc <= 0 || A === 0) continue;
+      const t = (-B + Math.sqrt(disc))/(2*A);
+      if(t > best) best = t;
+    }
+    return best;
+  }
+  // 射线与挖空圆的交点区间（月牙湾的水域）
+  function carveSpan(th){
+    if(!o.carve) return null;
+    const ux = Math.cos(th), uy = Math.sin(th);
+    const dot = ux*o.carve.dx + uy*o.carve.dy;
+    const c2 = o.carve.dx*o.carve.dx + o.carve.dy*o.carve.dy - o.carve.r*o.carve.r;
+    const disc = dot*dot - c2;
+    if(disc <= 0) return null;
+    const sq = Math.sqrt(disc);
+    return [dot - sq, dot + sq];
+  }
+  // 环礁开口水道：确定性扇区，湾口宽 ~48°
+  const mouthAng = o.lagoon ? rng()*Math.PI*2 : 0;
+  const mouthHalf = 0.42;
+  for(let i = 0; i < K; i++){
+    const th = i/K*Math.PI*2;
+    let ro = lobeExit(th), ri2 = 0, water = false;
+    if(o.carve){
+      const sp = carveSpan(th);
+      if(sp){
+        const t1 = sp[0], t2 = sp[1];
+        if(t1 > 6 && t1 < ro) ro = t1;           // 湾底外沿（陆地到湾边为止）
+        else if(t1 <= 6 && t2 > 6){
+          if(t2 >= ro){ water = true; }           // 湾口水道：无陆地
+          else ri2 = t2;                          // 湾内侧水线
+        }
+      }
+    } else if(o.lagoon){
+      ri2 = o.lagoon.r;
+      // 开口扇区：角距离小于半宽 → 水道（无陆地）
+      let da = Math.abs(((th - mouthAng) % (Math.PI*2) + Math.PI*3) % (Math.PI*2) - Math.PI);
+      if(da < mouthHalf) water = true;
+    }
+    // 有机扰动（保留最小环带/通道，不封死湾口）
+    ro = Math.max(10, ro*(1 + nOut(th)));
+    if(water){ rOut[i] = ro; rIn[i] = ro; continue; } // 水道标记在噪声之后生效
+    if(ri2 > 0){
+      ri2 = Math.max(6, ri2*(1 + nIn(th)));
+      if(ri2 > ro - 14) ri2 = Math.max(0, ro - 14);
+    }
+    rOut[i] = ro; rIn[i] = ri2;
+  }
+  let hasInner = false, R = 0;
+  for(let i = 0; i < K; i++){ if(rIn[i] > 6) hasInner = true; if(rOut[i] > R) R = rOut[i]; }
+  o.coast = {rOut, rIn, hasInner};
+  o.R = R;
+}
+// 角度插值查海岸半径
+function coastAt(o, ang){
+  const c = o.coast;
+  let f = ((ang % (Math.PI*2)) + Math.PI*2) % (Math.PI*2) / (Math.PI*2) * COAST_K;
+  const i0 = Math.floor(f) % COAST_K, i1 = (i0 + 1) % COAST_K, t = f - Math.floor(f);
+  return {rOut: c.rOut[i0]*(1-t) + c.rOut[i1]*t, rIn: c.rIn[i0]*(1-t) + c.rIn[i1]*t};
+}
+// 生成海岸并把落水的地表内容移回陆地
+function organicizeIsland(o, idx){
+  buildCoast(o, idx);
+  const fixAbs = p => {
+    if(insideIsland(o, p.x, p.y)) return;
+    const q = sampleOn(o, 10);
+    p.x = q.x; p.y = q.y;
+  };
+  for(const tr of o.trees){
+    if(!insideIsland(o, o.x+tr.dx, o.y+tr.dy)){
+      const q = sampleOn(o, 8);
+      tr.dx = q.x - o.x; tr.dy = q.y - o.y;
+    }
+  }
+  for(const dc of o.deco){
+    if(!insideIsland(o, o.x+dc.dx, o.y+dc.dy)){
+      const q = sampleOn(o, 6);
+      dc.dx = q.x - o.x; dc.dy = q.y - o.y;
+    }
+  }
+  o.patches.forEach(fixAbs);
+  o.ground.forEach(fixAbs);
+  o.nodes.forEach(fixAbs);
+  for(const b of o.beasts){
+    if(!insideIsland(o, b.x, b.y)){
+      const q = sampleOn(o, 10);
+      b.x = q.x; b.y = q.y;
+    }
+    b.tx = b.x; b.ty = b.y;
+  }
+  if(o.cavePos && !insideIsland(o, o.cavePos.x, o.cavePos.y)) o.cavePos = sampleOn(o, 7);
+}
+// 判断点是否在岛上
 function insideIsland(o, x, y){
+  if(o.coast){
+    const dx = x - o.x, dy = y - o.y;
+    const d = Math.hypot(dx, dy);
+    if(d > o.R) return false;
+    const c = coastAt(o, Math.atan2(dy, dx));
+    return d <= c.rOut - 4 && d >= c.rIn + 4;
+  }
+  // 建造期（海岸生成前）退回瓣叶判定
   let inLobe = false;
   for(const lb of o.lobes){
     const nx = (x - (o.x+lb.dx)) / Math.max(1, lb.rx-5);
@@ -526,7 +648,19 @@ function sampleOn(o, inset){
     const p = {x: o.x+lb.dx+px, y: o.y+lb.dy+py};
     if(o.carve && Math.hypot(p.x-(o.x+o.carve.dx), p.y-(o.y+o.carve.dy)) < o.carve.r+4) continue;
     if(o.lagoon && Math.hypot(p.x-o.x, p.y-o.y) < o.lagoon.r+4) continue;
+    if(o.coast && !insideIsland(o, p.x, p.y)) continue;
     return p;
+  }
+  // 兜底：沿环带中线找第一个合法点（实心岛退回中心）
+  if(o.coast){
+    for(let i = 0; i < COAST_K; i++){
+      const th = i/COAST_K*Math.PI*2;
+      const c = coastAt(o, th);
+      if(c.rOut - c.rIn < inset*2 + 10) continue;
+      const d = (c.rIn + c.rOut)/2;
+      const p = {x: o.x + Math.cos(th)*d, y: o.y + Math.sin(th)*d};
+      if(insideIsland(o, p.x, p.y)) return p;
+    }
   }
   return {x: o.x, y: o.y};
 }
@@ -551,7 +685,7 @@ function shorePointNear(o){
 }
 
 function makeIsland(x, y, r, type, name){
-  const o = {x, y, name, type, lobes: [], carve: null, lagoon: null,
+  const o = {x, y, name, type, lobes: [], carve: null, lagoon: null, coast: null,
              trees: [], deco: [], beasts: [], max: null, res: null,
              garrison: 0, stock: {wood:0,stone:0,fiber:0,food:0,water:0},
              prodT: 0, cave: false, cavePos: null, caveCd: 0, buildings: [],
@@ -662,6 +796,8 @@ function makeIslands(){
       }
     }
   }
+  // v3.8：生成有机海岸（全部岛中心已定；不改 rnd 序列，落水内容移回陆地）
+  arr.forEach((o, i) => organicizeIsland(o, i));
   // 最远的岛变成 Boss 岛
   let far = arr[0];
   for(const o of arr) if(Math.hypot(o.x-WORLD_W/2, o.y-WORLD_H/2) > Math.hypot(far.x-WORLD_W/2, far.y-WORLD_H/2)) far = o;
@@ -4543,60 +4679,71 @@ function drawDock(o, t){
 function drawIsland(o, t){
   const x = Math.round(o.x - cam.x), y = Math.round(o.y - cam.y);
   if(x < -o.R-60 || y < -o.R-60 || x > viewW()+o.R+60 || y > viewH()+o.R+60) return;
-  // 深水阴影 / 浅水带
-  ctx.fillStyle = 'rgba(5,48,88,0.32)';
-  for(const lb of o.lobes) ell(x+lb.dx+4, y+lb.dy+6, lb.rx+22, lb.ry+22);
-  ctx.fillStyle = '#3d9fcd';
-  for(const lb of o.lobes) ell(x+lb.dx, y+lb.dy, lb.rx+15, lb.ry+15);
-  ctx.fillStyle = '#58b6e0';
-  for(const lb of o.lobes) ell(x+lb.dx, y+lb.dy, lb.rx+8, lb.ry+8);
-  // 动态浪花
-  ctx.fillStyle = 'rgba(255,255,255,0.58)';
-  let fi = 0;
-  for(const lb of o.lobes){
-    for(let i=0;i<8;i++){
-      if(Math.sin(t*2 + (fi++)*1.7) <= 0.1) continue;
-      const a = (i + lb.dx*0.1)/8 * Math.PI*2 + t*0.35;
-      ctx.fillRect(Math.round(x+lb.dx + Math.cos(a)*(lb.rx+11)),
-                   Math.round(y+lb.dy + Math.sin(a)*(lb.ry+11)), 2, 1);
-      if(i % 3 === 0) ctx.fillRect(Math.round(x+lb.dx + Math.cos(a)*(lb.rx+14)),
-                   Math.round(y+lb.dy + Math.sin(a)*(lb.ry+14)), 1, 1);
+  const K = COAST_K;
+  // 沿外沿/内沿描多边形（加性径向偏移近似等宽色带）
+  function bandPath(off, inner){
+    ctx.beginPath();
+    const arr = inner ? o.coast.rIn : o.coast.rOut;
+    for(let i = 0; i <= K; i++){
+      const th = (i % K)/K*Math.PI*2;
+      const rr = Math.max(0, arr[i % K] + off);
+      const px = Math.round(x + Math.cos(th)*rr), py = Math.round(y + Math.sin(th)*rr);
+      if(i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
     }
+    ctx.closePath();
+  }
+  // 深水阴影 / 浅水带
+  ctx.fillStyle = 'rgba(5,48,88,0.32)'; bandPath(22); ctx.fill();
+  ctx.fillStyle = '#3d9fcd'; bandPath(15); ctx.fill();
+  ctx.fillStyle = '#58b6e0'; bandPath(8); ctx.fill();
+  // 动态浪花（沿外沿）
+  ctx.fillStyle = 'rgba(255,255,255,0.58)';
+  for(let i = 0; i < 12; i++){
+    if(Math.sin(t*2 + i*1.7) <= 0.1) continue;
+    const th = (i/12*Math.PI*2 + t*0.35) % (Math.PI*2);
+    const c = coastAt(o, th);
+    ctx.fillRect(Math.round(x + Math.cos(th)*(c.rOut+11)), Math.round(y + Math.sin(th)*(c.rOut+11)), 2, 1);
+    if(i % 3 === 0) ctx.fillRect(Math.round(x + Math.cos(th)*(c.rOut+14)), Math.round(y + Math.sin(th)*(c.rOut+14)), 1, 1);
   }
   // 沙滩与草地，多一层过渡色
-  ctx.fillStyle = '#ecd797';
-  for(const lb of o.lobes) ell(x+lb.dx, y+lb.dy, lb.rx+4, lb.ry+4);
-  ctx.fillStyle = '#d8bd74';
-  for(const lb of o.lobes) ell(x+lb.dx, y+lb.dy, lb.rx+1, lb.ry+1);
-  ctx.fillStyle = '#4fae52';
-  for(const lb of o.lobes) ell(x+lb.dx, y+lb.dy, lb.rx-4, lb.ry-4);
-  ctx.fillStyle = '#3f9647';
-  for(const lb of o.lobes) ell(x+lb.dx, y+lb.dy, lb.rx-15, lb.ry-15);
-  if(o.carve){
-    ctx.fillStyle = '#3d9fcd'; ell(x+o.carve.dx, y+o.carve.dy, o.carve.r+6, o.carve.r+6);
-    ctx.fillStyle = '#1f74aa'; ell(x+o.carve.dx, y+o.carve.dy, o.carve.r, o.carve.r);
-  }
-  if(o.lagoon){
-    ctx.fillStyle = '#3d9fcd'; ell(x+o.lagoon.dx, y+o.lagoon.dy, o.lagoon.r+4, o.lagoon.r+4);
-    ctx.fillStyle = '#2a86b8'; ell(x+o.lagoon.dx, y+o.lagoon.dy, o.lagoon.r, o.lagoon.r);
+  ctx.fillStyle = '#ecd797'; bandPath(4); ctx.fill();
+  ctx.fillStyle = '#d8bd74'; bandPath(1); ctx.fill();
+  ctx.fillStyle = '#4fae52'; bandPath(-4); ctx.fill();
+  ctx.fillStyle = '#3f9647'; bandPath(-15); ctx.fill();
+  // 内水（月牙湾/潟湖）：把 rIn 内侧填回海水，形成可通航的湾/湖
+  if(o.coast.hasInner){
+    ctx.fillStyle = '#3d9fcd'; bandPath(4, true); ctx.fill();
+    ctx.fillStyle = '#2a86b8'; bandPath(0, true); ctx.fill();
+    // 内岸浪花
     ctx.fillStyle = 'rgba(255,255,255,0.3)';
-    if(Math.sin(t*2) > 0) ctx.fillRect(Math.round(x+o.lagoon.dx-2), Math.round(y+o.lagoon.dy-1), 4, 1);
+    for(let i = 0; i < 6; i++){
+      if(Math.sin(t*2 + i*2.3) <= 0.2) continue;
+      const th = (i/6*Math.PI*2 - t*0.3) % (Math.PI*2);
+      const c = coastAt(o, th);
+      if(c.rIn <= 6) continue;
+      ctx.fillRect(Math.round(x + Math.cos(th)*(c.rIn+2)), Math.round(y + Math.sin(th)*(c.rIn+2)), 3, 1);
+    }
   }
   // 地表纹理（裁剪到草地范围内，避免色斑溢到海水和沙滩）
   ctx.save();
   ctx.beginPath();
-  for(const lb of o.lobes){
-    ctx.ellipse(x+lb.dx, y+lb.dy, Math.max(4, lb.rx-4), Math.max(4, lb.ry-4), 0, 0, Math.PI*2);
+  for(let i = 0; i <= K; i++){
+    const th = (i % K)/K*Math.PI*2;
+    const rr = Math.max(4, o.coast.rOut[i % K] - 4);
+    const px = Math.round(x + Math.cos(th)*rr), py = Math.round(y + Math.sin(th)*rr);
+    if(i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
   }
-  if(o.carve){
-    ctx.ellipse(x+o.carve.dx, y+o.carve.dy,
-      Math.max(1, o.carve.r+2), Math.max(1, o.carve.r+2), 0, 0, Math.PI*2, true);
+  ctx.closePath();
+  if(o.coast.hasInner){
+    for(let i = K; i >= 0; i--){
+      const th = (i % K)/K*Math.PI*2;
+      const rr = Math.max(1, o.coast.rIn[i % K] + 2);
+      const px = Math.round(x + Math.cos(th)*rr), py = Math.round(y + Math.sin(th)*rr);
+      ctx.lineTo(px, py);
+    }
+    ctx.closePath();
   }
-  if(o.lagoon){
-    ctx.ellipse(x+o.lagoon.dx, y+o.lagoon.dy,
-      Math.max(1, o.lagoon.r+1), Math.max(1, o.lagoon.r+1), 0, 0, Math.PI*2, true);
-  }
-  ctx.clip('nonzero');
+  ctx.clip('evenodd');
   for(const g of o.ground){
     const gx = Math.round(g.x - cam.x), gy = Math.round(g.y - cam.y);
     if(gx < -90 || gx > viewW()+90 || gy < -70 || gy > viewH()+70) continue;
@@ -5875,6 +6022,12 @@ if(DEV_MODE){
     const wi = Math.min(islands.length-1, Math.max(0, +qp('warp')));
     boat.x = islands[wi].x + islands[wi].R + 20;
     boat.y = islands[wi].y;
+  }
+  if(qp('warpbay') !== null){ // 直接传进月牙湾/潟湖中心（验证湾内通航）
+    const wi = Math.min(islands.length-1, Math.max(0, +qp('warpbay')));
+    const o = islands[wi];
+    boat.x = o.x + (o.carve ? o.carve.dx*0.9 : 0);
+    boat.y = o.y + (o.carve ? o.carve.dy*0.9 : 0);
   }
   if(qp('trophy')){ MONSTER_TYPES.forEach(m => state.trophies[m.id] = true); awakenFinalBoss(); }
   if(qp('monster')) spawnMonster();
