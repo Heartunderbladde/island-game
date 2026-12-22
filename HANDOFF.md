@@ -4,9 +4,30 @@
 - 仓库：https://github.com/Heartunderbladde/island-game （分支 `main`，tag 管理可回退版本）
 - 在线试玩（GitHub Pages，main 根目录自动部署）：**https://heartunderbladde.github.io/island-game/**
 - 下一阶段设计：`DESIGN_EVENTS.md`（事件导演 / 潮讯 / 里程碑激励 / 挑战与机遇事件，v2.8–v3.0）
-- 当前最新 tag：**v3.3.6**（`main` 与 tag 均已推送）
-- 日期：2026-12-21
-- 历史：Kimi 初版 → DeepSeek 接手（装备/货船武装/宝箱分级/美术）→ Kimi 继续（v2.1–v2.4）→ DeepSeek 修复与平衡（v2.5–v2.6）→ Kimi Code（v2.7）
+- 当前最新 tag：**v3.6**（`main` 与 tag 均已推送）
+- 日期：2026-12-22
+- 历史：Kimi 初版 → DeepSeek 接手（装备/货船武装/宝箱分级/美术）→ Kimi 继续（v2.1–v2.4）→ DeepSeek 修复与平衡（v2.5–v2.6）→ Kimi Code（v2.7、v3.3 UI、v3.5/v3.6 战斗）
+
+## v3.6 海盗齐射/钩索/接舷战（BOSS_PIRATE_DESIGN.md 第 7 节第 2 批）
+- 齐射：sloop 双发 / brig 集炮（3 发）/ galleon 重炮（5 发），210 射程门控 + 弹幕 4s 寿命（**修复：此前无射程无寿命，出生即全图狙击**）
+- 钩索：brig/galleon 预警 1s → 命中建 tether（减速×0.35 + 40/s 拖拽），**拖拽跟踪活目标、钩住时海盗锚定不风筝**、时长按距离缩放 min(5, d/40+1)；d≤45 触发接舷
+- 接舷战：**出海时 crew 数组为空（抽象船员）**，登船队按 activeCrew() 生成 ≤5 人（装备读 state.equip[idx]）；海盗 brig 2 / galleon 3 / 事件旗舰 4 人（HP 12/16/18，攻 2-3/0.7s）；30s 超时按总血判
+- 结算：胜→海盗 1 血撤退+宝箱；负→偷 ≤10% 木/食/水（上限 30）；挂彩→crewSlowT 6-10s 效率下降；**不 crewDied、不永久减员**
+- 船上无人（全驻守/全上货船）→ 直接抢劫离开，不进入假战斗（真实浏览器实测复盘发现）
+- 接舷中锁船锁炮；Node 桩测试 14 断言全过 + 真实浏览器全流程遥测验证（hook→tether→board 5v3→end-win）
+- dev 新增：`?pirate=N&pkind=galleon` 立即刷海盗、`?debug=1` 标题遥测（dev-only）
+
+## v3.5 Boss 技能引擎（BOSS_PIRATE_DESIGN.md 第 7 节第 1 批）
+- 技能引擎：预警区 zones / 冲击环 rings / 漩涡 vortexes / 弹幕 shots / Boss 临时风暴 bossStormT（不改正常天气、不触发闪电）+ boatStatus slow/root/tether
+- 四海怪各 3 技能：kraken（冲击环+缠绕 root+墨汁弹幕）、leviathan（突进+水柱+风暴）、serpent（暗流牵引+毒浪+潜水突进）、crab（重壳减伤+拍击+漩涡）
+- 岛屿 Boss：巨兽 slamGround/warcry（crewSlowT）/callBeasts；深渊之主 3 阶段（abyssRing/Jets/Storm）
+- monsterSkills 接入 updateMonster 主循环（后续 fix commit f87d14b）
+
+## v3.3.7 dev 外挂完善（用户授权测试外挂）
+- dev 存档独立键 island-boat-save-dev，不污染正式档；`?cleardata=1` 清档
+- 无限资源（每帧锁满，消耗不掉）、无限连射（冷却 0+自动开火）、一击必杀、god/speed/aim/up/crew/day/cannon/trophy/monster/boss/warp
+- 隐藏 dev 面板：~（Backquote）呼出，复选框开关，普通玩家不可见、不存档
+- 注意：本机 GitHub 直连 push 常断线，用 `.api-push.js`（API 重建 blob/tree/commit，sha 与本地一致后 PATCH refs；用法 `node .api-push.js <tag>`，已验证 commit sha 匹配）
 
 ## 版本线
 
