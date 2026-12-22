@@ -4421,9 +4421,10 @@ function updateBoat(dt){
                  y: boat.y - Math.sin(boat.angle)*9, life: 0.7});
     }
   }
-  // 漏水
+  // 漏水：持续掉耐久，扣到 0 正常沉船（不再 1 点保底）
   if(boat.leak){
-    boat.hp = Math.max(1, boat.hp - dt*0.6);
+    boat.hp -= dt*0.6;
+    if(boat.hp <= 0){ boat.hp = 0; breach(); }
   } else if(!pirates.length && (!monster || monster.state !== 'active')){
     boat.hp = Math.min(maxHp(), boat.hp + dt*0.5);
   }
