@@ -16,6 +16,8 @@
 - 真实浏览器1280、2048、390×844、844×390检查与无重叠截图：`ui-audit/tutorial-card-1280.png`、`tutorial-house-step-1280.png`、`tutorial-card-2048.png`、`tutorial-mobile-both.png`
 - 追加采料步优化（不改变单优先级规则与20木/25石目标）：木材/石料两行始终同时高亮，顺序标签放在资源名旁不被卡片遮挡；按列表从上到下引导先木材后石料，初始“1 先点 / 2 后点”，第一种达标后“✓ 已够 / 2 现在点”，键帽“木→石→对应下一步”。只有两项都达标才进装炮；离开步骤标签清理
 - 追加10项双高亮/标签切换/单材料不跳步断言通过；浏览器两阶段截图 `ui-audit/tutorial-dual-resource-highlight.png`、`tutorial-dual-resource-phase2.png`
+- 手机装炮步细化：第5步（step=4）先提示点右上「☰ 菜单」，菜单按钮高亮；菜单展开后记录 `tutorial.menuOpened`（入存档），教程卡暂时隐藏避免遮挡菜单并高亮菜单内「⚓ 升级」；关掉菜单未装炮则教程卡恢复并提示「菜单→升级」。第4步且停靠面板等模态打开时点菜单会直接收起面板再展开菜单（只关面板不解除 `state.docked`），非教程状态模态互斥规则不变。进升级面板后高亮船炮卡，买炮后进入起航试射；桌面端仍无需开菜单直接买炮推进
+- 手机端教程卡 z-index 调为55（高于移动端面板50，低于菜单60），避免被停靠面板盖住。CDP 真实 Chrome 19项断言全过、运行错误 `[]`；截图 `ui-audit/tutorial-mobile-step4-prompt.png`、`tutorial-mobile-menu-open.png`、`tutorial-mobile-menu-upgrade.png`、`tutorial-mobile-menu-landscape.png`
 
 ## v4.0.1 手游 UI 减负：情境停靠、点海开炮与紧凑浮窗
 - 按用户反馈推翻 v4.0.0 的整排按钮与底部通栏抽屉：删除 `#mFire` 单独开炮键、`#mobileActions` 11键网格和常驻 `#mobileTopTools`；平时海面仅有紧凑 HUD、小海图、左下摇杆和右上 `#mMenuBtn`「☰ 菜单」
