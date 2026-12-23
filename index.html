@@ -368,7 +368,7 @@ select:disabled{color:#93a6b4;background:#263442;}
       <span id="mapNorth">N ↑</span><span id="mapCaption">航海图</span>
       <span class="chip" id="navInfo"></span>
       <button id="mapMode" title="切换全图 / 跟随">跟随</button>
-      <div id="mapLegend"><span>◆ 霸主·潮汐守卫</span><span>♛ 深渊·方舟之心</span><span>▲ 你</span><span>● 海盗</span><span>□ 宝箱</span></div>
+      <div id="mapLegend"><span>◆ 霸主·潮汐守卫</span><span>✓ 已封印</span><span>♛ 深渊·方舟之心</span><span>▲ 你</span><span>● 海盗</span><span>□ 宝箱</span></div>
     </div>
     <div id="prompt"></div>
     <div id="dockPanel" class="panel"></div>
@@ -1040,6 +1040,7 @@ const state = {
   up:  {hull: 1, sail: 1, crew: 2, tools: 1, cannon: 0},
   housing: {legacy: 0, growthT: 0},
   tech: {researched: {}, active: null, progress: 0},
+  roles: {},
   docked: null,
   won: false,
   finalWon: false,
@@ -1049,7 +1050,7 @@ const state = {
 const prio = {wood: 'normal', stone: 'normal', fiber: 'normal', food: 'normal', water: 'normal'};
 let goal = null;
 let gearSeq = 0;
-const FINAL_BOSS_HP = 1200;
+const FINAL_BOSS_HP = 1800;
 // 日历/昼夜：day、dayTime 会被 load() 提前引用，必须先于 load() 声明，否则读档会在 TDZ 处中断
 let day = 1, dayTime = 0.25; // dayTime 0..1
 // dev 外挂用独立存档键：作弊数据不会污染正常存档
@@ -1085,7 +1086,7 @@ function save(){
       prio: prio, goal: goal, won: state.won, ev: ev, finalWon: state.finalWon,
       tutorial: {step: tutorial.step, done: tutorial.done, skipped: tutorial.skipped, target: tutorial.target}, storySeen: story.seen,
       housing: {legacy: state.housing.legacy, growthT: state.housing.growthT},
-      tech: {researched: state.tech.researched, active: state.tech.active, progress: state.tech.progress}
+      tech: {researched: state.tech.researched, active: state.tech.active, progress: state.tech.progress}, roles: state.roles
     }));
   }catch(e){}
 }
@@ -1111,6 +1112,7 @@ function load(){
     state.housing.growthT=d.housing&&Number.isFinite(d.housing.growthT)?Math.max(0,Math.min(30,d.housing.growthT)):0;
     if(d.tech){state.tech.researched=d.tech.researched&&typeof d.tech.researched==='object'?d.tech.researched:{};
       state.tech.active=typeof d.tech.active==='string'?d.tech.active:null;state.tech.progress=Number.isFinite(d.tech.progress)?Math.max(0,d.tech.progress):0}
+    if(d.roles&&typeof d.roles==='object')state.roles=d.roles;
     if(d.items) Object.keys(state.items).forEach(k => { if(typeof d.items[k] === 'number') state.items[k] = d.items[k]; });
     if(d.relics) state.relics = d.relics;
     if(d.trophies) state.trophies = d.trophies;
@@ -1183,7 +1185,7 @@ function load(){
     if(state.finalWon||(d.isl||[]).some(r=>r.bossFinal))state.tech.researched.arkAnalysis=true;
     // 旧存档如果已经集齐四件战利品，补唤醒最终 Boss
     const bo0 = islands.find(o => o.boss);
-    if(bo0 && bo0.boss && !bo0.boss.isFinal && Object.keys(state.trophies).length >= 4){
+    if(bo0 && bo0.boss && !bo0.boss.isFinal && Object.keys(state.trophies).length >= 4 && hasTech('arkAnalysis')){
       bo0.boss.isFinal = true;
       bo0.boss.maxHp = FINAL_BOSS_HP;
       bo0.boss.hp = FINAL_BOSS_HP;
@@ -1267,8 +1269,8 @@ const GEAR_TYPES = {
 const GEAR_CAP = 30;
 const GEAR_TIER_WEIGHTS = [
   [72, 28, 0, 0, 0],    // 基础宝箱：不会开出稀有以上
-  [15, 38, 30, 13, 4],   // 中级
-  [0, 10, 34, 36, 20]    // 高级
+  [30, 40, 22, 7, 1],   // 中级：顶级装备不再随意出现
+  [0, 20, 44, 28, 8]    // 高级：仍受科技稀有度上限约束
 ];
 function gearTierLabel(t){ return ['基础','中级','高级'][Math.max(0, Math.min(2, t|0))]; }
 function rollGear(tier, forcedType, minRarity){
@@ -1277,6 +1279,7 @@ function rollGear(tier, forcedType, minRarity){
   let total = weights.reduce((a,b) => a+b, 0), roll = Math.random()*total, rarity = 0;
   for(let i=0;i<weights.length;i++){ roll -= weights[i]; if(roll <= 0){ rarity = i; break; } }
   rarity = Math.max(rarity, minRarity || 0);
+  rarity = Math.min(rarity,hasTech('arkAnalysis')?4:hasTech('engineering')?3:2);
   const types = Object.keys(GEAR_TYPES);
   const type = forcedType || types[ri(0, types.length-1)];
   return makeGear(type, rarity);
@@ -1357,6 +1360,7 @@ function rollShipGear(tier, forcedType, minRarity){
   let total = weights.reduce((a,b) => a+b, 0), roll = Math.random()*total, rarity = 0;
   for(let i=0;i<weights.length;i++){ roll -= weights[i]; if(roll <= 0){ rarity = i; break; } }
   rarity = Math.max(rarity, minRarity || 0);
+  rarity = Math.min(rarity,hasTech('arkAnalysis')?4:hasTech('engineering')?3:2);
   const types = Object.keys(SHIP_GEAR_TYPES);
   return makeShipGear(forcedType || types[ri(0, types.length-1)], rarity);
 }
@@ -1395,11 +1399,13 @@ function equipOf(c, slot){
 }
 function crewWeapon(c){ return equipOf(c, 'weapon'); }
 function crewArmor(c){ return equipOf(c, 'armor'); }
-function crewMaxHp(c){ const a = crewArmor(c); return CREW_HP + (a ? a.hp : 0); }
-function crewDefense(c){ const a = crewArmor(c); return a ? a.def : 0; }
+function crewRole(c){const r=c&&state.roles[c.idx];return hasTech('tactics')&&['guard','damage'].includes(r)?r:'balanced'}
+function crewRoleLabel(c){return {guard:'🛡抗伤',damage:'⚔输出',balanced:'均衡'}[crewRole(c)]}
+function crewMaxHp(c){ const a = crewArmor(c); return CREW_HP + (a ? a.hp : 0)+(crewRole(c)==='guard'?14:0); }
+function crewDefense(c){ const a = crewArmor(c); return (a ? a.def : 0)+(crewRole(c)==='guard'?2:0); }
 function crewAtkRange(c){ const w = crewWeapon(c); return w ? w.range : 6; }
 function crewAtkCd(c){ const w = crewWeapon(c); return w ? w.cd : 0.8; }
-function crewAtk(c){ const w = crewWeapon(c); return crewDmg() + (w ? w.atk : 0); }
+function crewAtk(c){ const w = crewWeapon(c),raw=crewDmg()+(w?w.atk:0),role=crewRole(c);return Math.max(1,Math.round(raw*(role==='damage'?1.2:role==='guard' ? 0.75 : 1))); }
 function equipGear(gear, crewIdx){
   if(!gear || crewIdx === null || crewIdx === undefined) return false;
   if(state.up.crew < crewIdx+1) return false;
@@ -1444,9 +1450,10 @@ const HAIR_COLORS = ['#4a3520', '#1a1a1a', '#b8863a', '#a04a2a', '#6a6a72'];
 const CREW_HP = 20;
 function smooth01(x){ x=Math.max(0,Math.min(1,x)); return x*x*(3-2*x); }
 function threatGrowth(){
-  const days=smooth01((day-1)/59), people=smooth01((crewCount()-2)/38);
+  const days=smooth01((day-1)/59),people=smooth01((crewCount()-2)/38),tech=smooth01(Object.keys(state.tech.researched).filter(k=>state.tech.researched[k]).length/10);
   const developed=(state.up.hull-1)+(state.up.sail-1)+(state.up.tools-1)+state.up.cannon;
-  return Math.max(0,Math.min(1,0.60*days+0.25*people+0.15*smooth01(developed/26)));
+  let gear=0;for(const e of Object.values(state.equip)){if(e.weapon)gear+=e.weapon.rarity+1;if(e.armor)gear+=e.armor.rarity+1}
+  return Math.max(0,Math.min(1,.40*days+.15*people+.12*smooth01(developed/26)+.18*tech+.15*smooth01(gear/20)));
 }
 function beastGrowthStats(){
   const g=threatGrowth();
@@ -1455,8 +1462,13 @@ function beastGrowthStats(){
 }
 function pirateGrowthStats(kind, growth){
   const g=growth===undefined?threatGrowth():growth;
-  return {g,hp:Math.round(kind.hp*(1+0.9*g)),dmg:kind.dmg*(1+0.5*g),
-    speed:kind.speed*(1+0.12*g),size:kind.size*(1+0.12*g)};
+  return {g,hp:Math.round(kind.hp*(1+1.6*g)),dmg:kind.dmg*(1+0.8*g),
+    speed:kind.speed*(1+0.28*g),size:kind.size*(1+0.12*g),armor:Math.round((kind.tier+1)*6*g)};
+}
+function pirateCannonDamage(p,raw){
+  if(!p.armor)return Math.max(1,Math.round(raw));
+  const absorb=Math.min(p.armor,raw*(hasTech('ballistics') ? 0.35 : 0.7));p.armor-=absorb;p.armorRegenT=5;
+  return Math.max(1,Math.round(raw-absorb));
 }
 function isWindy(){ return weather === 'windN' || weather === 'windE' || weather === 'windS' || weather === 'windW'; }
 function windVector(){
@@ -1546,12 +1558,13 @@ function addItem(kind){
 }
 
 function upCost(k){
-  const l = state.up[k];
-  if(k==='hull')   return l < 5 ? {wood: 16*l, stone: 10*l} : {wood: 24*l, stone: 16*l, fiber: 8*l};
-  if(k==='sail')   return l < 5 ? {wood: 8*l,  fiber: 12*l} : {wood: 12*l, fiber: 20*l, food: 8*l};
-  if(k==='tools')  return l < 5 ? {wood: 10*l, stone: 8*l} : {wood: 16*l, stone: 14*l, fiber: 6*l};
-  return [{wood:20,stone:25},{wood:30,stone:40},{wood:40,stone:60},
-          {wood:55,stone:80,fiber:25},{wood:70,stone:100,fiber:40}][l]; // cannon
+  const l = state.up[k];let c;
+  if(k==='hull')c=l<5?{wood:16*l,stone:10*l}:{wood:38*l,stone:28*l,fiber:16*l};
+  else if(k==='sail')c=l<5?{wood:8*l,fiber:12*l}:{wood:24*l,fiber:32*l,food:16*l};
+  else if(k==='tools')c=l<5?{wood:10*l,stone:8*l}:{wood:28*l,stone:26*l,fiber:16*l};
+  else c=[{wood:20,stone:25},{wood:40,stone:60},{wood:75,stone:105,fiber:40},
+    {wood:120,stone:160,fiber:75},{wood:190,stone:240,fiber:120}][l];
+  return c;
 }
 function canAfford(c){ return Object.keys(c).every(k => state.res[k] >= c[k]); }
 function pay(c){
@@ -1816,13 +1829,13 @@ function checkGoal(){
 // ================= 建筑 =================
 const BUILDINGS = {
   house:      {name: '居民房屋', icon:'🏠', cost: {wood: 18, stone: 6, fiber: 8}, color: '#d8b45a', unlock: 2, capacity: 4},
-  lumber:     {name: '伐木场', icon:'🪵', cost: {wood: 20, stone: 10}, res: 'wood',  interval: 8,  color: '#8b5a2b', unlock: 5},
-  quarry:     {name: '石材厂', icon:'🪨', cost: {wood: 25, stone: 15}, res: 'stone', interval: 10, color: '#9a9a9a', unlock: 10},
-  fiberworks: {name: '纤维厂', icon:'🌿', cost: {wood: 15, stone: 10}, res: 'fiber', interval: 8,  color: '#6fce62', unlock: 15},
+  lumber:     {name: '伐木场', icon:'🪵', cost: {wood: 30, stone: 15}, res: 'wood',  interval: 8,  color: '#8b5a2b', unlock: 5},
+  quarry:     {name: '石材厂', icon:'🪨', cost: {wood: 45, stone: 25}, res: 'stone', interval: 10, color: '#9a9a9a', unlock: 10},
+  fiberworks: {name: '纤维厂', icon:'🌿', cost: {wood: 50, stone: 35, fiber:20}, res: 'fiber', interval: 8,  color: '#6fce62', unlock: 15},
   laboratory: {name: '方舟实验室', icon:'⚗', cost:{wood:60,stone:50,fiber:30}, color:'#8fd3ff', unlock:15},
-  ranch:      {name: '牧场', icon:'🐑', cost: {wood: 20, fiber: 10}, res: 'food',  interval: 10, color: '#e05a4a', unlock: 20},
+  ranch:      {name: '牧场', icon:'🐑', cost: {wood: 60, stone:30, fiber: 30}, res: 'food',  interval: 10, color: '#e05a4a', unlock: 20},
   kitchen:    {name: '配给厨房', icon:'🍲', cost:{wood:45,stone:20,fiber:20},res:'food',interval:7,color:'#e8c979',unlock:20,tech:'fieldKitchen'},
-  distillery: {name: '蒸馏厂', icon:'💧', cost: {wood: 15, stone: 15}, res: 'water', interval: 8,  color: '#4aa8e0', unlock: 25},
+  distillery: {name: '蒸馏厂', icon:'💧', cost: {wood: 70, stone: 50, fiber:30}, res: 'water', interval: 8,  color: '#4aa8e0', unlock: 25},
   collector:  {name: '集雨水站', icon:'☔', cost:{wood:50,stone:35,fiber:25},res:'water',interval:6,color:'#8fd3ff',unlock:25,tech:'rainCapture'},
   clinic:     {name: '潮汐诊所', icon:'⚕', cost:{wood:70,stone:45,fiber:45},color:'#9fe08a',unlock:30,tech:'medicine'},
   beacon:     {name: '潮汐灯塔', icon:'🗼', cost:{wood:160,stone:180,fiber:120},color:'#ffe5a0',unlock:100,tech:'lighthouse'}
@@ -1853,7 +1866,8 @@ function updateResearch(dt){
   const power=labPower();if(power<=0)return;
   state.tech.progress+=dt*power;
   if(state.tech.progress>=t.time){state.tech.progress=t.time;state.tech.researched[id]=true;state.tech.active=null;
-    banner('⚗ 研究完成：'+t.icon+t.name+' · '+t.desc);SFX.play('goal');save();updateHUD();if(state.docked)updateDockPanel(true)}
+    banner('⚗ 研究完成：'+t.icon+t.name+' · '+t.desc);SFX.play('goal');save();updateHUD();if(state.docked)updateDockPanel(true);
+    if(id==='arkAnalysis'&&trophyCount()>=4)awakenFinalBoss()}
 }
 function buildingMaxed(b){return (b.level||1)>=BUILD_MAX_LEVEL||(b.type==='house'&&!hasTech('carpentry'))}
 function buildingDesc(type,level=1){
@@ -2092,8 +2106,8 @@ function scrapShip(shipIndex){
   save(); updateDockPanel(); updateHUD();
 }
 const MAX_BUILD = 99; // 建筑上限已放开
-const DOCK_COST = {wood: 40, stone: 30};
-const SHIP_COST = {wood: 100, stone: 60, fiber: 20}; // 含一门船炮的材料
+const DOCK_COST = {wood: 100, stone: 80, fiber:40};
+const SHIP_COST = {wood: 180, stone: 120, fiber: 60}; // 含一门船炮的材料
 const SHIP_NAMES = ['海燕号','信天翁号','飞鱼号','青鲨号','海雀号','银鸥号','鲸落号','潮汐号',
   '星辰号','破浪号','赤帆号','远望号','珊瑚号','雾航号','金鳞号','长鲸号'];
 function shipCannonDmg(){ return 3 + Math.floor(state.up.cannon / 2); }
@@ -2155,8 +2169,8 @@ function updateBuildings(dt){
 }
 
 // ================= 铁匠铺 / 武器铺 =================
-const SMITHY_COST = {wood: 50, stone: 60, fiber: 20};
-const ARMORY_COST = {wood: 60, stone: 50, fiber: 30};
+const SMITHY_COST = {wood: 90, stone: 100, fiber: 50};
+const ARMORY_COST = {wood: 120, stone: 100, fiber: 70};
 const FORGE_BASE = {
   sword: {wood: 20, stone: 20, fiber: 10},
   armor: {wood: 20, stone: 25, fiber: 15},
@@ -2164,8 +2178,8 @@ const FORGE_BASE = {
 };
 const FORGE_QUALITY = [
   {name: '普通锻造', tier: 0, minRarity: 0, mul: 1.0, req: '—'},
-  {name: '精品锻造', tier: 1, minRarity: 1, mul: 1.7, req: '工具Lv.2'},
-  {name: '大师锻造', tier: 2, minRarity: 2, mul: 2.8, req: '2件战利品'}
+  {name: '精品锻造', tier: 1, minRarity: 1, mul: 2.4, req: '工具Lv.2'},
+  {name: '大师锻造', tier: 2, minRarity: 2, mul: 4.5, req: '2件战利品'}
 ];
 function forgeReqOk(q){
   if(q === 1) return state.up.tools >= 2;
@@ -2594,8 +2608,7 @@ function updateCrew(dt){
           c.atkT -= dt;
           if(c.atkT <= 0 && d <= range + 1){
             c.atkT = cd;
-            const dmg = crewAtk(c);
-            b.hp -= dmg;
+            const dmg = crewHitEnemy(b,crewAtk(c),w);
             if(w && w.type === 'musket'){
               traces.push({x1:c.x, y1:c.y-3, x2:b.x, y2:b.y-3, life:0.12, color:RARITIES[w.rarity].color});
             }
@@ -2669,6 +2682,17 @@ function collectPickup(pk){
     else floatText(pk.x, pk.y, '道具栏满 → 木材+5', '#8fd3ff');
   }
   updateHUD();
+}
+function finalBossDamage(b,raw,kind){
+  const phase=b.hp/b.maxHp>.7?1:b.hp/b.maxHp>.35?2:3;
+  const mul=kind==='cannon'?[.6,.75,.9][phase-1]:kind==='ranged'?[.35,.55,.75][phase-1]:[.8,1,1.2][phase-1];
+  const cap=kind==='cannon'?[6,10,14][phase-1]:kind==='ranged'?[4,7,10][phase-1]:[8,12,16][phase-1];
+  return Math.max(1,Math.min(cap,Math.round(raw*mul*(hasTech('arkAnalysis')?1.15:1))));
+}
+function crewHitEnemy(b,raw,w){
+  let dmg=raw;if(b.isFinal)dmg=finalBossDamage(b,raw,w&&w.type==='musket'?'ranged':'melee');
+  else if(b.isRaider&&w&&w.type==='musket')dmg=Math.max(1,Math.round(raw*(hasTech('tactics') ? 0.9 : 0.8))-(b.raiderArmor||0));
+  b.hp-=dmg;return dmg;
 }
 function beastDeath(o, b){
   if(b.isRaider){
@@ -2778,7 +2802,7 @@ function fireIslandBossSkill(b, o, id){
     crewSlowT = 6;
     banner('⛈ ' + name + '掀起深渊风暴！船员动作变慢');
   } else if(id === 'abyssJets'){
-    const targets = crew.concat(o.garrisonCrew||[]).filter(c => !c.hidden && !c.aboard);
+    const targets = crew.concat(o.garrisonCrew||[]).filter(c => !c.hidden && !c.aboard).sort((a,b)=>((crewWeapon(b)||{}).type==='musket'?1:0)-((crewWeapon(a)||{}).type==='musket'?1:0));
     const n = Math.min(targets.length, 2 + (b.phase >= 3 ? 1 : 0));
     for(let i = 0; i < n; i++){
       const c = targets[i];
@@ -2811,7 +2835,8 @@ function islandBossSkills(b, o, dt){
     const np = p > 0.7 ? 1 : p > 0.35 ? 2 : 3;
     if(np !== b.phase){
       b.phase = np;
-      banner(finalBoss && np >= 2 ? '👑 深渊之主进入第' + np + '阶段！' : '');
+      banner('👑 深渊之主进入第'+np+'阶段！灯塔护甲改变，增援正在上岸');
+      for(let i=0;i<np;i++)fireIslandBossSkill(b,o,'callBeasts');
       if(np === 2) fireIslandBossSkill(b, o, 'abyssStorm');
       if(np === 3){
         b.skills[0].t = 2;
@@ -2911,7 +2936,7 @@ function updateBeasts(dt){
     const aggroR = (b.isRaider || boss) ? 100000 : bs.aggro;
     const enraged = finalBoss && b.hp < b.maxHp*0.35;
     const chaseSp = b.isRaider ? (b.raidSpeed || 25) : boss ? (finalBoss ? 24 : 16)*(enraged ? 1.35 : 1) : bs.speed;
-    const biteDmg = b.isRaider ? (b.raiderDmg || 3) : boss ? (finalBoss ? 11 : 5) : bs.dmg;
+    const biteDmg = b.isRaider ? (b.raiderDmg || 3) : boss ? (finalBoss ? 11+2*(b.phase||1) : 5) : bs.dmg;
     if(b.isBoss && isDocked) islandBossSkills(b, o, dt);
     if(b.hp <= 0){
       if(b.isRaider) continue;
@@ -2937,7 +2962,7 @@ function updateBeasts(dt){
           flashes.push({x:b.x, y:b.y, r:48, life:0.7, color:'190,90,255'});
           SFX.play('breach');
           for(const v of victims){
-            const dmg = Math.max(2, 12 - crewDefense(v));
+            const dmg = Math.max(2, 10+2*(b.phase||1) - crewDefense(v));
             v.hp -= dmg;
             floatText(v.x, v.y-10, '深渊震荡 -' + dmg, '#c27bff');
             if(v.hp <= 0) killCrewInCombat(v,b);
@@ -2951,8 +2976,9 @@ function updateBeasts(dt){
       for(const c of defenders){
         if(c.delay > 0 || c.hidden || c.aboard) continue;
         if(c.st !== 'work' && c.st !== 'shore' && c.st !== 'gather' && c.st !== 'wait' && c.st !== 'fight' && c.st !== 'toPickup' && c.st !== 'flee') continue;
-        const d = Math.hypot(c.x-b.x, c.y-b.y);
-        if(d < best){ best = d; target = c; }
+        const d = Math.hypot(c.x-b.x, c.y-b.y),role=crewRole(c);
+        let score=d;if((boss||b.isRaider)&&role==='guard')score*=.45;else if(finalBoss&&crewWeapon(c)&&crewWeapon(c).type==='musket')score*=.7;
+        if(score < best){ best = score; target = c; }
       }
     }
     if(b.coverT > 0){
@@ -3363,7 +3389,7 @@ function updateCannonballs(dt){
       }
     }
     if(hit){
-      const dealt = hit.isMonster ? monsterHitDamage(hit, cannonDmg(), false) : cannonDmg();
+      const dealt = hit.isMonster ? monsterHitDamage(hit, cannonDmg(), false) : hit.isPirate ? pirateCannonDamage(hit,cannonDmg()) : hit.isFinal ? finalBossDamage(hit,cannonDmg(),'cannon') : cannonDmg();
       hit.hp -= dealt;
       cannonHitFeedback(hit,dealt,ball.x,ball.y);
       if(hit.hp <= 0){
@@ -3423,7 +3449,7 @@ function spawnPirate(center){
   const y = Math.max(40, Math.min(WORLD_H-40, center.y + Math.sin(a)*d));
   pirates.push({x, y, hp: ps.hp, maxHp: ps.hp, angle: 0, fireT: rnd(1.2, 2.6),
     seed: Math.random()*10, isPirate: true, kind: k, size: ps.size, dmg: ps.dmg,
-    speed: ps.speed, growth: ps.g, target: null, targetIsBoat: false,
+    speed: ps.speed, growth: ps.g, armor: ps.armor, maxArmor: ps.armor, armorRegenT: 0, target: null, targetIsBoat: false,
     life: 70, retreat: false}); // 追不上就会放弃
   const where = center === boat ? '附近' : center.island ? '驻守岛「'+center.name+'」附近' : '货船「' + center.name + '」附近';
   banner('☠ 发现' + k.name + '（' + where + '）！用船炮（空格/左键）迎战');
@@ -3454,8 +3480,8 @@ function deployRaiders(p, o){
   const count = p.kind.id === 'galleon' ? 4 : p.kind.id === 'brig' ? 3 : 2;
   const g = p.growth === undefined ? threatGrowth() : p.growth;
   const baseHp = p.kind.id === 'galleon' ? 18 : p.kind.id === 'brig' ? 14 : 10;
-  const hp = Math.round(baseHp*(0.55+0.75*g));
-  const dmg = (p.kind.id === 'sloop' ? 3 : 4)*(0.55+0.65*g);
+  const hp = Math.round(baseHp*(0.55+2.05*g));
+  const dmg = (p.kind.id === 'sloop' ? 3 : 4)*(0.55+1.05*g);
   const landing = islandShorePoint(o, p.x, p.y, -8);
   for(let i=0;i<count;i++){
     let x = landing.x + rnd(-8,8), y = landing.y + rnd(-8,8);
@@ -3463,7 +3489,7 @@ function deployRaiders(p, o){
     o.beasts.push({x,y,tx:landing.x,ty:landing.y,hp,maxHp:hp,wt:0,cool:0,atkT:rnd(0.2,0.8),
       respawnT:999999,aggro:true,flip:1,seed:Math.random()*10,isRaider:true,home:p,growth:g,
       demolisher:i%2===0,buildingTarget:null,
-      raiderDmg:dmg,raidSpeed:(24+p.kind.tier*2)*(1+0.15*g)});
+      raiderDmg:dmg,raiderArmor:2+Math.round(5*g),raidSpeed:(24+p.kind.tier*2)*(1+0.15*g)});
   }
   p.retreat = true;
   p.target = null;
@@ -3532,7 +3558,7 @@ function pirateSkills(p, t, dt){
   // 钩索（brig/galleon）
   if(k.id !== 'sloop' && !boatStatus.tether && !p.boarding){
     p.hookT = (p.hookT || 0) - dt;
-    const range = k.id === 'brig' ? 140 : 170;
+    const range = (k.id === 'brig' ? 140 : 170)+Math.round(50*(p.growth||0));
     if(p.hookT <= 0){
       p.hookT = k.id === 'brig' ? 14 : 12;
       if(Math.hypot(boat.x - p.x, boat.y - p.y) < range){
@@ -3820,6 +3846,7 @@ function updatePirates(dt){
   }
   for(let pi=pirates.length-1; pi>=0; pi--){
     const p = pirates[pi];
+    if(p.maxArmor){p.armorRegenT=Math.max(0,(p.armorRegenT||0)-dt);if(p.armorRegenT<=0)p.armor=Math.min(p.maxArmor,(p.armor||0)+p.maxArmor*dt/12)}
     if(p.hp<p.maxHp*.35&&!p.retreat){p.retreat=true;setPirateEscape(p)}
     if(p.retreat){
       if(!p.escape)setPirateEscape(p);
@@ -3977,15 +4004,15 @@ function spawnMonster(center, forcedType){
 function spawnSeaBoss(id){
   if(monster) return false;
   const lair = bossLairs.find(l => l.type.id === id);
-  if(!lair || lair.respawnT > 0) return false;
+  if(!lair || lair.sealed || state.trophies[id]) return false;
   spawnMonster(lair, lair.type);
   return true;
 }
 function updateBossLairs(dt){
-  for(const l of bossLairs) l.respawnT = Math.max(0, l.respawnT - dt);
+  for(const l of bossLairs)if(state.trophies[l.type.id])l.sealed=true;
   if(monster) return;
   for(const l of bossLairs){
-    if(l.respawnT > 0) continue;
+    if(l.sealed || state.trophies[l.type.id]) continue;
     let near = !state.docked && Math.hypot(boat.x-l.x, boat.y-l.y) < 420;
     if(!near) near = ships.some(s => s.hp > 0 && Math.hypot(s.x-l.x, s.y-l.y) < 340);
     if(near){ spawnSeaBoss(l.type.id); break; }
@@ -3993,7 +4020,7 @@ function updateBossLairs(dt){
 }
 function spawnRoamingBoss(onlyUncollected){
   if(monster || state.docked) return false;
-  const pool = onlyUncollected ? MONSTER_TYPES.filter(t => !state.trophies[t.id]) : MONSTER_TYPES.slice();
+  const pool = MONSTER_TYPES.filter(t => !state.trophies[t.id]);
   if(!pool.length) return false;
   const type = pool[ri(0, pool.length-1)];
   spawnMonster(boat, type);
@@ -4273,25 +4300,22 @@ function killMonster(){
     save();
     return;
   }
-  const lair = bossLairs.find(l => l.type.id === m.type.id);
-  if(lair) lair.respawnT = DAY_LEN * 3;
-  spawnCrate(m.x, m.y, 2);
-  spawnCrate(m.x + 14, m.y + 8, 2);
-  if(!state.trophies[m.type.id]){
+  const lair = bossLairs.find(l => l.type.id === m.type.id),first=!state.trophies[m.type.id];
+  if(lair)lair.sealed=true;
+  if(first){
     state.trophies[m.type.id] = true;
+    spawnCrate(m.x, m.y, 2);spawnCrate(m.x + 14, m.y + 8, 2);
     const n = trophyCount();
-    banner('🏆 获得战利品【' + m.type.trophy + '】（' + n + '/4）');
+    banner('🏆 潮汐守卫【'+m.type.name+'】已封印！获得'+m.trophy+'（'+n+'/4），巢穴不再刷新');
     if(n >= 4) awakenFinalBoss();
-  } else if(Math.random() < 0.3){
-    const id = addRelic();
-    if(id) banner('🐙 掉落遗物：' + RELICS[id].icon + ' ' + RELICS[id].name);
-  }
+  }else banner('🏆 '+m.type.name+'已被永久封印，不会重复掉落潮汐密钥或高级箱');
   monster = null;
   save();
 }
 function awakenFinalBoss(){
   const bo = islands.find(o => o.boss);
   if(!bo || bo.boss.isFinal) return;
+  if(!hasTech('arkAnalysis')){banner('🗝 四枚潮汐密钥已齐聚！人口80建造实验室并完成「方舟解析」，才能解除方舟之心的防护');save();return}
   bo.boss.isFinal = true;
   bo.boss.maxHp = FINAL_BOSS_HP;
   bo.boss.hp = FINAL_BOSS_HP;
@@ -5181,7 +5205,7 @@ function updateGarrisonCombat(o,dt){
         if(cover){g.st='rest';g.t=5;g.target=null;b.coverTarget=cover;b.coverT=6;cover.target=b;floatText(cover.x,cover.y-10,'🛡 驻守掩护','#8fd3ff');continue}
       }
       const d=Math.hypot(b.x-g.x,b.y-g.y),range=crewAtkRange(g);if(d>range-1)moveTo(g,b.x,b.y,crewSpd(),dt,o);
-      g.atkT-=dt;if(g.atkT<=0&&d<=range+1){g.atkT=crewAtkCd(g);const dmg=crewAtk(g);b.hp-=dmg;floatText(b.x,b.y-8,'-'+dmg,'#ffe5a0');if(b.hp<=0)beastDeath(o,b)}
+      g.atkT-=dt;if(g.atkT<=0&&d<=range+1){g.atkT=crewAtkCd(g);const dmg=crewHitEnemy(b,crewAtk(g),crewWeapon(g));floatText(b.x,b.y-8,'-'+dmg,'#ffe5a0');if(b.hp<=0)beastDeath(o,b)}
     }else{
       let best=null,bd=Infinity;for(const b of foes){const d=Math.hypot(b.x-g.x,b.y-g.y),rad=b.isRaider||b.isBoss?220:95;if(d<rad&&d<bd){bd=d;best=b}}
       if(best){g.st='fight';g.target=best;g.atkT=0}
@@ -6221,7 +6245,7 @@ function drawBeast(b, t){
   const maxH = b.maxHp || (boss ? 80 : 4);
   const w = finalB ? 40 : boss ? 26 : 10+4*growth;
   const barY = Math.round(y - (finalB ? 48 : boss ? 31 : 16+4*growth));
-  if(boss)worldLabel(finalB?'深渊之主':'巨兽',x,barY-3,finalB?'#e2b4ff':'#ffe9a8',7);
+  if(boss)worldLabel(finalB?'深渊之主 · 阶段'+(b.phase||1):'巨兽',x,barY-3,finalB?'#e2b4ff':'#ffe9a8',7);
   ctx.fillStyle = 'rgba(0,0,0,0.55)';
   ctx.fillRect(Math.round(x-w/2)-1, barY-1, w+2, 4);
   ctx.fillStyle = '#5a1a1a'; ctx.fillRect(Math.round(x-w/2), barY, w, 2);
@@ -6501,6 +6525,7 @@ function drawPirate(p, t){
   ctx.fillStyle = '#5a1a1a'; ctx.fillRect(Math.round(x-w/2), barY, w, 2);
   ctx.fillStyle = '#e04040';
   ctx.fillRect(Math.round(x-w/2), barY, Math.max(1, Math.round(w * Math.max(0, p.hp) / Math.max(1, p.maxHp || k.hp))), 2);
+  if(p.maxArmor){ctx.fillStyle='#172f42';ctx.fillRect(Math.round(x-w/2),barY+4,w,2);ctx.fillStyle='#8fd3ff';ctx.fillRect(Math.round(x-w/2),barY+4,Math.round(w*Math.max(0,p.armor||0)/p.maxArmor),2)}
 }
 function drawMonster(m, t){
   const x = Math.round(m.x - cam.x), y = Math.round(m.y - cam.y);
@@ -7133,7 +7158,7 @@ function updateDockPanel(force){
     ? ' · <span style="color:#ffc857">🦴 伤员 ' + hurt.map(c => Math.ceil(c.t) + 's').join(' ') + '</span>' : '';
   html += '<div class="tip">船员 ' + busy + '/' + crew.length + ' 工作' + hurtTxt + ' · 野兽 ' + beastsAlive + '/' + o.beasts.filter(b=>!b.isRaider).length +
     (raidersAlive ? ' · <span style="color:#ff8f8f">☠ 登岛海盗 ' + raidersAlive + '</span>' : '') +
-    (bossAlive ? ' · <span style="color:#ff6a6a">👑巨兽 ' + o.boss.hp + '/' + o.boss.maxHp + '</span>' : '') +
+    (bossAlive ? ' · <span style="color:#ff6a6a">'+((o.boss.isFinal?'👑深渊':'👑巨兽'))+' ' + o.boss.hp + '/' + o.boss.maxHp + '</span>' : '') +
     ' · 船炮 ' + cannonInfo + '</div>';
   if(goal){
     html += '<div class="tip">🎯 目标：' + UP_INFO[goal].name + '</div>' +
@@ -7286,7 +7311,7 @@ function closePanels(){
 function renderGearPanel(force){
   const sig = JSON.stringify(state.gear) + JSON.stringify(state.equip) +
     JSON.stringify(state.shipGear) + JSON.stringify(state.shipEquip) +
-    state.up.crew + totalGarrison() + ships.length + state.up.tools;
+    state.up.crew + totalGarrison() + ships.length + state.up.tools + JSON.stringify(state.roles) + hasTech('tactics');
   if(!force && sig === gearSig) return;
   gearSig = sig;
   const n = Math.min(activeCrew(), 5);
@@ -7303,7 +7328,8 @@ function renderGearPanel(force){
       '<div class="crewLine2">武器：' + gearName(w) + ' · 护甲：' + gearName(a) +
         (w ? ' <button class="btnMini" data-unequip="' + i + ':weapon">卸下武器</button>' : '') +
         (a ? ' <button class="btnMini" data-unequip="' + i + ':armor">卸下护甲</button>' : '') +
-      '</div></div>';
+      '</div>' + (hasTech('tactics')?'<div class="crewLine2">战术分工：<select data-role="'+i+'">'+
+        [['balanced','均衡'],['guard','🛡 抗伤（生命/防御，吸引敌人）'],['damage','⚔ 输出（攻击+20%）']].map(r=>'<option value="'+r[0]+'"'+(crewRole({idx:i})===r[0]?' selected':'')+'>'+r[1]+'</option>').join('')+'</select></div>':'')+'</div>';
   }
   const crewOptions = Array.from({length: n}, (_, i) =>
     '<option value="' + i + '">' + (i === 0 ? '船长' : '船员' + (i+1)) + '</option>').join('');
@@ -7374,6 +7400,7 @@ function renderGearPanel(force){
     const parts = b.dataset.unequip.split(':');
     unequipGear(+parts[0], parts[1]);
   });
+  $('gearPanel').querySelectorAll('select[data-role]').forEach(s=>s.onchange=()=>{state.roles[s.dataset.role]=s.value;save();renderGearPanel(true);if(state.docked)spawnCrew()});
   $('gearClose').onclick = () => toggleGearPanel();
 }
 
@@ -7393,7 +7420,7 @@ function renderUpPanel(force){
   const trophyHtml = '<div class="tip">🗝 潮汐密钥（' + trophyCount() + '/4）：' +
     MONSTER_TYPES.map(m => '<span style="color:' + (state.trophies[m.id] ? '#9fe08a' : '#5a6a7a') + '">' +
       m.trophy + '·' + TROPHY_KEYS[m.id] + (state.trophies[m.id] ? '✓' : '✗') + '</span>').join(' ') +
-    (trophyCount() >= 4 ? ' → 👑 深渊之主已苏醒！' : ' → 集齐可挑战深渊之主') + '</div>';
+    (trophyCount() >= 4 ? (islands.some(o=>o.boss&&o.boss.isFinal)?' → 👑 深渊之主已苏醒！':' → 四钥齐聚，需完成方舟解析') : ' → 集齐可挑战深渊之主') + '</div>';
   const pop=populationStatus();
   const housingHtml='<div class="milestoneBar">🏠 人口 '+crewCount()+'/'+pop.cap+' · '+pop.reason+
     ' · 出生：食物4 + 水3 / 30秒<br><span class="dim">在停靠岛的「营地与生产建筑」建造居民房屋；房屋无需驻守即提供容量。</span></div>';
@@ -7496,7 +7523,7 @@ function drawMini(){
     mctx.fillStyle=o.garrison>0?'#ffd94a':'#4fae52';mctx.fillRect(x-1.5,y-1.5,3,3);
     if(o.dock){mctx.fillStyle='#8fd3ff';mctx.fillRect(x-1,y-3,2,1)}
   }
-  for(const l of bossLairs){const[x,y]=P(l.x,l.y,true);diamond(x,y,l.respawnT>0?'#66576b':'#ffd94a')}
+  for(const l of bossLairs){const[x,y]=P(l.x,l.y,true),sealed=l.sealed||state.trophies[l.type.id];diamond(x,y,sealed?'#9fe08a':'#ffd94a');if(sealed){mctx.fillStyle='#071626';mctx.font='bold 7px sans-serif';mctx.textAlign='center';mctx.fillText('✓',x,y+2)}}
   mctx.fillStyle='#e0b84a';for(const c of crates){const[x,y,inside]=P(c.x,c.y);if(inside)mctx.fillRect(x-1.5,y-1.5,3,3)}
   for(const p of pirates){const[x,y,inside]=P(p.x,p.y);if(!inside)continue;mctx.fillStyle='#e04040';mctx.beginPath();mctx.arc(x,y,2,0,Math.PI*2);mctx.fill()}
   mctx.fillStyle='#5ee0c0';for(const s of ships){const[x,y,inside]=P(s.x,s.y);if(inside)mctx.fillRect(x-1,y-1,2,2)}
@@ -7651,7 +7678,8 @@ if(DEV_MODE){
     boat.x = o.x + (o.carve ? o.carve.dx*0.9 : 0);
     boat.y = o.y + (o.carve ? o.carve.dy*0.9 : 0);
   }
-  if(qp('trophy')){ MONSTER_TYPES.forEach(m => state.trophies[m.id] = true); awakenFinalBoss(); }
+  if(qp('trophy')){ MONSTER_TYPES.forEach(m => state.trophies[m.id] = true);state.tech.researched.arkAnalysis=true;awakenFinalBoss(); }
+  if(qp('bosswarp')){const o=islands.find(x=>x.boss);if(o){boat.x=o.x+o.R+20;boat.y=o.y}}
   if(qp('monster')){
     const id = qp('monster');
     const type = MONSTER_TYPES.concat(NORMAL_MONSTERS).find(t => t.id === id);
@@ -7736,7 +7764,7 @@ if(DEV_MODE){
     crew(n){ state.up.crew = n; if(state.docked) spawnCrew(); },
     day(n){ day = n; }, god(v){ state._dev.god = v !== false; boat.hp = maxHp(); },
     speed(m){ state._dev.speed = m || 6; }, aim(v){ state._dev.aim = v !== false; },
-    monster(k){ const t = MONSTER_TYPES.concat(NORMAL_MONSTERS).find(t => t.id === k); spawnMonster(boat, t); }, boss(){ awakenFinalBoss(); },
+    monster(k){ const t = MONSTER_TYPES.concat(NORMAL_MONSTERS).find(t => t.id === k); spawnMonster(boat, t); }, boss(){ state.tech.researched.arkAnalysis=true;awakenFinalBoss(); },
     pirate(k){ spawnPirate(boat); if(k){ const t = PIRATE_KINDS.find(t => t.id === k); if(t) pirates[pirates.length-1].kind = t; } },
     sgear(n){ for(let i=0;i<(n||3);i++) addShipGear(rollShipGear(2)); },
     trophy(){ MONSTER_TYPES.forEach(m => state.trophies[m.id] = true); },
