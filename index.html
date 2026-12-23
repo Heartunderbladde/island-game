@@ -3762,9 +3762,7 @@ function beastDeath(o, b){
   }
   b.respawnT = 60-20*(b.growth || 0);
   b.aggro = false;
-  dropPickup(o, b.x, b.y, 'meat', ri(2, 3));
-  if(Math.random() < 0.3) dropPickup(o, b.x, b.y, 'item', 1);
-  if(Math.random() < 0.16) dropGearPickup(o, b.x, b.y, 0, 0);
+  dropPickup(o, b.x, b.y, 'meat', ri(2, 3)); // 普通野兽只掉食物，不掉装备或道具
 }
 
 // ================= 野兽 / Boss =================
