@@ -331,6 +331,16 @@ select:disabled{color:#93a6b4;background:#263442;}
 #tutorialTrack i.done{background:#65c98b;}
 #tutorialTrack i.active{background:#ffd76a;animation:tutorialTrackPulse 1.3s ease-in-out infinite;}
 .tutorialFocus{outline:3px solid #ffd76a!important;outline-offset:3px;animation:tutorialPulse 1.2s ease-in-out infinite;}
+[data-tutorial-order]{position:relative;}
+.row[data-tutorial-order] .resName{order:0;}
+.row[data-tutorial-order] .mark{order:1;}
+.row[data-tutorial-order]::after{order:2;}
+.row[data-tutorial-order] .bar{order:3;}
+.row[data-tutorial-order] .num{order:4;}
+[data-tutorial-order]::after{content:attr(data-tutorial-order);flex:none;padding:1px 6px;border-radius:4px;background:#173d5c;border:1px solid #ffd76a;color:#ffe5a0;font-size:11px;font-weight:800;white-space:nowrap;}
+.tutorialNext{background-color:rgba(232,201,121,.18)!important;}
+.tutorialDone{outline-color:#65c98b!important;animation:none;}
+.tutorialDone::after{background:#174c36;border-color:#65c98b;color:#c9ffd9;}
 @keyframes tutorialPulse{0%,100%{background-color:rgba(70,59,31,.2)}50%{background-color:rgba(232,201,121,.34)}}
 @keyframes tutorialTrackPulse{0%,100%{opacity:.65}50%{opacity:1}}
 @media(max-width:700px){#tutorialPanel{width:min(92vw,420px);padding:8px 10px}}
@@ -8213,7 +8223,7 @@ const TUTORIAL_TEXT = [
   '用 WASD / 方向键把船开到最近的小岛',
   '按 E 停靠小岛，船员会自动下船采集',
   '先在建造区点击「居民房屋」的建造（18木+6石+8纤维）',
-  '房屋已提高人口上限，食物和水充足时新居民会自动加入。点「石料」设为优先，准备船炮材料',
+  '造炮需要木材和石料：两行一起高亮，按从上到下顺序先点「木材」、再点「石料」',
   '按 U 打开升级面板，安装船炮（20木+25石）',
   '按 E 起航，瞄准教练浮标，按空格或左键开炮'
 ];
@@ -8259,6 +8269,7 @@ function hitTutorialBuoy(x,y){
 }
 function applyTutorialFocus(){
   document.querySelectorAll('.tutorialFocus').forEach(el=>el.classList.remove('tutorialFocus'));
+  document.querySelectorAll('[data-tutorial-order]').forEach(el=>{el.removeAttribute('data-tutorial-order');el.classList.remove('tutorialNext','tutorialDone')});
   if(!tutorial.active){tutorialFocusKey='';return}
   const focus=(key,el,scroll=true)=>{
     if(!el)return;
@@ -8276,8 +8287,11 @@ function applyTutorialFocus(){
     if($('dockPanel').style.display!=='block'){focus('panel',mobileMode?$('mIsland'):$('btnIsland'),false);return}
     if(tutorial.step===2)focus('house',$('dockPanel').querySelector('[data-b="house"]'));
     else{
-      const k=state.res.stone<25?'stone':'wood';
-      focus('gather-'+k,$('dockPanel').querySelector('.row.pick[data-k="'+k+'"]'));
+      const sRow=$('dockPanel').querySelector('.row.pick[data-k="stone"]'),wRow=$('dockPanel').querySelector('.row.pick[data-k="wood"]'),sDone=state.res.stone>=25,wDone=state.res.wood>=20;
+      if(sRow)sRow.classList.add('tutorialFocus');if(wRow)wRow.classList.add('tutorialFocus');
+      if(wRow){wRow.setAttribute('data-tutorial-order',wDone?'✓ 已够':'1 先点');wRow.classList.toggle('tutorialDone',wDone);wRow.classList.toggle('tutorialNext',!wDone)}
+      if(sRow){sRow.setAttribute('data-tutorial-order',sDone?'✓ 已够':wDone?'2 现在点':'2 后点');sRow.classList.toggle('tutorialDone',sDone);sRow.classList.toggle('tutorialNext',wDone&&!sDone)}
+      focus('gather-'+(wDone?'stone':'wood'),wDone?sRow:wRow);
     }
   }else if(tutorial.step===4){
     if(upOpen)focus('cannon',$('upPanel').querySelector('[data-upitem="cannon"]'));
@@ -8315,7 +8329,7 @@ function updateTutorialUI(){
     '用左下摇杆把船开到最近的小岛',
     '靠近沙滩后，点右下角冒出的「停靠」',
     '在建造区点「居民房屋」的建造（18木+6石+8纤维）',
-    '房屋已提高人口上限。点「石料」设优先，准备船炮材料',
+    '造炮要木材和石料：两行高亮，先点上面的木材、再点下面的石料',
     '点右上「☰ 菜单」→「升级」，安装船炮（20木+25石）',
     '点右下「起航」，装好船炮后直接点海面往教练靶开炮'
   ];
@@ -8323,11 +8337,12 @@ function updateTutorialUI(){
   if((tutorial.step===2||tutorial.step===3)&&dockClosed){text=mobileMode?'点右下「岛屿」重开面板，再继续教程':'按 Tab 或点「岛屿」重开面板，再继续教程';key=mobileMode?'岛屿':'Tab'}
   else if(tutorial.step===2&&!state.docked){text=mobileMode?'靠近沙滩后点右下「停靠」，再建造居民房屋':'按 E 停靠小岛，再建造居民房屋';key=mobileMode?'停靠':'E'}
   else if(tutorial.step===3&&!state.docked){text=mobileMode?'靠近沙滩后点右下「停靠」，继续采集船炮材料':'按 E 停靠小岛，继续采集船炮材料';key=mobileMode?'停靠':'E'}
-  else if(tutorial.step===3&&state.res.stone>=25&&state.res.wood<20){text='石料已足够，改点「木材」设为优先，补足 20 木材';key='木材'}
+  else if(tutorial.step===3&&state.res.wood>=20&&state.res.stone<25){text='第1步木材已够✓ 现在点第2步「石料」，把石料也攒到25';key='石料'}
+  else if(tutorial.step===3){key='木→石'}
   $('tutorialKey').textContent=key;
   $('tutorialText').textContent=text;
   $('tutorialProgress').textContent=tutorial.step===2?'居民房屋 '+(house?1:0)+'/1 · 木 '+state.res.wood+'/18 · 石 '+state.res.stone+'/6 · 纤维 '+state.res.fiber+'/8':
-    tutorial.step===3?'石料 '+state.res.stone+'/25 · 木材 '+state.res.wood+'/20 · 人口上限 '+housingCap():
+    tutorial.step===3?'① 木材 '+state.res.wood+'/20 · ② 石料 '+state.res.stone+'/25 · 上限 '+housingCap():
     tutorial.step===4?'船炮 '+(state.up.cannon>=1?1:0)+'/1 · 20木 + 25石':
     tutorial.step===5?(state.docked?'等待起航':'教练靶命中 0/1'):'';
   panel.querySelectorAll('#tutorialTrack i').forEach((el,i)=>{el.classList.toggle('done',i<tutorial.step);el.classList.toggle('active',i===tutorial.step)});
