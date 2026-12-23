@@ -864,6 +864,12 @@ function fixedCampPoint(o){
   }
   return sampleOn(o,8);
 }
+function crewLanding(o){
+  if(o.landingPos&&insideIsland(o,o.landingPos.x,o.landingPos.y))return o.landingPos;
+  const p=islandShorePoint(o,boat.x,boat.y,-8);
+  o.landingPos=insideIsland(o,p.x,p.y)?{x:p.x,y:p.y}:fixedCampPoint(o);
+  return o.landingPos;
+}
 // 在靠近船的岸边取点（小人从沙滩上下船干活）
 function shorePointNear(o){
   const base = Math.atan2(boat.y-o.y, boat.x-o.x);
@@ -1543,7 +1549,7 @@ function rescueCaptain(){
   if(o){
     o.garrison--;
     banner('⚠ 人手不足！「' + o.name + '」的驻守船员已撤回船上');
-    if(state.docked) spawnCrew();
+    if(state.docked) syncMainCrewRoster();
   }
 }
 function totalDocks(){ return islands.filter(o => o.dock).length; }
@@ -1719,6 +1725,7 @@ function toggleDock(){
   }
   if(!nearIsl) return;
   const o = nearIsl;
+  const lp=islandShorePoint(o,boat.x,boat.y,-8);o.landingPos={x:lp.x,y:lp.y};
   const sp = islandShorePoint(o, boat.x, boat.y, 10);
   boat.x = sp.x; boat.y = sp.y; // 贴住真实沙滩边停泊
   boat.vx = boat.vy = 0;
@@ -2100,7 +2107,7 @@ function scrapShip(shipIndex){
   for(let i=shipballs.length-1; i>=0; i--) if(shipballs[i].target === s) shipballs.splice(i, 1);
   applyRefund(refund);
   applyRefund(cargoBack);
-  if(state.docked) spawnCrew();
+  if(state.docked) syncMainCrewRoster();
   SFX.play('demolish');
   banner('⚓ 已拆解货船「' + s.name + '」，回收 ' + rt + (Object.keys(cargoBack).length ? ' 及货物' : ''));
   save(); updateDockPanel(); updateHUD();
@@ -2276,7 +2283,7 @@ function buildShip(o){
     leg: 'toB', state: 'idle', waitT: 0, seed: Math.random()*10,
     name: nm, crew: 1, hp: hp, maxHp: hp, leak: false, fireT: rnd(0.5, 1.5),
     repairT: 0, alertT: 0});
-  if(state.docked) spawnCrew();
+  if(state.docked) syncMainCrewRoster();
   SFX.play('build');
   buildBurst(sp.x, sp.y);
   banner('⚓ 货船「' + nm + '」下水：配备船炮与 1 名船员，可自动迎击海盗和海怪');
@@ -2380,7 +2387,7 @@ function sinkShip(s, source){
   banner('💥 货船「' + s.name + '」在海上失事！' + (source ? source + '击沉了它；' : '') +
     '船上 ' + lostCrew + ' 名船员和 ' + cargoTotal + ' 件物资全部损失');
   SFX.play('breach');
-  if(state.docked) spawnCrew();
+  if(state.docked) syncMainCrewRoster();
   save();
   if(state.docked) updateDockPanel();
   updateHUD();
@@ -2461,13 +2468,24 @@ function appendAboardCrew(){
     idx:i,phase:rnd(0,6),hp:CREW_HP,atkT:0,target:null,hidden:false,aboard:i===0};
   c.hp=crewMaxHp(c);if(c.aboard)c.st='aboard';else newShoreTarget(c);crew.push(c);
 }
+function syncMainCrewRoster(){
+  let n=activeCrew();
+  while(crew.length>n){let i=crew.length-1;while(i>0&&crew[i].aboard)i--;if(i<=0&&crew[i]&&crew[i].aboard)break;crew.splice(i,1)}
+  while(crew.length<n)appendAboardCrew();
+  for(let i=0;i<crew.length;i++)crew[i].idx=i;
+}
 function newShoreTarget(c){
+  c.reachedLanding=false;c.afterBoat=null;c.crossing=false;c.route=null;
   const pk = nearestPickup(c, 220);
   if(pk){ c.tx = pk.x; c.ty = pk.y; c.st = 'toPickup'; c.pk = pk; return; }
-  // 靠岸下船，在船附近的沙滩上活动
-  const p = shorePointNear(state.docked);
-  c.tx = p.x; c.ty = p.y;
-  c.st = 'shore';
+  const o=state.docked;if(!o)return;
+  const pick=pickRes(o);if(!pick){c.st='wait';c.t=3;return}
+  c.pick=pick;
+  const nodes=o.nodes.filter(n=>n.kind===pick&&o.res[pick]>0);
+  let p=null,best=Infinity;
+  for(const n of nodes){const d=Math.hypot(n.x-c.x,n.y-c.y);if(d<best){best=d;p=n}}
+  if(!p)p=shorePointNear(o);
+  c.tx=p.x;c.ty=p.y;c.st='shore';
 }
 function nearestPickup(c, maxD){
   if(!state.docked) return null;
@@ -2496,17 +2514,53 @@ function pickRes(o){
   avail.sort((a,b) => o.res[b] - o.res[a]);
   return Math.random() < 0.7 ? avail[0] : avail[ri(0, avail.length-1)];
 }
+function landRoute(o,e,tx,ty){
+  const S=14,key=(x,y)=>x+','+y,sx=Math.floor(e.x/S),sy=Math.floor(e.y/S),gx=Math.floor(tx/S),gy=Math.floor(ty/S);
+  if(sx===gx&&sy===gy)return[{x:tx,y:ty}];
+  const queue=[[sx,sy]],seen=new Set([key(sx,sy)]),prev=new Map(),dirs=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+  let found=false;
+  for(let qi=0;qi<queue.length&&qi<7000&&!found;qi++){
+    const [x,y]=queue[qi];
+    for(const[dX,dY]of dirs){const nx=x+dX,ny=y+dY,k=key(nx,ny);if(seen.has(k))continue;
+      const px=nx*S,py=ny*S;if(!insideIsland(o,px,py))continue;
+      if(!insideIsland(o,(x+nx)/2*S,(y+ny)/2*S))continue;
+      seen.add(k);prev.set(k,key(x,y));queue.push([nx,ny]);if(nx===gx&&ny===gy){found=true;break}
+    }
+  }
+  if(!found)return null;
+  const cells=[],goalKey=key(gx,gy);let cur=goalKey;
+  while(cur){const[x,y]=cur.split(',').map(Number);cells.push({x:x*S,y:y*S});cur=prev.get(cur)}
+  cells.reverse();cells.shift();cells.push({x:tx,y:ty});return cells;
+}
 function moveTo(c, tx, ty, sp, dt, land){
-  const dx = tx-c.x, dy = ty-c.y, d = Math.hypot(dx,dy);
-  if(d < 1.5) return true;
-  const s = Math.min(d, sp*dt);
-  if(land)moveOnLand(land,c,c.x+dx/d*s,c.y+dy/d*s);
-  else{c.x += dx/d*s; c.y += dy/d*s}
-  return d - s < 1.5;
+  const d=Math.hypot(tx-c.x,ty-c.y);if(d<1.5)return true;
+  if(land){
+    if(!insideIsland(land,c.x,c.y)&&!c.crossing){
+      const p=crewLanding(land),dx=p.x-c.x,dy=p.y-c.y,ld=Math.hypot(dx,dy),s=sp*dt;
+      if(ld>.01){const ls=Math.min(ld,s);c.x+=dx/ld*ls;c.y+=dy/ld*ls}
+      return false;
+    }
+    if(!c.crossing&&(!c.route||Math.hypot(c.routeTargetX-tx,c.routeTargetY-ty)>0.1)){c.route=landRoute(land,c,tx,ty);c.crossing=!c.route;c.routeTargetX=tx;c.routeTargetY=ty}
+    if(c.crossing){
+      const dx=tx-c.x,dy=ty-c.y,dd=Math.hypot(dx,dy),ss=Math.min(dd,sp*dt);if(dd>.01){c.x+=dx/dd*ss;c.y+=dy/dd*ss}
+      if(Math.hypot(tx-c.x,ty-c.y)<1.5){c.crossing=false;c.route=null}return false;
+    }
+    while(c.route.length&&Math.hypot(c.route[0].x-c.x,c.route[0].y-c.y)<1.5)c.route.shift();
+    const goal=c.route[0]||{x:tx,y:ty},dx=goal.x-c.x,dy=goal.y-c.y,gd=Math.hypot(dx,dy),s=Math.min(d,sp*dt);
+    if(gd>.01){const ss=Math.min(gd,s);moveOnLand(land,c,c.x+dx/gd*ss,c.y+dy/gd*ss)}
+    return Math.hypot(tx-c.x,ty-c.y)<1.5;
+  }
+  const dx=tx-c.x,dy=ty-c.y,s=Math.min(d,sp*dt);c.x+=dx/d*s;c.y+=dy/d*s;
+  return d-s<1.5;
+}
+function moveCrewHome(c,o,dt,speed){
+  const landing=crewLanding(o);
+  if(!c.reachedLanding){if(moveTo(c,landing.x,landing.y,speed,dt,o))c.reachedLanding=true;return false}
+  return moveTo(c,boat.x,boat.y,speed,dt);
 }
 function finishCombat(c){
   c.target = null;
-  if(c.hp <= crewMaxHp(c)*0.62){ c.st = 'flee'; floatText(c.x,c.y-12,'战斗结束 · 回船疗伤','#8fd3ff'); }
+  if(c.hp <= crewMaxHp(c)*0.62){ c.st = 'flee';c.reachedLanding=false; floatText(c.x,c.y-12,'战斗结束 · 回船疗伤','#8fd3ff'); }
   else { c.st = 'shore'; newShoreTarget(c); }
 }
 function tryCoveredRetreat(c, b){
@@ -2518,7 +2572,7 @@ function tryCoveredRetreat(c, b){
     if(d <= Math.max(hasTech('tactics')?14:10,crewAtkRange(other)+(hasTech('tactics')?5:2)) && d < best){ best=d; cover=other; }
   }
   if(!cover) return false;
-  c.st = 'flee'; c.target = null; c.coverBy = cover;
+  c.st = 'flee'; c.target = null; c.coverBy = cover;c.reachedLanding=false;
   cover.st = 'fight'; cover.target = b; cover.atkT = Math.min(cover.atkT,0.25);
   b.target = cover; b.coverTarget = cover; b.coverVictim = c; b.coverT = 6;
   floatText(cover.x,cover.y-13,'🛡 掩护 ' + (c.idx+1) + '号','#8fd3ff');
@@ -2551,9 +2605,8 @@ function updateCrew(dt){
           // 夜间未开工：不出火把或没木材时停工
           c.st = 'wait'; c.t = 3;
         } else {
-          c.pick = pickRes(o);
-          if(!c.pick){ c.st = 'wait'; c.t = 3; }
-          else { c.st = 'gather'; c.t = gatherTime(); }
+          if(!c.pick||o.res[c.pick]<=0){newShoreTarget(c);return}
+          c.st = 'gather'; c.t = gatherTime();
         }
       }
     } else if(c.st === 'gather'){
@@ -2568,12 +2621,8 @@ function updateCrew(dt){
         if(take > 0){
           o.res[c.pick] -= take;
           c.carry = {k: c.pick, n: take};
-          c.st = 'boat';
-        } else {
-          c.pick = pickRes(o);
-          if(!c.pick){ c.st = 'wait'; c.t = 3; }
-          else c.t = gatherTime() * 0.5;
-        }
+          c.st = 'boat';c.reachedLanding=false;
+        } else newShoreTarget(c);
       }
     } else if(c.st === 'toPickup'){
       if(!c.pk || pickups.indexOf(c.pk) < 0){ c.st = 'shore'; newShoreTarget(c); }
@@ -2583,7 +2632,7 @@ function updateCrew(dt){
         c.st = 'shore'; newShoreTarget(c);
       }
     } else if(c.st === 'boat'){
-      if(moveTo(c, boat.x, boat.y, crewSpd(), dt)){
+      if(moveCrewHome(c,o,dt,crewSpd())){
         if(c.carry){
           gainRes(c.carry.k, c.carry.n);
           c.carry = null;
@@ -2620,9 +2669,9 @@ function updateCrew(dt){
         }
       }
     } else if(c.st === 'flee'){
-      if(moveTo(c, boat.x, boat.y, crewSpd()*1.8, dt)){ c.st = 'rest'; c.t = 2; c.coverBy = null; }
+      if(moveCrewHome(c,o,dt,crewSpd()*1.8)){ c.st = 'rest'; c.t = 2; c.coverBy = null; }
     } else if(c.st === 'down'){
-      if(moveTo(c, boat.x, boat.y, 18, dt)){ c.st = 'injured'; c.t = 15; }
+      if(moveCrewHome(c,o,dt,18)){ c.st = 'injured'; c.t = 15; }
     } else if(c.st === 'injured'){
       c.t -= dt;
       if(c.t <= 0){ c.hp = Math.max(c.hp, Math.min(crewMaxHp(c), 10)); c.st = 'rest'; c.t = 2; } // 恢复不压低现有血量
@@ -5157,8 +5206,10 @@ const GARRISON_SHIP_INTERVAL = 20;
 function syncGarrisonRoster(){
   for(const o of islands){
     if(!o.garrisonCrew)o.garrisonCrew=[];
+    if(o.garrisonCrew.length<o.garrison&&!o.campPos)o.campPos=fixedCampPoint(o);
     while(o.garrisonCrew.length<o.garrison){
-      const p=sampleOn(o,10);o.garrisonCrew.push({x:p.x,y:p.y,tx:p.x,ty:p.y,t:rnd(0,3),seed:rnd(0,10),working:false,
+      const camp=o.campPos,off=rnd(-5,5),px=insideIsland(o,camp.x+off,camp.y)?camp.x+off:camp.x,py=insideIsland(o,camp.x,camp.y+off)?camp.y+off:camp.y;
+      o.garrisonCrew.push({x:camp.x,y:camp.y,tx:px,ty:py,t:rnd(0,3),seed:rnd(0,10),working:false,
         st:'work',hp:20,atkT:0,target:null,idx:0,delay:0,hidden:false,aboard:false});
     }
     if(o.garrisonCrew.length>o.garrison)o.garrisonCrew.length=o.garrison;
@@ -5241,14 +5292,14 @@ function leaveGarrison(){
   if(!o) return;
   if(activeCrew() < 2){ banner('⛺ 至少保留 1 名船员在船上'); return; }
   o.garrison++;
-  syncGarrisonRoster();spawnCrew();
+  syncGarrisonRoster();syncMainCrewRoster();
   save(); updateDockPanel(); updateHUD();
 }
 function withdrawGarrison(){
   const o = state.docked;
   if(!o || o.garrison <= 0) return;
   o.garrison--;
-  syncGarrisonRoster();spawnCrew();
+  syncGarrisonRoster();syncMainCrewRoster();
   save(); updateDockPanel(); updateHUD();
 }
 
@@ -7400,7 +7451,7 @@ function renderGearPanel(force){
     const parts = b.dataset.unequip.split(':');
     unequipGear(+parts[0], parts[1]);
   });
-  $('gearPanel').querySelectorAll('select[data-role]').forEach(s=>s.onchange=()=>{state.roles[s.dataset.role]=s.value;save();renderGearPanel(true);if(state.docked)spawnCrew()});
+  $('gearPanel').querySelectorAll('select[data-role]').forEach(s=>s.onchange=()=>{state.roles[s.dataset.role]=s.value;save();renderGearPanel(true);if(state.docked)syncMainCrewRoster()});
   $('gearClose').onclick = () => toggleGearPanel();
 }
 
@@ -7761,7 +7812,7 @@ if(DEV_MODE){
   window.CHEAT = {
     res(n){ Object.keys(state.res).forEach(k => state.res[k] = n || 99999); },
     up(){ Object.keys(MAX_UP).forEach(k => state.up[k] = MAX_UP[k]); boat.hp = maxHp(); },
-    crew(n){ state.up.crew = n; if(state.docked) spawnCrew(); },
+    crew(n){ state.up.crew = n; if(state.docked) syncMainCrewRoster(); },
     day(n){ day = n; }, god(v){ state._dev.god = v !== false; boat.hp = maxHp(); },
     speed(m){ state._dev.speed = m || 6; }, aim(v){ state._dev.aim = v !== false; },
     monster(k){ const t = MONSTER_TYPES.concat(NORMAL_MONSTERS).find(t => t.id === k); spawnMonster(boat, t); }, boss(){ state.tech.researched.arkAnalysis=true;awakenFinalBoss(); },
