@@ -10645,6 +10645,11 @@ function loop(ts){
     return;
   }
 
+  if(gearOpen){ // 装备面板打开时暂停游戏时间与全部场景模拟；面板DOM交互仍可正常使用
+    requestAnimationFrame(loop);
+    return;
+  }
+
   findNear();
   if(state._dev){
     if(state._dev.infRes){
