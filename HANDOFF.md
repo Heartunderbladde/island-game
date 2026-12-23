@@ -4,9 +4,16 @@
 - 仓库：https://github.com/Heartunderbladde/island-game （分支 `main`，tag 管理可回退版本）
 - 在线试玩（GitHub Pages，main 根目录自动部署）：**https://heartunderbladde.github.io/island-game/**
 - 下一阶段设计：`DESIGN_EVENTS.md`（事件导演 / 潮讯 / 里程碑激励 / 挑战与机遇事件，v2.8–v3.0）
-- 当前最新 tag：**v4.1.0**（`main` 与 tag 均已推送）
+- 当前最新 tag：**v4.1.1**（`main` 与 tag 均已推送）
 - 日期：2026-12-23
 - 历史：Kimi 初版 → DeepSeek 接手（装备/货船武装/宝箱分级/美术）→ Kimi 继续（v2.1–v2.4）→ DeepSeek 修复与平衡（v2.5–v2.6）→ Kimi Code（v2.7、v3.3 UI、v3.5–v3.10）
+
+## v4.1.1 首岛教程野兽延迟生成与野兽正常 AI 修复
+- 基线实测确认根因：`updateBeasts` 首行 `if(tutorial.active) return` 在教程未完成时冻结全地图野兽，首岛两只 10 秒实测位移 `[0.0,0.0]`；去掉后正常期野兽又被船员快速击杀，且存在直线贴地被海湾挡住、被打后 `aggro` 不变仍 `false` 等问题。按用户方案：**不把冻结的活靶子摆在首岛上，而是教程期间把首岛（`tutorialTargetIsland`）最初两只普通野兽放进运行时 `o.deferredBeasts` 队列**，从 `o.beasts` 移除，故不绘制、不可被炮击或 AI 选为目标；教程完成或跳过后 `flushDeferredTutorialBeasts` 放到岛内合法陆地并满血入列，只生成一次。教程中途刷新重开仍在待生成队列，不重复
+- 去掉全局教程冻结，其它岛的野兽在教程期间也照常移动索敌；保留野兽血量、伤害、成长系数、追击/警戒半径原数值（`speed 24*(1+.15g)`、`aggro 85+25g`）不变
+- 正常 AI 修复：追击与游荡改用 `moveTo` 陆地寻路并设 `beastUnit` 使路径重算阈值16px；取消跨水 `crossing` 防越水后被陆地检查瞬移；游荡改在自身25–85px可达邻域选点、停顿≤0.2s；目标过滤 `hp>0`、非 raider 不追水上/船边目标并对当前目标0.65分数粘滞防摇摆；不再远距离强改船员 fight 造成瞬时脱战乒乓（只在近身≤reach+8且不持货时触发近战）
+- 受击反击：`crewHitEnemy` 新增可选攻击者参数并设置 `aggro=true, provokeT=10, target=src`；船炮命中非 raider 野兽存活时也置 `aggro` 与 `provokeT`，激怒期间搜索半径至少190
+- 实测（真实浏览器）：专项 **12/12 PASS**、错误监听 `[]`——教程中首岛 `activeN:0,defN:2`，10秒队列不刷出；其它岛野兽教程中位移27.5并进入aggro；跳过立即刷出2只且仅一次、均在陆地；重载仍恰好2只待生成不重复；生成后野兽主动追咬（累计路径33.6、最小距离2.8、船员掉血）；船员近战与船炮受击激怒均 true；8座岛各20秒纯游荡平均累计路径686.9、最大单帧位移0.70、0帧离岛；v4.1.0 实验室进阶教程回归正常。1280 桌面截图确认教程期首岛无站桩野兽、教程后“野兽2/2”并可见野兽与血条。临时测试服务器/脚本已清理
 
 ## v4.1.0 首次解锁研究所后的进阶教程
 - 触发条件：`crewCount() >= BUILDINGS.laboratory.unlock`（人口15）。存档内新增 `state.labGuide={unlocked,active,done,skipped,step(0..2),houseUpgraded}`，随 `SAVE_KEY` 原字段保存，不新增存档键；`load()` 对旧档缺字段给默认锁定且对数值 step 做0–2截断。解锁 `unlocked` 锁存，之后人口损失掉到15以下也不藏回；解锁前 `#labGuidePanel` 始终 `display:none`
