@@ -8,6 +8,17 @@
 - 日期：2026-12-23
 - 历史：Kimi 初版 → DeepSeek 接手（装备/货船武装/宝箱分级/美术）→ Kimi 继续（v2.1–v2.4）→ DeepSeek 修复与平衡（v2.5–v2.6）→ Kimi Code（v2.7、v3.3 UI、v3.5–v3.10）
 
+## 船长下岛 WASD 步行控制（debug 修复：原代码船长永不下船，后续提交）
+- **根因**：原代码 `spawnCrew` 写死 `aboard: i===0`、`c.st='aboard'`，`updateCrew` 对 `c.aboard` 直接钉在船位（注释「船长永不下船」）；`updateBoat` 第一行 `if(state.docked || boarding) return;` 停靠时 WASD 完全无效，船又不能开上陆地（`collideIslands`），所以停靠时按 WASD 没有任何角色移动。
+- **实现（复用 `crew[0]` 船籍对象，新增 `manual` 标记，不改 `activeCrew` 人口计算）**：
+  - 停靠且面板关闭时检测到移动输入（WASD/方向键或摇杆阈值0.12）自动 `startManualCaptain`：从 `islandShorePoint(o, boat.x, boat.y, -8)` 沙滩落点下船，置 `aboard=false, manual=true`（可被野兽索敌）；`toggleDock` 停靠瞬间清空移动键与摇杆防“按住 W 停靠立即意外下船”。
+  - `updateCrew` 对 `c.manual` 走 `updateManualCaptain`（先 continue 跳过 AI 采集逻辑）；移动速度沿用 `crewSpd()`，`walkableLand` 用 `coastAt` 限制在陆地+外岸 5px 沙滩沿+船边22px上船区（禁入深水/潟湖水面），支持三向滑行。`autoNavPausedForWalk`（含 dockPanel 显示中、U/G/T/日志/情报面板、教程序章、boarding/over）时只停移动、保留自卫战斗。
+  - 自卫战斗沿用 `crewWeapon/crewAtk/crewAtkCd/crewHitEnemy`（近战有效圈 `range+10` 最低16，火枪 `range` 72+弹道 traces）与 `beastDeath` 掉落；踩过 `pickups` 16px 内自动 `collectPickup`。
+  - 重伤保护：`killCrewInCombat` 开头拦截 `c.manual` → `boardManualCaptain(c, true)` 回船休整（HP 回至上限40%，不 splice crew、不减 `state.up.crew`），再次 WASD 可下船。
+  - 回船/起航：`toggleDock` 在 `state.docked && manualCaptain()` 时先 `boardManualCaptain`（保留当前 hp 防切船上刷血）并提示再按 E 起航；`undock` 也兜底 `boardManualCaptain`。`KeyE` 加 `!e.repeat` 防长按连触发两次。HUD 新增 `#btnBoardBack`「⬆ 回船」按钮（下船时显示），手机 `mDock` 文字下船时显示「回船」。
+  - 绘制与镜头：船上 `drawBoat` 在下船时不再画船长人物和「船长」字（改标「主船」），由 `drawCrew` 对 `c.manual` 调 `drawManualCaptain`（金虚线椭圆圈、缩放1.15的船长制服形象、挥砍弧、帽顶上方整数血条、`y-35` 船长名牌）；主循环相机焦点在下船时切到 `manualCaptain()` 坐标；小地图玩家箭头移到船长位置并另画蓝色主船方块。
+- 测试与截图：CDP 真实 Chrome **12/12 全 PASS、0 异常**：真实 KeyD 下船右走船不动、W/A/S/D 四方向位移方向正确、顶海3.5s仍在可走面且相机距船长<35px、踩取掉落、面板开时不偷跑、E 回船再 E 起航、海上 W 开船不受影响、重伤抬回不减少船员且能再下船、手机摇杆下船与「回船」按钮及触摸点按上船。截图 `ui-audit/captain-walk-island-1280.png`、`captain-walk-island-mobile.png`。
+
 ## 未摧毁受损建筑也可维修（按比例计费且低于废墟价，后续提交）
 - 需求：没被打成废墟但掉血的建筑也能修，沿用原世界空间「修复」气泡，费用按掉血百分比且比废墟略便宜。
 - 成本公式（`repairCostFor(b)` 按 `b.ruined` 分流）：废墟仍为 `ceil(invested*0.5)`；非废墟受损按 `lost = 1 - hp/maxHp`，各项原建造材料（含升级累计投入）`max(1, ceil(invested[k]*0.4*lost))`（投入为 0 项不收），`lost>0` 才计费。例如 Lv2 伐木场（累计 90 木 45 石）废墟修要 45 木 23 石，掉 50% 血维修只要 18 木 9 石、掉 25% 血只要 9 木 5 石（取整）。
