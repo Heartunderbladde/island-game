@@ -8,6 +8,30 @@
 - 日期：2026-12-23
 - 历史：Kimi 初版 → DeepSeek 接手（装备/货船武装/宝箱分级/美术）→ Kimi 继续（v2.1–v2.4）→ DeepSeek 修复与平衡（v2.5–v2.6）→ Kimi Code（v2.7、v3.3 UI、v3.5–v3.10）
 
+## 日常小海怪/海盗战斗 BGM（蒙德管弦风格原创 9/8 曲，同分支后续提交）
+- 调研参考：蒙德野外战斗曲《Photon of Fluctuation》为 B 小调 9/8（滑步吉格律动）；《Rhythm from Ancient Times》C 小调 130 BPM；蒙德整体为德式古典管弦+长笛/短笛/圆号/竖琴/铃鼓，调式含 Mixolydian/Lydian 明亮色彩，战斗音乐强调平滑切入与渐进叠层（来源见会话 WebSearch：MuseScore 9/8 谱、SongBPM/Musicstax、Di Zeng 原神音乐分析）。
+- 为避免版权风险未照搬原曲旋律或音频，使用 Web Audio 实时合成**原创旋律** `MOND_BGM`：B 小调 9/8、附点四分音符 112 BPM（八分 0.1786s）、32 小节循环 51.43s；和声 Bm–G–D–F#7 等，第 17 小节用 E/D（II 级大和弦）带 G# 形成 Lydian 桥段；乐句终止小节用 2+2+2+3 交拍。
+- 四级渐进 `SFX.cbLevel`：每次进入战斗固定 Lv1（拨弦低音+铃鼓+稀疏长笛引子），此后结合交战时长 `cbElapsed` 与威胁值 `combatThreat()` 按间隔（2.5s/4s）逐级升 Lv2（弓弦持续低音+琶音+长笛/小提琴主旋律）、Lv3（圆号长音+定音鼓+弦乐断奏+和弦三度/六度旋律和声）、Lv4（铜管强奏加倍+铜管重音和弦+镲片），减员后延迟 10s 缓慢回落。
+- 音色函数 `cbPluck/cbBowed/cbBrass/cbLead/cbDrum/cbTimp` 全部走独立 `cbBus`（避开 SFX 2600Hz 低通，直连压缩器 `comp`），带延迟混响与立体声声像；lookahead 调度器每 35ms 预排 0.16s 音符，按 288 个八分位置循环。`SFX.updateBgm(dt)` 统一仲裁：Boss 岛（原 `bossMusic`）> 日常战斗曲 > 日常 MP3。
+- **海盗接近渐入（后续提交追加）**：`combatProximity()` 按最近未撤退海盗与主船距离在 1000px（0）→260px（1）间做 smoothstep；非海盗贴身威胁（海怪、接舷、敌方炮弹、近处交战船员/野兽/海盗）给高接近度。战斗曲启动时总线从 0 以 τ=0.5s 淡入，之后按 `3.2*prox` 节流更新 `setTargetAtTime`（τ=0.42s，避免每帧堆 AudioParam 事件）；日常 MP3 在非 Boss 战期间保持 `play()` 不暂停、音量设为 `0.4*max(0, 1 - prox/0.72)`，prox≥0.72 自然静音、退远再慢慢升回 0.4，进度全程连续。脱战/远出 1000px 时战斗曲以 τ=0.22s 淡出并停调度器。CDP 实测 9/9 通过：880px 增益 0.21/MP3 0.36 → 600px 增益 1.75/MP3 0.089 → 200px 增益 3.14/MP3 0 → 1300px 增益 0/MP3 0.4，海怪出现总线 0.68(120ms)→3.02(1.4s)。
+- 实测（CDP Chrome + OfflineAudioContext 按真实压缩器/主音量链渲染）：四级 RMS 0.0406 / 0.0682 / 0.0755 / 0.0805 严格递增，峰值 <0.89 不削波，日常 MP3 音量0.4 时基准 RMS 0.0964；15/15 实时断言通过（乐谱网格、引子从 Lv1 开始、2→3→4 不跳级、海怪触发、音乐开关、Boss 岛优先、脱战淡出并续播 MP3、运行错误 `[]`）。
+
+## 非战斗发展阶段自定义循环 BGM（feat/development-bgm）
+- 用户提供音频 `12月23日.mp3` 复制为 `audio/dev-bgm.mp3`（8,061,855 字节），随仓库一起部署，HTML 用相对路径 `audio/dev-bgm.mp3` 加载。
+- `SFX.devAudio`（`<audio loop>`，音量 0.4）+ `SFX.updateBgm()` 在主循环与每次用户输入 `SFX.init()` 中驱动；`isBgmCombat()` 在怪物（`monster`）、未撤退海盗船（`pirates`）、接舷战（`boarding`）、敌方炮弹（`pballs`）或 Boss 弹幕（`bossShots`）、驻守/船员 `fight`、登岛海盗（`isRaider`）、追人的陆兽、停靠/交战 Boss 时判为战斗。
+- 非战斗循环播放；进入战斗暂停，脱离战斗后从原 `currentTime` 继续；Boss 岛沿用原有 `bossMusic` 不与日常 BGM 叠音；`over`（沉船）、页面隐藏（`visibilitychange`）和 `pref.music=false`（HUD 音频按钮切到「仅音效/全静音」）都会暂停；首次播放受浏览器自动播放策略限制，首次点击/按键/触屏后自动解锁。
+- 实测（CDP Chrome + HTTP Range 206 音频流）：音频时长 335.91s、loop=true、音量 0.4；23/23 断言通过（未手势先静默、真实点击解锁播放、海盗/海怪/船员交战/登岛海盗/接舷/敌弹六种战斗暂停与续播、Boss 岛切换、音频开关、沉船停止、播至末尾无缝循环、运行错误 `[]`）。
+
+## 新手教程卡片位置与视觉重做（独立分支待整合）
+- 参考 GitHub：Unciv `TutorialTaskTable`（居中浮动卡、按周围组件占位自适应宽高：https://github.com/yairm210/Unciv/blob/master/core/src/com/unciv/ui/screens/worldscreen/TutorialTaskTable.kt ）、OpenMRS onboarding（target/title/content/placement 结构：https://github.com/openmrs/openmrs-esm-user-onboarding ）、step-progress-indicator（分段进度：https://github.com/SandroMaglione/step-progress-indicator ）
+- 桌面改为水平居中大卡，实时避开HUD/海图/banner/eventPanel，取消top位移过渡、横幅出现立即避让；标题+键帽（WASD/E/建造/石料或木材/U/空格/Tab）+步骤徽章+一句任务+进度+6段条
+- 移动端改为底部中央位于摇杆与情境按钮上方，摇杆键帽和触屏原文案保留；教程期间只收起移动端非必要剧情横幅避免小屏三重叠，完成/跳过即恢复
+- 不改教程步骤、成本、时长、存档字段和迁移逻辑；14项布局/键帽/进度/避让/移动端/跳过断言通过
+- 真实浏览器1280、2048、390×844、844×390检查与无重叠截图：`ui-audit/tutorial-card-1280.png`、`tutorial-house-step-1280.png`、`tutorial-card-2048.png`、`tutorial-mobile-both.png`
+- 追加采料步优化（不改变单优先级规则与20木/25石目标）：木材/石料两行始终同时高亮，顺序标签放在资源名旁不被卡片遮挡；按列表从上到下引导先木材后石料，初始“1 先点 / 2 后点”，第一种达标后“✓ 已够 / 2 现在点”，键帽“木→石→对应下一步”。只有两项都达标才进装炮；离开步骤标签清理
+- 追加10项双高亮/标签切换/单材料不跳步断言通过；浏览器两阶段截图 `ui-audit/tutorial-dual-resource-highlight.png`、`tutorial-dual-resource-phase2.png`
+- 手机装炮步细化：第5步（step=4）先提示点右上「☰ 菜单」，菜单按钮高亮；菜单展开后记录 `tutorial.menuOpened`（入存档），教程卡暂时隐藏避免遮挡菜单并高亮菜单内「⚓ 升级」；关掉菜单未装炮则教程卡恢复并提示「菜单→升级」。第4步且停靠面板等模态打开时点菜单会直接收起面板再展开菜单（只关面板不解除 `state.docked`），非教程状态模态互斥规则不变。进升级面板后高亮船炮卡，买炮后进入起航试射；桌面端仍无需开菜单直接买炮推进
+- 手机端教程卡 z-index 调为55（高于移动端面板50，低于菜单60），避免被停靠面板盖住。CDP 真实 Chrome 19项断言全过、运行错误 `[]`；截图 `ui-audit/tutorial-mobile-step4-prompt.png`、`tutorial-mobile-menu-open.png`、`tutorial-mobile-menu-upgrade.png`、`tutorial-mobile-menu-landscape.png`
 ## v4.1.1 首岛教程野兽延迟生成与野兽正常 AI 修复
 - 基线实测确认根因：`updateBeasts` 首行 `if(tutorial.active) return` 在教程未完成时冻结全地图野兽，首岛两只 10 秒实测位移 `[0.0,0.0]`；去掉后正常期野兽又被船员快速击杀，且存在直线贴地被海湾挡住、被打后 `aggro` 不变仍 `false` 等问题。按用户方案：**不把冻结的活靶子摆在首岛上，而是教程期间把首岛（`tutorialTargetIsland`）最初两只普通野兽放进运行时 `o.deferredBeasts` 队列**，从 `o.beasts` 移除，故不绘制、不可被炮击或 AI 选为目标；教程完成或跳过后 `flushDeferredTutorialBeasts` 放到岛内合法陆地并满血入列，只生成一次。教程中途刷新重开仍在待生成队列，不重复
 - 去掉全局教程冻结，其它岛的野兽在教程期间也照常移动索敌；保留野兽血量、伤害、成长系数、追击/警戒半径原数值（`speed 24*(1+.15g)`、`aggro 85+25g`）不变
