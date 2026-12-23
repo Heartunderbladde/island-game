@@ -3548,19 +3548,44 @@ function syncMainCrewRoster(){
   while(crew.length<n)appendAboardCrew();
   for(let i=0;i<crew.length;i++)crew[i].idx=i;
 }
+// 同时站在资源点/工位的船员与驻守小人按 6 人一组分散站位，避免完全重叠成一个人
+function islandSpreadSpot(o, x, y, slot, base){
+  if(!o) return {x:x, y:y};
+  const s = Math.max(0, Math.floor(Number.isFinite(slot) ? slot : 0));
+  const rad = base || 6.2;
+  const group = Math.floor(s / 6), wedge = s % 6;
+  const baseAngle = wedge * Math.PI / 3 + (group % 2 ? Math.PI / 6 : 0);
+  for(let extra = 0; extra < 4; extra++){
+    const r = rad + (group + extra) * 2.8;
+    for(const a of [baseAngle, baseAngle + Math.PI]){
+      const px = x + Math.cos(a) * r, py = y + Math.sin(a) * r;
+      if(insideIsland(o, px, py)) return {x:px, y:py};
+    }
+  }
+  for(let shrink = 1; shrink <= 2; shrink++){
+    const r = Math.max(1.6, rad - shrink * 2), px = x + Math.cos(baseAngle) * r, py = y + Math.sin(baseAngle) * r;
+    if(insideIsland(o, px, py)) return {x:px, y:py};
+  }
+  return {x:x, y:y};
+}
 function newShoreTarget(c){
   if(c && c.isCaptain){ c.target = null; c.pk = null; c.pick = null; c.carry = null; if(c.st !== 'fight') c.st = 'shore'; return; }
   c.reachedLanding=false;c.afterBoat=null;c.crossing=false;c.route=null;
+  const o = state.docked;
   const pk = nearestPickup(c, 220);
-  if(pk){ c.tx = pk.x; c.ty = pk.y; c.st = 'toPickup'; c.pk = pk; return; }
-  const o=state.docked;if(!o)return;
+  if(pk){
+    const spot = o ? islandSpreadSpot(o, pk.x, pk.y, Math.max(0, (Number.isFinite(c.idx) ? c.idx : 0) - 1), 5.5) : {x:pk.x, y:pk.y};
+    c.tx = spot.x; c.ty = spot.y; c.st = 'toPickup'; c.pk = pk; return;
+  }
+  if(!o)return;
   const pick=pickRes(o);if(!pick){c.st='wait';c.t=3;return}
   c.pick=pick;
   const nodes=o.nodes.filter(n=>n.kind===pick&&o.res[pick]>0);
   let p=null,best=Infinity;
   for(const n of nodes){const d=Math.hypot(n.x-c.x,n.y-c.y);if(d<best){best=d;p=n}}
   if(!p)p=shorePointNear(o);
-  c.tx=p.x;c.ty=p.y;c.st='shore';
+  const spot = islandSpreadSpot(o, p.x, p.y, Math.max(0, (Number.isFinite(c.idx) ? c.idx : 0) - 1), 9.5);
+  c.tx=spot.x;c.ty=spot.y;c.st='shore';
 }
 function nearestPickup(c, maxD){
   if(!state.docked) return null;
@@ -3763,7 +3788,7 @@ function updateCrew(dt){
             c.atkT = cd;
             const dmg = crewHitEnemy(b,crewAtk(c),w,c);
             if(w && w.type === 'musket'){
-              traces.push({x1:c.x, y1:c.y-3, x2:b.x, y2:b.y-3, life:0.12, color:RARITIES[w.rarity].color});
+              traces.push({x1:(c._visX ?? c.x), y1:(c._visY ?? c.y)-3, x2:b.x, y2:b.y-3, life:0.12, color:RARITIES[w.rarity].color});
             }
             flashes.push({x: b.x, y: b.y, r: 3, life: 0.2, color: '255,220,120'});
             floatText(b.x, b.y - 8, '-' + dmg, w ? RARITIES[w.rarity].color : '#ffd94a');
@@ -6710,7 +6735,9 @@ function syncGarrisonRoster(){
     if(o.garrisonCrew.length<o.garrison&&!o.campPos)o.campPos=fixedCampPoint(o);
     while(o.garrisonCrew.length<o.garrison){
       const camp=o.campPos,off=rnd(-5,5),px=insideIsland(o,camp.x+off,camp.y)?camp.x+off:camp.x,py=insideIsland(o,camp.x,camp.y+off)?camp.y+off:camp.y;
-      o.garrisonCrew.push({x:camp.x,y:camp.y,tx:px,ty:py,t:rnd(0,3),seed:rnd(0,10),working:false,
+      const localIdx=o.garrisonCrew.length;
+      const homeSpot=islandSpreadSpot(o, camp.x, camp.y, localIdx, 7.0);
+      o.garrisonCrew.push({x:homeSpot.x,y:homeSpot.y,tx:px,ty:py,t:rnd(0,3),seed:rnd(0,10),working:false,
         st:'work',hp:20,atkT:0,target:null,idx:0,delay:0,hidden:false,aboard:false});
     }
     if(o.garrisonCrew.length>o.garrison)o.garrisonCrew.length=o.garrison;
@@ -6727,8 +6754,8 @@ function gwTarget(o, w){
   if(o.armoryPos) cands.push(o.armoryPos);
   if(o.cave && o.cavePos) cands.push(o.cavePos);
   const p = cands.length && Math.random() < 0.75 ? cands[ri(0, cands.length-1)] : sampleOn(o, 12);
-  const tx=p.x+rnd(-6,6),ty=p.y+rnd(-6,6);
-  if(insideIsland(o,tx,ty)){w.tx=tx;w.ty=ty}else{w.tx=p.x;w.ty=p.y}
+  const spot = islandSpreadSpot(o, p.x, p.y, Number.isFinite(w.idx) ? w.idx : (w.seed || 0) * 37, 9.5);
+  w.tx = spot.x; w.ty = spot.y;
 }
 function updateGWorkers(o, dt){
   for(const w of o.garrisonCrew){
@@ -6788,6 +6815,47 @@ function updateGarrison(dt){
     if(o.shipT >= GARRISON_SHIP_INTERVAL){
       o.shipT = 0;
       reclaimStock(o, true);
+    }
+  }
+}
+// 纯视觉防重叠：给船员/驻守小人计算各自的显示位置，不改逻辑站位、不影响寻路
+function spreadIslandPeopleVisuals(){
+  const minD = 9.5;
+  for(const o of islands){
+    const people = [];
+    if(state.docked === o){
+      for(const c of crew) if(c && !c.aboard && !c.hidden) people.push(c);
+    }
+    if(o.garrisonCrew) for(const w of o.garrisonCrew) if(w) people.push(w);
+    if(!people.length) continue;
+    people.sort((a, b) => (b.isCaptain ? 1 : 0) - (a.isCaptain ? 1 : 0) || (a.idx ?? 0) - (b.idx ?? 0));
+    const placed = [];
+    const hits = (x, y) => placed.some(q => Math.hypot(q.x - x, q.y - y) < minD);
+    for(let pi = 0; pi < people.length; pi++){
+      const p = people[pi], lx = p.x, ly = p.y;
+      let vx = lx, vy = ly;
+      if(!p.isCaptain && hits(vx, vy)){
+        const baseAng = (p.idx ?? pi) * 0.73;
+        let ok = false;
+        for(let ring = 1; ring <= 4 && !ok; ring++){
+          const rr = minD * ring;
+          for(let k = 0; k < 12; k++){
+            const a = baseAng + k * Math.PI / 6;
+            const nx = lx + Math.cos(a) * rr, ny = ly + Math.sin(a) * rr;
+            if(!hits(nx, ny)){ vx = nx; vy = ny; ok = true; break; }
+          }
+        }
+        for(let ring = 1; ring <= 8 && !ok; ring++){
+          const rr = minD * ring;
+          for(let k = 0; k < 18; k++){
+            const a = baseAng + k * Math.PI / 9;
+            const nx = lx + Math.cos(a) * rr, ny = ly + Math.sin(a) * rr;
+            if(!hits(nx, ny)){ vx = nx; vy = ny; ok = true; break; }
+          }
+        }
+      }
+      p._visX = vx; p._visY = vy;
+      placed.push({x: vx, y: vy});
     }
   }
 }
@@ -8639,7 +8707,7 @@ function drawMonster(m, t){
 }
 // 驻守小人：简化版劳作小人（走腿/俯身挥手）
 function drawGWorker(w, t){
-  const x = Math.round(w.x - cam.x), y = Math.round(w.y - cam.y);
+  const x = Math.round((w._visX ?? w.x) - cam.x), y = Math.round((w._visY ?? w.y) - cam.y);
   if(x < -6 || x > viewW()+6 || y < -12 || y > viewH()+6) return;
   const f = Math.floor((w.working ? t*5 : t*8) + w.seed) % 2;
   ctx.save();ctx.translate(x,y);ctx.scale(PERSON_SCALE,PERSON_SCALE);ctx.translate(-x,-y);
@@ -8695,7 +8763,7 @@ function drawCaptainAshore(c, t){
 function drawCrew(c, t){
   if(c.hidden || c.aboard) return;
   if(c.isCaptain){ drawCaptainAshore(c, t); return; }
-  const x = Math.round(c.x - cam.x), y = Math.round(c.y - cam.y);
+  const x = Math.round((c._visX ?? c.x) - cam.x), y = Math.round((c._visY ?? c.y) - cam.y);
   ctx.save();ctx.translate(x,y);ctx.scale(PERSON_SCALE,PERSON_SCALE);ctx.translate(-x,-y);
   const down = c.st === 'down' || c.st === 'injured';
   const moving = c.st === 'shore' || c.st === 'boat' || c.st === 'flee' ||
@@ -10690,6 +10758,7 @@ function loop(ts){
   fractureCd = Math.max(0, fractureCd - dt);
   updateCrates(dt);
   updateGarrison(dt);
+  spreadIslandPeopleVisuals();
   updateBuildings(dt);
   updateShips(dt);
   updateShipBalls(dt);
