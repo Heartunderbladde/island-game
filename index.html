@@ -2540,7 +2540,8 @@ function moveTo(c, tx, ty, sp, dt, land){
       if(ld>.01){const ls=Math.min(ld,s);c.x+=dx/ld*ls;c.y+=dy/ld*ls}
       return false;
     }
-    if(!c.crossing&&(!c.route||Math.hypot(c.routeTargetX-tx,c.routeTargetY-ty)>0.1)){c.route=landRoute(land,c,tx,ty);c.crossing=!c.route;c.routeTargetX=tx;c.routeTargetY=ty}
+    const replan=c.st==='fight'?18:.1;
+    if(!c.crossing&&(!c.route||Math.hypot(c.routeTargetX-tx,c.routeTargetY-ty)>replan)){c.route=landRoute(land,c,tx,ty);c.crossing=!c.route;c.routeTargetX=tx;c.routeTargetY=ty}
     if(c.crossing){
       const dx=tx-c.x,dy=ty-c.y,dd=Math.hypot(dx,dy),ss=Math.min(dd,sp*dt);if(dd>.01){c.x+=dx/dd*ss;c.y+=dy/dd*ss}
       if(Math.hypot(tx-c.x,ty-c.y)<1.5){c.crossing=false;c.route=null}return false;
@@ -2560,8 +2561,22 @@ function moveCrewHome(c,o,dt,speed){
 }
 function finishCombat(c){
   c.target = null;
+  if(c.carry){c.st='boat';c.reachedLanding=false;c.route=null;return}
   if(c.hp <= crewMaxHp(c)*0.62){ c.st = 'flee';c.reachedLanding=false; floatText(c.x,c.y-12,'战斗结束 · 回船疗伤','#8fd3ff'); }
   else { c.st = 'shore'; newShoreTarget(c); }
+}
+function raiderAlertTarget(o,c){
+  let best=null,bd=Infinity;for(const b of o.beasts){if(!b.isRaider||b.hp<=0)continue;const d=Math.hypot(b.x-c.x,b.y-c.y);if(d<bd){bd=d;best=b}}
+  return best;
+}
+function trackCrewMotion(c,x0,y0,dt){
+  if(!['shore','toPickup','boat','flee'].includes(c.st)){c.stuckT=0;return}
+  const moved=Math.hypot(c.x-x0,c.y-y0);c.stuckT=moved<.02?(c.stuckT||0)+dt:0;
+  if(c.stuckT<8)return;
+  c.stuckT=0;c.route=null;
+  if(c.st==='shore')newShoreTarget(c);
+  else if(c.st==='toPickup'){c.pk=null;c.st='shore';newShoreTarget(c)}
+  else{c.crossing=true;c.reachedLanding=false}
 }
 function tryCoveredRetreat(c, b){
   let cover = null, best = Infinity;
@@ -2586,14 +2601,19 @@ function updateCrew(dt){
   for(const c of crew){
     if(c.aboard){ c.x = boat.x; c.y = boat.y; continue; } // 船长永不下船
     if(c.delay > 0){ c.delay -= dt; continue; }
-    // 反击本能：附近有正在攻击的野兽/ Boss 时，其他船员自动放下手头工作参战
-    if(c.hp > 0 && !c.hidden && !c.carry &&
+    const x0=c.x,y0=c.y;
+    const canRespond=c.hp>0&&!c.hidden&&!['explore','down','injured','flee'].includes(c.st)&&(c.st!=='rest'||c.hp>=crewMaxHp(c)*.62);
+    const raider=raiderAlertTarget(o,c);
+    if(raider&&canRespond){
+      const t=c.st==='fight'&&c.target&&c.target.hp>0&&c.target.isRaider?c.target:raider;
+      if(c.st!=='fight'||c.target!==t){c.target=t;c.st='fight';c.atkT=Math.min(c.atkT||0,.25)}
+    }else if(c.hp > 0 && !c.hidden && !c.carry &&
        (c.st === 'shore' || c.st === 'gather' || c.st === 'wait' || c.st === 'toPickup')){
       const foes = o.boss && o.boss.hp > 0 ? o.beasts.concat([o.boss]) : o.beasts;
       let assist = null, bd = Infinity;
       for(const b of foes){
         if(b.hp <= 0 || !b.aggro) continue;
-        const rad = b.isRaider ? 220 : b.isFinal ? 220 : b.isBoss ? 150 : 60;
+        const rad = b.isFinal ? 220 : b.isBoss ? 150 : 60;
         const d = Math.hypot(b.x-c.x, b.y-c.y);
         if(d < rad && d < bd){ bd = d; assist = b; }
       }
@@ -2605,7 +2625,7 @@ function updateCrew(dt){
           // 夜间未开工：不出火把或没木材时停工
           c.st = 'wait'; c.t = 3;
         } else {
-          if(!c.pick||o.res[c.pick]<=0){newShoreTarget(c);return}
+          if(!c.pick||o.res[c.pick]<=0){newShoreTarget(c);continue}
           c.st = 'gather'; c.t = gatherTime();
         }
       }
@@ -2651,7 +2671,7 @@ function updateCrew(dt){
         const range = w ? w.range : 6;
         const cd = w ? w.cd : 0.8;
         const d = Math.hypot(b.x-c.x, b.y-c.y);
-        if(d > range + 24){ finishCombat(c); }
+        if(d > range + 24 && !b.isRaider){ finishCombat(c); }
         else {
           if(d > range - 1) moveTo(c, b.x, b.y, crewSpd(), dt, o);
           c.atkT -= dt;
@@ -2690,6 +2710,7 @@ function updateCrew(dt){
         if(c.t <= 0) finishExplore(c, o);
       }
     }
+    trackCrewMotion(c,x0,y0,dt);
   }
 }
 
@@ -2931,6 +2952,10 @@ function killCrewInCombat(c, source){
   SFX.play('breach');
   save(); updateHUD(); if(state.docked) updateDockPanel();
 }
+function raiderBuildingDamage(b){
+  if(b.buildDmg)return b.buildDmg;
+  const tier=b.home&&b.home.kind?b.home.kind.tier:0;return 7+2*tier+3*(b.growth||0);
+}
 function updateRaiderBuildingAttack(o,b,defenders,dt,biteDmg,chaseSp){
   const defended = defenders.some(c => !c.hidden && !c.aboard && c.hp > 0);
   if(defended && !b.demolisher) return false;
@@ -2951,14 +2976,11 @@ function updateRaiderBuildingAttack(o,b,defenders,dt,biteDmg,chaseSp){
   b.aggro = true;
   b.flip = target.pos.x < b.x ? -1 : 1;
   const d = Math.hypot(target.pos.x-b.x,target.pos.y-b.y);
-  if(d > 12){
-    const s = Math.min(d-12,chaseSp*dt);
-    if(s > 0) moveOnLand(o,b,b.x+(target.pos.x-b.x)/d*s,b.y+(target.pos.y-b.y)/d*s);
-  }
+  if(d > 12)moveTo(b,target.pos.x,target.pos.y,chaseSp,dt,o);
   b.atkT -= dt;
   if(d <= 18 && b.atkT <= 0){
-    b.atkT = 1.15;
-    damageBuilding(o,target,Math.max(2,Math.round(biteDmg)));
+    b.atkT = Math.max(.8,1-(b.growth||0)*.1);
+    damageBuilding(o,target,Math.max(2,Math.round(raiderBuildingDamage(b))));
   }
   return true;
 }
@@ -3024,7 +3046,7 @@ function updateBeasts(dt){
     if(b.cool <= 0){
       for(const c of defenders){
         if(c.delay > 0 || c.hidden || c.aboard) continue;
-        if(c.st !== 'work' && c.st !== 'shore' && c.st !== 'gather' && c.st !== 'wait' && c.st !== 'fight' && c.st !== 'toPickup' && c.st !== 'flee') continue;
+        if(c.st !== 'work' && c.st !== 'shore' && c.st !== 'gather' && c.st !== 'wait' && c.st !== 'fight' && c.st !== 'toPickup' && c.st !== 'flee' && c.st !== 'boat' && c.st !== 'rest') continue;
         const d = Math.hypot(c.x-b.x, c.y-b.y),role=crewRole(c);
         let score=d;if((boss||b.isRaider)&&role==='guard')score*=.45;else if(finalBoss&&crewWeapon(c)&&crewWeapon(c).type==='musket')score*=.7;
         if(score < best){ best = score; target = c; }
@@ -3042,10 +3064,10 @@ function updateBeasts(dt){
       b.flip = target.x < b.x ? -1 : 1;
       const d = Math.hypot(target.x-b.x, target.y-b.y);
       if(d > 0.5){
-        const s = Math.min(d, chaseSp*dt);
-        moveOnLand(o,b,b.x+(target.x-b.x)/d*s,b.y+(target.y-b.y)/d*s);
+        if(b.isRaider)moveTo(b,target.x,target.y,chaseSp,dt,o);
+        else {const s=Math.min(d,chaseSp*dt);moveOnLand(o,b,b.x+(target.x-b.x)/d*s,b.y+(target.y-b.y)/d*s)}
       }
-      if(target.st === 'work' || target.st === 'shore' || target.st === 'gather' || target.st === 'toPickup'){
+      if(target.st === 'work' || target.st === 'shore' || target.st === 'gather' || target.st === 'toPickup' || (b.isRaider&&(target.st==='boat'||target.st==='rest'))){
         target.target = b;
         target.st = 'fight';
       }
@@ -3538,7 +3560,7 @@ function deployRaiders(p, o){
     o.beasts.push({x,y,tx:landing.x,ty:landing.y,hp,maxHp:hp,wt:0,cool:0,atkT:rnd(0.2,0.8),
       respawnT:999999,aggro:true,flip:1,seed:Math.random()*10,isRaider:true,home:p,growth:g,
       demolisher:i%2===0,buildingTarget:null,
-      raiderDmg:dmg,raiderArmor:2+Math.round(5*g),raidSpeed:(24+p.kind.tier*2)*(1+0.15*g)});
+      raiderDmg:dmg,buildDmg:7+2*p.kind.tier+3*g,raiderArmor:2+Math.round(5*g),raidSpeed:(24+p.kind.tier*2)*(1+0.15*g)});
   }
   p.retreat = true;
   p.target = null;
@@ -5239,7 +5261,9 @@ function updateGWorkers(o, dt){
     }
     const dx = w.tx - w.x, dy = w.ty - w.y, d = Math.hypot(dx, dy);
     if(d < 1.5){ w.working = true; w.t = rnd(3, 7); continue; }
-    moveTo(w,w.tx,w.ty,26,dt,o);
+    const x0=w.x,y0=w.y;moveTo(w,w.tx,w.ty,26,dt,o);
+    w.stuckT=Math.hypot(w.x-x0,w.y-y0)<.02?(w.stuckT||0)+dt:0;
+    if(w.stuckT>8){w.stuckT=0;w.route=null;w.crossing=false;gwTarget(o,w)}
   }
 }
 function updateGarrisonCombat(o,dt){
@@ -5258,7 +5282,8 @@ function updateGarrisonCombat(o,dt){
       const d=Math.hypot(b.x-g.x,b.y-g.y),range=crewAtkRange(g);if(d>range-1)moveTo(g,b.x,b.y,crewSpd(),dt,o);
       g.atkT-=dt;if(g.atkT<=0&&d<=range+1){g.atkT=crewAtkCd(g);const dmg=crewHitEnemy(b,crewAtk(g),crewWeapon(g));floatText(b.x,b.y-8,'-'+dmg,'#ffe5a0');if(b.hp<=0)beastDeath(o,b)}
     }else{
-      let best=null,bd=Infinity;for(const b of foes){const d=Math.hypot(b.x-g.x,b.y-g.y),rad=b.isRaider||b.isBoss?220:95;if(d<rad&&d<bd){bd=d;best=b}}
+      let best=null,bd=Infinity;for(const b of foes){if(!b.isRaider)continue;const d=Math.hypot(b.x-g.x,b.y-g.y);if(d<bd){bd=d;best=b}}
+      if(!best)for(const b of foes){if(b.isRaider)continue;const d=Math.hypot(b.x-g.x,b.y-g.y),rad=b.isBoss?220:95;if(d<rad&&d<bd){bd=d;best=b}}
       if(best){g.st='fight';g.target=best;g.atkT=0}
     }
   }
