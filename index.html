@@ -309,19 +309,31 @@ select:disabled{color:#93a6b4;background:#263442;}
 .loreEntry b{color:var(--ui-gold);}.loreEntry p{margin-top:3px;color:var(--ui-dim);font-size:.9em;}
 .journalDate{font-size:12px;color:#8fd3ff;margin-bottom:3px}.journalItem{border-left:3px solid #315472;padding-left:10px}.journalItem.latest{border-left-color:var(--ui-gold);background:rgba(232,201,121,.07)}.journalAppendix{opacity:.92}
 /* ---------- v3.27 新手教程 ---------- */
-#tutorialPanel{position:absolute;top:8px;right:calc(18% + 18px);width:min(29%,380px);z-index:18;
-  background:rgba(7,22,38,.96);border:1px solid var(--ui-gold);border-left:3px solid var(--ui-gold);
-  padding:8px 11px;color:var(--ui-text);font-size:clamp(12px,1.55vmin,16px);line-height:1.45;
-  box-shadow:3px 3px 0 rgba(2,10,18,.4);transition:opacity .45s;pointer-events:auto;}
+#tutorialPanel{position:absolute;top:160px;left:50%;width:min(92%,460px);z-index:26;transform:translateX(-50%);
+  background:rgba(7,22,38,.97);border:2px solid #e8c979;border-top:4px solid #ffe5a0;border-radius:8px;
+  padding:11px 14px 10px;color:var(--ui-text);font-size:clamp(14px,1.7vmin,17px);line-height:1.45;
+  box-shadow:0 6px 0 rgba(2,10,18,.55);transition:opacity .45s ease;pointer-events:auto;overflow:auto;}
 #tutorialPanel.done{opacity:0;pointer-events:none;}
-.tutorialHead{display:flex;align-items:center;gap:7px;color:var(--ui-gold);font-weight:700;}
-#tutorialStep{margin-left:auto;font-variant-numeric:tabular-nums;}
-#tutorialSkip{min-height:22px;padding:0 6px;font-size:.72em;background:transparent;color:var(--ui-dim);}
-#tutorialText{margin-top:4px;}
-#tutorialProgress{color:#ffe5a0;font-size:.88em;margin-top:3px;font-variant-numeric:tabular-nums;}
-.tutorialFocus{outline:2px solid var(--ui-gold)!important;outline-offset:2px;animation:tutorialPulse 1.2s ease-in-out infinite;}
-@keyframes tutorialPulse{0%,100%{background-color:rgba(70,59,31,.18)}50%{background-color:rgba(232,201,121,.28)}}
-@media(max-width:700px){#tutorialPanel{right:calc(18% + 10px);width:38%;padding:6px 8px}}
+.tutorialHead{display:flex;align-items:center;gap:10px;margin-bottom:5px;}
+.tutorialEyebrow{color:#9fc7e8;font-size:11px;font-weight:700;letter-spacing:.14em;}
+#tutorialStep{margin-left:auto;padding:3px 9px;border:1px solid #e8c979;background:rgba(232,201,121,.16);color:#ffe5a0;
+  font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;}
+#tutorialSkip{min-height:26px;padding:2px 8px;font-size:12px;background:rgba(13,36,58,.9);border:1px solid rgba(143,211,255,.4);color:#b9d4ea;}
+#tutorialTitle{color:#ffe5a0;font-size:21px;font-weight:800;line-height:1.25;letter-spacing:.04em;margin-bottom:8px;}
+.tutorialBody{display:flex;align-items:center;gap:12px;}
+.tutorialKey{flex:none;min-width:68px;height:50px;padding:0 9px;display:flex;align-items:center;justify-content:center;
+  border:2px solid #e8c979;border-bottom-width:4px;border-radius:7px;background:#173d5c;color:#fff3c4;font-size:16px;font-weight:800;white-space:nowrap;}
+.tutorialCopy{flex:1;min-width:0;}
+#tutorialText{font-weight:650;color:#f3f8ff;}
+#tutorialProgress{color:#ffe5a0;font-size:12.5px;margin-top:5px;font-variant-numeric:tabular-nums;line-height:1.35;}
+#tutorialTrack{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin-top:10px;}
+#tutorialTrack i{display:block;height:5px;background:#27435c;border-radius:2px;}
+#tutorialTrack i.done{background:#65c98b;}
+#tutorialTrack i.active{background:#ffd76a;animation:tutorialTrackPulse 1.3s ease-in-out infinite;}
+.tutorialFocus{outline:3px solid #ffd76a!important;outline-offset:3px;animation:tutorialPulse 1.2s ease-in-out infinite;}
+@keyframes tutorialPulse{0%,100%{background-color:rgba(70,59,31,.2)}50%{background-color:rgba(232,201,121,.34)}}
+@keyframes tutorialTrackPulse{0%,100%{opacity:.65}50%{opacity:1}}
+@media(max-width:700px){#tutorialPanel{width:min(92vw,420px);padding:8px 10px}}
 
 /* ---------- v4.0.1 精简手游界面（仅 .mobile-ui 生效） ---------- */
 html,body{overscroll-behavior:none;}
@@ -347,9 +359,20 @@ body.mobile-ui .panel{touch-action:pan-y;user-select:text;-webkit-user-select:te
 .mobile-ui #help,.mobile-ui #prompt{display:none!important;}
 
 .mobile-ui #banner{position:fixed;top:38%;max-width:84vw;padding:7px 12px;font-size:13px;line-height:1.4;z-index:46;}
-.mobile-ui #tutorialPanel{position:fixed;top:calc(max(4px,env(safe-area-inset-top)) + 96px);left:max(6px,env(safe-area-inset-left));
-  width:min(57vw,280px);max-height:96px;overflow-y:auto;padding:6px 8px;font-size:11.5px;line-height:1.35;z-index:21;border-radius:8px;}
-.mobile-ui #tutorialSkip{min-height:26px;min-width:40px;font-size:11px;padding:1px 6px;}
+.mobile-ui.guideActive #banner{display:none!important;}
+.mobile-ui #tutorialPanel{position:fixed;top:auto;bottom:max(136px,calc(env(safe-area-inset-bottom) + 136px));left:50%;transform:translateX(-50%);
+  width:min(92vw,430px);max-height:34dvh;overflow-y:auto;padding:8px 10px;font-size:13px;line-height:1.38;z-index:36;border-radius:9px;}
+.mobile-ui #tutorialPanel.done{pointer-events:none;}
+.mobile-ui #tutorialTitle{font-size:16px;margin-bottom:4px;letter-spacing:0;}
+.mobile-ui .tutorialHead{gap:6px;margin-bottom:3px;}
+.mobile-ui .tutorialEyebrow{font-size:9px;}
+.mobile-ui #tutorialStep{font-size:11px;padding:2px 6px;}
+.mobile-ui #tutorialSkip{min-height:28px;min-width:44px;font-size:11px;padding:2px 6px;}
+.mobile-ui .tutorialBody{gap:8px;}
+.mobile-ui .tutorialKey{min-width:52px;height:40px;padding:0 5px;font-size:12px;border-bottom-width:3px;}
+.mobile-ui #tutorialText{font-size:13px;}
+.mobile-ui #tutorialProgress{font-size:11px;margin-top:3px;}
+.mobile-ui #tutorialTrack{margin-top:6px;gap:4px;}
 
 .mobile-ui .panel{clip-path:none;border-radius:10px;border:1px solid var(--ui-line);border-top:3px solid var(--ui-gold);
   box-shadow:0 10px 30px rgba(0,0,0,.52);font-size:12px;line-height:1.36;}
@@ -441,7 +464,8 @@ body.mobile-ui .panel{touch-action:pan-y;user-select:text;-webkit-user-select:te
   .mobile-ui #mapWrap{width:80px;}
   .mobile-ui #mMenuBtn{top:calc(max(4px,env(safe-area-inset-top)) + 72px);}
   .mobile-ui #mMenuPanel{top:calc(max(4px,env(safe-area-inset-top)) + 108px);max-height:calc(100dvh - 116px);overflow-y:auto;}
-  .mobile-ui #tutorialPanel{top:calc(max(4px,env(safe-area-inset-top)) + 84px);width:min(38vw,270px);max-height:84px;font-size:11px;}
+  .mobile-ui #tutorialPanel{top:auto;bottom:max(102px,calc(env(safe-area-inset-bottom) + 102px));left:50%;width:min(64vw,420px);max-height:34dvh;font-size:12px;}
+  .mobile-ui #tutorialTitle{font-size:14px;}
   .mobile-ui #touchStick{width:90px;height:90px;left:max(8px,env(safe-area-inset-left));bottom:max(6px,env(safe-area-inset-bottom));}
   .mobile-ui #stickKnob{width:40%;height:40%;margin-left:-20%;margin-top:-20%;}
   .mobile-ui #stickCaption{font-size:9px;bottom:4px;}
@@ -495,9 +519,11 @@ body.mobile-ui .panel{touch-action:pan-y;user-select:text;-webkit-user-select:te
         <button id="btnLore" title="大融冰与方舟计划">航海日志</button>
       </div>
     </div>
-    <div id="tutorialPanel" style="display:none">
-      <div class="tutorialHead">新手教程 <span id="tutorialStep">1/6</span><button id="tutorialSkip">跳过</button></div>
-      <div id="tutorialText"></div><div id="tutorialProgress"></div>
+    <div id="tutorialPanel" role="status" aria-live="polite" style="display:none">
+      <div class="tutorialHead"><span class="tutorialEyebrow">新手引导 · 当前任务</span><span id="tutorialStep">1/6</span><button id="tutorialSkip" title="跳过教程并继续当前游戏">跳过</button></div>
+      <div id="tutorialTitle">驶向小岛</div>
+      <div class="tutorialBody"><div id="tutorialKey" class="tutorialKey">WASD</div><div class="tutorialCopy"><div id="tutorialText"></div><div id="tutorialProgress"></div></div></div>
+      <div id="tutorialTrack" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
     </div>
     <div id="mapWrap" aria-label="航海图，上方为北">
       <canvas id="minimap" width="240" height="180"></canvas>
@@ -8191,6 +8217,8 @@ const TUTORIAL_TEXT = [
   '按 U 打开升级面板，安装船炮（20木+25石）',
   '按 E 起航，瞄准教练浮标，按空格或左键开炮'
 ];
+const TUTORIAL_TITLES=['驶向小岛','停靠下船','建造第一间房屋','筹备船炮材料','安装船炮','首次试射'];
+const TUTORIAL_KEYS=['WASD','E','建造','石料','U','空格'],MOBILE_TUTORIAL_KEYS=['摇杆','停靠','建造','石料','菜单','开炮'];
 let tutorialFocusKey = '';
 function tutorialHasHouse(){
   return islands.some(o=>o.buildings.some(b=>b.type==='house'&&!b.ruined));
@@ -8205,6 +8233,7 @@ function finishTutorial(skipped){
   if(!tutorial.active) return;
   tutorial.active = false; tutorial.done = true; tutorial.skipped = !!skipped;
   clearTutorialTarget(); tutorialFadeT = skipped ? 0 : 1.2; tutorialUiSig = ''; tutorialFocusKey = '';
+  document.body.classList.remove('guideActive');$('banner').style.display='none';
   save(); updateHUD();
   toast(skipped ? '已跳过新手教程 · 继续自由航行' : '教程完成 · 下一步：研究方舟蓝图，升级营地并探索更远海域');
 }
@@ -8258,15 +8287,30 @@ function applyTutorialFocus(){
     }
   }
 }
+function layoutTutorialPanel(panel){
+  if(mobileMode){panel.style.top='auto';panel.style.maxHeight='';return}
+  const stage=$('stage'),sr=stage.getBoundingClientRect(),sw=stage.clientWidth||sr.width||1280,sh=stage.clientHeight||sr.height||720;
+  const left=(sw-Math.min(460,sw-32))/2,right=sw-left;
+  const visible=el=>{if(!el||el.style.display==='none')return false;if(typeof getComputedStyle==='function'&&getComputedStyle(el).display==='none')return false;const r=el.getBoundingClientRect();return r.width>0&&r.height>0};
+  let top=12;
+  for(const el of [$('hud'),$('mapWrap'),$('banner'),$('eventPanel')]){
+    if(!visible(el))continue;const r=el.getBoundingClientRect(),x0=r.left-sr.left,x1=r.right-sr.left;
+    if(x1>left&&x0<right)top=Math.max(top,r.bottom-sr.top+10);
+  }
+  panel.style.top=Math.round(top)+'px';
+  panel.style.maxHeight=Math.max(92,Math.min(220,sh-top-16))+'px';
+}
 function updateTutorialUI(){
   const panel=$('tutorialPanel');
-  if(upOpen || gearOpen || loreOpen || techOpen){ panel.style.display='none'; return; }
-  if(!tutorial.active && tutorialFadeT <= 0){ panel.style.display='none'; return; }
+  if(upOpen || gearOpen || loreOpen || techOpen){ panel.style.display='none';document.body.classList.remove('guideActive');return; }
+  if(!tutorial.active && tutorialFadeT <= 0){ panel.style.display='none';document.body.classList.remove('guideActive');return; }
   const house=tutorialHasHouse(),dockClosed=!!state.docked&&$('dockPanel').style.display!=='block';
   const sig=tutorial.step+'|'+tutorial.active+'|'+state.res.stone+'|'+state.res.wood+'|'+state.res.fiber+'|'+house+'|'+!!state.docked+'|'+dockClosed+'|'+mobileMode+'|'+tutorialFadeT.toFixed(1);
-  panel.style.display='block';panel.classList.toggle('done',!tutorial.active);
+  panel.style.display='block';panel.classList.toggle('done',!tutorial.active);document.body.classList.toggle('guideActive',mobileMode&&tutorial.active);
+  layoutTutorialPanel(panel);
   if(sig===tutorialUiSig)return;tutorialUiSig=sig;
-  $('tutorialStep').textContent=(tutorial.step+1)+'/6';
+  $('tutorialStep').textContent='步骤 '+(tutorial.step+1)+'/6';
+  $('tutorialTitle').textContent=TUTORIAL_TITLES[tutorial.step];
   const mobileTips=[
     '用左下摇杆把船开到最近的小岛',
     '靠近沙滩后，点右下角冒出的「停靠」',
@@ -8275,16 +8319,18 @@ function updateTutorialUI(){
     '点右上「☰ 菜单」→「升级」，安装船炮（20木+25石）',
     '点右下「起航」，装好船炮后直接点海面往教练靶开炮'
   ];
-  let text=mobileMode?mobileTips[tutorial.step]:TUTORIAL_TEXT[tutorial.step];
-  if((tutorial.step===2||tutorial.step===3)&&dockClosed)text=mobileMode?'点右下「岛屿」重开面板，再继续教程':'按 Tab 或点「岛屿」重开面板，再继续教程';
-  else if(tutorial.step===2&&!state.docked)text=mobileMode?'靠近沙滩后点右下「停靠」，再建造居民房屋':'按 E 停靠小岛，再建造居民房屋';
-  else if(tutorial.step===3&&!state.docked)text=mobileMode?'靠近沙滩后点右下「停靠」，继续采集船炮材料':'按 E 停靠小岛，继续采集船炮材料';
-  else if(tutorial.step===3&&state.res.stone>=25&&state.res.wood<20)text='石料已足够，改点「木材」设为优先，补足 20 木材';
+  let text=mobileMode?mobileTips[tutorial.step]:TUTORIAL_TEXT[tutorial.step],key=(mobileMode?MOBILE_TUTORIAL_KEYS:TUTORIAL_KEYS)[tutorial.step];
+  if((tutorial.step===2||tutorial.step===3)&&dockClosed){text=mobileMode?'点右下「岛屿」重开面板，再继续教程':'按 Tab 或点「岛屿」重开面板，再继续教程';key=mobileMode?'岛屿':'Tab'}
+  else if(tutorial.step===2&&!state.docked){text=mobileMode?'靠近沙滩后点右下「停靠」，再建造居民房屋':'按 E 停靠小岛，再建造居民房屋';key=mobileMode?'停靠':'E'}
+  else if(tutorial.step===3&&!state.docked){text=mobileMode?'靠近沙滩后点右下「停靠」，继续采集船炮材料':'按 E 停靠小岛，继续采集船炮材料';key=mobileMode?'停靠':'E'}
+  else if(tutorial.step===3&&state.res.stone>=25&&state.res.wood<20){text='石料已足够，改点「木材」设为优先，补足 20 木材';key='木材'}
+  $('tutorialKey').textContent=key;
   $('tutorialText').textContent=text;
   $('tutorialProgress').textContent=tutorial.step===2?'居民房屋 '+(house?1:0)+'/1 · 木 '+state.res.wood+'/18 · 石 '+state.res.stone+'/6 · 纤维 '+state.res.fiber+'/8':
     tutorial.step===3?'石料 '+state.res.stone+'/25 · 木材 '+state.res.wood+'/20 · 人口上限 '+housingCap():
     tutorial.step===4?'船炮 '+(state.up.cannon>=1?1:0)+'/1 · 20木 + 25石':
     tutorial.step===5?(state.docked?'等待起航':'教练靶命中 0/1'):'';
+  panel.querySelectorAll('#tutorialTrack i').forEach((el,i)=>{el.classList.toggle('done',i<tutorial.step);el.classList.toggle('active',i===tutorial.step)});
 }
 function updateTutorial(dt){
   if(tutorialFadeT>0)tutorialFadeT=Math.max(0,tutorialFadeT-dt);

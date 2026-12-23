@@ -8,6 +8,13 @@
 - 日期：2026-12-23
 - 历史：Kimi 初版 → DeepSeek 接手（装备/货船武装/宝箱分级/美术）→ Kimi 继续（v2.1–v2.4）→ DeepSeek 修复与平衡（v2.5–v2.6）→ Kimi Code（v2.7、v3.3 UI、v3.5–v3.10）
 
+## 新手教程卡片位置与视觉重做（独立分支待整合）
+- 参考 GitHub：Unciv `TutorialTaskTable`（居中浮动卡、按周围组件占位自适应宽高：https://github.com/yairm210/Unciv/blob/master/core/src/com/unciv/ui/screens/worldscreen/TutorialTaskTable.kt ）、OpenMRS onboarding（target/title/content/placement 结构：https://github.com/openmrs/openmrs-esm-user-onboarding ）、step-progress-indicator（分段进度：https://github.com/SandroMaglione/step-progress-indicator ）
+- 桌面改为水平居中大卡，实时避开HUD/海图/banner/eventPanel，取消top位移过渡、横幅出现立即避让；标题+键帽（WASD/E/建造/石料或木材/U/空格/Tab）+步骤徽章+一句任务+进度+6段条
+- 移动端改为底部中央位于摇杆与情境按钮上方，摇杆键帽和触屏原文案保留；教程期间只收起移动端非必要剧情横幅避免小屏三重叠，完成/跳过即恢复
+- 不改教程步骤、成本、时长、存档字段和迁移逻辑；14项布局/键帽/进度/避让/移动端/跳过断言通过
+- 真实浏览器1280、2048、390×844、844×390检查与无重叠截图：`ui-audit/tutorial-card-1280.png`、`tutorial-house-step-1280.png`、`tutorial-card-2048.png`、`tutorial-mobile-both.png`
+
 ## v4.0.1 手游 UI 减负：情境停靠、点海开炮与紧凑浮窗
 - 按用户反馈推翻 v4.0.0 的整排按钮与底部通栏抽屉：删除 `#mFire` 单独开炮键、`#mobileActions` 11键网格和常驻 `#mobileTopTools`；平时海面仅有紧凑 HUD、小海图、左下摇杆和右上 `#mMenuBtn`「☰ 菜单」
 - 情境键 `#mobileContext`：未停靠且 `nearIsl` 时只显示金色「停靠」；停靠时显示「岛屿」「起航」；开阔海面只剩摇杆和菜单。关面板（× / Esc / 点 `#mBackdrop` 背景）不解除停靠
