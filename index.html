@@ -726,7 +726,7 @@ const SFX = {
   },
   devAudio: null, devBgmWanted: false, devBgmVol: 0.4,
   cbOn: false, cbTimer: null, cbStep: 0, cbNextT: 0, cbElapsed: 0, cbLevel: 0, cbPeak: 0, cbHold: 0, cbCombatPrev: false,
-  cbBus: null, cbVerbIn: null, cbNoiseBuf: null, cbNotes: 0,
+  cbBus: null, cbVerbIn: null, cbNoiseBuf: null, cbNotes: 0, cbTargetGain: 3.2, cbParamT: 0, cbLastTarget: -1, cbProx: 0,
   updateBgm(dt){
     try{
       if(!this.devAudio){
@@ -738,13 +738,15 @@ const SFX = {
       const bossFight = !!(state.docked && state.docked.boss && state.docked.boss.hp > 0);
       const rawCombat = isBgmCombat();
       const canSound = this.pref.music && !over && !document.hidden;
-      const combat = canSound && rawCombat && !bossFight;
+      const prox = canSound && rawCombat && !bossFight ? combatProximity() : 0;
+      this.cbProx = prox;
+      const combat = prox > 0.02;
       const stepDt = Math.min(0.25, Math.max(0, dt || 0));
       if(combat){
         if(!this.cbCombatPrev || !this.cbLevel){
           this.cbElapsed = 0; this.cbLevel = 1; this.cbLastRise = 0; this.cbHold = 10;
         }
-        this.cbElapsed += stepDt;
+        this.cbElapsed += stepDt * (0.2 + 0.8*prox);
       }
       this.cbCombatPrev = rawCombat;
       if(combat){
@@ -758,18 +760,20 @@ const SFX = {
           this.cbHold -= stepDt;
           if(this.cbHold <= 0 && wantLv < this.cbLevel){ this.cbLevel = Math.max(wantLv, this.cbLevel - 1); this.cbHold = 6; }
         }
+        this.cbTargetGain = 3.2 * prox;
         this.combatBgm(true);
       } else {
         this.cbLevel = 0;
         this.combatBgm(false);
       }
-      const should = canSound && !rawCombat;
+      const should = canSound && !bossFight;
       if(!should){
         this.devBgmWanted = false;
         if(!this.devAudio.paused) this.devAudio.pause();
         return;
       }
-      this.devAudio.volume = this.devBgmVol;
+      const vol = Math.round(this.devBgmVol * Math.max(0, 1 - prox / 0.72) * 1000) / 1000;
+      if(Math.abs(this.devAudio.volume - vol) >= 0.003) this.devAudio.volume = vol;
       if(this.devAudio.paused && !this.devBgmWanted){
         const p = this.devAudio.play();
         if(p && p.catch) p.catch(() => { this.devBgmWanted = false; });
@@ -800,10 +804,20 @@ const SFX = {
       if(!this.pref.music || over || document.hidden || !this.ctx) return;
       if(this.ctx.state === 'suspended') this.ctx.resume();
       if(!this.ensureCombatAudio()) return;
-      if(this.cbOn) return;
       const now = this.ctx.currentTime;
+      if(this.cbOn){
+        const tg = Math.max(0, this.cbTargetGain);
+        if(now - this.cbParamT > 0.12 && Math.abs(tg - this.cbLastTarget) > 0.03){
+          this.cbParamT = now; this.cbLastTarget = tg;
+          this.cbBus.gain.cancelScheduledValues(now);
+          this.cbBus.gain.setTargetAtTime(Math.max(0.0001, tg), now, 0.42);
+        }
+        return;
+      }
       this.cbBus.gain.cancelScheduledValues(now);
-      this.cbBus.gain.setTargetAtTime(3.2, now, 0.12);
+      this.cbBus.gain.setValueAtTime(0, now);
+      this.cbBus.gain.setTargetAtTime(Math.max(0.0001, this.cbTargetGain), now, 0.5);
+      this.cbParamT = now; this.cbLastTarget = this.cbTargetGain;
       this.cbOn = true;
       this.cbStep = 0; this.cbNextT = now + 0.06;
       if(this.cbTimer) clearInterval(this.cbTimer);
@@ -825,7 +839,7 @@ const SFX = {
         const now = this.ctx.currentTime;
         this.cbBus.gain.cancelScheduledValues(now);
         if(instant) this.cbBus.gain.setValueAtTime(0, now);
-        else this.cbBus.gain.setTargetAtTime(0, now, 0.09);
+        else this.cbBus.gain.setTargetAtTime(0, now, 0.22);
       }
     }
   },
@@ -1126,6 +1140,33 @@ function isBgmCombat(){
     if(o.beasts && o.beasts.some(b => b && b.hp > 0 && (b.isRaider || (b.aggro && (state.docked === o || (o.garrisonCrew || []).length > 0))))) return true;
   }
   return crew.some(c => c && c.st === 'fight');
+}
+function combatProximity(){
+  const FAR = 1000, NEAR = 260, SPAN = FAR - NEAR;
+  let p = 0;
+  for(const q of pirates){
+    if(!q || q.hp <= 0 || q.retreat) continue;
+    if(q.boarding || boarding){ p = 1; continue; }
+    const d = Math.hypot(q.x - boat.x, q.y - boat.y);
+    const t = Math.max(0, Math.min(1, (FAR - d) / SPAN));
+    p = Math.max(p, t * t * (3 - 2 * t));
+  }
+  if((monster && monster.hp > 0) || boarding) p = Math.max(p, 1);
+  if(pballs.length || bossShots.length) p = Math.max(p, 0.85);
+  for(const o of islands){
+    if(!o) continue;
+    const dIsl = Math.max(0, Math.hypot(o.x - boat.x, o.y - boat.y) - (o.r || 60));
+    const islP = Math.max(0, Math.min(1, 1 - dIsl / 900));
+    if(o.boss && o.boss.hp > 0 && o.boss.aggro) p = Math.max(p, islP);
+    if((o.beasts && o.beasts.some(b => b && b.hp > 0 && (b.isRaider || b.aggro))) ||
+       (o.garrisonCrew && o.garrisonCrew.some(g => g && g.st === 'fight'))) p = Math.max(p, islP);
+  }
+  for(const c of crew){
+    if(!c || c.st !== 'fight') continue;
+    const d = Number.isFinite(c.x) ? Math.hypot(c.x - boat.x, c.y - boat.y) : 0;
+    p = Math.max(p, Math.max(0, Math.min(1, 1 - Math.max(0, d - 120) / 700)));
+  }
+  return Math.max(0, Math.min(1, p));
 }
 function combatThreat(){
   let n = 0;
