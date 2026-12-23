@@ -4,9 +4,17 @@
 - 仓库：https://github.com/Heartunderbladde/island-game （分支 `main`，tag 管理可回退版本）
 - 在线试玩（GitHub Pages，main 根目录自动部署）：**https://heartunderbladde.github.io/island-game/**
 - 下一阶段设计：`DESIGN_EVENTS.md`（事件导演 / 潮讯 / 里程碑激励 / 挑战与机遇事件，v2.8–v3.0）
-- 当前最新 tag：**v3.39**（`main` 与 tag 均已推送）
+- 当前最新 tag：**v4.0.0**（`main` 与 tag 均已推送）
 - 日期：2026-12-23
 - 历史：Kimi 初版 → DeepSeek 接手（装备/货船武装/宝箱分级/美术）→ Kimi 继续（v2.1–v2.4）→ DeepSeek 修复与平衡（v2.5–v2.6）→ Kimi Code（v2.7、v3.3 UI、v3.5–v3.10）
+
+## v4.0.0 移动端触屏与手游 UI 全面适配
+- 新增 viewport meta（禁用双指页面缩放、viewport-fit=cover），检测移动 UA / iPad 触屏、`(pointer:coarse)` 与 `(hover:none)` 自动进入 `.mobile-ui`；桌面默认 PC 原布局。手动切换键：PC 右下角固定 `#btnInputMode`，手游右下 `#mInput`（键鼠）；偏好存独立 `localStorage` 键 `island_input_mode`（pc/touch），覆盖自动识别且不写游戏存档。窗口发生真实 touchstart 时若仍为 PC 模式自动切触屏
+- 手游控件：左下 `#touchStick` PointerEvent 虚拟摇杆（模拟幅度、阈值0.12，键盘优先，`updateBoat` 仅在无键盘输入时用 joyX/Y，保留原速度/风力公式）；右下 `#mobileActions`（开炮、停靠/起航、岛屿、升级、装备、蓝图、日志、药/炸/修、键鼠）；右侧火把/音频/玩法。按钮复用原 toggle/fire/use 函数，未做逻辑分叉
+- 触屏瞄准与开炮：`updateMouseFromClient` 统一鼠标/触屏坐标；canvas 非 passive TouchEvent 处理单指拖动瞄准（完整准星，松手不射）、轻点(<350ms且位移≤18px)直接开炮并先检查 `repairPromptAt` 修复气泡；`#mFire` 在最近2.5秒触摸瞄准点与145内最近敌人/船头方向之间选择。捏合 `multiGesture` 标记直到所有手指抬起才清零，双指缩放0.5–2.5并以双指中点保持世界锚点、支持双指平移（pan±400与4秒zoomHold沿用原镜头机制），捏合抬手零误射；touchcancel 不触发轻点
+- 手游 UI：紧凑 HUD（隐藏 actionRow/popGrowth/actInfo 等冗余标签）、小地图缩小；面板改为底部可滚抽屉（72dvh，日志80dvh），事件卡顶部居中抽屉，序章居中卡片并在 `.prologue-open` 时隐藏触控层/禁摇杆；教程6步文案与高亮目标适配触屏（mIsland/mUp/面板卡片）；隐藏键位 panelHint、适配安全区与横屏紧凑高度；面板内部 `touch-action:pan-y`
+- 实测（真实 Chromium TouchEvent/PointerEvent 序列 + elementFromPoint 命中检查 + 视觉包装页截图）：390×844 竖屏 **44/44 PASS**、844×390 横屏 **44/44 PASS**、1280 桌面 **10/10 PASS**，运行错误监听均为 `[]`。验证自动/手动模式与偏好跨重载覆盖、摇杆移动dx=43.5且松开归零不开炮、单指轻点开炮且准星0.8s后消失、开炮按钮射击、拖动瞄准不连发、双指1→2→1倍缩放且捏合抬手零射击、按钮中心无遮挡、停靠→×关闭→岛屿重开→Esc关闭均不离岸→起航、药包/触屏教程文案/切PC后WASD与滚轮正常。截图核对390×844序章/主界面/升级抽屉/停靠抽屉、844×390序章/主界面/停靠抽屉及2048×1152 PC（图例与右下切换键无重叠）
+- 测试工具说明：内置浏览器在移动模拟 DPR/fit 缩放下 `page.element.click` 坐标有偏移，坐标点击验收改用页面内 `elementFromPoint` 与真实 Touch/Pointer 事件序列，视觉检查用临时同源包装页触发面板；临时测试服务器/脚本均已删除，未跟踪 `.srv.js` 保持原样
 
 ## v3.39 遗物数值下调与海盗时间成长略增
 - 遗物每件：搬运+2→+1、船员移速+15%→+8%、船耐久+15→+8、航速+10%→+5%、炮冷却-15%→-7%；满叠总效果变为搬运+2、移速+16%、船耐久+24、航速+10%、炮冷却-14%，描述与面板提示同步

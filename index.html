@@ -2,6 +2,8 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0a1a2a">
 <title>海岛小船</title>
 <style>
 /* ========== 海岛小船 UI tokens（v3.3） ========== */
@@ -321,6 +323,97 @@ select:disabled{color:#93a6b4;background:#263442;}
 @keyframes tutorialPulse{0%,100%{background-color:rgba(70,59,31,.18)}50%{background-color:rgba(232,201,121,.28)}}
 @media(max-width:700px){#tutorialPanel{right:calc(18% + 10px);width:38%;padding:6px 8px}}
 
+/* ---------- v4.0 移动端 / 触屏适配（仅 .mobile-ui 生效） ---------- */
+html,body{overscroll-behavior:none;}
+#mobileControls,#mobileTopTools,#touchStick{display:none;}
+#btnInputMode{position:fixed;right:8px;bottom:8px;min-height:26px;padding:2px 8px;font-size:12px;background:rgba(7,22,38,.94);pointer-events:auto;z-index:12;}
+.mobile-ui #btnInputMode{display:none!important;}
+button{touch-action:manipulation;-webkit-tap-highlight-color:transparent;}
+body.mobile-ui{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;}
+body.mobile-ui #game{touch-action:none;cursor:crosshair;}
+body.mobile-ui .panel{touch-action:pan-y;user-select:text;-webkit-user-select:text;}
+.mobile-ui #wrap{height:100dvh;}
+.mobile-ui #hud{position:fixed;top:max(4px,env(safe-area-inset-top));left:max(4px,env(safe-area-inset-left));
+  width:calc(100vw - 112px);max-width:none;max-height:114px;overflow:hidden;padding:4px 5px;font-size:11px;line-height:1.3;z-index:20;}
+.mobile-ui #hud .hudRow{gap:2px;margin-bottom:2px;}
+.mobile-ui #hud .chip{padding:0 4px;font-size:11px;line-height:1.45;}
+.mobile-ui #hud .hudLabel,.mobile-ui #popGrowth,.mobile-ui #actInfo,.mobile-ui #omenInfo,
+.mobile-ui #hud .actionRow,.mobile-ui #btnIsland{display:none!important;}
+.mobile-ui #hungerWarn{font-size:10px;display:block;width:100%;}
+.mobile-ui #mapWrap{position:fixed;top:max(4px,env(safe-area-inset-top));right:max(4px,env(safe-area-inset-right));width:100px;}
+.mobile-ui #mapNorth{font-size:10px;padding:1px 4px;}
+.mobile-ui #mapCaption,.mobile-ui #navInfo,.mobile-ui #mapLegend{display:none!important;}
+.mobile-ui #mapMode{min-height:26px;padding:1px 6px;font-size:11px;}
+.mobile-ui #help{display:none!important;}
+.mobile-ui #tutorialPanel{position:fixed;top:calc(max(4px,env(safe-area-inset-top)) + 108px);left:max(6px,env(safe-area-inset-left));
+  width:min(62vw,300px);max-height:106px;overflow-y:auto;padding:6px 8px;font-size:12px;line-height:1.38;z-index:21;}
+.mobile-ui #tutorialSkip{min-height:28px;min-width:44px;font-size:11px;}
+.mobile-ui #banner{position:fixed;top:44%;max-width:88vw;padding:8px 14px;font-size:14px;z-index:46;}
+.mobile-ui #prompt{position:fixed;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 146px);max-width:92vw;
+  white-space:normal;text-align:center;font-size:12px;padding:4px 10px;z-index:34;}
+.mobile-ui .panel{font-size:13px;line-height:1.45;}
+.mobile-ui #dockPanel,.mobile-ui #upPanel,.mobile-ui #gearPanel,.mobile-ui #techPanel,.mobile-ui #lorePanel{
+  position:fixed;left:0!important;right:0!important;top:auto!important;bottom:0!important;width:100%!important;
+  max-height:72dvh!important;transform:none!important;margin:0;padding:10px 12px calc(12px + env(safe-area-inset-bottom));
+  z-index:50;overflow-y:auto;-webkit-overflow-scrolling:touch;}
+.mobile-ui #lorePanel{max-height:80dvh!important;}
+.mobile-ui #eventPanel{position:fixed;left:50%!important;right:auto!important;top:calc(max(4px,env(safe-area-inset-top)) + 112px)!important;
+  bottom:auto!important;transform:translateX(-50%)!important;width:min(94vw,520px)!important;max-height:34dvh!important;z-index:32;}
+.mobile-ui #prologuePanel{left:3%!important;right:auto!important;top:50%!important;bottom:auto!important;width:94%!important;
+  max-height:88dvh!important;transform:translateY(-50%)!important;z-index:60;padding:14px 14px calc(14px + env(safe-area-inset-bottom));}
+.mobile-ui #prologueText{font-size:15px;line-height:1.65;}
+.mobile-ui .panel h3{top:-10px;padding:4px 46px 8px 0;font-size:15px;}
+.mobile-ui .panelHint{display:none;}
+.mobile-ui .closeX{width:44px;min-width:44px;height:40px;min-height:40px;top:4px;right:8px;font-size:24px;line-height:1;}
+.mobile-ui .panel button{min-height:40px;font-size:13px;padding:5px 10px;}
+.mobile-ui .panel .btnMini{min-height:36px;font-size:12px;padding:4px 9px;}
+.mobile-ui .panel select{min-height:40px;font-size:13px;}
+.mobile-ui .evChoice{min-height:46px;padding:9px 11px;}
+.mobile-ui .cardActions,.mobile-ui .upBtns,.mobile-ui .btnRow{flex-wrap:wrap;}
+.mobile-ui .upBtns{margin-left:0;}
+.mobile-ui .upItem{flex-wrap:wrap;}
+.mobile-ui .blueprintGrid{grid-template-columns:1fr;}
+.mobile-ui .row{min-height:30px;flex-wrap:wrap;}
+.mobile-ui #worldPromptLayer{touch-action:none;}
+.mobile-ui .worldRepairPrompt{min-height:36px;min-width:64px;font-size:13px;}
+
+.mobile-ui.prologue-open #mobileControls,.mobile-ui.prologue-open #mobileTopTools{display:none!important;}
+.mobile-ui #mobileControls{display:block;position:fixed;inset:0;pointer-events:none;z-index:35;}
+.mobile-ui #touchStick{display:block;position:fixed;left:max(8px,env(safe-area-inset-left));bottom:max(10px,env(safe-area-inset-bottom));
+  width:clamp(96px,28vw,124px);height:clamp(96px,28vw,124px);border-radius:50%;pointer-events:auto;touch-action:none;
+  background:radial-gradient(circle,rgba(20,52,80,.58) 0%,rgba(8,25,42,.82) 70%,rgba(84,130,165,.5) 100%);
+  border:2px solid rgba(143,211,255,.55);box-shadow:0 3px 14px rgba(0,0,0,.4);}
+.mobile-ui #touchStick.active{border-color:var(--ui-gold);background:rgba(18,55,82,.88);}
+.mobile-ui #stickKnob{position:absolute;left:50%;top:50%;width:44%;height:44%;margin-left:-22%;margin-top:-22%;border-radius:50%;
+  background:rgba(143,211,255,.78);border:2px solid #edf6ff;box-shadow:0 2px 8px rgba(0,0,0,.4);pointer-events:none;}
+.mobile-ui #touchStick.active #stickKnob{background:var(--ui-gold);}
+.mobile-ui #stickCaption{position:absolute;left:0;right:0;bottom:7px;text-align:center;font-size:11px;color:#d8ecff;pointer-events:none;font-weight:700;}
+.mobile-ui #mobileActions{position:fixed;right:max(6px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom));
+  width:min(60vw,256px);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;pointer-events:auto;touch-action:none;}
+.mobile-ui #mobileActions button{width:100%;min-width:0;min-height:44px;padding:3px 2px;font-size:12px;line-height:1.15;border-radius:6px;
+  background:rgba(16,45,70,.94);border:1.5px solid #6f9cbc;color:#edf6ff;font-weight:700;}
+.mobile-ui #mobileActions button.mFire{grid-column:span 2;min-height:48px;font-size:15px;background:#7c3f25;border-color:var(--ui-gold);color:#ffe9a8;}
+.mobile-ui #mobileActions button.mFire.cooling{background:#3b3540;border-color:#8b7d69;color:#e7d6b5;}
+.mobile-ui #mobileActions button.activePanel,.mobile-ui #mobileActions button[aria-pressed="true"]{border-color:var(--ui-gold);box-shadow:0 0 0 1px var(--ui-gold);color:var(--ui-gold);}
+.mobile-ui #mobileActions button:disabled{opacity:.48;background:rgba(25,38,50,.9);border-color:#465d6e;color:#b8c7d2;}
+.mobile-ui #mobileTopTools{display:flex;position:fixed;right:max(4px,env(safe-area-inset-right));top:calc(max(4px,env(safe-area-inset-top)) + 106px);
+  flex-direction:column;gap:4px;z-index:34;pointer-events:auto;}
+.mobile-ui #mobileTopTools button{min-width:46px;min-height:34px;padding:2px 5px;font-size:11px;line-height:1.15;background:rgba(7,22,38,.9);}
+
+@media (max-height:500px) and (orientation:landscape){
+  .mobile-ui #hud{max-height:96px;width:min(58vw,430px);}
+  .mobile-ui #mapWrap{width:88px;}
+  .mobile-ui #mobileTopTools{top:calc(max(4px,env(safe-area-inset-top)) + 88px);flex-direction:row;right:auto;left:calc(min(58vw,430px) + 8px);}
+  .mobile-ui #tutorialPanel{top:calc(max(4px,env(safe-area-inset-top)) + 98px);width:min(44vw,290px);max-height:88px;font-size:11px;}
+  .mobile-ui #touchStick{width:96px;height:96px;left:max(8px,env(safe-area-inset-left));bottom:max(6px,env(safe-area-inset-bottom));}
+  .mobile-ui #stickKnob{width:42%;height:42%;margin-left:-21%;margin-top:-21%;}
+  .mobile-ui #stickCaption{font-size:10px;bottom:4px;}
+  .mobile-ui #mobileActions{width:min(52vw,238px);gap:4px;}
+  .mobile-ui #mobileActions button{min-height:40px;font-size:11px;}
+  .mobile-ui #mobileActions button.mFire{min-height:44px;font-size:13px;}
+  .mobile-ui #prompt{bottom:126px;font-size:11px;}
+}
+
   </style>
 </head>
 <body>
@@ -379,11 +472,35 @@ select:disabled{color:#93a6b4;background:#263442;}
     <div id="lorePanel" class="panel"></div>
     <div id="techPanel" class="panel"></div>
     <div id="prologuePanel" class="panel" style="display:none"><h3>大融冰 · 序章</h3><div id="prologueText"></div><div class="btnRow"><button id="prologueNext">继续</button><button id="prologueSkip" class="btnMini">跳过</button></div></div>
+    <button id="btnInputMode" title="切换触屏手游界面 / 键鼠界面">📱 触屏</button>
     <div id="help">WASD / 方向键 移动 · E 停靠/起航 · Esc 关闭面板 · 滚轮 指针缩放 · U 升级 · G 装备 · T 蓝图 · 空格/左键 瞄准开炮 · 1/2/3 使用道具</div>
     <div id="banner"></div>
     <div id="floatLayer"></div>
     <div id="worldPromptLayer" aria-label="场景交互提示"></div>
     <div id="aimHud" role="status"></div>
+    <div id="mobileControls" aria-label="触屏操作区">
+      <div id="touchStick" role="application" aria-label="移动摇杆">
+        <div id="stickKnob"></div><span id="stickCaption">移动</span>
+      </div>
+      <div id="mobileActions">
+        <button id="mFire" class="mFire">开炮</button>
+        <button id="mDock">停靠</button>
+        <button id="mIsland" aria-pressed="false">岛屿</button>
+        <button id="mUp">升级</button>
+        <button id="mGear">装备</button>
+        <button id="mTech">蓝图</button>
+        <button id="mLore">日志</button>
+        <button id="mMed">药×0</button>
+        <button id="mKeg">炸×0</button>
+        <button id="mFix">修×0</button>
+        <button id="mInput" title="切换回键鼠界面">键鼠</button>
+      </div>
+    </div>
+    <div id="mobileTopTools" aria-label="触屏快捷工具">
+      <button id="mTorch">🌙出工</button>
+      <button id="mAudio">🔊</button>
+      <button id="mGuide">玩法</button>
+    </div>
   </div>
 </div>
 <script>
@@ -1599,6 +1716,7 @@ function pay(c){
 
 // ================= 输入 =================
 const keys = {};
+let mobileMode = false, joyX = 0, joyY = 0;
 let upOpen = false, upSig = '';
 let gearOpen = false, gearSig = '';
 addEventListener('keydown', e => {
@@ -3389,14 +3507,17 @@ const FIRST_MONSTER_DELAY = 300; // 开局至少 5 分钟才出现首个自然�
 let monster = null, monsterT = FIRST_MONSTER_DELAY;
 const mouse = {x: VW/2, y: VH/2, wx: WORLD_W/2, wy: WORLD_H/2, inside: false};
 const repairPromptHits = [], repairPromptEls = new Map();
-canvas.addEventListener('mousemove', e => {
-  mouse.inside=true;aimActiveT=0.45;
+function updateMouseFromClient(clientX, clientY, activateAim=true){
   const r = canvas.getBoundingClientRect();
-  mouse.x = (e.clientX - r.left) * viewW() / r.width;
-  mouse.y = (e.clientY - r.top) * viewH() / r.height;
+  if(!r.width || !r.height) return;
+  mouse.inside = true;
+  mouse.x = (clientX - r.left) * viewW() / r.width;
+  mouse.y = (clientY - r.top) * viewH() / r.height;
   mouse.wx = mouse.x + cam.x;
   mouse.wy = mouse.y + cam.y;
-});
+  if(activateAim) aimActiveT = 0.45;
+}
+canvas.addEventListener('mousemove', e => updateMouseFromClient(e.clientX, e.clientY));
 canvas.addEventListener('mouseleave',()=>{mouse.inside=false});
 // 鼠标拖动平移视角（右键/中键拖动，松手后缓回船位）
 const pan = {x: 0, y: 0, dragging: false, lastT: 0, zoomHoldT: 0};
@@ -3447,6 +3568,250 @@ function fireCannon(){
                     speed: 110, traveled: 0, range: 150});
   SFX.play('cannon');
 }
+
+// ================= v4.0 触屏模式、摇杆与双指手势 =================
+const INPUT_MODE_KEY = 'island_input_mode';
+const touchPts = new Map();
+let touchStickId = null, multiGesture = false, pinchState = null, mobileAimAt = -99, mobileAimX = null, mobileAimY = null;
+function detectTouchDevice(){
+  try{
+    const ua = navigator.userAgent || '';
+    const mobileUA = /Android|iPhone|iPad|iPod|Mobile|HarmonyOS/i.test(ua) ||
+      (/Macintosh/i.test(ua) && (navigator.maxTouchPoints || 0) > 1);
+    const mm = q => !!(window.matchMedia && window.matchMedia(q).matches);
+    const coarse = mm('(pointer:coarse)'), noHover = mm('(hover:none)');
+    return mobileUA || (coarse && noHover) || (coarse && (navigator.maxTouchPoints || 0) > 0 && Math.min(innerWidth, innerHeight) < 820);
+  }catch(_){ return false; }
+}
+function initialMobileMode(){
+  try{
+    const saved = localStorage.getItem(INPUT_MODE_KEY);
+    if(saved === 'touch') return true;
+    if(saved === 'pc') return false;
+  }catch(_){}
+  return detectTouchDevice();
+}
+function resetTouchControls(){
+  touchPts.clear(); multiGesture = false; pinchState = null;
+  touchStickId = null; joyX = joyY = 0;
+  const st = $('touchStick');
+  if(st){ st.classList.remove('active'); $('stickKnob').style.transform = ''; }
+}
+function setMobileMode(on, persist=false){
+  mobileMode = !!on;
+  document.body.classList.toggle('mobile-ui', mobileMode);
+  document.body.dataset.inputMode = mobileMode ? 'touch' : 'pc';
+  $('btnInputMode').textContent = mobileMode ? '⌨ 键鼠' : '📱 触屏';
+  $('btnInputMode').title = mobileMode ? '当前触屏界面，点击切换键鼠界面' : '当前键鼠界面，点击切换触屏界面';
+  if(!mobileMode) resetTouchControls();
+  if(persist){ try{ localStorage.setItem(INPUT_MODE_KEY, mobileMode ? 'touch' : 'pc'); }catch(_){} }
+  tutorialUiSig = '';
+}
+function toggleInputMode(){
+  setMobileMode(!mobileMode, true);
+  banner(mobileMode ? '📱 触屏模式：摇杆移动 · 单指瞄准轻点开炮 · 双指缩放' : '⌨ 键鼠模式：WASD 移动 · 鼠标瞄准 · 滚轮缩放');
+  if(mobileMode) resetTouchControls();
+  updateMobileHud();
+}
+$('btnInputMode').onclick = toggleInputMode;
+$('mInput').onclick = toggleInputMode;
+window.addEventListener('touchstart', () => { if(!mobileMode) setMobileMode(true, false); }, {passive:true});
+
+function updateStickFromEvent(e){
+  const st = $('touchStick'), r = st.getBoundingClientRect();
+  const cx = r.left + r.width/2, cy = r.top + r.height/2;
+  const maxR = r.width * 0.31;
+  let dx = e.clientX - cx, dy = e.clientY - cy;
+  const len = Math.hypot(dx, dy);
+  if(len > maxR){ dx = dx/len*maxR; dy = dy/len*maxR; }
+  joyX = dx / maxR; joyY = dy / maxR;
+  $('stickKnob').style.transform = `translate(${dx.toFixed(1)}px,${dy.toFixed(1)}px)`;
+  st.classList.add('active');
+}
+function resetStick(){
+  touchStickId = null; joyX = joyY = 0;
+  $('touchStick').classList.remove('active');
+  $('stickKnob').style.transform = '';
+}
+$('touchStick').addEventListener('pointerdown', e => {
+  e.preventDefault(); e.stopPropagation(); SFX.init();
+  if(touchStickId !== null && touchStickId !== e.pointerId) return;
+  if(!story.seen) return;
+  touchStickId = e.pointerId;
+  try{ $('touchStick').setPointerCapture(e.pointerId); }catch(_){}
+  updateStickFromEvent(e);
+});
+$('touchStick').addEventListener('pointermove', e => {
+  if(e.pointerId !== touchStickId) return;
+  e.preventDefault(); updateStickFromEvent(e);
+});
+for(const type of ['pointerup','pointercancel','lostpointercapture'])
+  $('touchStick').addEventListener(type, e => { if(e.pointerId === touchStickId) resetStick(); });
+
+function pinchMetrics(){
+  const pts = Array.from(touchPts.values()).slice(0, 2);
+  if(pts.length < 2) return null;
+  const dx = pts[1].x - pts[0].x, dy = pts[1].y - pts[0].y;
+  const r = canvas.getBoundingClientRect();
+  return {dist: Math.max(8, Math.hypot(dx, dy)), cx: (pts[0].x + pts[1].x)/2, cy: (pts[0].y + pts[1].y)/2,
+    nx: r.width ? ((pts[0].x + pts[1].x)/2 - r.left) / r.width : 0.5,
+    ny: r.height ? ((pts[0].y + pts[1].y)/2 - r.top) / r.height : 0.5};
+}
+function startPinch(){
+  const m = pinchMetrics(); if(!m) return;
+  pinchState = {d0: m.dist, scale0: viewScale, wx: cam.x + m.nx*viewW(), wy: cam.y + m.ny*viewH(), nx: m.nx, ny: m.ny};
+  for(const p of touchPts.values()) p.moved = true;
+  mouse.inside = false; aimActiveT = 0;
+}
+function applyPinch(){
+  const m = pinchMetrics();
+  if(!m || !pinchState) return;
+  viewScale = Math.max(0.5, Math.min(2.5, pinchState.scale0 * m.dist / pinchState.d0));
+  const newW = viewW(), newH = viewH();
+  pan.x = pinchState.wx - m.nx*newW - (boat.x - newW/2);
+  pan.y = pinchState.wy - m.ny*newH - (boat.y - newH/2);
+  pan.x = Math.max(-400, Math.min(400, pan.x));
+  pan.y = Math.max(-400, Math.min(400, pan.y));
+  pan.lastT = performance.now()/1000;
+  pan.zoomHoldT = 4;
+  cam.x = Math.round(Math.max(0, Math.min(WORLD_W-newW, boat.x-newW/2+pan.x)));
+  cam.y = Math.round(Math.max(0, Math.min(WORLD_H-newH, boat.y-newH/2+pan.y)));
+  aimActiveT = 0;
+}
+canvas.addEventListener('touchstart', e => {
+  e.preventDefault(); SFX.init();
+  if(!mobileMode) setMobileMode(true, false);
+  const now = performance.now();
+  for(const t of e.changedTouches){
+    touchPts.set(t.identifier, {x:t.clientX, y:t.clientY, sx:t.clientX, sy:t.clientY, t:now, moved:false});
+    if(touchPts.size < 2) updateMouseFromClient(t.clientX, t.clientY, true);
+  }
+  if(touchPts.size >= 2){ multiGesture = true; startPinch(); }
+  else { mobileAimAt = now/1000; mobileAimX = mouse.wx; mobileAimY = mouse.wy; }
+}, {passive:false});
+canvas.addEventListener('touchmove', e => {
+  e.preventDefault();
+  for(const t of e.changedTouches){
+    const p = touchPts.get(t.identifier); if(!p) continue;
+    p.x = t.clientX; p.y = t.clientY;
+    if(Math.hypot(p.x-p.sx, p.y-p.sy) > 12) p.moved = true;
+  }
+  if(touchPts.size >= 2){ if(!multiGesture){ multiGesture = true; startPinch(); } else applyPinch(); }
+  else if(touchPts.size === 1){
+    const p = touchPts.values().next().value;
+    updateMouseFromClient(p.x, p.y, true); mobileAimAt = performance.now()/1000;
+    mobileAimX = mouse.wx; mobileAimY = mouse.wy;
+  }
+}, {passive:false});
+function endCanvasTouches(e, cancelled=false){
+  e.preventDefault();
+  const now = performance.now(), ended = Array.from(e.changedTouches);
+  const singleBefore = touchPts.size === 1 && !multiGesture;
+  let tap = null;
+  if(singleBefore){
+    const t0 = ended[0], p = touchPts.get(t0.identifier);
+    if(p && now - p.t <= 350 && Math.hypot(t0.clientX-p.sx, t0.clientY-p.sy) <= 18) tap = {x:t0.clientX, y:t0.clientY};
+  }
+  for(const t of ended) touchPts.delete(t.identifier);
+  if(touchPts.size >= 2) startPinch();
+  else if(touchPts.size === 1){
+    pinchState = null;
+    const p = touchPts.values().next().value;
+    updateMouseFromClient(p.x, p.y, true);
+  } else {
+    pinchState = null;
+    mouse.inside = false;
+    if(!cancelled && !multiGesture) tap && handleTouchTap(tap.x, tap.y);
+    if(touchPts.size === 0) multiGesture = false;
+  }
+}
+function handleTouchTap(x, y){
+  updateMouseFromClient(x, y, false);
+  const prompt = repairPromptAt(mouse.x, mouse.y);
+  if(prompt){ repairBuilding(prompt.o, prompt.b); syncRepairPrompts(performance.now()/1000); return; }
+  aimActiveT = 0.45; aimFireT = 0.45; mobileAimAt = performance.now()/1000;
+  fireCannon();
+}
+canvas.addEventListener('touchend', e => endCanvasTouches(e, false), {passive:false});
+canvas.addEventListener('touchcancel', e => endCanvasTouches(e, true), {passive:false});
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+function mobileFire(){
+  if(!mobileMode || !story.seen) return;
+  SFX.init();
+  if(!state.up.cannon){ banner('🔧 先在「升级」中安装船炮，才能开炮'); return; }
+  if(cannonT > 0) return;
+  const freshAim = performance.now()/1000 - mobileAimAt < 2.5 && Number.isFinite(mobileAimX);
+  let tx = freshAim ? mobileAimX : mouse.wx, ty = freshAim ? mobileAimY : mouse.wy;
+  if(!freshAim){
+    let best = 145, foe = null;
+    const consider = f => { if(!f || f.hp <= 0) return; const d = Math.hypot(f.x-boat.x, f.y-boat.y); if(d < best){ best = d; foe = f; } };
+    for(const o of islands){ o.beasts.forEach(consider); consider(o.boss); }
+    pirates.forEach(consider); if(monster && monster.state === 'active') consider(monster);
+    if(tutorialBuoy && tutorial.active && tutorial.step === 5) consider(tutorialBuoy);
+    if(foe){ tx = foe.x; ty = foe.y; }
+    else { tx = boat.x + Math.cos(boat.angle)*110; ty = boat.y + Math.sin(boat.angle)*110; }
+  }
+  mouse.wx = tx; mouse.wy = ty; mouse.x = tx - cam.x; mouse.y = ty - cam.y; mouse.inside = true;
+  aimActiveT = 0.45; aimFireT = 0.45;
+  fireCannon();
+}
+function mobileCloseDrawers(){
+  upOpen = false; gearOpen = false; techOpen = false; loreOpen = false;
+  for(const id of ['upPanel','gearPanel','techPanel','lorePanel']) $(id).style.display = 'none';
+  $('dockPanel').style.display = 'none';
+}
+function mobilePanelAction(kind){
+  if(!mobileMode || !story.seen) return;
+  SFX.init();
+  if(kind === 'up'){ const was = upOpen; mobileCloseDrawers(); if(!was) toggleUpPanel(); }
+  else if(kind === 'gear'){ const was = gearOpen; mobileCloseDrawers(); if(!was) toggleGearPanel(); }
+  else if(kind === 'tech'){ const was = techOpen; mobileCloseDrawers(); if(!was) toggleTechPanel(); }
+  else if(kind === 'lore'){ const was = loreOpen; mobileCloseDrawers(); if(!was) toggleLore(); }
+  else if(kind === 'island'){ if(state.docked){ const was = $('dockPanel').style.display === 'block'; mobileCloseDrawers(); if(!was) toggleDockPanel(); } }
+  refreshEventPanel(true); tutorialUiSig = ''; updateMobileHud();
+}
+$('mFire').onclick = mobileFire;
+$('mDock').onclick = () => {
+  if(!mobileMode || !story.seen) return;
+  SFX.init(); resetStick(); mobileCloseDrawers();
+  if(!state.docked && !nearIsl){ banner('⛵ 先把船开到岛边沙滩，再点「停靠」'); return; }
+  toggleDock(); refreshEventPanel(true); updateMobileHud();
+};
+$('mIsland').onclick = () => mobilePanelAction('island');
+$('mUp').onclick = () => mobilePanelAction('up');
+$('mGear').onclick = () => mobilePanelAction('gear');
+$('mTech').onclick = () => mobilePanelAction('tech');
+$('mLore').onclick = () => mobilePanelAction('lore');
+$('mMed').onclick = () => { useMedkit(); updateMobileHud(); };
+$('mKeg').onclick = () => { useKeg(); updateMobileHud(); };
+$('mFix').onclick = () => { useFixkit(); updateMobileHud(); };
+$('mTorch').onclick = () => { $('btnTorch').onclick(); updateMobileHud(); };
+$('mAudio').onclick = () => { $('btnAudio').onclick(); $('mAudio').textContent = $('btnAudio').textContent; };
+$('mGuide').onclick = () => banner('左下摇杆移动 · 单指拖动瞄准、轻点开炮 · 双指缩放/平移视野 · 右下「开炮」优先打最近敌人');
+function setTxt(el, text){ if(el && el.textContent !== text) el.textContent = text; }
+function updateMobileHud(){
+  if(!mobileMode) return;
+  const cooling = cannonT > 0;
+  setTxt($('mFire'), !state.up.cannon ? '需船炮' : cooling ? '冷却 '+cannonT.toFixed(1) : '开炮');
+  $('mFire').classList.toggle('cooling', cooling);
+  $('mFire').setAttribute('aria-label', !state.up.cannon ? '尚未安装船炮，点击升级' : '开炮');
+  setTxt($('mDock'), state.docked ? '起航' : '停靠');
+  $('mIsland').disabled = !state.docked;
+  const islandOpen = !!state.docked && $('dockPanel').style.display === 'block';
+  $('mIsland').setAttribute('aria-pressed', islandOpen ? 'true' : 'false');
+  $('mUp').classList.toggle('activePanel', upOpen);
+  $('mGear').classList.toggle('activePanel', gearOpen);
+  $('mTech').classList.toggle('activePanel', techOpen);
+  $('mLore').classList.toggle('activePanel', loreOpen);
+  setTxt($('mMed'), '药×'+state.items.medkit); $('mMed').disabled = state.items.medkit <= 0;
+  setTxt($('mKeg'), '炸×'+state.items.keg); $('mKeg').disabled = state.items.keg <= 0;
+  setTxt($('mFix'), '修×'+state.items.fixkit); $('mFix').disabled = state.items.fixkit <= 0;
+  setTxt($('mTorch'), '火把:'+(state.torchMode ? '开' : '关'));
+  setTxt($('mAudio'), $('btnAudio').textContent);
+}
+setMobileMode(initialMobileMode(), false);
+
 let hitMarkerT = 0;
 function updateShotFeedback(dt){
   hitMarkerT=Math.max(0,hitMarkerT-dt);aimActiveT=Math.max(0,aimActiveT-dt);aimFireT=Math.max(0,aimFireT-dt);
@@ -5499,8 +5864,9 @@ function updateBoat(dt){
   if(keys.KeyS || keys.ArrowDown)  iy += 1;
   if(keys.KeyA || keys.ArrowLeft)  ix -= 1;
   if(keys.KeyD || keys.ArrowRight) ix += 1;
+  if(ix === 0 && iy === 0 && (Math.abs(joyX) > 0.12 || Math.abs(joyY) > 0.12)){ ix = joyX; iy = joyY; }
   const l = Math.hypot(ix, iy) || 1;
-  ix /= l; iy /= l;
+  if(l > 1){ ix /= l; iy /= l; }
   const hasHeadingInput = Math.abs(ix) > 0.01 || Math.abs(iy) > 0.01;
   const sp = maxSpeed() * windSpeedMul(hasHeadingInput ? ix : boat.vx, hasHeadingInput ? iy : boat.vy);
   const k = Math.min(1, dt*2.5);
@@ -7057,23 +7423,24 @@ function render(t){
   }
   if(state.docked) for(const c of crew) drawCrew(c, t);
   // 移动瞄准/射击后短暂显示；面板打开或停止操作后完全隐藏
-  const pointerVisible=mouse.inside&&!upOpen&&!gearOpen&&!loreOpen&&!techOpen&&aimActiveT>0;
-  const firing=pointerVisible&&state.up.cannon>0&&aimFireT>0,x=Math.round(mouse.x),y=Math.round(mouse.y);
+  const touchAiming=mobileMode&&touchPts.size===1;
+  const pointerVisible=mouse.inside&&!upOpen&&!gearOpen&&!loreOpen&&!techOpen&&(aimActiveT>0||touchAiming);
+  const showReticle=pointerVisible&&(touchAiming||state.up.cannon>0&&aimFireT>0),firing=showReticle&&state.up.cannon>0,x=Math.round(mouse.x),y=Math.round(mouse.y);
   let lock=false;
-  if(firing){
+  if(showReticle){
     const candidates=[];for(const p of pirates)if(p.hp>0)candidates.push(p);if(monster&&monster.state==='active')candidates.push(monster);
     for(const o of islands){for(const b of o.beasts)if(b.hp>0)candidates.push(b);if(o.boss&&o.boss.hp>0)candidates.push(o.boss)}
     for(const e of candidates)if(Math.hypot(e.x-mouse.wx,e.y-mouse.wy)<12&&Math.hypot(e.x-boat.x,e.y-boat.y)<=150){lock=true;break}
   }
-  if(pointerVisible){ctx.fillStyle='#050505';ctx.beginPath();ctx.arc(x,y,2,0,Math.PI*2);ctx.fill()}
-  if(firing){
+  if(pointerVisible&&!touchAiming){ctx.fillStyle='#050505';ctx.beginPath();ctx.arc(x,y,2,0,Math.PI*2);ctx.fill()}
+  if(showReticle){
     const out=Math.hypot(mouse.wx-boat.x,mouse.wy-boat.y)>150,col=lock?'#ff6a5e':out?'#a8b2ba':'#ffe5a0';
     ctx.lineWidth=1.5;ctx.strokeStyle=col;ctx.beginPath();ctx.arc(x,y,8,0,Math.PI*2);ctx.stroke();
     for(const a of [0,Math.PI/2,Math.PI,Math.PI*1.5]){ctx.beginPath();ctx.moveTo(x+Math.cos(a)*6,y+Math.sin(a)*6);ctx.lineTo(x+Math.cos(a)*10,y+Math.sin(a)*10);ctx.stroke()}
     if(cannonT>0){ctx.strokeStyle='#8fd3ff';ctx.beginPath();ctx.arc(x,y,11,-Math.PI/2,-Math.PI/2+Math.PI*2*(1-cannonT/cannonCd()));ctx.stroke()}
     const ah=$('aimHud');ah.style.display='block';ah.style.left=(mouse.x*viewScale/VW*100).toFixed(2)+'%';ah.style.top=(mouse.y*viewScale/VH*100).toFixed(2)+'%';
     ah.style.transform=(mouse.x>viewW()-100?'translate(calc(-100% - 12px),':'translate(14px,')+(mouse.y>viewH()-45?'calc(-100% - 12px))':'14px)');
-    ah.textContent=(cannonT>0?'炮击冷却 '+cannonT.toFixed(1)+' 秒':out?'超出射程':lock?'目标锁定':'炮击就绪')+' · 空格/左键 开炮';
+    ah.textContent=(cannonT>0?'炮击冷却 '+cannonT.toFixed(1)+' 秒':out?'超出射程':lock?'目标锁定':'炮击就绪')+' · '+(mobileMode?'触屏开炮':'空格/左键 开炮');
   }else $('aimHud').style.display='none';
   if(mouse.inside&&!upOpen&&!gearOpen&&!loreOpen&&!techOpen&&hitMarkerT>0){ctx.strokeStyle='#fff';ctx.lineWidth=2;for(const s of [-1,1]){ctx.beginPath();ctx.moveTo(x-7,y-7*s);ctx.lineTo(x+7,y+7*s);ctx.stroke()}ctx.lineWidth=1}
   // 弹道与炮弹
@@ -7174,7 +7541,7 @@ function updateHUD(){
   const hpEl = $('hullHp');
   hpEl.textContent = Math.ceil(boat.hp) + '/' + maxHp();
   hpEl.className = boat.hp < maxHp()*0.3 ? 'warn' : '';
-  $('leakWarn').textContent = boat.leak ? ' ⚠漏水(按3)' : '';
+  $('leakWarn').textContent = boat.leak ? (mobileMode ? ' ⚠漏水(点修)' : ' ⚠漏水(按3)') : '';
   $('leakWarn').className = boat.leak ? 'warn' : '';
   let crewTxt = crewCount() + '/' + housingCap() + ' · 船' + activeCrew();
   if(totalGarrison()) crewTxt += ' · 驻守' + totalGarrison();
@@ -7194,6 +7561,17 @@ function updateHUD(){
 }
 function updatePrompt(){
   const p = $('prompt');
+  if(mobileMode){
+    if(state.docked){
+      const panelClosed = $('dockPanel').style.display !== 'block';
+      p.textContent = panelClosed ? '已停靠 ' + state.docked.name + ' · 点「岛屿」开面板 / 点「起航」出海' : '';
+      p.style.display = panelClosed ? 'block' : 'none';
+    } else if(nearIsl){
+      p.textContent = '已靠近 ' + nearIsl.name + ' · 点右侧「停靠」泊船';
+      p.style.display = 'block';
+    } else p.style.display = 'none';
+    return;
+  }
   if(state.docked){
     const panelClosed = $('dockPanel').style.display !== 'block';
     p.textContent = '已停靠 ' + state.docked.name + (panelClosed ? ' · 按 Tab 打开岛屿面板' : '') + ' · 按 E 起航';
@@ -7734,10 +8112,10 @@ function ensureDayLog(d=day){
   return addJournalEntry('day-'+d,'day',d===1?'序章后 · 第1天':'第'+d+'天',text,d);
 }
 function initializeJournal(){if(story.seen)ensureDayLog(day)}
-function closePrologue(){const first=!story.seen;story.seen=true;$('prologuePanel').style.display='none';if(first)ensureDayLog(day);save();}
+function closePrologue(){const first=!story.seen;story.seen=true;$('prologuePanel').style.display='none';document.body.classList.remove('prologue-open');if(first)ensureDayLog(day);save();}
 $('prologueNext').onclick=()=>{if(prologuePage<2){prologuePage++;renderPrologue()}else closePrologue()};
 $('prologueSkip').onclick=closePrologue;
-function renderPrologue(){if(story.seen){$('prologuePanel').style.display='none';return}$('prologuePanel').style.display='block';$('prologueText').textContent=PROLOGUE[prologuePage];$('prologueNext').textContent=prologuePage===2?'起航':'继续'}
+function renderPrologue(){if(story.seen){$('prologuePanel').style.display='none';document.body.classList.remove('prologue-open');return}$('prologuePanel').style.display='block';document.body.classList.add('prologue-open');$('prologueText').textContent=PROLOGUE[prologuePage];$('prologueNext').textContent=prologuePage===2?'起航':'继续'}
 function renderLore(){
  const entries=[['大融冰','21世纪后期，气候变暖越过临界点。格陵兰与南极冰盖崩解，海平面上升七十余米。'],['岛与船','城市、平原与海岸沉入海中，旧山脊成为岛。幸存者住在聚落、打捞船和漂流筏上。你的旧汽船叫「拾潮号」。'],['黑帆','失去港口的幸存者、旧海岸警卫和难民组成劫掠者。他们与你冲突，也在寻找同一条方舟航路。'],['四海潮汐守卫','深海巨章、利维坦、幽灵海蛇、远古巨蟹因暖海苏醒，守着方舟主灯塔的四枚潮汐密钥。'],['潮汐密钥与方舟','巨章吸盘=涡潮之钥；利维坦之牙=冰潮之钥；海蛇毒牙=暗潮之钥；巨蟹巨螯=甲潮之钥。方舟保存种子、淡水、资料与潮汐灯塔网络。'],['深渊之主与方舟之心','四枚密钥齐聚时，旧灯塔看门者深渊之主在方舟之心苏醒。击败它，才能点亮灯塔。'],['最后的干地','灯塔指向云顶高原托住的「新岸」。你的目标不只是活下去，还要把航路分享给仍在漂流的人。']];
  const sorted=state.journal.entries.slice().sort((a,b)=>b.day-a.day||b.seq-a.seq);
@@ -7815,27 +8193,38 @@ function applyTutorialFocus(){
     }
   };
   if((tutorial.step===2||tutorial.step===3)&&state.docked){
-    if($('dockPanel').style.display!=='block'){focus('panel',$('btnIsland'),false);return}
+    if($('dockPanel').style.display!=='block'){focus('panel',mobileMode?$('mIsland'):$('btnIsland'),false);return}
     if(tutorial.step===2)focus('house',$('dockPanel').querySelector('[data-b="house"]'));
     else{
       const k=state.res.stone<25?'stone':'wood';
       focus('gather-'+k,$('dockPanel').querySelector('.row.pick[data-k="'+k+'"]'));
     }
-  }else if(tutorial.step===4&&upOpen)focus('cannon',$('upPanel').querySelector('[data-upitem="cannon"]'));
+  }else if(tutorial.step===4){
+    if(upOpen)focus('cannon',$('upPanel').querySelector('[data-upitem="cannon"]'));
+    else if(mobileMode)focus('mup',$('mUp'),false);
+  }
 }
 function updateTutorialUI(){
   const panel=$('tutorialPanel');
   if(upOpen || gearOpen || loreOpen || techOpen){ panel.style.display='none'; return; }
   if(!tutorial.active && tutorialFadeT <= 0){ panel.style.display='none'; return; }
   const house=tutorialHasHouse(),dockClosed=!!state.docked&&$('dockPanel').style.display!=='block';
-  const sig=tutorial.step+'|'+tutorial.active+'|'+state.res.stone+'|'+state.res.wood+'|'+state.res.fiber+'|'+house+'|'+!!state.docked+'|'+dockClosed+'|'+tutorialFadeT.toFixed(1);
+  const sig=tutorial.step+'|'+tutorial.active+'|'+state.res.stone+'|'+state.res.wood+'|'+state.res.fiber+'|'+house+'|'+!!state.docked+'|'+dockClosed+'|'+mobileMode+'|'+tutorialFadeT.toFixed(1);
   panel.style.display='block';panel.classList.toggle('done',!tutorial.active);
   if(sig===tutorialUiSig)return;tutorialUiSig=sig;
   $('tutorialStep').textContent=(tutorial.step+1)+'/6';
-  let text=TUTORIAL_TEXT[tutorial.step];
-  if((tutorial.step===2||tutorial.step===3)&&dockClosed)text='按 Tab 或点「岛屿」重开面板，再继续教程';
-  else if(tutorial.step===2&&!state.docked)text='按 E 停靠小岛，再建造居民房屋';
-  else if(tutorial.step===3&&!state.docked)text='按 E 停靠小岛，继续采集船炮材料';
+  const mobileTips=[
+    '用左下摇杆把船开到最近的小岛',
+    '点右侧「停靠」泊入小岛，船员会自动下船采集',
+    '在建造区点「居民房屋」的建造（18木+6石+8纤维）',
+    '房屋已提高人口上限，食物和水充足时新居民会加入。点「石料」设优先，准备船炮材料',
+    '点右侧「升级」，安装船炮（20木+25石）',
+    '点「起航」，单指瞄准轻点或点「开炮」击中教练浮标'
+  ];
+  let text=mobileMode?mobileTips[tutorial.step]:TUTORIAL_TEXT[tutorial.step];
+  if((tutorial.step===2||tutorial.step===3)&&dockClosed)text=mobileMode?'点右侧「岛屿」重开面板，再继续教程':'按 Tab 或点「岛屿」重开面板，再继续教程';
+  else if(tutorial.step===2&&!state.docked)text=mobileMode?'点右侧「停靠」泊入小岛，再建造居民房屋':'按 E 停靠小岛，再建造居民房屋';
+  else if(tutorial.step===3&&!state.docked)text=mobileMode?'点右侧「停靠」泊入小岛，继续采集船炮材料':'按 E 停靠小岛，继续采集船炮材料';
   else if(tutorial.step===3&&state.res.stone>=25&&state.res.wood<20)text='石料已足够，改点「木材」设为优先，补足 20 木材';
   $('tutorialText').textContent=text;
   $('tutorialProgress').textContent=tutorial.step===2?'居民房屋 '+(house?1:0)+'/1 · 木 '+state.res.wood+'/18 · 石 '+state.res.stone+'/6 · 纤维 '+state.res.fiber+'/8':
@@ -7884,7 +8273,7 @@ $('tutorialSkip').onclick=()=>finishTutorial(true);
 if(DEV_MODE){
   const qp = p => new URLSearchParams(location.search).get(p);
   if(qp('notutorial')){tutorial.active=false;tutorial.done=true;}
-  if(qp('nostory')){story.seen=true;$('prologuePanel').style.display='none';}
+  if(qp('nostory')){story.seen=true;$('prologuePanel').style.display='none';document.body.classList.remove('prologue-open');}
   state._dev = {speed: +(qp('speed') || 1), god: qp('god') === '1', aim: qp('aim') === '1',
     infRes: qp('infres') === '1', infAmmo: qp('infammo') === '1', oneshot: qp('oneshot') === '1'};
   if(qp('res')) Object.keys(state.res).forEach(k => state.res[k] = +(qp('res') || 99999));
@@ -8157,6 +8546,8 @@ function loop(ts){
   syncRepairPrompts(t);
   updateHUD();
   updatePrompt();
+  updateMobileHud();
+  if(pinchState) pan.zoomHoldT = Math.max(pan.zoomHoldT, 0.5);
 
   dockInteractT = Math.max(0, dockInteractT - dt);
   dockUiT += dt;
