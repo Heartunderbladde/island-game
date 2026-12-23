@@ -2565,13 +2565,24 @@ function buildingInvestedCost(b){
   }
   return total;
 }
+function buildingLostRatio(b){
+  if(!b || !b.maxHp) return 0;
+  return b.ruined ? 1 : Math.max(0, Math.min(1, 1 - (b.hp || 0) / b.maxHp));
+}
 function repairCostFor(b){
   const invested = buildingInvestedCost(b), out = {};
-  Object.keys(invested).forEach(k => out[k] = Math.ceil(invested[k]*0.5));
+  if(b && b.ruined){
+    Object.keys(invested).forEach(k => out[k] = Math.ceil(invested[k]*0.5));
+  } else {
+    const lost = buildingLostRatio(b);
+    if(lost > 0) Object.keys(invested).forEach(k => { if(invested[k] > 0) out[k] = Math.max(1, Math.ceil(invested[k] * 0.4 * lost)); });
+  }
   return out;
 }
 function aliveRaiders(o){ return o.beasts.filter(b => b.isRaider && b.hp > 0); }
 function repairProblem(o,b){
+  if(!b) return '没有该建筑';
+  if(!b.ruined && (b.hp >= b.maxHp || b.hp <= 0)) return b.hp >= b.maxHp ? '耐久已满，无需维修' : '';
   if(aliveRaiders(o).length) return '先清除岛上所有登岛海盗';
   const cost = repairCostFor(b), missing = [];
   for(const k of Object.keys(cost)){
@@ -2600,7 +2611,10 @@ function damageBuilding(o,b,amount){
   save();updateHUD();if(state.docked===o)updateDockPanel(true);
 }
 function repairBuilding(o,b){
-  if(!b || !b.ruined) return false;
+  if(!b) return false;
+  ensureBuildingState(b);
+  const wasRuined = !!b.ruined;
+  if(!wasRuined && b.hp >= b.maxHp){ banner('🔧 '+BUILDINGS[b.type].name+'耐久已满，无需维修'); return false; }
   const problem = repairProblem(o,b);
   if(problem){ banner('🔧 '+problem);return false; }
   const cost = repairCostFor(b);
@@ -2608,12 +2622,14 @@ function repairBuilding(o,b){
   b.ruined = false;
   b.maxHp = buildingMaxHp(b.level);
   b.hp = b.maxHp;
-  b.t = 0;
+  if(wasRuined) b.t = 0;
   b.flashT = 0;
   buildBurst(b.pos.x,b.pos.y);
-  floatText(b.pos.x,b.pos.y-28,'🔧 修复完成','#9fe08a');
+  floatText(b.pos.x,b.pos.y-28, wasRuined ? '🔧 修复完成' : '🔧 维修完成 · 耐久回满', '#9fe08a');
   SFX.play('build');
-  banner('🔧 '+BUILDINGS[b.type].name+'已修复，Lv.'+b.level+'功能恢复');
+  banner(wasRuined
+    ? '🔧 '+BUILDINGS[b.type].name+'已修复，Lv.'+b.level+'功能恢复'
+    : '🔧 '+BUILDINGS[b.type].name+'维修完成，耐久已恢复满值（花费低于废墟重建）');
   save();updateHUD();if(state.docked===o)updateDockPanel(true);
   return true;
 }
@@ -2630,12 +2646,12 @@ function syncRepairPrompts(t){
   const active=new Set(),placed=[];
   repairPromptHits.length=0;
   const stageW=stage.clientWidth||VW,stageH=stage.clientHeight||VH;
-  const suppressed=upOpen||gearOpen||loreOpen||techOpen;
+  const suppressed=upOpen||gearOpen||loreOpen||techOpen||intelOpen;
   for(const o of islands){
     if(suppressed||aliveRaiders(o).length)continue;
     for(const b of o.buildings){
       ensureBuildingState(b);
-      if(!b.ruined)continue;
+      if(!b.ruined && !(b.hp > 0 && b.hp < b.maxHp))continue;
       const phase=b.pos.x*.013+b.pos.y*.017,bob=Math.sin(t*Math.PI+phase)*1.8;
       let sx=(b.pos.x-cam.x)*viewScale,sy=(b.pos.y-cam.y-26-2*((b.level||1)-1)+bob)*viewScale;
       if(sx<20||sx>VW-20||sy<24||sy>VH+8)continue;
@@ -2653,7 +2669,7 @@ function syncRepairPrompts(t){
       }
       const problem=repairProblem(o,b),def=BUILDINGS[b.type];
       el.style.left=(sx/VW*stageW).toFixed(2)+'px';el.style.top=(sy/VH*stageH).toFixed(2)+'px';
-      el.title=def.name+' · '+(problem||'修复成本 '+plainCost(repairCostFor(b)));
+      el.title=def.name+' · '+(problem||((b.ruined?'废墟修复成本 ':'受损维修成本（按掉血比例计费）')+plainCost(repairCostFor(b))));
       el.setAttribute('aria-label','修复'+def.name);el.classList.toggle('insufficient',!!problem);
       const scaleX=stageW/VW*viewScale,scaleY=stageH/VH*viewScale;
       const w=(el.offsetWidth||58)/scaleX,h=(el.offsetHeight||30)/scaleY;
@@ -4060,7 +4076,7 @@ const pan = {x: 0, y: 0, dragging: false, lastT: 0, zoomHoldT: 0};
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 canvas.addEventListener('mousedown', e => {
   if(e.button === 0){
-    const prompt=repairPromptAt(mouse.x,mouse.y);
+    const prompt=repairPromptAt(mouse.x*viewScale,mouse.y*viewScale);
     if(prompt){
       e.preventDefault();e.stopPropagation();repairBuilding(prompt.o,prompt.b);syncRepairPrompts(performance.now()/1000);return;
     }
@@ -4263,7 +4279,7 @@ function endCanvasTouches(e, cancelled=false){
 function handleTouchTap(x, y){
   if(mobileModalOpen()) return;
   updateMouseFromClient(x, y, false);
-  const prompt = repairPromptAt(mouse.x, mouse.y);
+  const prompt = repairPromptAt(mouse.x*viewScale, mouse.y*viewScale);
   if(prompt){ repairBuilding(prompt.o, prompt.b); syncRepairPrompts(performance.now()/1000); return; }
   if(!state.up.cannon) return;
   aimActiveT = 0.45; aimFireT = 0.45; mobileAimAt = performance.now()/1000;
@@ -8647,13 +8663,17 @@ function updateDockPanel(force){
         '<div class="chips">'+reqChips(cost)+'</div>'+
         '<div class="cardSub" style="color:'+(problem?'#ff8f8f':'#9fe08a')+'">'+(problem||'材料齐备，可以修复')+'</div></div>';
     }
+    const damaged = b.hp < b.maxHp;
+    const dCost = damaged ? repairCostFor(b) : null, dProb = damaged ? repairProblem(o, b) : '';
     const maxed=buildingMaxed(b),uc=maxed?null:upgradeCostFor(def,lv);
     return '<div class="card"><div class="cardHead">'+
       '<span class="cardTitle">'+def.name+(b.type==='house'?' · '+houseStageName(lv):'')+' <span class="lvTag">Lv.'+(maxed?'MAX':lv)+'</span></span>'+
-      '<span class="cardActions">'+(maxed?'<span class="tag gold">'+((b.type==='house'&&!hasTech('carpentry'))?'需研究':'已满级')+'</span>':
+      '<span class="cardActions">'+(damaged?'<button data-repair="'+bi+'" title="'+(dProb||'受损维修：按掉血比例计费，比废墟修复更便宜')+'" '+(dProb?'disabled':'')+'>修复</button>':'')+
+      (maxed?'<span class="tag gold">'+((b.type==='house'&&!hasTech('carpentry'))?'需研究':'已满级')+'</span>':
         '<button data-up="'+bi+'" '+(canAfford(uc)?'':'disabled')+'>升级</button>')+
       '<button class="btnMini" data-dem="'+bi+'" title="拆除只返还基础造价的一半（升级投入不返还）">拆除</button>'+
       '</span></div>'+hpHtml+
+      (damaged?'<div class="cardSub">受损维修回满费用（按掉血比例，低于废墟价）：</div><div class="chips">'+reqChips(dCost)+'</div><div class="cardSub" style="color:'+(dProb?'#ff8f8f':'#9fe08a')+'">'+(dProb||'材料齐备，点「修复」立即回满耐久')+'</div>':'')+
       '<div class="cardSub">'+buildingDesc(b.type,lv)+(b.type==='house'?' · 当前容量+'+houseCapacity(b):'')+'</div>'+
       (b.type==='clinic'?'<div class="btnRow"><button data-heal="'+bi+'">救治（食物6 水4）</button></div>':'')+
       (maxed?'':'<div class="chips">'+reqChips(uc)+'</div>')+'</div>';

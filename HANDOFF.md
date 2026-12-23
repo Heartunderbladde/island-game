@@ -8,6 +8,14 @@
 - 日期：2026-12-23
 - 历史：Kimi 初版 → DeepSeek 接手（装备/货船武装/宝箱分级/美术）→ Kimi 继续（v2.1–v2.4）→ DeepSeek 修复与平衡（v2.5–v2.6）→ Kimi Code（v2.7、v3.3 UI、v3.5–v3.10）
 
+## 未摧毁受损建筑也可维修（按比例计费且低于废墟价，后续提交）
+- 需求：没被打成废墟但掉血的建筑也能修，沿用原世界空间「修复」气泡，费用按掉血百分比且比废墟略便宜。
+- 成本公式（`repairCostFor(b)` 按 `b.ruined` 分流）：废墟仍为 `ceil(invested*0.5)`；非废墟受损按 `lost = 1 - hp/maxHp`，各项原建造材料（含升级累计投入）`max(1, ceil(invested[k]*0.4*lost))`（投入为 0 项不收），`lost>0` 才计费。例如 Lv2 伐木场（累计 90 木 45 石）废墟修要 45 木 23 石，掉 50% 血维修只要 18 木 9 石、掉 25% 血只要 9 木 5 石（取整）。
+- 条件：两态都要求岛无存活登岛海盗（有海盗时气泡隐藏、按钮禁用并提示清海盗），满血非废墟不显示气泡/修复按钮且 `repairBuilding` 拒绝；穷时不扣任何资源并 banner 缺料明细。受损维修只把 `hp` 回满、保留原生产计时 `b.t`（废墟修复仍重置 `t=0`）；均存读档兼容（HP 本就入存档）。
+- 入口：`syncRepairPrompts` 条件改为 `b.ruined || (b.hp>0 && b.hp<b.maxHp)`，气泡样式/文字「修复」/漂浮动画完全复用原版，tooltip 标明受损维修按掉血比例计费；`updateDockPanel` 受损卡新增 `data-repair` 按钮与 `reqChips` 费用格，满血卡不变。`suppressed` 补 `intelOpen`。
+- **顺手修复真实老 bug（气泡防误开炮缩放错位）**：`repairPromptHits` 存的是已乘 `viewScale` 的屏幕逻辑坐标，而两处调用 `repairPromptAt(mouse.x, mouse.y)` 传的是除过 `viewScale` 的 `mouse` 坐标，镜头非 1 倍缩放时点气泡会判未命中而误开炮；已改为 `repairPromptAt(mouse.x*viewScale, mouse.y*viewScale)`（桌面 mousedown 与手机 `handleTouchTap` 两处）。
+- 测试：CDP 真实 Chrome **12/12 通过、0 报错**：成本公式与单调递增、满血无气泡、气泡上下漂浮、真实鼠标点击气泡精确扣费回满不开炮、海盗在场隐藏/禁修/不扣费清光恢复、穷时零扣费、面板按钮与废墟 50% 不变、HP 存读档后维修、手机 390 真实触摸气泡维修不开炮、1.7 倍缩放 canvas 兜底点气泡维修不开炮。截图 `ui-audit/damage-repair-bubble-1280.png`、`damage-repair-panel-1280.png`、`damage-repair-bubble-mobile.png`（已人工看图确认）。
+
 ## 遗物作用说明补全（用户疑惑「海妖之心」背包不能装备，后续提交）
 - 澄清事实：海妖之心是 `RELICS.heart` 被动遗物（自动生效，`cannonCd` 乘 `1 - 0.07*heart`，上限2件，每件船炮冷却 -7%，装船炮后打怪/Boss 都受益），不是 G 背包装备也不是 Boss 密钥（潮汐密钥 `trophies` 才是解锁深渊之主用途）。所有效果数值未改。
 - UI 说明改动：新增 `relicEffectSummary` 与 `relicGainText`；U 面板「🏺 遗物（被动宝物 · 拿到即自动生效）」区逐行列出中文合计效果（如 `船炮冷却共 -7%（炮击射速更快，需装有船炮）`），并说明无需 G 装备且区分下方潮汐密钥；G 装备面板顶部加一行提示说明遗物自动生效去 U 看；所有获得遗物的飘字/toast/事件文案改为 `relicGainText`（附名称+效果+自动生效）。
