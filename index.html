@@ -1511,18 +1511,22 @@ function maxHp(){ const p = shipEquipOf('plate'); return 30 + 10*state.up.hull +
 function itemSlots(){ return 2 + 2*state.up.hull; }
 function itemCount(){ return state.items.medkit + state.items.keg + state.items.fixkit; }
 function crewCount(){ return state.up.crew; }
-const POPULATION_CAP=100, GROWTH_PERIOD=30, GROWTH_COST={food:4,water:3};
+const POPULATION_CAP=100, GROWTH_PERIOD=30;
+function growthCost(pop=crewCount()){
+  const add=Math.max(0,pop-1);
+  return{food:4+add,water:3+add};
+}
 function houseCapacity(b){return b.ruined?0:4+Math.max(0,(b.level||1)-1)*2}
 function housingCap(){
   let houses=0;for(const o of islands)for(const b of o.buildings)if(b.type==='house'&&!b.ruined)houses+=houseCapacity(b);
   return Math.min(POPULATION_CAP,2+(state.housing.legacy||0)+houses);
 }
 function populationStatus(){
-  const cap=housingCap();
-  if(crewCount()>=cap)return{reason:'住房已满',cap,progress:0};
-  if(state.res.food<GROWTH_COST.food)return{reason:'食物不足',cap,progress:state.housing.growthT/GROWTH_PERIOD};
-  if(state.res.water<GROWTH_COST.water)return{reason:'饮水不足',cap,progress:state.housing.growthT/GROWTH_PERIOD};
-  return{reason:'增长中',cap,progress:state.housing.growthT/GROWTH_PERIOD};
+  const cap=housingCap(),cost=growthCost(),progress=state.housing.growthT/GROWTH_PERIOD;
+  if(crewCount()>=cap)return{reason:'住房已满',cap,progress:0,cost};
+  if(state.res.food<cost.food)return{reason:'食物不足',cap,progress,cost};
+  if(state.res.water<cost.water)return{reason:'饮水不足',cap,progress,cost};
+  return{reason:'增长中',cap,progress,cost};
 }
 function updatePopulation(dt){
   const s=populationStatus();
@@ -1531,9 +1535,10 @@ function updatePopulation(dt){
   state.housing.growthT+=dt;
   if(state.housing.growthT<GROWTH_PERIOD)return;
   state.housing.growthT-=GROWTH_PERIOD;
-  if(crewCount()>=housingCap()||!pay(GROWTH_COST)){state.housing.growthT=0;return}
+  const cost=growthCost();
+  if(crewCount()>=housingCap()||!pay(cost)){state.housing.growthT=0;return}
   state.up.crew++;appendAboardCrew();
-  toast('🏠 新居民加入！人口 '+crewCount()+'/'+housingCap()+'（食物-4 水-3）');
+  toast('🏠 新居民加入！人口 '+crewCount()+'/'+housingCap()+'（食物-'+cost.food+' 水-'+cost.water+'）');
   SFX.play('eventGood');save();updateHUD();if(state.docked)updateDockPanel(true);
 }
 function totalGarrison(){ return islands.reduce((s,o) => s+o.garrison, 0); }
@@ -5458,11 +5463,9 @@ function regen(dt){
   }
 }
 let eatAcc = 0, drinkAcc = 0;
-// 岛变大后船员在路上的时间变长：每名船员从 16s/12s 一份饭水放宽到 60s/45s 一份
-const EAT_INTERVAL = 60, DRINK_INTERVAL = 45;
+const EAT_INTERVAL = 50, DRINK_INTERVAL = 36;
 function consume(dt){
-  // 留守船上的船员不活动，消耗减半
-  const eff = Math.max(0.5, activeCrew() - 0.5);
+  const eff = crewCount();
   eatAcc += eff * dt / EAT_INTERVAL;
   drinkAcc += eff * dt / DRINK_INTERVAL;
   while(eatAcc >= 1){ eatAcc--; if(state.res.food > 0) state.res.food--; }
@@ -7099,8 +7102,11 @@ function updateHUD(){
   if(ships.length) crewTxt += ' · 货船' + ships.length;
   $('crewN').textContent = crewTxt;
   const ps=populationStatus(),pg=$('popGrowth');
+  const upkeep=`每人每50秒吃1食物、每36秒喝1水（全部${crewCount()}人口核算）`;
+  $('crewN').title=upkeep;
   pg.textContent=ps.reason==='增长中'?'新居民 '+Math.floor(state.housing.growthT)+'/'+GROWTH_PERIOD+'s':ps.reason;
-  pg.className='chip'+(ps.reason==='增长中'?' ok':' bad');pg.title='出生消耗 食物4 + 水3；房屋提供人口容量';
+  pg.className='chip'+(ps.reason==='增长中'?' ok':' bad');
+  pg.title=`下次出生：食物${ps.cost.food} + 水${ps.cost.water}，每增加1人两项各+1；`+upkeep;
   $('btnTorch').textContent = '🌙出工:' + (state.torchMode ? '开' : '关');
   const islandOpen = !!state.docked && $('dockPanel').style.display === 'block';
   $('btnIsland').style.display = state.docked ? 'inline-block' : 'none';
@@ -7254,10 +7260,11 @@ function updateDockPanel(force){
     html += '<div class="tip">🎯 目标：' + UP_INFO[goal].name + '</div>' +
       '<div class="chips">' + reqChips(upCost(goal)) + '</div>';
   }
-  const pop=populationStatus();
+  const pop=populationStatus(),food30=(crewCount()*30/EAT_INTERVAL).toFixed(1),water30=(crewCount()*30/DRINK_INTERVAL).toFixed(1);
   html+='<div class="secTitle">🏠 人口与住房</div><div class="card"><div class="cardHead"><span class="cardTitle">人口 '+crewCount()+' / '+pop.cap+'</span>'+
     '<span class="tag '+(pop.reason==='增长中'?'ok':'lock')+'">'+pop.reason+'</span></div>'+
-    '<div class="cardSub">房屋无需驻守也提供容量；每30秒迎来1人，消耗食物4、水3。基础营地容量2。</div>'+
+    '<div class="cardSub">每30秒1人；下次出生消耗 食物 '+pop.cost.food+' + 水 '+pop.cost.water+'（每多1人两项各+1）。基础营地容量2。</div>'+
+    '<div class="cardSub">每人口每50秒吃1食物、每36秒喝1水，按全部人口核算；当前每30秒共耗 食物 '+food30+'、水 '+water30+'。</div>'+
     '<div class="bar"><i style="width:'+Math.min(100,pop.progress*100).toFixed(0)+'%"></i></div></div>';
   html += '<div class="btnRow">' +
     '<button id="btnGarr">留1人驻守(' + o.garrison + ')</button>' +
@@ -7513,7 +7520,7 @@ function renderUpPanel(force){
     (trophyCount() >= 4 ? (islands.some(o=>o.boss&&o.boss.isFinal)?' → 👑 深渊之主已苏醒！':' → 四钥齐聚，需完成方舟解析') : ' → 集齐可挑战深渊之主') + '</div>';
   const pop=populationStatus();
   const housingHtml='<div class="milestoneBar">🏠 人口 '+crewCount()+'/'+pop.cap+' · '+pop.reason+
-    ' · 出生：食物4 + 水3 / 30秒<br><span class="dim">在停靠岛的「营地与生产建筑」建造居民房屋；房屋无需驻守即提供容量。</span></div>';
+    ' · 下次出生：食物 '+pop.cost.food+' + 水 '+pop.cost.water+' / 30秒（随人口各+1）<br><span class="dim">每人每50秒吃1食物、每36秒喝1水，按全部人口核算；房屋无需驻守提供容量。</span></div>';
   $('upPanel').innerHTML =
     '<button class="closeX" id="upClose">×</button>' +
     '<h3>⚓ 船只升级<span class="panelHint">U / Esc</span></h3>' +
