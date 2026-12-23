@@ -4,9 +4,23 @@
 - 仓库：https://github.com/Heartunderbladde/island-game （分支 `main`，tag 管理可回退版本）
 - 在线试玩（GitHub Pages，main 根目录自动部署）：**https://heartunderbladde.github.io/island-game/**
 - 下一阶段设计：`DESIGN_EVENTS.md`（事件导演 / 潮讯 / 里程碑激励 / 挑战与机遇事件，v2.8–v3.0）
-- 当前最新 tag：**v4.4.1**（`main` 与 tag 均已推送）
+- 当前最新 tag：**v4.5.0**（`main` 与 tag 均已推送）
 - 日期：2026-12-23
 - 历史：Kimi 初版 → DeepSeek 接手（装备/货船武装/宝箱分级/美术）→ Kimi 继续（v2.1–v2.4）→ DeepSeek 修复与平衡（v2.5–v2.6）→ Kimi Code（v2.7、v3.3 UI、v3.5–v3.10）
+
+## v4.5.0 浮层面板可拖拽 + Esc 单层关闭栈整合
+- **纯整合分支**：`feat/draggable-panels-esc-stack`（基点 v4.4.0 `7836964`）的单提交 `e622c75` 以 `git cherry-pick` 合入 `main`（v4.4.1 `eca89c3`），初始生成 `88df24f` 后连同本节文档 `--amend` 为单个 `v4.5.0` 提交（父提交仍为 `eca89c3`，满足 `.api-push.js` 单提交快进推送）。冲突仅键盘块一处：保留 v4.4.1 的 `if(!e.repeat)` 包 `E/U/G/T` 与 `isEditableInputTarget`/`resetInputState`，Esc 采用分支的 `e.preventDefault(); if(!e.repeat) closeTopLayerByEsc()`。未移动或覆盖另一窗口的分支/工作树；QoL 分支 `feat/autopilot-chests-telescope`（岛屿情报/自动航行等）尚未合入当前 main，本次未夹带。分支 3 张 `ui-audit/uipanels-*.png` 保留
+- **功能结构（`index.html`）**：
+  - 新增 `panelManager`（`panelManager.init()`）统一管理 `.panel` 与 `#mMenuPanel`：`dockPanel/eventPanel/upPanel/gearPanel/lorePanel/techPanel/prologuePanel` 加 `.uiDraggable`，拖拽手柄选择器 `h3, .evHead, [data-drag-handle]`（事件卡为 `.evHead`）；排除 `hud/tutorialPanel/labGuidePanel` 不拖拽不进 Esc，`mMenuPanel` 进 Esc 栈但不拖拽；`eventPanel` 可拖拽可置顶但列入 `PANEL_ESC_EXCLUDE` 保持事件交互语义
+  - 拖拽：pointerdown 记录起点（排除 button/a/input/select/textarea/label/.closeX），移动超过 3px 才 `applyFixedPos`（inline `!important` 覆盖手机端 `left:50%!important/transform:...!important` 居中规则）并 `setPointerCapture`；pointerup/pointercancel/lostpointercapture 结束；双击标题栏 `resetPosition` 清内联定位并删除该面板已存坐标
+  - 位置持久化：独立 `localStorage` 键 `island-panel-pos-v1`，分 `desktop`/`mobile` 两个 mode 键存储，不写游戏存档；打开面板经 MutationObserver `syncItem` 调 `restorePosition` + `bringToFront`；`clampPos` 横向严格限制 `8..vw-w-8`，纵向按标题手柄高度保证手柄完整留在屏幕内可抓回（正文可向下延伸）；window resize/orientationchange 调 `clampVisible`
+  - 置顶与 z：按下任意位置 `bringToFront` 递增 `zTop`（超 900 归一化），`syncGuideZ()` 令 `labGuidePanel` 始终在最高面板之上（v4.4.1 的 `pointer-events:none` 不变）；`updateDockPanel/renderUpPanel/renderGearPanel/renderTechPanel` 非 force 刷新在 `_uiPointerDown` 按住期间跳过避免拖动/点击中断
+  - Esc 栈与单关：`escCandidates()` 按计算样式 z-index 再按 `_uiTopSeq` 排序，`closeTopLayerByEsc()` 只关最后一个；`closeSingleEscPanel` 分别同步 `upOpen/gearOpen/techOpen/loreOpen`、停靠面板 `dockInteractT=3` 不离岸（Tab 可重开）、序章走 `closePrologue()`、手机菜单走 `closeMobileMenu()`；`dockClose` 从 `closePanels()` 改为 `closeSingleEscPanel(dockPanel)`（其余 `upClose/gearClose/techClose/loreClose` 原本就调自身 toggle 只关自己）；原 `closePanels()` 全关保留给 `startRally`（E 起航集结）等流程
+- **合并后验收（真实浏览器，全部 `__errs=[]`，保护函数源码对比 `eca89c3` 为 0 改动）**：
+  - PC **1280×720** 与 **2048×1152**（iframe 内精确 `innerWidth/innerHeight` 断言通过）各 **67/67 PASS**：7 面板各自标题拖拽精确位移、localStorage 独立键记录、极端拖拽后横向不越界且标题手柄完整在视口内、双击标题复位清缓存、PointerType=touch 在 PC 也生效、关闭按钮按下移动不启动拖拽、`upClose/gearClose` 只关自己、内容 `scrollTop` 正常、序章拖拽后继续翻页且 Esc 关序章进入正常状态、点击靠下面板置顶后 Esc 先关它且不离岸、Tab 重开停靠面板、repeat Esc 不连关、5 面板重叠按层序每次 Esc 精确只关 1 个（顺序 `up→lore→gear→tech→dock`）、真实 `trader` 事件卡 `.evHead` 拖拽与置顶后 Esc 不关事件卡、真实 `.evChoice` 点击执行事件、真实键盘 E 触发集结一次性关掉 dock+up+lore 并自动登船离岸、旧档缺 `labGuide` 正常读档
+  - **真实刷新重载** **4/4 PASS**：刷新后 `upPanel` 精确恢复拖拽坐标 `(380,253)`，注入 `left:99999,top:-5000` 脏数据自动钳回 `(472,8)`；**交叉回归** **7/7 PASS**：两首 BGM MP3 Range 206/100B、labGuide 在置顶面板之上且 `pointer-events:none`、与拖拽管理器共存 60 次更新+15 帧不抢手动 `scrollTop`（15→15.2px 亚像素差）、`tutorialPanel` 不进 Esc 栈、`fireCannon` 正常生成炮弹
+  - 手机 **390×844**（iPhone 12 Pro 预设自动 `mobileMode=true`）**15/15 PASS**：touch 拖拽 dock/up 精确移动、手柄 `touch-action:none`、mobile 模式位置独立存储、极端拖拽左缘钳在 8px、真实点击 `mMenuBtn` 开菜单后 Esc 只关菜单不离岸、菜单点升级开 upPanel 后触摸拖动与 Esc 单关、按住建造按钮不拖面板且点击正常建成房屋、labGuide 不进 Esc 栈
+  - 真实浏览器工具输入验证：`pointerdown` 实测落在标题 `H3`（`clientX=500, clientY=284`）并驱动面板拖拽、松开后 `isDragging` 类正确移除；真实滚轮 `page.visual.scroll` 使 `upPanel.scrollTop` 从 0 增至 80 且面板坐标不动。已目视检查分支 3 张截图（1280 重叠 dock 置顶、390 重叠日志置顶）及合并后实拍截图，文字与关闭按钮清晰可读。临时测试服务器/脚本已清理，`.srv.js` 保持未跟踪
 
 ## v4.4.1 整合进阶教程滚动/焦点、配给厨房研究反馈与 Alt+Tab 卡键修复
 - **纯整合分支**：`fix/tech-focus-scroll-kitchen-input`（基点 `320b30b`，已被 `7836964` 取代的旧主船提交）的两个提交 `f8f41e6`（主修复+3张截图）与 `91d62c0`（修正蓝图建筑卡 `hasTech(bd.tech)` 传科技 ID 字符串，原分支首版误传科技对象导致恒 false）以 `git cherry-pick` 合入 `main`（v4.4.0 `7836964`）。冲突仅在键盘处理块：HEAD 是 E 单独 `!e.repeat`，分支把 E/U/G/T 统一包进 `if(!e.repeat)`，取分支版本并保留 HEAD 的 Tab/Esc/Space/1/2/3 逻辑。cherry-pick 过程中曾产生中间提交 `5d29e53`/`d3a97aa`，已 `git reset --soft 7836964` 合并为**单个提交、父提交 `7836964`**，满足 `.api-push.js` 单提交快进推送要求。未移动或覆盖另一窗口的分支与工作树；分支自带 3 张 `ui-audit/techbugs-*.png` 保留
