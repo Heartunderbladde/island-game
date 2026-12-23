@@ -46,6 +46,19 @@ body.captain-control #game{cursor:crosshair;}
 #hud .hudRow:last-child{margin-bottom:0;}
 #hud b{color:var(--ui-gold);}
 #hud .warn{color:var(--ui-bad);font-weight:700;}
+/* 船体漏水：屏幕边缘红光脉冲，提醒玩家按3/点修；打开面板时仍不遮挡可读性 */
+#leakOverlay{position:fixed;inset:0;z-index:9;pointer-events:none;opacity:0;
+  background:radial-gradient(ellipse at center,rgba(255,42,30,.05) 0%,rgba(255,42,30,.07) 55%,rgba(255,24,16,.42) 100%);
+  box-shadow:inset 0 0 16vmin 4vmin rgba(255,24,16,.40),inset 0 0 0 3px rgba(255,64,48,.30);
+  transition:opacity .25s ease;will-change:opacity;}
+#leakOverlay.on{opacity:1;animation:leakScreenPulse 1.1s ease-in-out infinite;}
+@keyframes leakScreenPulse{0%,100%{opacity:.42;}50%{opacity:1;}}
+#hud #leakWarn.warn{display:inline-block;animation:leakTextPulse 1.1s ease-in-out infinite;text-shadow:0 0 8px rgba(255,80,70,.9);}
+@keyframes leakTextPulse{0%,100%{opacity:.55;}50%{opacity:1;}}
+@media (prefers-reduced-motion: reduce){
+  #leakOverlay.on{animation:none;opacity:1;}
+  #hud #leakWarn.warn{animation:none;}
+}
 .chip{display:inline-block;padding:1px 8px;border:1px solid var(--ui-line-soft);
   border-radius:5px;background:rgba(10,28,46,.6);font-size:.9em;line-height:1.6;}
 .chip.ok{border-color:rgba(159,224,138,.7);color:var(--ui-good);}
@@ -511,6 +524,7 @@ body.mobile-ui .panel{touch-action:pan-y;user-select:text;-webkit-user-select:te
 <div id="wrap">
   <div id="stage">
     <canvas id="game" width="960" height="540"></canvas>
+    <div id="leakOverlay" aria-hidden="true"></div>
     <div id="hud" class="panel">
       <div class="hudRow resourceRow">
         <span class="hudLabel">物资</span>
@@ -8928,6 +8942,8 @@ function updateHUD(){
   hpEl.className = boat.hp < maxHp()*0.3 ? 'warn' : '';
   $('leakWarn').textContent = boat.leak ? (mobileMode ? ' ⚠漏水(点修)' : ' ⚠漏水(按3)') : '';
   $('leakWarn').className = boat.leak ? 'warn' : '';
+  const leakOverlayEl = $('leakOverlay');
+  if(leakOverlayEl) leakOverlayEl.classList.toggle('on', !!boat.leak && !over);
   let crewTxt = crewCount() + '/' + housingCap() + ' · 船' + activeCrew();
   if(totalGarrison()) crewTxt += ' · 驻守' + totalGarrison();
   if(ships.length) crewTxt += ' · 货船' + ships.length;
