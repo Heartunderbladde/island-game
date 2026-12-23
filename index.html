@@ -6574,8 +6574,8 @@ function drawBoat(t){
   if(boat.leak){ctx.fillStyle='rgba(80,160,230,.75)';ctx.fillRect(-L/2+2,W/2-2,2,2);ctx.fillRect(-L/2+4,W/2-1,1,2)}
   ctx.fillStyle='#7a5230';ctx.fillRect(Math.round(-L/2-5),Math.round(W/2-1),6,3);
   ctx.restore();
-  const capDx=-L/2-2,capDy=W/2+2,capX=Math.round(bx+capDx*Math.cos(hullAngle)-capDy*Math.sin(hullAngle)),capY=Math.round(by+capDx*Math.sin(hullAngle)+capDy*Math.cos(hullAngle));
-  ctx.save();ctx.translate(capX,capY);ctx.scale(PERSON_SCALE*.85,PERSON_SCALE*.85);drawCaptainFigure(t);ctx.restore();
+  const capDx=-L*0.08,capDy=0,capX=Math.round(bx+capDx*Math.cos(hullAngle)-capDy*Math.sin(hullAngle)),capY=Math.round(by+capDx*Math.sin(hullAngle)+capDy*Math.cos(hullAngle));
+  ctx.save();ctx.translate(capX,capY);ctx.scale(PERSON_SCALE*.8,PERSON_SCALE*.8);drawCaptainFigure(t);ctx.restore();
   const labelY=Math.round(by+W/2+13);worldLabel('船长',bx,labelY,'#ffe08a',6);
 }
 function drawShip(s, t){

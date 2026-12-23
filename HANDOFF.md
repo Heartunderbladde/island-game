@@ -4,9 +4,13 @@
 - 仓库：https://github.com/Heartunderbladde/island-game （分支 `main`，tag 管理可回退版本）
 - 在线试玩（GitHub Pages，main 根目录自动部署）：**https://heartunderbladde.github.io/island-game/**
 - 下一阶段设计：`DESIGN_EVENTS.md`（事件导演 / 潮讯 / 里程碑激励 / 挑战与机遇事件，v2.8–v3.0）
-- 当前最新 tag：**v3.38**（`main` 与 tag 均已推送）
+- 当前最新 tag：**v3.38.1**（`main` 与 tag 均已推送）
 - 日期：2026-12-23
 - 历史：Kimi 初版 → DeepSeek 接手（装备/货船武装/宝箱分级/美术）→ Kimi 继续（v2.1–v2.4）→ DeepSeek 修复与平衡（v2.5–v2.6）→ Kimi Code（v2.7、v3.3 UI、v3.5–v3.10）
+
+## v3.38.1 船长回到甲板中央
+- 视觉整合把船长偏移设在船外左下`(-L/2-2,W/2+2)`，看起来像站在船旁；改为甲板内`-L*0.08,0`、缩放`PERSON_SCALE*0.8`，位置随船体角旋转，人物保持直立，标签与炮位不变
+- 真实浏览器1280×720验证0°/90°、2048×1152验证180°：船长均位于船体中部，船头方向正常且人物不倒立；JS语法通过
 
 ## v3.38 房屋与船体/船帆阶段外观整合
 - cherry-pick `22eee18`为`c0542d2`（无冲突），同时合入10张`ui-audit`阶段对照图。数值函数（MAX_UP/容量/成本/HP/研究门槛）零diff
