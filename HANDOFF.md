@@ -4,9 +4,15 @@
 - 仓库：https://github.com/Heartunderbladde/island-game （分支 `main`，tag 管理可回退版本）
 - 在线试玩（GitHub Pages，main 根目录自动部署）：**https://heartunderbladde.github.io/island-game/**
 - 下一阶段设计：`DESIGN_EVENTS.md`（事件导演 / 潮讯 / 里程碑激励 / 挑战与机遇事件，v2.8–v3.0）
-- 当前最新 tag：**v4.7.0**（`main` 与 tag 均已推送）
+- 当前最新 tag：**v4.7.1**（`main` 与 tag 均已推送）
 - 日期：2026-12-23
 - 历史：Kimi 初版 → DeepSeek 接手（装备/货船武装/宝箱分级/美术）→ Kimi 继续（v2.1–v2.4）→ DeepSeek 修复与平衡（v2.5–v2.6）→ Kimi Code（v2.7、v3.3 UI、v3.5–v3.10）
+
+## v4.7.1 资源造价标签去掉「缺 N」后缀
+- 用户反馈：建造房屋等资源不够时，不需要在后面写缺多少，只要红色的 `当前/需求` 即可，其它都一样不要标注缺多少
+- 仅改 `reqChips(cost)`（`index.html:3089`）一个函数：不足分支由 `'缺 ' + (need - cur)` 改为不输出后缀（`' ✓'` 只在充足时输出，同时去掉不足时尾部多余空格）。统一作用于居民房屋/全部建筑建造、废墟修复、船只建造、铁匠/武器铺、船升级与蓝图研究造价标签。红色 `.chip.bad`（字色 `rgb(255,143,143)`）与充足绿色 `.chip.ok` 的 `✓`、样式完全不变；人口标签 `popChip`、研究失败原因文字 `researchBlockReason`、饥饿缺水警告等非资源标签均未动
+- 实测真实浏览器（PC `desktop-1920` 非触屏 6/6 PASS、iPhone 12 Pro 触屏 6/6 PASS）：木材 `state.res.wood=5`（需 18）时房屋卡芯片为 `chip bad`、文本严格为「木材 5 / 18」、不含「缺」，充足石/纤仍为「石料 10 / 6 ✓」「纤维 20 / 8 ✓」；整个停靠面板与蓝图面板均匹配不到 `\d+\s*缺\s*\d+`；红绿样式色值区分正常
+- 提交为基于 v4.7.0（`6c0b4c4`）的单提交，tag `v4.7.1`，通过 `.api-push.js` 推送并防缓存核对远端 main 与 tag
 
 ## v4.7.0 合入小地图一键前往并修复「悬停还是炮管 / 无法一键去岛」
 - **根因**：「小地图一键前往（自动航行）」此前只在 `feat/autopilot-chests-telescope` 分支（HEAD `54ad296`，提交 `0e0b125` + `54ad296`），从未合入 `main` 与线上 Pages。main 上 `#mapWrap` 为 `pointer-events:none` 且无小地图点击处理，鼠标放小地图上等同于放在海面上：主画布炮管/准星响应、左键点击朝海面开炮。即便在分支内，小地图光标也是 `cursor:crosshair`（瞄准准星视觉），岛屿图标仅 3×3 逻辑像素、吸附容差仅 10 CSS px，靠岸目标只沿船侧一个方位尝试 margin 22–64，全不合法时直接用最后的坏点，容易卡岸重规划 3 次后放弃

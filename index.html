@@ -3091,8 +3091,8 @@ function reqChips(cost){
     const cur = state.res[k] || 0, need = cost[k];
     const ok = cur >= need;
     return '<span class="chip ' + (ok ? 'ok' : 'bad') + '">' + RES_CN[k] +
-      ' <b class="num">' + cur + '</b> / <b class="num">' + need + '</b> ' +
-      (ok ? '✓' : '缺 ' + (need - cur)) + '</span>';
+      ' <b class="num">' + cur + '</b> / <b class="num">' + need + '</b>' +
+      (ok ? ' ✓' : '') + '</span>';
   }).join('');
 }
 function popChip(need){
