@@ -1489,12 +1489,6 @@ function housingCap(){
   let houses=0;for(const o of islands)for(const b of o.buildings)if(b.type==='house'&&!b.ruined)houses+=houseCapacity(b);
   return Math.min(POPULATION_CAP,2+(state.housing.legacy||0)+houses);
 }
-function labPower(){
-  let power=0;
-  for(const o of islands)for(const b of o.buildings)
-    if((b.type==='lab'||b.type==='laboratory')&&!b.ruined)power+=b.level||1;
-  return power;
-}
 function populationStatus(){
   const cap=housingCap();
   if(crewCount()>=cap)return{reason:'住房已满',cap,progress:0};
@@ -1846,7 +1840,7 @@ const TECHS={
   lighthouse:{icon:'🗼',name:'新岸灯塔网络',pop:100,cost:{wood:220,stone:240,fiber:180,food:120,water:120},time:80,desc:'解锁潮汐灯塔，把各岛建设与最终的新岸航路连成网络。'}
 };
 function hasTech(id){return !!state.tech.researched[id]}
-function labPower(){let n=0;for(const o of islands)for(const b of o.buildings)if(b.type==='laboratory')n+=1+((b.level||1)-1)*.35;return n}
+function labPower(){let n=0;for(const o of islands)for(const b of o.buildings)if(b.type==='laboratory'&&buildingIsActive(b))n+=1+((b.level||1)-1)*.35;return n}
 function startResearch(id){
   const t=TECHS[id];if(!t||crewCount()<t.pop||hasTech(id)||state.tech.active)return;
   if(labPower()<=0){banner('⚗ 先在一座停靠岛建造方舟实验室');return}
@@ -1965,7 +1959,7 @@ function syncRepairPrompts(t){
   const active=new Set(),placed=[];
   repairPromptHits.length=0;
   const stageW=stage.clientWidth||VW,stageH=stage.clientHeight||VH;
-  const suppressed=upOpen||gearOpen||loreOpen;
+  const suppressed=upOpen||gearOpen||loreOpen||techOpen;
   for(const o of islands){
     if(suppressed||aliveRaiders(o).length)continue;
     for(const b of o.buildings){
@@ -3279,7 +3273,7 @@ let monster = null, monsterT = FIRST_MONSTER_DELAY;
 const mouse = {x: VW/2, y: VH/2, wx: WORLD_W/2, wy: WORLD_H/2, inside: false};
 const repairPromptHits = [], repairPromptEls = new Map();
 canvas.addEventListener('mousemove', e => {
-  mouse.inside=true;
+  mouse.inside=true;aimActiveT=0.45;
   const r = canvas.getBoundingClientRect();
   mouse.x = (e.clientX - r.left) * viewW() / r.width;
   mouse.y = (e.clientY - r.top) * viewH() / r.height;
