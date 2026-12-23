@@ -9336,7 +9336,7 @@ function drawMini(){
   if(tutorialBuoy){const[x,y,inside]=P(tutorialBuoy.x,tutorialBuoy.y);if(inside){mctx.fillStyle='#ffe5a0';mctx.fillRect(x-2,y-2,4,4)}}
   const[cx,cy]=P(cam.x,cam.y),[cw]=P(cam.x+viewW(),cam.y),[,ch]=P(cam.x,cam.y+viewH());mctx.strokeStyle='rgba(255,255,255,.35)';mctx.strokeRect(cx,cy,cw-cx,ch-cy);
   const[x,y]=P(boat.x,boat.y);mctx.strokeStyle='rgba(255,229,160,.7)';mctx.beginPath();mctx.arc(x,y,6+Math.sin(state.stats.time*4),0,Math.PI*2);mctx.stroke();
-  mctx.save();mctx.translate(x,y);mctx.rotate(boat.angle+Math.PI/2);mctx.fillStyle='#fff';mctx.strokeStyle='#071626';mctx.lineWidth=1.5;mctx.beginPath();mctx.moveTo(0,-6);mctx.lineTo(4,5);mctx.lineTo(0,3);mctx.lineTo(-4,5);mctx.closePath();mctx.fill();mctx.stroke();mctx.restore();
+  mctx.save();mctx.translate(x,y);mctx.rotate(boat.angle+Math.PI/2);mctx.fillStyle='#fff';mctx.strokeStyle='#071626';mctx.lineWidth=1;mctx.beginPath();mctx.moveTo(0,-4);mctx.lineTo(2.5,3.5);mctx.lineTo(0,2);mctx.lineTo(-2.5,3.5);mctx.closePath();mctx.fill();mctx.stroke();mctx.restore();
   mctx.save();mctx.font=canvasFont(8,700);mctx.textAlign='left';mctx.lineWidth=2;mctx.strokeStyle='rgba(3,10,18,.92)';mctx.strokeText('你',x+7,y-6);mctx.fillStyle='#ffe5a0';mctx.fillText('你',x+7,y-6);mctx.restore();
   if(captainOnIsland()){ const cc = captainUnit(), [mx,my] = P(cc.x,cc.y); mctx.fillStyle='#ffd76a'; mctx.beginPath(); mctx.arc(mx,my,2.5,0,Math.PI*2); mctx.fill(); }
 }
