@@ -4,9 +4,52 @@
 - 仓库：https://github.com/Heartunderbladde/island-game （分支 `main`，tag 管理可回退版本）
 - 在线试玩（GitHub Pages，main 根目录自动部署）：**https://heartunderbladde.github.io/island-game/**
 - 下一阶段设计：`DESIGN_EVENTS.md`（事件导演 / 潮讯 / 里程碑激励 / 挑战与机遇事件，v2.8–v3.0）
-- 当前最新 tag：**v4.5.0**（`main` 与 tag 均已推送）
+- 当前最新 tag：**v4.7.1**（`main` 与 tag 均已推送）
 - 日期：2026-12-23
 - 历史：Kimi 初版 → DeepSeek 接手（装备/货船武装/宝箱分级/美术）→ Kimi 继续（v2.1–v2.4）→ DeepSeek 修复与平衡（v2.5–v2.6）→ Kimi Code（v2.7、v3.3 UI、v3.5–v3.10）
+
+## v4.7.1 资源造价标签去掉「缺 N」后缀
+- 用户反馈：建造房屋等资源不够时，不需要在后面写缺多少，只要红色的 `当前/需求` 即可，其它都一样不要标注缺多少
+- 仅改 `reqChips(cost)`（`index.html:3089`）一个函数：不足分支由 `'缺 ' + (need - cur)` 改为不输出后缀（`' ✓'` 只在充足时输出，同时去掉不足时尾部多余空格）。统一作用于居民房屋/全部建筑建造、废墟修复、船只建造、铁匠/武器铺、船升级与蓝图研究造价标签。红色 `.chip.bad`（字色 `rgb(255,143,143)`）与充足绿色 `.chip.ok` 的 `✓`、样式完全不变；人口标签 `popChip`、研究失败原因文字 `researchBlockReason`、饥饿缺水警告等非资源标签均未动
+- 实测真实浏览器（PC `desktop-1920` 非触屏 6/6 PASS、iPhone 12 Pro 触屏 6/6 PASS）：木材 `state.res.wood=5`（需 18）时房屋卡芯片为 `chip bad`、文本严格为「木材 5 / 18」、不含「缺」，充足石/纤仍为「石料 10 / 6 ✓」「纤维 20 / 8 ✓」；整个停靠面板与蓝图面板均匹配不到 `\d+\s*缺\s*\d+`；红绿样式色值区分正常
+- 提交为基于 v4.7.0（`6c0b4c4`）的单提交，tag `v4.7.1`，通过 `.api-push.js` 推送并防缓存核对远端 main 与 tag
+
+## v4.7.0 合入小地图一键前往并修复「悬停还是炮管 / 无法一键去岛」
+- **根因**：「小地图一键前往（自动航行）」此前只在 `feat/autopilot-chests-telescope` 分支（HEAD `54ad296`，提交 `0e0b125` + `54ad296`），从未合入 `main` 与线上 Pages。main 上 `#mapWrap` 为 `pointer-events:none` 且无小地图点击处理，鼠标放小地图上等同于放在海面上：主画布炮管/准星响应、左键点击朝海面开炮。即便在分支内，小地图光标也是 `cursor:crosshair`（瞄准准星视觉），岛屿图标仅 3×3 逻辑像素、吸附容差仅 10 CSS px，靠岸目标只沿船侧一个方位尝试 margin 22–64，全不合法时直接用最后的坏点，容易卡岸重规划 3 次后放弃
+- **分支整合（未动原分支与工作树）**：将 `0e0b125` 与 `54ad296` 依次 `git cherry-pick` 到 `main`（v4.6.0 `f38cf23`）。冲突仅：① `renderTechPanel` 滚动保存两边重复实现（保留 HEAD `prevTechScroll`）；② `layoutLabGuidePanel` 取 HEAD v4.4.1 避让布局并把 `intelPanel` 加入 `openEls`，同时 `renderLabGuideUI` 的 `modalId` 列表也加入 `intelPanel`；③ HANDOFF 顶部段落保留双方内容。`54ad296` 只在 HANDOFF 冲突，index 自动合并。发布前 `git reset --soft f38cf23` 连同本修复与文档压成**单个提交、父提交 `f38cf23`** 以便 `.api-push.js` 推送
+- **合并衔接核对**：键盘块保持 v4.4.1 `!e.repeat` 包 `E/U/G/T`、v4.6.0 `captainNameModalOpen` 早退与 `isEditableInputTarget`，分支新增方向键/WASD `cancelAutoNav(true)` 位于这些保护之后；`intelPanel` 有 `.panel` 与 `.closeX#intelClose`，被 `panelManager` 自动管理（拖拽、置顶、进 Esc 栈），并在 `closeSingleEscPanel` 增加显式 `intelPanel → closeIntelPanel()` 分支保证 `intelOpen` 标志同步复位（否则 `autoNavPaused` 会卡住后续航线）；`labGuideVisible` 保持 `!intelOpen` 让位
+- **小地图一键前往专项修复（本窗口追加）**：
+  - CSS `#mapWrap #minimap` 光标 `crosshair` 改为 `pointer` 手型；显式 `#mapNorth,#mapCaption,#mapLegend{pointer-events:none}` 防止角标拦截；`#mapCaption` 文案改为「点岛前往」；`mini.title` 默认说明一键前往操作
+  - 新增 `clearMiniAim()` 在 `mini` 的 `pointerenter/pointermove/pointerdown` 调用：`mouse.inside=false; aimActiveT=0; aimFireT=0` 并在拖拽视角时结束 `pan.dragging`，彻底杜绝悬停小地图出现炮管/准星
+  - 新增 `miniHover` 与 `findMiniIslandAt`：鼠标悬停实时计算最近岛，画金色高亮圆环与岛名标签（画布内夹紧避免出界/顶角遮挡），`mini.title` 同步显示「点击自动前往『岛名』」；离开小地图清空 hover
+  - 点击 `pointerdown`：保留左键/触屏、防止穿透开炮与新手教程拦截提示；吸附容差由 10px 提至 **18 CSS px**，并直接把已识别到的 `miniHover.isl` 作为 `fixedIsland` 传给 `setAutoNavDestination`，点岛必去该岛而不是误落邻近海域
+  - `resolveAutoNavTarget` 岛屿靠岸目标兜底：先沿船侧方位试 `[22,30,38,48,60,72]` 外距，找不到可通行水面时绕岛 **24 个方位 × 4 个外距** 取离船最近的可通行靠岸点，`arriveR` 由 26 调为 **30**（保留原船速/航速/碰撞/寻路物理不变）
+- **实测（真实浏览器，桌面非触屏模式 1280×720 精确 iframe 22/22、2048×1152 精确 iframe 22/22、手机 390×844 iPhone 预设 5/5，共 49/49 PASS；改标签夹紧后终版 1280 复测再 22/22 PASS；所有 `__errs=[]`）**：
+  - 小地图 `pointer-events:auto`、`cursor:pointer`；鼠标从已激活瞄准（`aimActiveT=0.45`）移入小地图后 `mouse.inside=false, aimActiveT=0, aimFireT=0`；含左上角 N、右上角「点岛前往」在内的 5 个采样点 `elementFromPoint` 全部命中 `#minimap`
+  - **全部 17 座岛逐个按其小地图像素坐标真实命中点击，17/17 精确锁定对应 `islIdx` 与名称且零炮弹生成**；跟随窗口模式同样锁定目标岛；点提示条可取消；新手教程期间点击不建航线不开炮
+  - **全地图 17/17 座岛可达性模拟**（统一外海起点，A* 路径 + 原 `updateBoat` 物理跑模拟）：**17/17 全部自然到达阈值，落点最小距离 28–30px（≤arriveR 30），终点不在任何岛陆地内、无卡死**
+  - 望远镜 `researchBlockReason` 无实验室拦截、真实 `startResearch` 精确扣 50木/40石/30纤并完成研究；情报面板被拖拽管理器接管可拖动、内部「前往」按钮关面板并设对应岛航线、与停靠面板重叠时 Esc 只关 intelPanel 且 `intelOpen=false` 不同步残留、不离岸
+  - v4.6.0 船长命名弹窗与标签替换仍正常；v4.2 生产解锁顺序、主船放大 L/W 数组、遗物下调数值（7%/+1/8%/8/5%）全部保留；旧档缺 `telescope`/`captainName` 读档正常；非 QoL 的 20 个战斗/移动/研究/集结保护函数源码对比 v4.6.0 **0 改动**
+  - 截图 `ui-audit/autonav-fix-pc-1280.png`、`ui-audit/autonav-fix-mobile-390.png` 已目视检查：航线虚线、小地图航线与岛名高亮、「点岛前往」角标与「自动航行 → 目标岛（点此取消）」提示条清晰。另保留分支自带的 10 张 `qol-*.png` 与 3 张 `relic-*.png`。临时测试服务器/脚本已清理，`.srv.js` 保持未跟踪；下方保留原 QoL 分支交接小节供追溯
+
+## v4.6.0 新手教程右键/中键拖拽介绍 + 船长命名弹窗
+- **需求来源**：用户要求在新手教程里加入「中键和右键可以拖拽屏幕」的功能介绍，并在完成所有新手教程后给一个文本输入框让玩家给船长取名字、把船长替换为取的名字。本窗口直接在 `main`（v4.5.0 `2c48870`）上实现，无外部依赖、不新增存档键
+- **教程内拖拽介绍（保持 6 步与索引 0..5 不变，避免旧档迁移风险）**：
+  - 第 1 步（`step=0`，进度标识仍为 `1/6`）`TUTORIAL_TEXT[0]` 改为「用 WASD / 方向键把船开到最近的小岛；按住鼠标右键或中键拖动可临时平移屏幕，松手后缓回船位」；手机 `mobileTips[0]` 同步提示电脑端右键/中键操作
+  - 复用现有 `pan` 平移实现（canvas `mousedown` 非左键即右键/中键设 `pan.dragging=true`、window `mousemove` 用 `movementX/Y` 改 `pan.x/y`、松手回正）：在 mousemove 拖拽时设运行时 `tutorial.panTried=true`（不写入存档），`updateTutorialUI` sig 加入 `panTried`，第 1 步进度行实时显示「可按住右键或中键试拖屏幕 · 开船靠近小岛继续」或「✓ 已体验右键/中键拖拽平移（松手后缓回船位）」；试拖不是强制卡步条件，直接开船靠岛照常推进 2/6
+- **船长命名**：
+  - 新增 `state.captainName`（默认 `''`，空串表示默认「船长」）与 `state.captainNamePrompted`（默认 false），两者写入原 `save()` JSON 并在 `load()` 恢复（旧档缺字段安全初始化且不自动弹窗）；不新增 localStorage 存档键
+  - 弹窗 DOM `#captainNameBackdrop` / `#captainNamePanel`（非 `.panel` 类，不进 `panelManager` 拖拽/Esc 栈），fixed 居中 `z-index:1900/1901`，输入框 `maxlength=12`、移动端字号 16px（防 iOS 聚焦缩放）；按钮「确认名字」（`#captainNameOk`）与「以后再说」（`#captainNameLater`），输入框回车确认、Esc 或窗口 Esc 关闭弹窗
+  - `finishTutorial(skipped)` 末尾在 `!state.captainNamePrompted` 时调用 `openCaptainNameModal(false)`：自然完成与跳过都会弹一次；打开时调用 `resetInputState()` 防按住方向键继续走船、清除 `pan.dragging`、延迟自动聚焦并选中输入框；关闭时 blur 输入框并保存、重绘装备面板
+  - 键盘隔离：全局 window keydown 最前面增加 `if(captainNameModalOpen){ Esc 则关命名框; return; }`，输入框自身 keydown 也 `stopPropagation()` 并处理 Enter/Esc；加上 v4.4.1 `isEditableInputTarget` 保护，打字 WASD/空格/方向键/E/U 均不影响船或面板，Esc 也不会穿透触发 `closeTopLayerByEsc` 关掉底层其它面板
+  - 清洗与显示：`sanitizeCaptainName` 先去除 `<...>` 标签再去残余尖括号与控制字符、`trim`、截断 12 字；`captainDisplayName()` 返回 `state.captainName || '船长'`；`drawBoat` 船下 `worldLabel` 改用 `captainDisplayName()` 替换原「船长」；`renderGearPanel` 首行 `<b>` 与 `<option value="0">` 改用 `escapeCaptainHtml(captainDisplayName())` 并加入 `gearSig`，船长行尾新增小按钮 `data-renamecap`（点击 `openCaptainNameModal(true)` 预填当前名字随时重改）
+
+### 实测与验收（真实浏览器，47/47 断言全过，所有 `__errs=[]`）
+- PC **1280×720 非 mobileMode 精确视口 `part=tut` 30/30 PASS**：第 1 步 `1/6` 文本含右键/中键与拖动平移介绍；真实 DOM `MouseEvent` 右键和中键 `mousedown(button 2/1)`+`mousemove(movementX/Y)`+`mouseup` 使 `pan.x/y` 改变、松手 `pan.dragging=false`、`boat.x/y` 不变、`panTried=true` 且进度行变「已体验」、步数仍 `1/6`；完整走完 6 步（靠近岛→真实 E 停靠→未建房堆材料不跳步→真实点击建造首座居民房屋→石料木齐备→升级面板真实点击 `button[data-k="cannon"]` 装炮→E 集结登船自动离岸刷教练浮标→命中浮标）后 `tutorial.done=true` 且命名框弹出、输入框自动聚焦；弹窗内空格不开炮、WASD/方向键不进 `keys`、聚焦与非聚焦 Esc 均只关命名框而底层 `upPanel` 保持打开；标签清洗、Enter 确认更新为「林潮生」、劫持检测 `drawBoat` 的 `worldLabel` 确认绘制「林潮生」且不再绘制「船长」、装备面板 `<b>` 与 `<option value="0">` 均为「林潮生」、点真实「改名」按钮改「阿潮」并即时刷新、写入正常存档 JSON
+- **刷新与旧档 `part=reload` 8/8 PASS**：真实页面刷新后从存档恢复「阿潮」、画面标签仍是「阿潮」且不重复弹窗；旧档无 `captainName`/`captainNamePrompted` 回退「船长」且不弹框；旧 `version` 缺失的 5 步存档 `step=4` 正确映射到 6 步索引 5 不越界；`version:2` 6 步旧档 `step=3` 原样保留；跳过教程也弹一次适配文案的命名框，点「以后再说」关闭并保留默认「船长」
+- 手机 **390×844（iPhone 12 Pro 预设自动 `mobileMode=true`）`part=mob` 7/7 PASS**：手机文案提示适配；完成教程弹出命名框完整落在视口内（矩形 `19.5,311.9` 到 `370.9,532.1`），输入框字号 16px、遮罩拦截底层触点；点确认设为「小海船长」并写入存档。另用浏览器工具原生 `page.element.fill` 填入「海风」+ `page.element.press_key Enter` 真实键盘确认：弹窗关闭，画面船下标签实拍变为「海风」
+- 弹窗关闭后操作恢复 `part=post` **2/2 PASS**（W 键正常移动、空格/`fireCannon` 正常生成炮弹）；25 个受保护函数源码对比 v4.5.0 **0 改动**
+- 验收截图随提交保存在 `ui-audit/`：`captain-tutorial-pan-1280.png`（PC 1/6 视角拖拽介绍卡）、`captain-name-modal-mobile-390.png`（手机命名弹窗）、`captain-named-gear-1280.png`（装备面板自定义名「林潮生」与改名按钮）；三张均已目视检查清晰可读。临时测试服务器与脚本已清理，`.srv.js` 保持未跟踪
 
 ## v4.5.0 浮层面板可拖拽 + Esc 单层关闭栈整合
 - **纯整合分支**：`feat/draggable-panels-esc-stack`（基点 v4.4.0 `7836964`）的单提交 `e622c75` 以 `git cherry-pick` 合入 `main`（v4.4.1 `eca89c3`），初始生成 `88df24f` 后连同本节文档 `--amend` 为单个 `v4.5.0` 提交（父提交仍为 `eca89c3`，满足 `.api-push.js` 单提交快进推送）。冲突仅键盘块一处：保留 v4.4.1 的 `if(!e.repeat)` 包 `E/U/G/T` 与 `isEditableInputTarget`/`resetInputState`，Esc 采用分支的 `e.preventDefault(); if(!e.repeat) closeTopLayerByEsc()`。未移动或覆盖另一窗口的分支/工作树；QoL 分支 `feat/autopilot-chests-telescope`（岛屿情报/自动航行等）尚未合入当前 main，本次未夹带。分支 3 张 `ui-audit/uipanels-*.png` 保留
@@ -48,6 +91,33 @@
   - PC **1280×720** 与 **2048×1152** 各 21 项共 **42/42 PASS**：L/W 精确且逐级递增、Lv1 明显大于旧15×7；真实 canvas 变换矩阵逐矩形角点检测，Lv8 船长全 72 角度×2 手臂动作共 **16,704/16,704 角点 100% 在船体轮廓内**（含望远镜），Lv7 全过，所有矩形水平竖直（屏幕直立），最大船长包围盒面积/船壳面积仅 **0.173**（<25% 不盖船）；8 级船体和 8 级船帆像素哈希各 **8/8 不同**；漏水蓝点与炮口火光差分 true，真实 `fireCannon` 生成 speed110 炮弹与正常冷却。集结两轮：实测平均冲刺 **125–126px/s**（正常36），单帧最大位移 **2.10px** 无瞬移，耗时 **0.97s/2.08s/2.32s/2.55s**（>0.32 非瞬完且 <4.2），携带货物交付差额精确相等，浅灰圆灰尘 107–331 个，除旗上「集结」外中文船员标签 **0**，号角只响一次（6 振荡器），全部登船后自动 `undock`、旗帜随后淡出、船立即可航行；洞穴探索船员正确拦截且不吹号角、4.5s 超时兜底与二次集结计时重置均通过
   - 手机 **390×844 6/6 PASS**（停靠→关面板→点起航→「登船中」→自动离岸）；教程/劳动力/海盗回归 **4/4 PASS**（40s 采集搬运岛木减少、先房后炮 6 步与 E 集结联动完成、海盗正常追击移动）；v4.1.0 实验室教程、v4.2 解锁顺序、v4.3 两首 CC BY MP3 默认源全部保留；所有套件 `__errs` 均为 `[]`
   - 新鲜实拍已目视检查：1280×720 Lv1 初始船、2048×1152 Lv8 旗舰倾斜航行（船长坐姿在舱内、圣帆/侧翼/标签/阴影清晰）、1280×720 集结中段特写（多名船员分散小跑、浅灰圆灰尘尾迹、红旗、金色「集结」无遮挡、底部进度提示、小人头顶无字）。临时测试脚本与服务器已清理，`.srv.js` 保持未跟踪
+## 遗物作用说明补全（用户疑惑「海妖之心」背包不能装备，后续提交）
+- 澄清事实：海妖之心是 `RELICS.heart` 被动遗物（自动生效，`cannonCd` 乘 `1 - 0.07*heart`，上限2件，每件船炮冷却 -7%，装船炮后打怪/Boss 都受益），不是 G 背包装备也不是 Boss 密钥（潮汐密钥 `trophies` 才是解锁深渊之主用途）。所有效果数值未改。
+- UI 说明改动：新增 `relicEffectSummary` 与 `relicGainText`；U 面板「🏺 遗物（被动宝物 · 拿到即自动生效）」区逐行列出中文合计效果（如 `船炮冷却共 -7%（炮击射速更快，需装有船炮）`），并说明无需 G 装备且区分下方潮汐密钥；G 装备面板顶部加一行提示说明遗物自动生效去 U 看；所有获得遗物的飘字/toast/事件文案改为 `relicGainText`（附名称+效果+自动生效）。
+- CDP 真实浏览器 5/5 通过（实测 `cannonCd` 1.6→1.488 自动生效、U/G 文案、手机 390 布局、0 报错），截图 `ui-audit/relic-heart-u-panel-1280.png`、`relic-note-g-panel-1280.png`、`relic-heart-u-panel-mobile.png`。
+
+## 自动航行 / 箱子资源成长 / 望远镜岛屿情报（feat/autopilot-chests-telescope，基于 320b30b）
+- **分支与范围**：只在本任务工作树 `C:\Users\1\island-game-qol`、分支 `feat/autopilot-chests-telescope` 修改，未合并 main、未打 tag；保留 v4.3.0 BGM 文件与 `SFX.updateBgm` 驱动、v4.2 生产解锁顺序、船体外观/物理数值。
+
+### 1. 小地图点击自动航行
+- **映射**：抽出 `miniView()` 与 `drawMini()` 完全共用（`miniFollow=false` 全图 16000×12000；`miniFollow=true` 2400×1800 窗口），按 `minimap.getBoundingClientRect()` 比例反算世界坐标。监听 `#minimap` `pointerdown`（鼠标左键与触屏通用，`preventDefault`+`stopPropagation`），CSS 给 `#minimap` `pointer-events:auto; cursor:crosshair; touch-action:none`；`#mapWrap` 仍 `pointer-events:none`，`#mapMode` 按钮正常优先点击不触发航线。
+- **目标解析**：点中/接近岛屿（半径 `max(o.R, 屏幕10px换算距离)`）取 `islandShorePoint(o, boat.x, boat.y, margin)`（margin 22→64 尝试）保证 `pointBoatClear(tx,ty,12)` 的水面靠岸点，`arriveR=26`；点海面时落点经 `pointBoatClear(...,14)` 校验并就近螺旋修正，不进陆地。纯水面目标 `arriveR=20`。
+- **寻路**：200px 网格（80×60=4800 格）一次性惰性生成可通行位图（边距22px），8 向 A*（禁斜穿死角，二叉堆，找不到完全路径时退到最接近目标可达节点），再用 `lineBoatClear`（间隔14px采样）做窗口10点的视线拉直。转向、航速、风力、平滑加减速、`collideIslands` 全部复用原 `updateBoat`：仅在没有手动输入且未暂停时向当前 `wps[wpIdx]` 注入单位方向 `(ix,iy)`。
+- **停止与取消**：到达阈值后清空 `autoNav` 并把 `boat.vx/vy` 降至 25% 自动停稳（岛屿提示按 E 停靠但不自动停靠）。`WASD`/方向键 `keydown`、摇杆 `joyX/Y`（阈值0.12）、点提示条 `#autoNavChip` 立即取消。卡住检测：4 秒目标距离未拉近 8px 则重算路径，最多 3 次重规划仍受阻则清零速度可靠停止并提示。
+- **不绕过逻辑**：停靠时点图只设航线（提示按 E 起航），`toggleDock` 正常起航后立即生效，绝不自动离港；`upOpen/gearOpen/techOpen/loreOpen/intelOpen`、`tutorial.active`、`state.labGuide.active`、`boarding/over/!story.seen` 时暂停驱动（保留航线，关界面自动继续）；`tutorial.active` 时点击小地图只提示先用摇杆不启动航线；Esc 保持原有 `closePanels` 语义不绑定取消航线。桌面与小地图绘制剩余路径虚线、目标圆环小旗（跟随窗超界时贴边指示）。
+
+### 2. 箱子资源倍率
+- `crateResourceMul()`：`g = clamp(threatGrowth(),0,1)`，倍率 `m = 1 + 0.5g + 0.5g²`（平滑二次、封顶 2.0，无指数爆炸）。`spawnCrate` 中 `total = max(baseTotal, round(baseTotal * m))` 仍走原循环抽取 5 种资源（类型分布与原高档保底逻辑不变），`gearChance/relicChance/itemChance/sgearChance` 数值与掷骰顺序相对独立不改；刷新间隔 `crateT`、数量上限 `<3`、寿命全部不动。自然海箱与事件/海盗/Boss 箱共用 `spawnCrate` 统一适用（进度越高所有漂流补给都更丰厚）。
+
+### 3. 望远镜科技与远程岛屿情报
+- `TECHS.telescope`：人口 28、费用 `{wood:50, stone:40, fiber:30}`、研究 30 秒（位于人口25与人口30之间），`blueprintList` 人口稳定排序使原 10 项科技相对顺序完全不变。沿用 `startResearch` 实验室 `labPower()>0` 校验与扣费、`updateResearch` 完成写 `research-telescope` 日志与存档；旧档无此键默认未研究。
+- 入口：研究后 `updateHUD` 显示 HUD `#btnIntel`（桌面/手机 statusRow 均可见）与手机菜单 `#mIntelMenu[data-mmenu="intel"]`（`mobilePanelAction('intel')` 走原菜单互斥流程）；未研究隐藏且 `toggleIntelPanel` 拦截提示。只读 `#intelPanel`：列出每座岛名、当前停靠/码头标签、驻守人数、在岗/战斗人数、待运 `stock`（整数明细+运输倒计时）、建筑总数/在用/废墟及各类等级摘要、废墟类型与是否可先修（海盗未清提示先清敌）、野兽/登岛海盗/Boss 血量/洞穴冷却、交战状态标签；每 0.5 秒由主循环 `renderIntelPanel(false)` 按签名刷新并保留 `scrollTop`；支持全部/驻守岛/有警报筛选（默认排序：当前停靠→警报→驻守）与「🧭 设为航线前往」联动 `setAutoNavToIsland`。
+- 面板兼容：`closePanels`(Esc)、`×`、手机 `#mBackdrop`、`mobileCloseModals`、`mobileModalOpen`、`syncMobileCloseX`、`refreshEventPanel` 均已纳入；与 U/G/T/日志互斥；打开期间 `labGuideVisible()` 返回 false 让进阶教程暂时让位、关闭后自动恢复；桌面 z-index 37（高于 banner30/labGuide36），手机 z-index 56（高于 labGuide55）；`renderTechPanel` 同步保留滚动位置避免玩家下滑找人口28科技时被资源变化拉回顶部。
+
+### 测试
+- CDP 驱动真实 Chrome **41 项断言全部通过，0 FAIL**，页面异常 `[]`、资源加载失败 `[]`：桌面 1280×720 与 2048×1152、手机 390×844 与横屏 844×390；真实鼠标/触摸点地图两种模式、点击 `mapMode` 不误触、跨岛绕行（实测 55–87s 模拟到达、距目标 25–26px、0 次上岸）、手动键/摇杆/提示条取消、停靠记航线 E 起航生效、三类暂停与恢复、箱子各 400 个统计（基础箱早期均值 8.49、中期比值 1.41、后期比值 2.00，最低件数不降低，拾取入账=loot 总和且浮字一致）、研究门槛/扣费/写日志/蓝图顺序、情报远程读取与 14→77→91 实时自动刷新、滚动保留、筛选、Esc/×/互斥/背景关闭、科技存档与旧档兼容。
+- 截图：`ui-audit/qol-autopilot-1280.png`、`qol-intel-1280.png`、`qol-tech-telescope-1280.png`、`qol-intel-2048.png`、`qol-mobile-intel-390.png`、`qol-mobile-autopilot-390.png`、`qol-mobile-intel-landscape.png`（已人工逐张检查无遮挡、汉字清晰）。临时测试脚本已删除。
+
 
 ## v4.3.0 正版授权原声日常/战斗 BGM（CC BY 4.0 原样使用）
 - 用户原希望从 B 站扒《原神》蒙德日常与战斗原曲直接发布；因公开 GitHub/Pages 分发受版权保护音频不可授权，明确说明后由用户在选项中选择“找可再分发的正版授权曲”。最终从 incompetech 官方选择两首 **CC BY 4.0** 曲目并原字节下载（未剪辑/转码，官方 Content-Length 与字节数一致，MP3 320kbps 44.1kHz 立体声）：
