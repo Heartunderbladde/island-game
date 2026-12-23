@@ -1225,11 +1225,11 @@ load();
 
 // ================= 遗物 =================
 const RELICS = {
-  pack:  {name: '挑夫扁担', icon: '🎽', max: 2, desc: '搬运量+2'},
-  boots: {name: '风行之靴', icon: '👢', max: 2, desc: '船员移速+15%'},
-  charm: {name: '龙骨护符', icon: '🐉', max: 3, desc: '船耐久+15'},
-  chart: {name: '海图残卷', icon: '🗺', max: 2, desc: '航速+10%'},
-  heart: {name: '海妖之心', icon: '💜', max: 2, desc: '炮冷却-15%'}
+  pack:  {name: '挑夫扁担', icon: '🎽', max: 2, desc: '每件搬运量+1'},
+  boots: {name: '风行之靴', icon: '👢', max: 2, desc: '每件船员移速+8%'},
+  charm: {name: '龙骨护符', icon: '🐉', max: 3, desc: '每件船耐久+8'},
+  chart: {name: '海图残卷', icon: '🗺', max: 2, desc: '每件航速+5%'},
+  heart: {name: '海妖之心', icon: '💜', max: 2, desc: '每件炮冷却-7%'}
 };
 function addRelic(){
   const avail = Object.keys(RELICS).filter(k => (state.relics[k]||0) < RELICS[k].max);
@@ -1472,7 +1472,7 @@ function threatGrowth(){
   const days=smooth01((day-1)/59),people=smooth01((crewCount()-2)/38),tech=smooth01(Object.keys(state.tech.researched).filter(k=>state.tech.researched[k]).length/10);
   const developed=(state.up.hull-1)+(state.up.sail-1)+(state.up.tools-1)+state.up.cannon;
   let gear=0;for(const e of Object.values(state.equip)){if(e.weapon)gear+=e.weapon.rarity+1;if(e.armor)gear+=e.armor.rarity+1}
-  return Math.max(0,Math.min(1,.40*days+.15*people+.12*smooth01(developed/26)+.18*tech+.15*smooth01(gear/20)));
+  return Math.max(0,Math.min(1,.48*days+.13*people+.11*smooth01(developed/26)+.15*tech+.13*smooth01(gear/20)));
 }
 function beastGrowthStats(){
   const g=threatGrowth();
@@ -1481,8 +1481,8 @@ function beastGrowthStats(){
 }
 function pirateGrowthStats(kind, growth){
   const g=growth===undefined?threatGrowth():growth;
-  return {g,hp:Math.round(kind.hp*(1+1.6*g)),dmg:kind.dmg*(1+0.8*g),
-    speed:kind.speed*(1+0.28*g),size:kind.size*(1+0.12*g),armor:Math.round((kind.tier+1)*6*g)};
+  return {g,hp:Math.round(kind.hp*(1+1.7*g)),dmg:kind.dmg*(1+0.85*g),
+    speed:kind.speed*(1+0.30*g),size:kind.size*(1+0.12*g),armor:Math.round((kind.tier+1)*6*g)};
 }
 function pirateCannonDamage(p,raw){
   if(!p.armor)return Math.max(1,Math.round(raw));
@@ -1509,8 +1509,8 @@ function windHudStatus(){
   return ' · ' + (a > 0.25 ? '顺风' : a < -0.25 ? '逆风' : '侧风') + ' ' + Math.round(windSpeedMul(boat.vx,boat.vy)*100) + '%';
 }
 function weatherWorkMul(){ return (weather === 'rain' || weather === 'storm') ? 1.4 : 1; }
-function maxSpeed(){ const sl = shipEquipOf('sails'); return 40 * (1 + 0.20*(state.up.sail-1)) * (1 + 0.04*(state.up.hull-1)) * (1 + 0.10*(state.relics.chart||0)) * (sl ? sl.spdMul : 1) * (state._dev ? state._dev.speed : 1) * boatSpeedStatusMul(); }
-function maxHp(){ const p = shipEquipOf('plate'); return 30 + 10*state.up.hull + 15*(state.relics.charm||0) + (p ? p.hp : 0); }
+function maxSpeed(){ const sl = shipEquipOf('sails'); return 40 * (1 + 0.20*(state.up.sail-1)) * (1 + 0.04*(state.up.hull-1)) * (1 + 0.05*(state.relics.chart||0)) * (sl ? sl.spdMul : 1) * (state._dev ? state._dev.speed : 1) * boatSpeedStatusMul(); }
+function maxHp(){ const p = shipEquipOf('plate'); return 30 + 10*state.up.hull + 8*(state.relics.charm||0) + (p ? p.hp : 0); }
 function itemSlots(){ return 2 + 2*state.up.hull; }
 function itemCount(){ return state.items.medkit + state.items.keg + state.items.fixkit; }
 function crewCount(){ return state.up.crew; }
@@ -1550,11 +1550,11 @@ function activeCrew(){ return Math.max(0, crewCount() - totalGarrison() - totalS
 function hungry(){ return state.res.food <= 0; }
 function thirsty(){ return state.res.water <= 0; }
 function gatherTime(){ return 2.4 / (1 + toolGatherBonus()/100) * ((hungry()||thirsty()) ? 1.8 : 1) * weatherWorkMul() * (crewSlowT > 0 ? 1.25 : 1); }
-function carryAmt(){ return 3 + Math.floor((state.up.tools-1)/2) + 2*(state.relics.pack||0); }
+function carryAmt(){ return 3 + Math.floor((state.up.tools-1)/2) + 1*(state.relics.pack||0); }
 function crewDmg(){ return toolDamageAt(state.up.tools); }
-function crewSpd(){ return 36 * (1 + 0.15*(state.relics.boots||0)) * (crewSlowT > 0 ? 0.8 : 1); } // 岛变大后提高基础步速；战吼减速
+function crewSpd(){ return 36 * (1 + 0.08*(state.relics.boots||0)) * (crewSlowT > 0 ? 0.8 : 1); } // 岛变大后提高基础步速；战吼减速
 function cannonDmg(){ if(state._dev && state._dev.oneshot) return 99; const sc = shipEquipOf('shipcannon'); return [0,1,1,2,2,3][state.up.cannon] + (sc ? sc.atk : 0); }
-function cannonCd(){ const sc = shipEquipOf('shipcannon'); return [0,1.6,1.0,0.7,0.55,0.45][state.up.cannon] * (1 - 0.15*(state.relics.heart||0)) * (sc ? sc.cdMul : 1); }
+function cannonCd(){ const sc = shipEquipOf('shipcannon'); return [0,1.6,1.0,0.7,0.55,0.45][state.up.cannon] * (1 - 0.07*(state.relics.heart||0)) * (sc ? sc.cdMul : 1); }
 function mouths(){ return Math.max(1, activeCrew()); }
 // 减员统一入口：扣人后若船上没人，自动把一名驻守撤回保底（船上永远≥1人）
 function crewDied(n){
@@ -7591,7 +7591,7 @@ function renderUpPanel(force){
     : '<div class="milestoneBar">👥 人口里程碑已全部完成</div>';
   const relicHtml = Object.keys(RELICS)
     .filter(k => state.relics[k])
-    .map(k => '<span class="chip gold">' + RELICS[k].icon + RELICS[k].name + '×' + state.relics[k] + '</span>')
+    .map(k => '<span class="chip gold" title="' + RELICS[k].desc + '">' + RELICS[k].icon + RELICS[k].name + '×' + state.relics[k] + '</span>')
     .join(' ');
   const trophyHtml = '<div class="tip">🗝 潮汐密钥（' + trophyCount() + '/4）：' +
     MONSTER_TYPES.map(m => '<span style="color:' + (state.trophies[m.id] ? '#9fe08a' : '#5a6a7a') + '">' +
@@ -7923,6 +7923,7 @@ if(DEV_MODE){
     refreshEventPanel(true);
   }
   if(qp('sgear')){ for(let i=0;i<Math.max(1,+qp('sgear'));i++) addShipGear(rollShipGear(2)); }
+  if(qp('relics'))state.relics={pack:2,boots:2,charm:3,chart:2,heart:2};
   if(qp('garrison')){ islands[0].garrison = Math.max(0, +qp('garrison')); }
   if(qp('showcase')){
     const o = islands[0], kinds = Object.keys(BUILDINGS), rr = Math.min(72, o.R*0.38);
