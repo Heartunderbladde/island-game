@@ -3375,7 +3375,7 @@ function initCaptainAshore(c, o){
   c.isCaptain = true; c.aboard = false; c.rallyBoarded = false;
   c.x = sp.x; c.y = sp.y; c.tx = sp.x; c.ty = sp.y;
   c.carry = null; c.pick = null; c.pk = null; c.target = null; c.hidden = false;
-  c.delay = 0.1; c.st = 'shore'; c.atkT = 0; c.aimAngle = boat.angle || 0;
+  c.delay = 0.1; c.st = 'shore'; c.atkT = 0; c.aimAngle = boat.angle || 0; c.faceDir = 1; c.walking = false;
   c.reachedLanding = true; c.crossing = false; c.route = null; c.stuckT = 0;
 }
 function captainTargets(o){
@@ -3398,7 +3398,7 @@ function captainAttack(){
     else { tx = c.x + Math.cos(c.aimAngle || 0)*40; ty = c.y + Math.sin(c.aimAngle || 0)*40; }
   }
   const ang = Math.atan2(ty - (c.y - 2), tx - c.x);
-  c.aimAngle = ang;
+  c.aimAngle = ang; c.faceDir = Math.cos(ang) >= 0 ? 1 : -1;
   const targets = captainTargets(o);
   if(w && w.type === 'musket'){
     const range = w.range || 72, cd = crewAtkCd(c);
@@ -3490,8 +3490,11 @@ function updateCaptainAshore(c, o, dt){
   const il = Math.hypot(ix, iy);
   if(il > 1){ ix /= il; iy /= il; }
   c.st = 'shore';
+  c.walking = false;
   if(il > 0.01){
+    c.walking = true;
     c.aimAngle = Math.atan2(iy, ix);
+    if(Math.abs(ix) > 0.15) c.faceDir = ix > 0 ? 1 : -1;
     const sp = crewSpd() * 1.25;
     captainStep(o, c, c.x + ix*sp*dt, c.y + iy*sp*dt);
   }
@@ -8553,11 +8556,12 @@ function drawGWorker(w, t){
 function drawCaptainAshore(c, t){
   const x = Math.round(c.x - cam.x), y = Math.round(c.y - cam.y);
   const down = c.st === 'down' || c.st === 'injured';
-  const moving = c.st === 'shore' || c.st === 'toPickup' || c.st === 'fight' || c.st === 'rally' || c.st === 'flee';
-  const bob = moving && !down ? -Math.abs(Math.sin(t*9 + (c.phase||0))) * 1.5 : 0;
+  const moving = (c.walking || c.st === 'rally') && !down;
+  const bob = moving ? -Math.abs(Math.sin(t*9 + (c.phase||0))) * 1.5 : 0;
+  const face = c.faceDir === -1 ? -1 : 1, cs = PERSON_SCALE * 0.95;
   ctx.save();
   if(down){ ctx.translate(x, y - 2); ctx.rotate(Math.PI/2); ctx.scale(1.05, 1.05); drawCaptainFigure(t); }
-  else { ctx.translate(x, Math.round(y + bob)); ctx.scale(PERSON_SCALE*0.95, PERSON_SCALE*0.95); drawCaptainFigure(t); }
+  else { ctx.translate(x, Math.round(y + bob)); ctx.scale(face * cs, cs); drawCaptainFigure(t); }
   ctx.restore();
   const maxHp = crewMaxHp(c), ratio = Math.max(0, c.hp)/Math.max(1, maxHp), barY = y - 28;
   ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(x-9, barY-1, 18, 4);
