@@ -4,9 +4,16 @@
 - 仓库：https://github.com/Heartunderbladde/island-game （分支 `main`，tag 管理可回退版本）
 - 在线试玩（GitHub Pages，main 根目录自动部署）：**https://heartunderbladde.github.io/island-game/**
 - 下一阶段设计：`DESIGN_EVENTS.md`（事件导演 / 潮讯 / 里程碑激励 / 挑战与机遇事件，v2.8–v3.0）
-- 当前最新 tag：**v4.0.1**（`main` 与 tag 均已推送）
+- 当前最新 tag：**v4.1.0**（`main` 与 tag 均已推送）
 - 日期：2026-12-23
 - 历史：Kimi 初版 → DeepSeek 接手（装备/货船武装/宝箱分级/美术）→ Kimi 继续（v2.1–v2.4）→ DeepSeek 修复与平衡（v2.5–v2.6）→ Kimi Code（v2.7、v3.3 UI、v3.5–v3.10）
+
+## v4.1.0 首次解锁研究所后的进阶教程
+- 触发条件：`crewCount() >= BUILDINGS.laboratory.unlock`（人口15）。存档内新增 `state.labGuide={unlocked,active,done,skipped,step(0..2),houseUpgraded}`，随 `SAVE_KEY` 原字段保存，不新增存档键；`load()` 对旧档缺字段给默认锁定且对数值 step 做0–2截断。解锁 `unlocked` 锁存，之后人口损失掉到15以下也不藏回；解锁前 `#labGuidePanel` 始终 `display:none`
+- 流程：0/3 建「方舟实验室」（真实 `build` / 面板按钮检测 `hasActiveLab`，若已建自动进下一步）→ 1/3 研究「框架营造」（必须项：房屋升级受 `hasTech('carpentry')` 门槛，已有科技自动跳过，研究中显示秒数）→ 2/3 房屋升1级（`upgradeBuilding` 成功扣费后给 house 置 `houseUpgraded=true`；若全部房屋已满级自动视为完成）。支持「跳过」，完成后 toast 提示并写档不再弹
+- 旧档迁移：若已有活跃实验室且已有 Lv>1 房屋，判定已实际做过而静默 `done` 不打扰；其余已达15人口的旧档按当前进度从对应步开始。主新手教程 `tutorial.active` 或序章未结束时延后卡片展示，状态逻辑仍可推进
+- 显示与高亮：独立 `#labGuidePanel`，高亮当前建造/研究/房屋升级按钮并滚动到面板可见区域（移动端按0.36锚点避免被底部教程卡盖住）；文案随 dockPanel/techPanel 是否打开动态变化。手机上面板未开时卡片在左上，面板打开且下方空间充足时自动移到浮窗下方、摇杆右侧空白处，进度无裁切；移动端浮窗关闭 × 在 `syncMobileCloseX` 中按 `position:absolute; top=scrollTop+2; left=clientWidth-44` 跟随滚动保持在右上角内（面板有 translate transform，不能用 position:fixed），切回PC清除行内样式
+- 真实浏览器验收：PC 1280 与手机 390×844 各 **22/22 PASS**，错误监听均为 `[]`。覆盖人口2/14及刷新后完全不显示、缺 labGuide 旧档迁移、15人口解锁弹出、解锁后人口掉13仍保持、真实面板点击建实验室精确扣60木/50石/30纤维、真实研究完成框架营造、真实升级房屋升Lv且容量6→8、完成后刷新不重弹、跳过与已研究自动跳步。截图核对手机建实验室/蓝图研究/房屋升级浮窗与 PC 步骤布局。临时测试脚本已清理，`.srv.js` 保持未跟踪
 
 ## v4.0.1 手游 UI 减负：情境停靠、点海开炮与紧凑浮窗
 - 按用户反馈推翻 v4.0.0 的整排按钮与底部通栏抽屉：删除 `#mFire` 单独开炮键、`#mobileActions` 11键网格和常驻 `#mobileTopTools`；平时海面仅有紧凑 HUD、小海图、左下摇杆和右上 `#mMenuBtn`「☰ 菜单」
