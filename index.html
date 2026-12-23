@@ -1854,13 +1854,13 @@ function checkGoal(){
 // ================= 建筑 =================
 const BUILDINGS = {
   house:      {name: '居民房屋', icon:'🏠', cost: {wood: 18, stone: 6, fiber: 8}, color: '#d8b45a', unlock: 2, capacity: 4},
-  lumber:     {name: '伐木场', icon:'🪵', cost: {wood: 30, stone: 15}, res: 'wood',  interval: 8,  color: '#8b5a2b', unlock: 5},
-  quarry:     {name: '石材厂', icon:'🪨', cost: {wood: 45, stone: 25}, res: 'stone', interval: 10, color: '#9a9a9a', unlock: 10},
-  fiberworks: {name: '纤维厂', icon:'🌿', cost: {wood: 50, stone: 35, fiber:20}, res: 'fiber', interval: 8,  color: '#6fce62', unlock: 15},
+  ranch:      {name: '牧场', icon:'🐑', cost: {wood: 60, stone:30, fiber: 30}, res: 'food',  interval: 10, color: '#e05a4a', unlock: 5},
+  distillery: {name: '蒸馏厂', icon:'💧', cost: {wood: 70, stone: 50, fiber:30}, res: 'water', interval: 8,  color: '#4aa8e0', unlock: 5},
+  lumber:     {name: '伐木场', icon:'🪵', cost: {wood: 30, stone: 15}, res: 'wood',  interval: 8,  color: '#8b5a2b', unlock: 10},
+  quarry:     {name: '石材厂', icon:'🪨', cost: {wood: 45, stone: 25}, res: 'stone', interval: 10, color: '#9a9a9a', unlock: 15},
   laboratory: {name: '方舟实验室', icon:'⚗', cost:{wood:60,stone:50,fiber:30}, color:'#8fd3ff', unlock:15},
-  ranch:      {name: '牧场', icon:'🐑', cost: {wood: 60, stone:30, fiber: 30}, res: 'food',  interval: 10, color: '#e05a4a', unlock: 20},
+  fiberworks: {name: '纤维厂', icon:'🌿', cost: {wood: 50, stone: 35, fiber:20}, res: 'fiber', interval: 8,  color: '#6fce62', unlock: 20},
   kitchen:    {name: '配给厨房', icon:'🍲', cost:{wood:45,stone:20,fiber:20},res:'food',interval:7,color:'#e8c979',unlock:20,tech:'fieldKitchen'},
-  distillery: {name: '蒸馏厂', icon:'💧', cost: {wood: 70, stone: 50, fiber:30}, res: 'water', interval: 8,  color: '#4aa8e0', unlock: 25},
   collector:  {name: '集雨水站', icon:'☔', cost:{wood:50,stone:35,fiber:25},res:'water',interval:6,color:'#8fd3ff',unlock:25,tech:'rainCapture'},
   clinic:     {name: '潮汐诊所', icon:'⚕', cost:{wood:70,stone:45,fiber:45},color:'#9fe08a',unlock:30,tech:'medicine'},
   beacon:     {name: '潮汐灯塔', icon:'🗼', cost:{wood:160,stone:180,fiber:120},color:'#ffe5a0',unlock:100,tech:'lighthouse'}
@@ -5058,11 +5058,11 @@ function refreshEventPanel(force){
 
 // ---- 人口里程碑：开埠礼 + 船旗 ----
 const MILESTONES = [
-  {crew: 5,  name: '伐木场', flag: '#55a6e8', events: '岛民商队、老水手'},
-  {crew: 10, name: '石材厂', flag: '#47c7b0', events: '漂流瓶海图'},
-  {crew: 15, name: '纤维厂', flag: '#61d463', events: '海怪踪迹'},
-  {crew: 20, name: '牧场',   flag: '#e9a63b', events: '远洋商船（v3.0）'},
-  {crew: 25, name: '蒸馏厂', flag: '#e45a4d', events: '黑帆舰队（v3.0）'},
+  {crew: 5,  name: '牧场与蒸馏厂', types: ['ranch','distillery'], flag: '#55a6e8', events: '岛民商队、老水手'},
+  {crew: 10, name: '伐木场', type: 'lumber', flag: '#47c7b0', events: '漂流瓶海图'},
+  {crew: 15, name: '石材厂', type: 'quarry', flag: '#61d463', events: '海怪踪迹'},
+  {crew: 20, name: '纤维厂', type: 'fiberworks', flag: '#e9a63b', events: '远洋商船（v3.0）'},
+  {crew: 25, name: '凝水集雨', tech: 'rainCapture', flag: '#e45a4d', events: '黑帆舰队（v3.0）'},
   {crew: 30, name: '铁匠铺', flag: '#b06fe8', events: '更高挑战权重'},
   {crew: 35, name: '船坞',   flag: '#ffd34a', events: '更高挑战权重'},
   {crew: 40, name: '武器铺', flag: '#f4f8ff', events: '最终阶段'}
@@ -5071,8 +5071,10 @@ function milestoneGift(m){
   if(m.crew === 30) return SMITHY_COST;
   if(m.crew === 40) return ARMORY_COST;
   if(m.crew === 35) return DOCK_COST;
-  const map = {5: 'lumber', 10: 'quarry', 15: 'fiberworks', 20: 'ranch', 25: 'distillery'};
-  return BUILDINGS[map[m.crew]].cost;
+  if(m.tech) return TECHS[m.tech].cost;
+  const types=m.types||[m.type],out={};
+  for(const type of types)for(const k of Object.keys(BUILDINGS[type].cost))out[k]=(out[k]||0)+BUILDINGS[type].cost[k];
+  return out;
 }
 function grantMilestone(m, quiet){
   const gift = milestoneGift(m);
