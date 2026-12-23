@@ -552,7 +552,7 @@ body.mobile-ui .panel{touch-action:pan-y;user-select:text;-webkit-user-select:te
     <button id="autoNavChip" type="button" title="点击取消自动航行"></button>
     <div id="prologuePanel" class="panel" style="display:none"><h3>大融冰 · 序章</h3><div id="prologueText"></div><div class="btnRow"><button id="prologueNext">继续</button><button id="prologueSkip" class="btnMini">跳过</button></div></div>
     <button id="btnInputMode" title="切换触屏手游界面 / 键鼠界面">📱 触屏</button>
-    <div id="help">WASD / 方向键 移动 · E 停靠/起航 · Esc 关闭面板 · 滚轮 指针缩放 · U 升级 · G 装备 · T 蓝图 · 空格/左键 瞄准开炮 · 1/2/3 使用道具</div>
+    <div id="help">WASD / 方向键 移动 · E 停靠/起航 · Esc 关闭面板 · 滚轮 指针缩放 · U 升级 · G 装备 · T 蓝图 · 左键/空格 单击或长按连射 · 1/2/3 使用道具</div>
     <div id="banner"></div>
     <div id="floatLayer"></div>
     <div id="worldPromptLayer" aria-label="场景交互提示"></div>
@@ -4261,7 +4261,7 @@ const FIRST_PIRATE_DELAY = 300; // 开局至少 5 分钟才出现首个自然海
 let cannonT = 0, pirateT = FIRST_PIRATE_DELAY, lastFireT = 0, aimActiveT = 0, aimFireT = 0;
 const FIRST_MONSTER_DELAY = 300; // 开局至少 5 分钟才出现首个自然海怪
 let monster = null, monsterT = FIRST_MONSTER_DELAY;
-const mouse = {x: VW/2, y: VH/2, wx: WORLD_W/2, wy: WORLD_H/2, inside: false};
+const mouse = {x: VW/2, y: VH/2, wx: WORLD_W/2, wy: WORLD_H/2, inside: false, leftHeld: false};
 const repairPromptHits = [], repairPromptEls = new Map();
 function updateMouseFromClient(clientX, clientY, activateAim=true){
   const r = canvas.getBoundingClientRect();
@@ -4284,6 +4284,7 @@ canvas.addEventListener('mousedown', e => {
     if(prompt){
       e.preventDefault();e.stopPropagation();repairBuilding(prompt.o,prompt.b);syncRepairPrompts(performance.now()/1000);return;
     }
+    mouse.leftHeld = true;
     aimActiveT=0.45;aimFireT=0.45;fireCannon();
   }else { pan.dragging = true; pan.zoomHoldT = 0; pan.lastT = performance.now()/1000; }
 });
@@ -4296,7 +4297,14 @@ addEventListener('mousemove', e => {
   pan.y = Math.max(-m, Math.min(m, pan.y));
   pan.lastT = performance.now()/1000;
 });
-addEventListener('mouseup', () => pan.dragging = false);
+addEventListener('mouseup', e => { pan.dragging = false; if(!e || e.button === 0) mouse.leftHeld = false; });
+addEventListener('blur', () => { mouse.leftHeld = false; });
+document.addEventListener('visibilitychange', () => { if(document.hidden) mouse.leftHeld = false; });
+function updateAutoFire(){
+  if(!(mouse.leftHeld || keys.Space) || !story.seen || over || boarding) return;
+  if(upOpen || gearOpen || loreOpen || techOpen || intelOpen || (mobileMode && mobileModalOpen())) return;
+  fireCannon(); // fireCannon 内部按 cannonCd() 判定冷却，等价完美手速连点
+}
 function fireCannon(){
   if(!state.up.cannon || cannonT > 0 || boarding) return;
   aimActiveT=0.45;aimFireT=0.45;
@@ -4605,6 +4613,7 @@ function cannonHitFeedback(hit,dealt,x,y){
 }
 function updateCannonballs(dt){
   cannonT = Math.max(0, cannonT - dt);
+  updateAutoFire();
   lastFireT = Math.max(0, lastFireT - dt);
   for(let i=cannonballs.length-1; i>=0; i--){
     const ball = cannonballs[i];
@@ -8564,7 +8573,7 @@ function render(t){
     if(cannonT>0){ctx.strokeStyle='#8fd3ff';ctx.beginPath();ctx.arc(x,y,11,-Math.PI/2,-Math.PI/2+Math.PI*2*(1-cannonT/cannonCd()));ctx.stroke()}
     const ah=$('aimHud');ah.style.display='block';ah.style.left=(mouse.x*viewScale/VW*100).toFixed(2)+'%';ah.style.top=(mouse.y*viewScale/VH*100).toFixed(2)+'%';
     ah.style.transform=(mouse.x>viewW()-100?'translate(calc(-100% - 12px),':'translate(14px,')+(mouse.y>viewH()-45?'calc(-100% - 12px))':'14px)');
-    ah.textContent=(cannonT>0?'炮击冷却 '+cannonT.toFixed(1)+' 秒':out?'超出射程':lock?'目标锁定':'炮击就绪')+' · '+(mobileMode?'触屏开炮':'空格/左键 开炮');
+    ah.textContent=(cannonT>0?'炮击冷却 '+cannonT.toFixed(1)+' 秒':out?'超出射程':lock?'目标锁定':'炮击就绪')+' · '+(mobileMode?'触屏开炮':'左键/空格 长按连射');
   }else $('aimHud').style.display='none';
   if(mouse.inside&&!upOpen&&!gearOpen&&!loreOpen&&!techOpen&&hitMarkerT>0){ctx.strokeStyle='#fff';ctx.lineWidth=2;for(const s of [-1,1]){ctx.beginPath();ctx.moveTo(x-7,y-7*s);ctx.lineTo(x+7,y+7*s);ctx.stroke()}ctx.lineWidth=1}
   // 弹道与炮弹

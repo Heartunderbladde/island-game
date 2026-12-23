@@ -8,6 +8,12 @@
 - 日期：2026-12-23
 - 历史：Kimi 初版 → DeepSeek 接手（装备/货船武装/宝箱分级/美术）→ Kimi 继续（v2.1–v2.4）→ DeepSeek 修复与平衡（v2.5–v2.6）→ Kimi Code（v2.7、v3.3 UI、v3.5–v3.10）
 
+## 长按左键自动按最高攻速连射（后续提交）
+- 需求：按住鼠标左键自动按当前最高攻速开火，完全等同连点鼠标，免去手点疲劳。
+- 实现：在 `mouse` 对象加 `leftHeld`。`canvas mousedown` 左键非修复气泡分支设 `mouse.leftHeld = true` 并立即打第一发（气泡分支 `return` 前不置位，点气泡不会触发连射）；全局 `mouseup(button===0)`、窗口 `blur`、`visibilitychange(hidden)` 均清零防卡键。
+- `updateCannonballs(dt)` 每帧先把 `cannonT` 扣减到 0 再调用 `updateAutoFire()`：当 `(mouse.leftHeld || keys.Space)` 且 `story.seen && !over && !boarding` 且无 `upOpen/gearOpen/loreOpen/techOpen/intelOpen`（手机含 `mobileModalOpen()`）时调用原 `fireCannon()`。`fireCannon` 本身严格检查 `cannonT > 0` 并设 `cannonT = cannonCd()`（含船炮等级、船用火炮配件、海妖之心等全部攻速修正）并朝 `mouse.wx/wy` 发射——因此不多加任何射速数值、完全是完美手速连点，且移动鼠标即实时改变落点方向。底部 `#help` 与 `#aimHud` 文案更新为「左键/空格 长按连射」。
+- 测试：CDP 真实鼠标按住/移动/松开测试 **8/8 全 PASS、0 异常**：Lv1 冷却 1.6s 按 5s 射 4 发实测间隔 1.60/1.62/1.62s、松手后数量不再增长、Lv3+2件海妖之心 cd 0.602s 实测平均间隔 0.616s 且拖动鼠标后新弹道与指针方向点积 1.0、长按空格同样连射并松停、按住时打开面板 1.3s 零发射、点修复气泡正常维修且 `leftHeld` 保持 false。
+
 ## 装备溢出说明与手动丢弃/批量清理（聊天截图反馈「溢出有什么用/至少让我丢掉」，后续提交）
 - 规则核实：原代码 `GEAR_CAP=30`（`state.gear` 只装未穿戴船员装备），`addGear` 满 30 时 `state.res.wood+=12; return false` 自动折算木材；`SHIP_GEAR_CAP=12`，`addShipGear` 满 12 同样 `+12` 木材；`unequipGear` 包满时脱下装备也折 `+12` 木材。所以溢出本就不是白白消失，只是无法主动清包。
 - 新增 `discardBagGear(id)`（船员包单件丢弃 +12 木）、`discardShipBagGear(id)`（船装包单件丢弃，若 `state.shipEquip[g.slot]===id` 正在装备则拒绝）、`clearLowGear(which)`（`common` 清 rarity0、`low` 清 rarity≤1、`shipCommon` 清未装备普通船装；均走 `confirm()` 二次确认，只动 `state.gear`/`state.shipGear` 背包数组不动 `state.equip`/`shipEquip`，每件 +12 木）。
