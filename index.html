@@ -8290,6 +8290,31 @@ function drawBoatSailArt(sl,L,W,t){
   R(mastX+1,topY-2,4+(sl>4?1:0),2,fc);if(sl>=4)R(mastX+2,topY,3,1,fc);
   ctx.restore();
 }
+// 主船随船血条：始终显示在船体上方，低血变黄/红；漏水时描边转为红橙色
+function drawBoatHealthBar(bx, by, L, W, angle){
+  const max = Math.max(1, maxHp());
+  const hp = Math.max(0, Math.min(max, boat.hp));
+  const ratio = Math.max(0, Math.min(1, hp / max));
+  const bw = Math.round(Math.max(32, Math.min(48, L * 0.9)));
+  const bh = 5;
+  const topExtent = (L/2)*Math.abs(Math.sin(angle)) + (W*0.62)*Math.abs(Math.cos(angle));
+  const x = Math.round(bx - bw/2);
+  const y = Math.round(by - topExtent - 16);
+  worldLabel(Math.ceil(hp) + '/' + max, bx, y - 4, '#fff5df', 6);
+  ctx.save();
+  ctx.fillStyle = 'rgba(3,10,18,.9)';
+  ctx.fillRect(x - 2, y - 2, bw + 4, bh + 4);
+  ctx.fillStyle = '#1a2b3a';
+  ctx.fillRect(x, y, bw, bh);
+  const fillW = Math.max(0, Math.round(bw * ratio));
+  ctx.fillStyle = ratio > .55 ? '#5ee05a' : ratio > .3 ? '#ffc857' : '#ff5f56';
+  ctx.fillRect(x, y, fillW, bh);
+  if(fillW > 0){ ctx.fillStyle = 'rgba(255,255,255,.24)'; ctx.fillRect(x, y, fillW, 1); }
+  ctx.strokeStyle = boat.leak ? '#ff7a5e' : 'rgba(232,214,160,.6)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(x - .5, y - .5, bw + 1, bh + 1);
+  ctx.restore();
+}
 function drawBoat(t){
   const bob=state.docked?Math.sin(t*2):0,bx=Math.round(boat.x-cam.x),by=Math.round(boat.y-cam.y+bob);
   const hl=state.up.hull,sl=state.up.sail,{L,W}=boatHullDims(hl);
@@ -8320,6 +8345,7 @@ function drawBoat(t){
   }
   drawBoatHelmRail(hl,capX,capY,W);
   if(!capAshore){ const labelY=Math.round(by+(L/2)*Math.abs(Math.sin(hullAngle))+(W/2)*Math.abs(Math.cos(hullAngle))+14);worldLabel(captainDisplayName(),bx,labelY,'#ffe08a',6); }
+  drawBoatHealthBar(bx, by, L, W, hullAngle);
 }
 function drawShip(s, t){
   const x = Math.round(s.x - cam.x), y = Math.round(s.y - cam.y + Math.sin(t*2 + s.seed));
