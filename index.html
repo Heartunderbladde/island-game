@@ -700,6 +700,29 @@ const SFX = {
     this.pref.music = !!on; this.savePref();
     if(this.musGain) this.musGain.gain.value = on ? 0.9 : 0;
     if(!on) this.bossMusic(false);
+    this.updateBgm();
+  },
+  devAudio: null, devBgmWanted: false, devBgmVol: 0.4,
+  updateBgm(){
+    try{
+      if(!this.devAudio){
+        this.devAudio = new Audio('audio/dev-bgm.mp3');
+        this.devAudio.loop = true;
+        this.devAudio.preload = 'auto';
+        this.devAudio.volume = this.devBgmVol;
+      }
+      const should = this.pref.music && !over && !document.hidden && !isBgmCombat();
+      if(!should){
+        this.devBgmWanted = false;
+        if(!this.devAudio.paused) this.devAudio.pause();
+        return;
+      }
+      this.devAudio.volume = this.devBgmVol;
+      if(this.devAudio.paused && !this.devBgmWanted){
+        const p = this.devAudio.play();
+        if(p && p.catch) p.catch(() => { this.devBgmWanted = false; });
+      }
+    }catch(e){}
   },
   init(){
     if(!this.ctx){
@@ -724,6 +747,7 @@ const SFX = {
       }catch(e){}
     }
     if(this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+    this.updateBgm();
   },
   // 柔和音：默认正弦，软起音 + 指数衰减，可选低通/混响/走音乐通道
   tone(freq, dur, type, vol, slide, opts){
@@ -829,9 +853,23 @@ const SFX = {
     }
   }
 };
+function isBgmCombat(){
+  if(monster && monster.hp > 0) return true;
+  if(pirates.some(p => p.hp > 0 && !p.retreat)) return true;
+  if(boarding || pballs.length || bossShots.length) return true;
+  for(const o of islands){
+    if(!o) continue;
+    if((o.garrisonCrew || []).some(g => g && g.hp > 0 && g.st === 'fight')) return true;
+    if(o.boss && o.boss.hp > 0 && (o.boss.aggro || state.docked === o)) return true;
+    if(o.beasts && o.beasts.some(b => b && b.hp > 0 && (b.isRaider || (b.aggro && (state.docked === o || (o.garrisonCrew || []).length > 0))))) return true;
+  }
+  return crew.some(c => c && c.st === 'fight');
+}
 SFX.loadPref();
 addEventListener('keydown', () => SFX.init());
 addEventListener('mousedown', () => SFX.init());
+addEventListener('touchstart', () => SFX.init(), {passive: true});
+document.addEventListener('visibilitychange', () => SFX.updateBgm());
 
 // ================= 地图种子（让岛屿布局跨刷新保持稳定） =================
 const MAP_SEED_KEY = 'island-boat-map-seed-v1';
@@ -8751,6 +8789,7 @@ function loop(ts){
 
   if(over){ // 沉船后冻结画面等待重开
     SFX.bossMusic(false);
+    SFX.updateBgm();
     render(t);
     requestAnimationFrame(loop);
     return;
@@ -8776,6 +8815,7 @@ function loop(ts){
   // Boss 战音乐驱动
   SFX.bossMusic(state.docked && state.docked.boss && state.docked.boss.hp > 0
     ? (state.docked.boss.isFinal ? 'final' : 'normal') : false);
+  SFX.updateBgm();
   updateBoat(dt);
   updateCrew(dt);
   updateBeasts(dt);
