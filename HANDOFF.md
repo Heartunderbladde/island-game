@@ -18,6 +18,13 @@
 - 接舷战 `b.texts` 生成时用 `fmtDmg` 且 `drawBoarding` 绘制时再经 `cleanNumText` 兜底；停靠面板 Boss 血量改为 `Math.ceil`，岛屿资源库存行显示改为 `Math.floor`；主 HUD 船体耐久本就已 `Math.ceil`。
 - CDP 真实浏览器 7/7 通过：验证 `damageShip(…,4.333…)` 与船员受击实际扣血仍保留原浮点精度（`4.3333`/`7.4568`），而浮字、DOM `.floatTxt`、接舷画布文字、Boss 血量 `38/50`、库存 `123` 均无小数，运行错误 `[]`。
 
+## 驻守岛快艇送物资动画（后续提交追加）
+- 驻守岛每 `GARRISON_SHIP_INTERVAL`(20s) 原直接调用 `reclaimStock(o, true)` 加 `state.res`；改为 `dispatchGarrisonCourier(o)`：把 `o.stock` 的整数部分装入 `couriers`（全局 `const couriers=[]` 声明于 `load()` 之前），小数余量留在岛库，岛库立即扣减。玩家亲自停靠时 `reclaimStock(o)` 仍即时收回。
+- 起点：距主船 ≤1350px 时从 `islandShorePoint(o, boat.x, boat.y, 22)`（源岛朝主船一侧真实岸线外水）出发；更远岛屿从主船指向源岛方向 680px 海面出发（起点落在陆地上时向水侧推移修正）。
+- `updateCouriers(dt)` 在主循环 `updateGarrison` 后执行：朝 `boat` 平滑转向追踪，前方视线碰陆时切向绕岛，下一步进陆时沿切线滑出；速度约 115–190 px/s（高于普通主船）。碰撞距离 `touchDist = (12+hull*3)/2 + 9`（船体半径+快艇），**仅在距离达标时调用 `deliverCourier`**：`gainRes` 入账、绿色光圈/闪星、`SFX.play('pickup')`、`toast` 注明来源岛与明细、`floatText` 显示总物资，然后移除并 `save()`。
+- 持久化：`save()` 写入 `couriers`，`load()` 校验恢复；在途货物与岛库扣除原子保存，读档不丢货不重复。面板驻守提示改为「每20秒派小快艇送来（碰到主船后入账）」。
+- 测试与截图：CDP 真实 Chrome 9/9 通过（20s 周期派船未碰船不加资源、碰船精确入账 7/5/2、不穿陆地、移动主船追踪交付、远岛方向 cos=1 且 4.4s 送达、读档恢复只交付一次、旧档无 couriers 字段兼容、无报错）。截图 `ui-audit/courier-speedboat-sailing.png`、`courier-speedboat-deliver.png`。
+
 ## 自定义 BGM 已全部撤下（等待用户换新曲）
 - 按用户要求移除了刚加入的日常 MP3 BGM（`audio/dev-bgm.mp3` 文件已从仓库删除）与原创 9/8 管弦合成战斗曲（`MOND_BGM`、`cb*` 声部/调度器、`updateBgm/combatBgm`、`isBgmCombat/combatProximity/combatThreat` 及相关主循环/可见性监听调用已全部清除）。
 - 当前仅保留游戏原有的 Web Audio 音效（`SFX.play/tone/noise`）和原 Boss 岛低音循环（`SFX.bossMusic`），音频按钮三档（全开/仅音效/全静音）照常控制原音效与 Boss 音乐；新增 `touchstart` 的 `SFX.init()` 解锁保留用于手机音效。下一步等用户提供新音频文件再重新接入 BGM。

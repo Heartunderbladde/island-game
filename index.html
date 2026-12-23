@@ -1310,6 +1310,8 @@ function save(){
       ships: ships.map(s => ({a: islands.indexOf(s.a), b: s.b ? islands.indexOf(s.b) : -1,
         res1: s.res1, res2: s.res2, x: s.x, y: s.y, cargo: s.cargo, leg: s.leg,
         state: s.state, name: s.name, crew: s.crew, hp: s.hp, maxHp: s.maxHp, leak: !!s.leak})),
+      couriers: couriers.map(c => ({x: c.x, y: c.y, angle: c.angle, cargo: c.cargo,
+        srcName: c.srcName, t: c.t || 0, seed: c.seed || 0})),
       prio: prio, goal: goal, won: state.won, ev: ev, finalWon: state.finalWon,
       tutorial: {version: 2, step: tutorial.step, done: tutorial.done, skipped: tutorial.skipped, target: tutorial.target, menuOpened: !!tutorial.menuOpened}, storySeen: story.seen,
       housing: {legacy: state.housing.legacy, growthT: state.housing.growthT},
@@ -1398,6 +1400,18 @@ function load(){
         hp: typeof s.hp === 'number' ? s.hp : maxHp, maxHp: maxHp, leak: !!s.leak,
         fireT: rnd(0, 1.5), repairT: 0});
     });
+    couriers.length = 0;
+    if(Array.isArray(d.couriers)) d.couriers.forEach(c => {
+      if(!c || !Number.isFinite(c.x) || !Number.isFinite(c.y) || !c.cargo) return;
+      const cargo = {};
+      for(const k of Object.keys(state.res)){
+        const n = Math.floor(Number(c.cargo[k]) || 0);
+        if(n > 0) cargo[k] = n;
+      }
+      if(!Object.keys(cargo).length) return;
+      couriers.push({x: c.x, y: c.y, angle: Number.isFinite(c.angle) ? c.angle : 0, cargo,
+        srcName: String(c.srcName || '驻守岛'), t: Number(c.t) || 0, seed: Number(c.seed) || 0});
+    });
     // 旧存档货船没有船员字段：在不占用最后一名的前提下补 1 名船员
     let freeCrew = state.up.crew - totalGarrison() - totalShipCrew();
     for(const s of ships){
@@ -1440,6 +1454,7 @@ function load(){
   }catch(e){}
 }
 const ships = [];
+const couriers = [];
 load();
 
 // ================= 遗物 =================
@@ -1988,16 +2003,99 @@ function undock(){
   $('dockPanel').style.display = 'none';
   save();
 }
-function reclaimStock(o, shipped){
+function reclaimStock(o){
   const got = Object.keys(o.stock).filter(k => o.stock[k] > 0);
   if(!got.length) return;
-  const parts = got.map(k => RES_CN[k] + '+' + o.stock[k]);
-  const total = got.reduce((n,k) => n + o.stock[k], 0);
+  const parts = got.map(k => RES_CN[k] + '+' + Math.floor(o.stock[k]));
   got.forEach(k => { gainRes(k, o.stock[k]); o.stock[k] = 0; });
-  if(shipped){
-    toast('⛵ ' + o.name + ' 驻守运输送回：' + parts.join(' '));
-    floatText(boat.x, boat.y - 12, '⛵ 驻守物资 +' + total, '#9fe08a');
-  } else banner('⛺ 收回物资：' + parts.join(' '));
+  banner('⛺ 收回物资：' + parts.join(' '));
+}
+// 驻守岛定期派小快艇给主船/船长送货：从源岛岸边出发，碰到主船后才入账
+function dispatchGarrisonCourier(o){
+  if(!o || !o.stock || couriers.length >= 24) return false;
+  const cargo = {};
+  for(const k of Object.keys(state.res)){
+    const n = Math.floor(Number(o.stock[k]) || 0);
+    if(n > 0){ cargo[k] = n; o.stock[k] = Math.max(0, (o.stock[k] || 0) - n); }
+  }
+  const keys = Object.keys(cargo);
+  if(!keys.length) return false;
+  const dxB = boat.x - o.x, dyB = boat.y - o.y, dist = Math.hypot(dxB, dyB) || 1;
+  let sx, sy;
+  if(dist <= 1350){
+    const sp = islandShorePoint(o, boat.x, boat.y, 22);
+    sx = sp.x; sy = sp.y;
+  } else {
+    sx = boat.x - dxB/dist * 680; sy = boat.y - dyB/dist * 680;
+  }
+  for(let tries = 0; tries < 20 && islands.some(q => insideIsland(q, sx, sy)); tries++){
+    sx += (boat.x - sx) / (Math.hypot(boat.x - sx, boat.y - sy) || 1) * 12;
+    sy += (boat.y - sy) / (Math.hypot(boat.x - sx, boat.y - sy) || 1) * 12;
+  }
+  if(islands.some(q => insideIsland(q, sx, sy))){
+    const r = Math.min(280, Math.max(120, dist * 0.4));
+    sx = boat.x - dxB/dist * r; sy = boat.y - dyB/dist * r;
+  }
+  couriers.push({x: sx, y: sy, angle: Math.atan2(boat.y - sy, boat.x - sx), cargo,
+    srcName: o.name || '驻守岛', t: 0, seed: Math.random()*10});
+  flashes.push({x: sx, y: sy, r: 7, life: 0.35, color: '180,235,255'});
+  return true;
+}
+function deliverCourier(c){
+  const parts = [];
+  let total = 0;
+  for(const k of Object.keys(c.cargo)){
+    const n = Math.floor(Number(c.cargo[k]) || 0);
+    if(n > 0){ gainRes(k, n); total += n; parts.push(RES_CN[k] + '+' + n); }
+  }
+  const mx = (c.x + boat.x) * 0.5, my = (c.y + boat.y) * 0.5;
+  flashes.push({x: mx, y: my, r: 12, life: 0.45, color: '170,240,170'});
+  sparkBurst(boat.x, boat.y, '#9fe08a', 12);
+  SFX.play('pickup');
+  if(total > 0){
+    toast('⛵ 小快艇送达「' + c.srcName + '」物资：' + parts.join(' '));
+    floatText(boat.x, boat.y - 16, '📦 物资 +' + total, '#9fe08a');
+  }
+  save(); updateHUD();
+}
+function updateCouriers(dt){
+  for(let i = couriers.length - 1; i >= 0; i--){
+    const c = couriers[i];
+    c.t = (c.t || 0) + dt;
+    const dx = boat.x - c.x, dy = boat.y - c.y, d = Math.hypot(dx, dy);
+    const touchDist = (12 + state.up.hull * 3) * 0.5 + 9;
+    if(d <= touchDist){
+      deliverCourier(c);
+      couriers.splice(i, 1);
+      continue;
+    }
+    let desired = Math.atan2(dy, dx);
+    const look = 42;
+    for(const o of islands){
+      if(Math.abs(o.x - c.x) > (o.R || 150) + look + 80 || Math.abs(o.y - c.y) > (o.R || 150) + look + 80) continue;
+      if(insideIsland(o, c.x + Math.cos(desired)*look, c.y + Math.sin(desired)*look)){
+        const angI = Math.atan2(c.y - o.y, c.x - o.x), angT = Math.atan2(dy, dx);
+        desired = angI + (Math.sin(angT - angI) >= 0 ? 1 : -1) * 1.25;
+        break;
+      }
+      if(insideIsland(o, c.x + Math.cos(desired)*20, c.y + Math.sin(desired)*20)){
+        desired = Math.atan2(c.y - o.y, c.x - o.x);
+      }
+    }
+    let diff = desired - c.angle;
+    while(diff > Math.PI) diff -= Math.PI*2;
+    while(diff < -Math.PI) diff += Math.PI*2;
+    c.angle += Math.max(-7*dt, Math.min(7*dt, diff));
+    const spd = Math.min(190, Math.max(115, d * 0.55));
+    let nx = c.x + Math.cos(c.angle) * spd * dt, ny = c.y + Math.sin(c.angle) * spd * dt;
+    if(islands.some(o => insideIsland(o, nx, ny))){
+      const slideA = c.angle + (diff >= 0 ? 1 : -1) * 1.2;
+      const ax = c.x + Math.cos(slideA) * spd * dt, ay = c.y + Math.sin(slideA) * spd * dt;
+      if(!islands.some(o => insideIsland(o, ax, ay))){ nx = ax; ny = ay; c.angle = slideA; }
+      else { nx = c.x; ny = c.y; c.angle += 2.5*dt; }
+    }
+    c.x = nx; c.y = ny;
+  }
 }
 
 // ================= 道具 =================
@@ -5795,6 +5893,7 @@ function updateGarrisonCombat(o,dt){
 }
 function updateGarrison(dt){
   syncGarrisonRoster();
+  let shippedAny = false;
   for(const o of islands){
     if(o.garrison <= 0) continue;
     updateGarrisonCombat(o,dt);updateGWorkers(o, dt);
@@ -5813,9 +5912,10 @@ function updateGarrison(dt){
     o.shipT = (o.shipT || 0) + dt;
     if(o.shipT >= GARRISON_SHIP_INTERVAL){
       o.shipT = 0;
-      reclaimStock(o, true);
+      if(dispatchGarrisonCourier(o)) shippedAny = true;
     }
   }
+  if(shippedAny) save();
 }
 function leaveGarrison(){
   const o = state.docked;
@@ -7065,6 +7165,42 @@ function drawBoat(t){
   ctx.save();ctx.translate(capX,capY);ctx.scale(PERSON_SCALE*.8,PERSON_SCALE*.8);drawCaptainFigure(t);ctx.restore();
   const labelY=Math.round(by+W/2+13);worldLabel('船长',bx,labelY,'#ffe08a',6);
 }
+function drawCouriers(t){
+  for(const c of couriers){
+    const x = c.x - cam.x, y = c.y - cam.y;
+    if(x < -60 || y < -60 || x > viewW() + 60 || y > viewH() + 60) continue;
+    ctx.save();
+    ctx.translate(Math.round(x), Math.round(y));
+    ctx.rotate(c.angle);
+    ctx.translate(0, Math.sin(t*10 + (c.seed || 0))*0.4);
+    const ph = Math.floor(t*14 + (c.seed || 0)) % 3;
+    ctx.fillStyle = 'rgba(220,248,255,0.75)';
+    ctx.fillRect(-14 - ph*3, -1, 4, 2);
+    ctx.fillStyle = 'rgba(180,230,250,0.48)';
+    ctx.fillRect(-12 - ph*2, -6, 7, 1); ctx.fillRect(-12 - ph*2, 5, 7, 1);
+    ctx.fillRect(-16 - ph*3, -9, 6, 1); ctx.fillRect(-16 - ph*3, 8, 6, 1);
+    ctx.fillStyle = 'rgba(6,36,63,0.3)'; ctx.fillRect(-9, -4, 20, 9);
+    // 小快艇尖头船体 + 青色竞速条纹
+    ctx.fillStyle = '#152435';
+    ctx.fillRect(-10, -5, 15, 10); ctx.fillRect(5, -4, 4, 8); ctx.fillRect(9, -2, 3, 4);
+    ctx.fillStyle = '#eef6f8';
+    ctx.fillRect(-9, -4, 13, 8); ctx.fillRect(4, -3, 4, 6); ctx.fillRect(9, -1, 2, 2);
+    ctx.fillStyle = '#2b86c8';
+    ctx.fillRect(-9, -4, 13, 2); ctx.fillRect(4, -3, 4, 1);
+    ctx.fillRect(-9, 2, 13, 2); ctx.fillRect(4, 2, 4, 1);
+    // 船头货箱
+    ctx.fillStyle = '#6b4b24'; ctx.fillRect(2, -2, 4, 4);
+    ctx.fillStyle = '#d4a252'; ctx.fillRect(3, -2, 2, 4);
+    // 驾驶船员（蓝衣+头巾，挥手小动画）
+    ctx.fillStyle = '#2a4a78'; ctx.fillRect(-5, -3, 3, 6);
+    ctx.fillStyle = '#f0c090'; ctx.fillRect(-3, -2, 2, 4);
+    ctx.fillStyle = '#ffd94a'; ctx.fillRect(-4, -2, 1, 4);
+    if(Math.sin(t*4 + (c.seed || 0)) > 0.75){ ctx.fillStyle = '#f0c090'; ctx.fillRect(-4, -5, 2, 2); }
+    // 船尾外挂机
+    ctx.fillStyle = '#262b33'; ctx.fillRect(-12, -2, 2, 4);
+    ctx.restore();
+  }
+}
 function drawShip(s, t){
   const x = Math.round(s.x - cam.x), y = Math.round(s.y - cam.y + Math.sin(t*2 + s.seed));
   ctx.save();
@@ -7532,6 +7668,7 @@ function render(t){
   drawBossFx(t);
   drawTutorial(t);
   if(monster) drawMonster(monster, t);
+  drawCouriers(t);
   drawBoat(t);
   drawBoarding(t);
   if(nearIsl && !state.docked){
@@ -7850,7 +7987,7 @@ function updateDockPanel(force){
     (o.cave ? '<button id="btnCave" ' + (o.caveCd > 0 ? 'disabled' : '') + '>探索洞穴' +
       (o.caveCd > 0 ? '(' + Math.ceil(o.caveCd) + 's)' : '') + '</button>' : '') +
     '</div>';
-  if(o.garrison) html += '<div class="tip dim">驻守 '+o.garrison+' 人 · 在岗 '+availableGarrisonWorkers(o).length+' · 战斗 '+(o.garrisonCrew||[]).filter(g=>g.st==='fight').length+' · 每20秒运回主船</div>';
+  if(o.garrison) html += '<div class="tip dim">驻守 '+o.garrison+' 人 · 在岗 '+availableGarrisonWorkers(o).length+' · 战斗 '+(o.garrisonCrew||[]).filter(g=>g.st==='fight').length+' · 每20秒派小快艇送来（碰到主船后入账）</div>';
   html += '<div class="secTitle">🏠 已建建筑（' + o.buildings.length + ' 座' +
     (o.buildings.length && o.garrison <= 0 ? ' · 生产建筑需驻守；房屋除外' : '') + '）</div>';
   html += o.buildings.map((b, bi) => {
@@ -8643,6 +8780,7 @@ function loop(ts){
   fractureCd = Math.max(0, fractureCd - dt);
   updateCrates(dt);
   updateGarrison(dt);
+  updateCouriers(dt);
   updateBuildings(dt);
   updateShips(dt);
   updateShipBalls(dt);
