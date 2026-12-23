@@ -4,9 +4,17 @@
 - 仓库：https://github.com/Heartunderbladde/island-game （分支 `main`，tag 管理可回退版本）
 - 在线试玩（GitHub Pages，main 根目录自动部署）：**https://heartunderbladde.github.io/island-game/**
 - 下一阶段设计：`DESIGN_EVENTS.md`（事件导演 / 潮讯 / 里程碑激励 / 挑战与机遇事件，v2.8–v3.0）
-- 当前最新 tag：**v4.0.0**（`main` 与 tag 均已推送）
+- 当前最新 tag：**v4.0.1**（`main` 与 tag 均已推送）
 - 日期：2026-12-23
 - 历史：Kimi 初版 → DeepSeek 接手（装备/货船武装/宝箱分级/美术）→ Kimi 继续（v2.1–v2.4）→ DeepSeek 修复与平衡（v2.5–v2.6）→ Kimi Code（v2.7、v3.3 UI、v3.5–v3.10）
+
+## v4.0.1 手游 UI 减负：情境停靠、点海开炮与紧凑浮窗
+- 按用户反馈推翻 v4.0.0 的整排按钮与底部通栏抽屉：删除 `#mFire` 单独开炮键、`#mobileActions` 11键网格和常驻 `#mobileTopTools`；平时海面仅有紧凑 HUD、小海图、左下摇杆和右上 `#mMenuBtn`「☰ 菜单」
+- 情境键 `#mobileContext`：未停靠且 `nearIsl` 时只显示金色「停靠」；停靠时显示「岛屿」「起航」；开阔海面只剩摇杆和菜单。关面板（× / Esc / 点 `#mBackdrop` 背景）不解除停靠
+- 点海面直接开炮：轻点判定 `!p.moved && ≤450ms && 位移≤20px`，无单独开炮键；`handleTouchTap` 先查修复气泡，未装炮不射，有炮则 `fireCannon` 朝点击世界坐标发射；拖动仍只瞄准松手不射；双指捏合缩放/平移与 `multiGesture` 防误射保持。菜单内升级/装备/蓝图/日志/药/炸药/修理/火把/音频/玩法/切换键鼠共12项
+- 浮窗面板：`#dockPanel/#upPanel/#gearPanel/#techPanel/#lorePanel` 改居中圆角小卡（`min(90vw,480px)`、高≤`min(68dvh,520px)`），配半透明背景 `#mBackdrop` 点击关闭；升级卡包进 `.upCardsWrap` 放在标题后第一位，人口与里程碑压缩短句后置，横屏2×2四卡一屏看完（横屏宽≤560px、高≤70dvh）；PC `renderUpPanel` 内容/结构顺序不变
+- 教程触屏文案同步情境停靠、菜单→升级、点海面打教练靶；装炮步高亮 `#mMenuBtn` 或菜单内升级按钮；停靠高亮 `#mIsland`
+- 真实浏览器 TouchEvent/PointerEvent + elementFromPoint 验收：390×844 竖屏 **29/29 PASS**、844×390 横屏 **29/29 PASS**、1280 桌面 **5/5 PASS**，运行错误均为 `[]`。实测确认开阔海面可见按钮仅 `["mMenuBtn"]`、靠近岛为 `["mDock","mMenuBtn"]`、轻点炮弹方向向量与目标精确一致、摇杆位移23–25.9、捏合1→2倍零射击、升级浮窗竖屏351×520/横屏560×273且四卡在首屏、×/Esc/背景关闭不离岸。截图核对开阔海面、靠岸停靠、竖屏与横屏升级小浮窗。临时测试脚本已删除，`.srv.js` 保持未跟踪原样
 
 ## v4.0.0 移动端触屏与手游 UI 全面适配
 - 新增 viewport meta（禁用双指页面缩放、viewport-fit=cover），检测移动 UA / iPad 触屏、`(pointer:coarse)` 与 `(hover:none)` 自动进入 `.mobile-ui`；桌面默认 PC 原布局。手动切换键：PC 右下角固定 `#btnInputMode`，手游右下 `#mInput`（键鼠）；偏好存独立 `localStorage` 键 `island_input_mode`（pc/touch），覆盖自动识别且不写游戏存档。窗口发生真实 touchstart 时若仍为 PC 模式自动切触屏

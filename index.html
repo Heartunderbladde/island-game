@@ -323,9 +323,9 @@ select:disabled{color:#93a6b4;background:#263442;}
 @keyframes tutorialPulse{0%,100%{background-color:rgba(70,59,31,.18)}50%{background-color:rgba(232,201,121,.28)}}
 @media(max-width:700px){#tutorialPanel{right:calc(18% + 10px);width:38%;padding:6px 8px}}
 
-/* ---------- v4.0 移动端 / 触屏适配（仅 .mobile-ui 生效） ---------- */
+/* ---------- v4.0.1 精简手游界面（仅 .mobile-ui 生效） ---------- */
 html,body{overscroll-behavior:none;}
-#mobileControls,#mobileTopTools,#touchStick{display:none;}
+#mobileControls,#touchStick,#mBackdrop{display:none;}
 #btnInputMode{position:fixed;right:8px;bottom:8px;min-height:26px;padding:2px 8px;font-size:12px;background:rgba(7,22,38,.94);pointer-events:auto;z-index:12;}
 .mobile-ui #btnInputMode{display:none!important;}
 button{touch-action:manipulation;-webkit-tap-highlight-color:transparent;}
@@ -334,84 +334,126 @@ body.mobile-ui #game{touch-action:none;cursor:crosshair;}
 body.mobile-ui .panel{touch-action:pan-y;user-select:text;-webkit-user-select:text;}
 .mobile-ui #wrap{height:100dvh;}
 .mobile-ui #hud{position:fixed;top:max(4px,env(safe-area-inset-top));left:max(4px,env(safe-area-inset-left));
-  width:calc(100vw - 112px);max-width:none;max-height:114px;overflow:hidden;padding:4px 5px;font-size:11px;line-height:1.3;z-index:20;}
+  width:calc(100vw - 96px);max-width:none;max-height:92px;overflow:hidden;padding:4px 5px;font-size:11px;line-height:1.25;z-index:20;}
 .mobile-ui #hud .hudRow{gap:2px;margin-bottom:2px;}
-.mobile-ui #hud .chip{padding:0 4px;font-size:11px;line-height:1.45;}
+.mobile-ui #hud .chip{padding:0 4px;font-size:10.5px;line-height:1.4;}
 .mobile-ui #hud .hudLabel,.mobile-ui #popGrowth,.mobile-ui #actInfo,.mobile-ui #omenInfo,
 .mobile-ui #hud .actionRow,.mobile-ui #btnIsland{display:none!important;}
 .mobile-ui #hungerWarn{font-size:10px;display:block;width:100%;}
-.mobile-ui #mapWrap{position:fixed;top:max(4px,env(safe-area-inset-top));right:max(4px,env(safe-area-inset-right));width:100px;}
+.mobile-ui #mapWrap{position:fixed;top:max(4px,env(safe-area-inset-top));right:max(4px,env(safe-area-inset-right));width:86px;}
 .mobile-ui #mapNorth{font-size:10px;padding:1px 4px;}
 .mobile-ui #mapCaption,.mobile-ui #navInfo,.mobile-ui #mapLegend{display:none!important;}
-.mobile-ui #mapMode{min-height:26px;padding:1px 6px;font-size:11px;}
-.mobile-ui #help{display:none!important;}
-.mobile-ui #tutorialPanel{position:fixed;top:calc(max(4px,env(safe-area-inset-top)) + 108px);left:max(6px,env(safe-area-inset-left));
-  width:min(62vw,300px);max-height:106px;overflow-y:auto;padding:6px 8px;font-size:12px;line-height:1.38;z-index:21;}
-.mobile-ui #tutorialSkip{min-height:28px;min-width:44px;font-size:11px;}
-.mobile-ui #banner{position:fixed;top:44%;max-width:88vw;padding:8px 14px;font-size:14px;z-index:46;}
-.mobile-ui #prompt{position:fixed;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 146px);max-width:92vw;
-  white-space:normal;text-align:center;font-size:12px;padding:4px 10px;z-index:34;}
-.mobile-ui .panel{font-size:13px;line-height:1.45;}
-.mobile-ui #dockPanel,.mobile-ui #upPanel,.mobile-ui #gearPanel,.mobile-ui #techPanel,.mobile-ui #lorePanel{
-  position:fixed;left:0!important;right:0!important;top:auto!important;bottom:0!important;width:100%!important;
-  max-height:72dvh!important;transform:none!important;margin:0;padding:10px 12px calc(12px + env(safe-area-inset-bottom));
-  z-index:50;overflow-y:auto;-webkit-overflow-scrolling:touch;}
-.mobile-ui #lorePanel{max-height:80dvh!important;}
-.mobile-ui #eventPanel{position:fixed;left:50%!important;right:auto!important;top:calc(max(4px,env(safe-area-inset-top)) + 112px)!important;
-  bottom:auto!important;transform:translateX(-50%)!important;width:min(94vw,520px)!important;max-height:34dvh!important;z-index:32;}
-.mobile-ui #prologuePanel{left:3%!important;right:auto!important;top:50%!important;bottom:auto!important;width:94%!important;
-  max-height:88dvh!important;transform:translateY(-50%)!important;z-index:60;padding:14px 14px calc(14px + env(safe-area-inset-bottom));}
-.mobile-ui #prologueText{font-size:15px;line-height:1.65;}
-.mobile-ui .panel h3{top:-10px;padding:4px 46px 8px 0;font-size:15px;}
-.mobile-ui .panelHint{display:none;}
-.mobile-ui .closeX{width:44px;min-width:44px;height:40px;min-height:40px;top:4px;right:8px;font-size:24px;line-height:1;}
-.mobile-ui .panel button{min-height:40px;font-size:13px;padding:5px 10px;}
-.mobile-ui .panel .btnMini{min-height:36px;font-size:12px;padding:4px 9px;}
-.mobile-ui .panel select{min-height:40px;font-size:13px;}
-.mobile-ui .evChoice{min-height:46px;padding:9px 11px;}
-.mobile-ui .cardActions,.mobile-ui .upBtns,.mobile-ui .btnRow{flex-wrap:wrap;}
-.mobile-ui .upBtns{margin-left:0;}
-.mobile-ui .upItem{flex-wrap:wrap;}
-.mobile-ui .blueprintGrid{grid-template-columns:1fr;}
-.mobile-ui .row{min-height:30px;flex-wrap:wrap;}
-.mobile-ui #worldPromptLayer{touch-action:none;}
-.mobile-ui .worldRepairPrompt{min-height:36px;min-width:64px;font-size:13px;}
+.mobile-ui #mapMode{min-height:24px;padding:1px 5px;font-size:10px;}
+.mobile-ui #help,.mobile-ui #prompt{display:none!important;}
 
-.mobile-ui.prologue-open #mobileControls,.mobile-ui.prologue-open #mobileTopTools{display:none!important;}
+.mobile-ui #banner{position:fixed;top:38%;max-width:84vw;padding:7px 12px;font-size:13px;line-height:1.4;z-index:46;}
+.mobile-ui #tutorialPanel{position:fixed;top:calc(max(4px,env(safe-area-inset-top)) + 96px);left:max(6px,env(safe-area-inset-left));
+  width:min(57vw,280px);max-height:96px;overflow-y:auto;padding:6px 8px;font-size:11.5px;line-height:1.35;z-index:21;border-radius:8px;}
+.mobile-ui #tutorialSkip{min-height:26px;min-width:40px;font-size:11px;padding:1px 6px;}
+
+.mobile-ui .panel{clip-path:none;border-radius:10px;border:1px solid var(--ui-line);border-top:3px solid var(--ui-gold);
+  box-shadow:0 10px 30px rgba(0,0,0,.52);font-size:12px;line-height:1.36;}
+.mobile-ui #dockPanel,.mobile-ui #upPanel,.mobile-ui #gearPanel,.mobile-ui #techPanel,.mobile-ui #lorePanel{
+  position:fixed;left:50%!important;right:auto!important;top:50%!important;bottom:auto!important;
+  width:min(90vw,480px)!important;max-height:min(68dvh,520px)!important;transform:translate(-50%,-50%)!important;
+  margin:0;padding:8px 10px 10px;z-index:50;overflow-y:auto;-webkit-overflow-scrolling:touch;}
+.mobile-ui #lorePanel{max-height:min(76dvh,560px)!important;}
+.mobile-ui #eventPanel{position:fixed;left:50%!important;right:auto!important;top:50%!important;bottom:auto!important;
+  transform:translate(-50%,-50%)!important;width:min(88vw,420px)!important;max-height:44dvh!important;z-index:32;padding:9px 10px;}
+.mobile-ui #prologuePanel{left:50%!important;right:auto!important;top:50%!important;bottom:auto!important;width:min(88vw,480px)!important;
+  max-height:82dvh!important;transform:translate(-50%,-50%)!important;z-index:60;padding:12px 13px;}
+.mobile-ui #prologueText{font-size:14px;line-height:1.55;}
+.mobile-ui #prologueNext{min-height:38px;padding:5px 18px;font-size:13px;}
+.mobile-ui #prologueSkip{min-height:38px;padding:5px 12px;font-size:12px;}
+.mobile-ui .panel h3{top:-8px;margin:0 0 5px;padding:2px 34px 6px 0;font-size:14px;}
+.mobile-ui .panelHint{display:none;}
+.mobile-ui .closeX{width:34px;min-width:34px;height:32px;min-height:32px;top:4px;right:6px;font-size:20px;line-height:1;border-radius:6px;}
+.mobile-ui .panel button{min-height:34px;font-size:12px;padding:4px 9px;border-radius:5px;}
+.mobile-ui .panel .btnMini{min-height:30px;font-size:11px;padding:3px 7px;}
+.mobile-ui .panel select{min-height:34px;font-size:12px;}
+.mobile-ui .evChoice{min-height:38px;padding:6px 8px;margin:4px 0;}
+.mobile-ui .evChoice .evLine{font-size:11px;margin-top:2px;}
+.mobile-ui .cardActions,.mobile-ui .btnRow{flex-wrap:wrap;}
+.mobile-ui .btnRow{margin-top:5px;gap:5px;}
+.mobile-ui .card{padding:6px 8px;margin:0 0 4px;border-radius:6px;}
+.mobile-ui .cardHead{gap:5px;flex-wrap:nowrap;}
+.mobile-ui .cardTitle{min-width:0;flex:1;font-size:12px;}
+.mobile-ui .lvTag{font-size:11px;margin-left:2px;}
+.mobile-ui .cardActions{flex-wrap:wrap;gap:4px;}
+.mobile-ui .upBtns{margin-left:auto;gap:4px;flex:none;display:flex;align-items:center;}
+.mobile-ui .upBtns .btnIcon{min-width:30px;width:30px;padding:2px;}
+.mobile-ui .cardSub{font-size:11px;line-height:1.28;margin-top:2px;}
+.mobile-ui .chips{gap:3px;margin-top:3px;}
+.mobile-ui .chip{font-size:10.5px;padding:0 5px;line-height:1.4;}
+.mobile-ui .tag,.mobile-ui .badge{font-size:10px;padding:0 4px;}
+.mobile-ui .milestoneBar{padding:4px 7px;margin:4px 0;font-size:11px;line-height:1.3;border-radius:5px;}
+.mobile-ui .secTitle,.mobile-ui .sectionTitle{margin-top:8px;padding-top:5px;font-size:12px;}
+.mobile-ui .tip{font-size:11px;margin-top:4px;line-height:1.35;}
+.mobile-ui .row{min-height:25px;padding:2px;font-size:11.5px;flex-wrap:wrap;gap:5px;}
+.mobile-ui .bar{height:6px;}
+.mobile-ui .crewRow,.mobile-ui .gearCard{padding:5px 7px;margin:3px 0;}
+.mobile-ui .crewLine1,.mobile-ui .crewLine2{font-size:11px;line-height:1.35;}
+.mobile-ui .crewLine2 button{margin-left:0;}
+.mobile-ui .blueprintGrid{grid-template-columns:1fr;gap:5px;}
+.mobile-ui .blueprintCard{padding:6px 7px;min-height:0;border-radius:5px;}
+.mobile-ui .blueprintCard.unknown{min-height:32px;font-size:11px;padding:5px;}
+.mobile-ui .techMeta{font-size:11px;line-height:1.35;margin:3px 0;}
+.mobile-ui .loreEntry{padding:5px 7px;margin:4px 0;border-radius:4px;}
+.mobile-ui .loreEntry p{font-size:11.5px;line-height:1.38;margin-top:2px;}
+.mobile-ui .journalDate{font-size:10.5px;}
+.mobile-ui #upPanel .upCardsWrap .card{padding:6px 8px;margin:0 0 5px;}
+.mobile-ui .upMetaCompact{font-size:10.5px;color:var(--ui-dim);line-height:1.35;margin:5px 0 2px;padding:4px 6px;background:rgba(13,36,58,.45);border-radius:5px;}
+.mobile-ui #worldPromptLayer{touch-action:none;}
+.mobile-ui .worldRepairPrompt{min-height:34px;min-width:58px;font-size:12px;}
+
+.mobile-ui.prologue-open #mobileControls{display:none!important;}
 .mobile-ui #mobileControls{display:block;position:fixed;inset:0;pointer-events:none;z-index:35;}
-.mobile-ui #touchStick{display:block;position:fixed;left:max(8px,env(safe-area-inset-left));bottom:max(10px,env(safe-area-inset-bottom));
-  width:clamp(96px,28vw,124px);height:clamp(96px,28vw,124px);border-radius:50%;pointer-events:auto;touch-action:none;
-  background:radial-gradient(circle,rgba(20,52,80,.58) 0%,rgba(8,25,42,.82) 70%,rgba(84,130,165,.5) 100%);
-  border:2px solid rgba(143,211,255,.55);box-shadow:0 3px 14px rgba(0,0,0,.4);}
-.mobile-ui #touchStick.active{border-color:var(--ui-gold);background:rgba(18,55,82,.88);}
-.mobile-ui #stickKnob{position:absolute;left:50%;top:50%;width:44%;height:44%;margin-left:-22%;margin-top:-22%;border-radius:50%;
-  background:rgba(143,211,255,.78);border:2px solid #edf6ff;box-shadow:0 2px 8px rgba(0,0,0,.4);pointer-events:none;}
+.mobile-ui #touchStick{display:block;position:fixed;left:max(10px,env(safe-area-inset-left));bottom:max(12px,env(safe-area-inset-bottom));
+  width:clamp(94px,26vw,114px);height:clamp(94px,26vw,114px);border-radius:50%;pointer-events:auto;touch-action:none;
+  background:radial-gradient(circle,rgba(20,52,80,.46) 0%,rgba(8,25,42,.72) 72%,rgba(84,130,165,.42) 100%);
+  border:1.5px solid rgba(143,211,255,.45);box-shadow:0 3px 12px rgba(0,0,0,.3);}
+.mobile-ui #touchStick.active{border-color:var(--ui-gold);background:rgba(18,55,82,.82);}
+.mobile-ui #stickKnob{position:absolute;left:50%;top:50%;width:42%;height:42%;margin-left:-21%;margin-top:-21%;border-radius:50%;
+  background:rgba(143,211,255,.72);border:2px solid #edf6ff;box-shadow:0 2px 8px rgba(0,0,0,.35);pointer-events:none;}
 .mobile-ui #touchStick.active #stickKnob{background:var(--ui-gold);}
-.mobile-ui #stickCaption{position:absolute;left:0;right:0;bottom:7px;text-align:center;font-size:11px;color:#d8ecff;pointer-events:none;font-weight:700;}
-.mobile-ui #mobileActions{position:fixed;right:max(6px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom));
-  width:min(60vw,256px);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;pointer-events:auto;touch-action:none;}
-.mobile-ui #mobileActions button{width:100%;min-width:0;min-height:44px;padding:3px 2px;font-size:12px;line-height:1.15;border-radius:6px;
-  background:rgba(16,45,70,.94);border:1.5px solid #6f9cbc;color:#edf6ff;font-weight:700;}
-.mobile-ui #mobileActions button.mFire{grid-column:span 2;min-height:48px;font-size:15px;background:#7c3f25;border-color:var(--ui-gold);color:#ffe9a8;}
-.mobile-ui #mobileActions button.mFire.cooling{background:#3b3540;border-color:#8b7d69;color:#e7d6b5;}
-.mobile-ui #mobileActions button.activePanel,.mobile-ui #mobileActions button[aria-pressed="true"]{border-color:var(--ui-gold);box-shadow:0 0 0 1px var(--ui-gold);color:var(--ui-gold);}
-.mobile-ui #mobileActions button:disabled{opacity:.48;background:rgba(25,38,50,.9);border-color:#465d6e;color:#b8c7d2;}
-.mobile-ui #mobileTopTools{display:flex;position:fixed;right:max(4px,env(safe-area-inset-right));top:calc(max(4px,env(safe-area-inset-top)) + 106px);
-  flex-direction:column;gap:4px;z-index:34;pointer-events:auto;}
-.mobile-ui #mobileTopTools button{min-width:46px;min-height:34px;padding:2px 5px;font-size:11px;line-height:1.15;background:rgba(7,22,38,.9);}
+.mobile-ui #stickCaption{position:absolute;left:0;right:0;bottom:6px;text-align:center;font-size:10px;color:#d8ecff;pointer-events:none;font-weight:700;}
+.mobile-ui #mobileContext{position:fixed;right:max(10px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));
+  display:flex;gap:8px;pointer-events:auto;touch-action:none;}
+.mobile-ui #mobileContext button{display:none;min-width:88px;min-height:46px;padding:8px 14px;font-size:15px;font-weight:700;border-radius:9px;
+  background:rgba(23,61,92,.95);border:1.5px solid #8fc3ea;color:#fff;box-shadow:0 4px 14px rgba(0,0,0,.35);}
+.mobile-ui #mobileContext #mDock{border-color:var(--ui-gold);background:rgba(122,71,29,.96);color:#ffe9a8;}
+.mobile-ui #mMenuBtn{position:fixed;top:calc(max(4px,env(safe-area-inset-top)) + 80px);right:max(5px,env(safe-area-inset-right));
+  min-height:32px;padding:3px 10px;font-size:12px;font-weight:700;border-radius:7px;pointer-events:auto;touch-action:manipulation;
+  background:rgba(7,22,38,.92);border:1px solid var(--ui-gold);color:var(--ui-gold);box-shadow:0 2px 8px rgba(0,0,0,.3);}
+.mobile-ui #mMenuPanel{display:none;position:fixed;top:calc(max(4px,env(safe-area-inset-top)) + 117px);right:max(5px,env(safe-area-inset-right));
+  width:min(76vw,252px);padding:8px;background:rgba(7,22,38,.97);border:1px solid var(--ui-gold);border-radius:10px;
+  box-shadow:0 8px 24px rgba(0,0,0,.5);z-index:60;pointer-events:auto;touch-action:pan-y;}
+.mobile-ui #mMenuPanel.open{display:block;}
+.mobile-ui .mMenuTitle{font-size:12px;font-weight:700;color:var(--ui-gold);margin:0 2px 6px;}
+.mobile-ui .mMenuGrid{display:grid;grid-template-columns:1fr 1fr;gap:5px;}
+.mobile-ui .mMenuGrid button{min-height:36px;padding:4px 5px;font-size:12px;font-weight:600;border-radius:6px;background:#153852;}
+.mobile-ui .mMenuGrid button:disabled{opacity:.45;}
+.mobile-ui #mBackdrop{display:none;position:fixed;inset:0;background:rgba(2,10,20,.46);z-index:45;pointer-events:auto;touch-action:none;}
+.mobile-ui #mBackdrop.show{display:block;}
 
 @media (max-height:500px) and (orientation:landscape){
-  .mobile-ui #hud{max-height:96px;width:min(58vw,430px);}
-  .mobile-ui #mapWrap{width:88px;}
-  .mobile-ui #mobileTopTools{top:calc(max(4px,env(safe-area-inset-top)) + 88px);flex-direction:row;right:auto;left:calc(min(58vw,430px) + 8px);}
-  .mobile-ui #tutorialPanel{top:calc(max(4px,env(safe-area-inset-top)) + 98px);width:min(44vw,290px);max-height:88px;font-size:11px;}
-  .mobile-ui #touchStick{width:96px;height:96px;left:max(8px,env(safe-area-inset-left));bottom:max(6px,env(safe-area-inset-bottom));}
-  .mobile-ui #stickKnob{width:42%;height:42%;margin-left:-21%;margin-top:-21%;}
-  .mobile-ui #stickCaption{font-size:10px;bottom:4px;}
-  .mobile-ui #mobileActions{width:min(52vw,238px);gap:4px;}
-  .mobile-ui #mobileActions button{min-height:40px;font-size:11px;}
-  .mobile-ui #mobileActions button.mFire{min-height:44px;font-size:13px;}
-  .mobile-ui #prompt{bottom:126px;font-size:11px;}
+  .mobile-ui #hud{max-height:78px;width:min(56vw,400px);padding:3px 4px;}
+  .mobile-ui #mapWrap{width:80px;}
+  .mobile-ui #mMenuBtn{top:calc(max(4px,env(safe-area-inset-top)) + 72px);}
+  .mobile-ui #mMenuPanel{top:calc(max(4px,env(safe-area-inset-top)) + 108px);max-height:calc(100dvh - 116px);overflow-y:auto;}
+  .mobile-ui #tutorialPanel{top:calc(max(4px,env(safe-area-inset-top)) + 84px);width:min(38vw,270px);max-height:84px;font-size:11px;}
+  .mobile-ui #touchStick{width:90px;height:90px;left:max(8px,env(safe-area-inset-left));bottom:max(6px,env(safe-area-inset-bottom));}
+  .mobile-ui #stickKnob{width:40%;height:40%;margin-left:-20%;margin-top:-20%;}
+  .mobile-ui #stickCaption{font-size:9px;bottom:4px;}
+  .mobile-ui #mobileContext{bottom:max(10px,env(safe-area-inset-bottom));}
+  .mobile-ui #mobileContext button{min-height:42px;min-width:80px;font-size:13px;padding:6px 12px;}
+  .mobile-ui #dockPanel,.mobile-ui #upPanel,.mobile-ui #gearPanel,.mobile-ui #techPanel,.mobile-ui #lorePanel{
+    width:min(82vw,560px)!important;max-height:70dvh!important;}
+  .mobile-ui #lorePanel{max-height:76dvh!important;}
+  .mobile-ui #upPanel .upCardsWrap{display:grid;grid-template-columns:1fr 1fr;gap:4px;}
+  .mobile-ui #upPanel .upCardsWrap .card{margin:0;padding:5px 7px;}
+  .mobile-ui #prologuePanel{width:min(78vw,560px)!important;padding:10px 12px;}
+  .mobile-ui #prologueText{font-size:13px;line-height:1.5;}
 }
 
   </style>
@@ -482,25 +524,30 @@ body.mobile-ui .panel{touch-action:pan-y;user-select:text;-webkit-user-select:te
       <div id="touchStick" role="application" aria-label="移动摇杆">
         <div id="stickKnob"></div><span id="stickCaption">移动</span>
       </div>
-      <div id="mobileActions">
-        <button id="mFire" class="mFire">开炮</button>
+      <div id="mobileContext">
+        <button id="mIsland" aria-pressed="false">🏝 岛屿</button>
         <button id="mDock">停靠</button>
-        <button id="mIsland" aria-pressed="false">岛屿</button>
-        <button id="mUp">升级</button>
-        <button id="mGear">装备</button>
-        <button id="mTech">蓝图</button>
-        <button id="mLore">日志</button>
-        <button id="mMed">药×0</button>
-        <button id="mKeg">炸×0</button>
-        <button id="mFix">修×0</button>
-        <button id="mInput" title="切换回键鼠界面">键鼠</button>
+      </div>
+      <button id="mMenuBtn" aria-expanded="false" aria-controls="mMenuPanel">☰ 菜单</button>
+      <div id="mMenuPanel" role="menu" aria-label="航海管理菜单">
+        <div class="mMenuTitle">航海管理</div>
+        <div class="mMenuGrid">
+          <button data-mmenu="up">⚓ 升级</button>
+          <button data-mmenu="gear">🎒 装备</button>
+          <button data-mmenu="tech">📜 蓝图</button>
+          <button data-mmenu="lore">📖 日志</button>
+          <button id="mMed">药包×0</button>
+          <button id="mKeg">炸药×0</button>
+          <button id="mFix">修理×0</button>
+          <button id="mTorch">火把:开</button>
+          <button id="mAudio">音频</button>
+          <button data-mmenu="guide">玩法说明</button>
+          <button id="mInput">切换键鼠</button>
+          <button data-mmenu="close">收起菜单</button>
+        </div>
       </div>
     </div>
-    <div id="mobileTopTools" aria-label="触屏快捷工具">
-      <button id="mTorch">🌙出工</button>
-      <button id="mAudio">🔊</button>
-      <button id="mGuide">玩法</button>
-    </div>
+    <div id="mBackdrop" aria-hidden="true"></div>
   </div>
 </div>
 <script>
@@ -3603,18 +3650,17 @@ function setMobileMode(on, persist=false){
   document.body.dataset.inputMode = mobileMode ? 'touch' : 'pc';
   $('btnInputMode').textContent = mobileMode ? '⌨ 键鼠' : '📱 触屏';
   $('btnInputMode').title = mobileMode ? '当前触屏界面，点击切换键鼠界面' : '当前键鼠界面，点击切换触屏界面';
-  if(!mobileMode) resetTouchControls();
+  if(!mobileMode){ resetTouchControls(); closeMobileMenu(); $('mBackdrop').classList.remove('show'); }
   if(persist){ try{ localStorage.setItem(INPUT_MODE_KEY, mobileMode ? 'touch' : 'pc'); }catch(_){} }
   tutorialUiSig = '';
 }
 function toggleInputMode(){
   setMobileMode(!mobileMode, true);
-  banner(mobileMode ? '📱 触屏模式：摇杆移动 · 单指瞄准轻点开炮 · 双指缩放' : '⌨ 键鼠模式：WASD 移动 · 鼠标瞄准 · 滚轮缩放');
+  banner(mobileMode ? '📱 触屏模式：摇杆开船 · 点海面直接开炮 · 双指缩放' : '⌨ 键鼠模式：WASD 移动 · 鼠标瞄准 · 滚轮缩放');
   if(mobileMode) resetTouchControls();
   updateMobileHud();
 }
 $('btnInputMode').onclick = toggleInputMode;
-$('mInput').onclick = toggleInputMode;
 window.addEventListener('touchstart', () => { if(!mobileMode) setMobileMode(true, false); }, {passive:true});
 
 function updateStickFromEvent(e){
@@ -3679,7 +3725,7 @@ function applyPinch(){
   aimActiveT = 0;
 }
 canvas.addEventListener('touchstart', e => {
-  e.preventDefault(); SFX.init();
+  e.preventDefault(); SFX.init(); closeMobileMenu();
   if(!mobileMode) setMobileMode(true, false);
   const now = performance.now();
   for(const t of e.changedTouches){
@@ -3710,7 +3756,7 @@ function endCanvasTouches(e, cancelled=false){
   let tap = null;
   if(singleBefore){
     const t0 = ended[0], p = touchPts.get(t0.identifier);
-    if(p && now - p.t <= 350 && Math.hypot(t0.clientX-p.sx, t0.clientY-p.sy) <= 18) tap = {x:t0.clientX, y:t0.clientY};
+    if(p && !p.moved && now - p.t <= 450 && Math.hypot(t0.clientX-p.sx, t0.clientY-p.sy) <= 20) tap = {x:t0.clientX, y:t0.clientY};
   }
   for(const t of ended) touchPts.delete(t.identifier);
   if(touchPts.size >= 2) startPinch();
@@ -3726,9 +3772,11 @@ function endCanvasTouches(e, cancelled=false){
   }
 }
 function handleTouchTap(x, y){
+  if(mobileModalOpen()) return;
   updateMouseFromClient(x, y, false);
   const prompt = repairPromptAt(mouse.x, mouse.y);
   if(prompt){ repairBuilding(prompt.o, prompt.b); syncRepairPrompts(performance.now()/1000); return; }
+  if(!state.up.cannon) return;
   aimActiveT = 0.45; aimFireT = 0.45; mobileAimAt = performance.now()/1000;
   fireCannon();
 }
@@ -3736,79 +3784,78 @@ canvas.addEventListener('touchend', e => endCanvasTouches(e, false), {passive:fa
 canvas.addEventListener('touchcancel', e => endCanvasTouches(e, true), {passive:false});
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 
-function mobileFire(){
-  if(!mobileMode || !story.seen) return;
-  SFX.init();
-  if(!state.up.cannon){ banner('🔧 先在「升级」中安装船炮，才能开炮'); return; }
-  if(cannonT > 0) return;
-  const freshAim = performance.now()/1000 - mobileAimAt < 2.5 && Number.isFinite(mobileAimX);
-  let tx = freshAim ? mobileAimX : mouse.wx, ty = freshAim ? mobileAimY : mouse.wy;
-  if(!freshAim){
-    let best = 145, foe = null;
-    const consider = f => { if(!f || f.hp <= 0) return; const d = Math.hypot(f.x-boat.x, f.y-boat.y); if(d < best){ best = d; foe = f; } };
-    for(const o of islands){ o.beasts.forEach(consider); consider(o.boss); }
-    pirates.forEach(consider); if(monster && monster.state === 'active') consider(monster);
-    if(tutorialBuoy && tutorial.active && tutorial.step === 5) consider(tutorialBuoy);
-    if(foe){ tx = foe.x; ty = foe.y; }
-    else { tx = boat.x + Math.cos(boat.angle)*110; ty = boat.y + Math.sin(boat.angle)*110; }
-  }
-  mouse.wx = tx; mouse.wy = ty; mouse.x = tx - cam.x; mouse.y = ty - cam.y; mouse.inside = true;
-  aimActiveT = 0.45; aimFireT = 0.45;
-  fireCannon();
+function closeMobileMenu(){
+  const mp = $('mMenuPanel');
+  if(mp) mp.classList.remove('open');
+  $('mMenuBtn').setAttribute('aria-expanded', 'false');
 }
-function mobileCloseDrawers(){
+function mobileModalOpen(){
+  return !!(upOpen || gearOpen || techOpen || loreOpen || $('dockPanel').style.display === 'block');
+}
+function mobileCloseModals(){
   upOpen = false; gearOpen = false; techOpen = false; loreOpen = false;
   for(const id of ['upPanel','gearPanel','techPanel','lorePanel']) $(id).style.display = 'none';
   $('dockPanel').style.display = 'none';
+  dockInteractT = 3;
+  refreshEventPanel(true); tutorialUiSig = ''; updateMobileHud();
 }
 function mobilePanelAction(kind){
   if(!mobileMode || !story.seen) return;
-  SFX.init();
-  if(kind === 'up'){ const was = upOpen; mobileCloseDrawers(); if(!was) toggleUpPanel(); }
-  else if(kind === 'gear'){ const was = gearOpen; mobileCloseDrawers(); if(!was) toggleGearPanel(); }
-  else if(kind === 'tech'){ const was = techOpen; mobileCloseDrawers(); if(!was) toggleTechPanel(); }
-  else if(kind === 'lore'){ const was = loreOpen; mobileCloseDrawers(); if(!was) toggleLore(); }
-  else if(kind === 'island'){ if(state.docked){ const was = $('dockPanel').style.display === 'block'; mobileCloseDrawers(); if(!was) toggleDockPanel(); } }
+  SFX.init(); closeMobileMenu();
+  if(kind === 'up'){ const was = upOpen; mobileCloseModals(); if(!was) toggleUpPanel(); }
+  else if(kind === 'gear'){ const was = gearOpen; mobileCloseModals(); if(!was) toggleGearPanel(); }
+  else if(kind === 'tech'){ const was = techOpen; mobileCloseModals(); if(!was) toggleTechPanel(); }
+  else if(kind === 'lore'){ const was = loreOpen; mobileCloseModals(); if(!was) toggleLore(); }
+  else if(kind === 'island'){ if(state.docked){ const was = $('dockPanel').style.display === 'block'; mobileCloseModals(); if(!was) toggleDockPanel(); } }
   refreshEventPanel(true); tutorialUiSig = ''; updateMobileHud();
 }
-$('mFire').onclick = mobileFire;
+$('mMenuBtn').onclick = e => {
+  e.stopPropagation();
+  if(mobileModalOpen() || !story.seen) return;
+  const open = !$('mMenuPanel').classList.contains('open');
+  $('mMenuPanel').classList.toggle('open', open);
+  $('mMenuBtn').setAttribute('aria-expanded', open ? 'true' : 'false');
+};
+$('mMenuPanel').addEventListener('click', e => {
+  const b = e.target.closest('button[data-mmenu]');
+  if(!b) return;
+  const k = b.dataset.mmenu;
+  closeMobileMenu();
+  if(k === 'close') return;
+  if(k === 'guide'){ banner('左下摇杆开船 · 装好船炮后直接点海面，点哪往哪打 · 双指捏合缩放 · 靠近岛会出现「停靠」'); return; }
+  mobilePanelAction(k);
+});
+$('mBackdrop').addEventListener('click', () => { mobileCloseModals(); });
 $('mDock').onclick = () => {
   if(!mobileMode || !story.seen) return;
-  SFX.init(); resetStick(); mobileCloseDrawers();
-  if(!state.docked && !nearIsl){ banner('⛵ 先把船开到岛边沙滩，再点「停靠」'); return; }
+  SFX.init(); resetStick(); mobileCloseModals();
+  if(!state.docked && !nearIsl) return;
   toggleDock(); refreshEventPanel(true); updateMobileHud();
 };
 $('mIsland').onclick = () => mobilePanelAction('island');
-$('mUp').onclick = () => mobilePanelAction('up');
-$('mGear').onclick = () => mobilePanelAction('gear');
-$('mTech').onclick = () => mobilePanelAction('tech');
-$('mLore').onclick = () => mobilePanelAction('lore');
-$('mMed').onclick = () => { useMedkit(); updateMobileHud(); };
-$('mKeg').onclick = () => { useKeg(); updateMobileHud(); };
-$('mFix').onclick = () => { useFixkit(); updateMobileHud(); };
-$('mTorch').onclick = () => { $('btnTorch').onclick(); updateMobileHud(); };
-$('mAudio').onclick = () => { $('btnAudio').onclick(); $('mAudio').textContent = $('btnAudio').textContent; };
-$('mGuide').onclick = () => banner('左下摇杆移动 · 单指拖动瞄准、轻点开炮 · 双指缩放/平移视野 · 右下「开炮」优先打最近敌人');
+$('mMed').onclick = () => { closeMobileMenu(); useMedkit(); updateMobileHud(); };
+$('mKeg').onclick = () => { closeMobileMenu(); useKeg(); updateMobileHud(); };
+$('mFix').onclick = () => { closeMobileMenu(); useFixkit(); updateMobileHud(); };
+$('mTorch').onclick = () => { closeMobileMenu(); $('btnTorch').onclick(); updateMobileHud(); };
+$('mAudio').onclick = () => { $('btnAudio').onclick(); setTxt($('mAudio'), '音频 '+$('btnAudio').textContent); };
+$('mInput').onclick = () => { closeMobileMenu(); toggleInputMode(); };
 function setTxt(el, text){ if(el && el.textContent !== text) el.textContent = text; }
 function updateMobileHud(){
   if(!mobileMode) return;
-  const cooling = cannonT > 0;
-  setTxt($('mFire'), !state.up.cannon ? '需船炮' : cooling ? '冷却 '+cannonT.toFixed(1) : '开炮');
-  $('mFire').classList.toggle('cooling', cooling);
-  $('mFire').setAttribute('aria-label', !state.up.cannon ? '尚未安装船炮，点击升级' : '开炮');
+  const modal = mobileModalOpen();
+  $('mBackdrop').classList.toggle('show', modal && story.seen);
+  if(modal || !story.seen) closeMobileMenu();
+  const showContext = story.seen && !modal && (state.docked || !!nearIsl);
+  $('mDock').style.display = showContext ? 'block' : 'none';
+  $('mIsland').style.display = showContext && !!state.docked ? 'block' : 'none';
   setTxt($('mDock'), state.docked ? '起航' : '停靠');
-  $('mIsland').disabled = !state.docked;
   const islandOpen = !!state.docked && $('dockPanel').style.display === 'block';
   $('mIsland').setAttribute('aria-pressed', islandOpen ? 'true' : 'false');
-  $('mUp').classList.toggle('activePanel', upOpen);
-  $('mGear').classList.toggle('activePanel', gearOpen);
-  $('mTech').classList.toggle('activePanel', techOpen);
-  $('mLore').classList.toggle('activePanel', loreOpen);
-  setTxt($('mMed'), '药×'+state.items.medkit); $('mMed').disabled = state.items.medkit <= 0;
-  setTxt($('mKeg'), '炸×'+state.items.keg); $('mKeg').disabled = state.items.keg <= 0;
-  setTxt($('mFix'), '修×'+state.items.fixkit); $('mFix').disabled = state.items.fixkit <= 0;
+  setTxt($('mMed'), '药包×'+state.items.medkit); $('mMed').disabled = state.items.medkit <= 0;
+  setTxt($('mKeg'), '炸药×'+state.items.keg); $('mKeg').disabled = state.items.keg <= 0;
+  setTxt($('mFix'), '修理×'+state.items.fixkit); $('mFix').disabled = state.items.fixkit <= 0;
   setTxt($('mTorch'), '火把:'+(state.torchMode ? '开' : '关'));
-  setTxt($('mAudio'), $('btnAudio').textContent);
+  setTxt($('mAudio'), '音频 '+$('btnAudio').textContent);
 }
 setMobileMode(initialMobileMode(), false);
 
@@ -7860,6 +7907,7 @@ function closePanels(){
   if(techOpen){techOpen=false;$('techPanel').style.display='none'}
   if(state.docked){ $('dockPanel').style.display = 'none'; dockInteractT = 3; }
   if(loreOpen){loreOpen=false;$('lorePanel').style.display='none';refreshEventPanel(true)}
+  if(typeof closeMobileMenu === 'function') closeMobileMenu();
   if(!story.seen)closePrologue();
 }
 function renderGearPanel(force){
@@ -7964,8 +8012,10 @@ function renderUpPanel(force){
   upSig = sig;
   const nm = nextMilestone();
   const mileBar = nm
-    ? '<div class="milestoneBar">🔒 下一人口里程碑：' + nm.crew + ' 人' +
-      ' <span class="dim">（现有 ' + crewCount() + ' / 需 ' + nm.crew + '，缺 ' + Math.max(0, nm.crew - crewCount()) + '；按 T 查看蓝图）</span></div>'
+    ? (mobileMode
+      ? '<div class="tip dim">🔒 下一里程碑：人口 ' + nm.crew + '（现有 ' + crewCount() + '）· 详情见蓝图</div>'
+      : '<div class="milestoneBar">🔒 下一人口里程碑：' + nm.crew + ' 人' +
+        ' <span class="dim">（现有 ' + crewCount() + ' / 需 ' + nm.crew + '，缺 ' + Math.max(0, nm.crew - crewCount()) + '；按 T 查看蓝图）</span></div>')
     : '<div class="milestoneBar">👥 人口里程碑已全部完成</div>';
   const relicHtml = Object.keys(RELICS)
     .filter(k => state.relics[k])
@@ -7976,13 +8026,11 @@ function renderUpPanel(force){
       m.trophy + '·' + TROPHY_KEYS[m.id] + (state.trophies[m.id] ? '✓' : '✗') + '</span>').join(' ') +
     (trophyCount() >= 4 ? (islands.some(o=>o.boss&&o.boss.isFinal)?' → 👑 深渊之主已苏醒！':' → 四钥齐聚，需完成方舟解析') : ' → 集齐可挑战深渊之主') + '</div>';
   const pop=populationStatus();
-  const housingHtml='<div class="milestoneBar">🏠 人口 '+crewCount()+'/'+pop.cap+' · '+pop.reason+
-    ' · 下次出生：食物 '+pop.cost.food+' + 水 '+pop.cost.water+' / 30秒（随人口各+1）<br><span class="dim">每人每50秒吃1食物、每36秒喝1水，按全部人口核算；房屋无需驻守提供容量。</span></div>';
-  $('upPanel').innerHTML =
-    '<button class="closeX" id="upClose">×</button>' +
-    '<h3>⚓ 船只升级<span class="panelHint">U / Esc</span></h3>' +
-    mileBar + housingHtml +
-    Object.keys(UP_INFO).map(k => {
+  const housingHtml = mobileMode
+    ? '<div class="upMetaCompact">🏠 人口 '+crewCount()+'/'+pop.cap+'（'+pop.reason+'）· 下次出生食物 '+pop.cost.food+' 水 '+pop.cost.water+' / 30秒 · 全人口消耗食物/50秒、水/36秒</div>'
+    : '<div class="milestoneBar">🏠 人口 '+crewCount()+'/'+pop.cap+' · '+pop.reason+
+      ' · 下次出生：食物 '+pop.cost.food+' + 水 '+pop.cost.water+' / 30秒（随人口各+1）<br><span class="dim">每人每50秒吃1食物、每36秒喝1水，按全部人口核算；房屋无需驻守提供容量。</span></div>';
+  const upCardsHtml = '<div class="upCardsWrap">' + Object.keys(UP_INFO).map(k => {
       const l = state.up[k], max = l >= MAX_UP[k],highLocked=['hull','sail','tools'].includes(k)&&l>=4&&!hasTech('engineering');
       const stageText=k==='hull'?hullStageName(l):k==='sail'?sailStageName(l):'',nextText=k==='hull'?hullStageName(l+1):k==='sail'?sailStageName(l+1):'';
       return '<div class="card' + (goal === k ? ' goalRow' : '') + '" data-upitem="' + k + '">' +
@@ -7997,13 +8045,16 @@ function renderUpPanel(force){
         '<div class="cardSub">' + (max ? '已满级' : UP_INFO[k].desc(l)) + '</div>' +
         (max ? '' : '<div class="chips">' + reqChips(upCost(k)) + '</div>') +
         '</div>';
-    }).join('') +
+    }).join('') + '</div>';
+  $('upPanel').innerHTML =
+    '<button class="closeX" id="upClose">×</button>' +
+    '<h3>⚓ 船只升级<span class="panelHint">U / Esc</span></h3>' +
+    (mobileMode ? upCardsHtml + housingHtml + mileBar
+      : mileBar + housingHtml + upCardsHtml) +
     (relicHtml ? '<div class="secTitle">🏺 遗物</div><div class="chips">' + relicHtml + '</div>' : '') +
-    trophyHtml +
-    '<div class="tip dim">📅 第' + day + '天 ' + (isNight() ? '🌙' : '☀') +
-      ' · 历时 ' + fmtTime(state.stats.time) + ' · 总采集 ' + state.stats.gathered +
-      ' · 道具栏 ' + itemCount() + '/' + itemSlots() + '</div>' +
-    '<div class="btnRow"><button id="btnTechUp">方舟蓝图与研究 (T)</button><button id="btnReset" style="border-color:#ff8f8f;color:#ff8f8f">重新开局</button></div>';
+    (mobileMode ? '' : trophyHtml) +
+    '<div class="tip dim">📅 第' + day + '天 · 道具栏 ' + itemCount() + '/' + itemSlots() + '</div>' +
+    '<div class="btnRow"><button id="btnTechUp">方舟蓝图</button><button id="btnReset" style="border-color:#ff8f8f;color:#ff8f8f">重新开局</button></div>';
   $('upPanel').querySelectorAll('button[data-k]').forEach(b =>
     b.onclick = () => buy(b.dataset.k));
   $('upPanel').querySelectorAll('button[data-g]').forEach(b =>
@@ -8201,7 +8252,10 @@ function applyTutorialFocus(){
     }
   }else if(tutorial.step===4){
     if(upOpen)focus('cannon',$('upPanel').querySelector('[data-upitem="cannon"]'));
-    else if(mobileMode)focus('mup',$('mUp'),false);
+    else if(mobileMode){
+      if($('mMenuPanel').classList.contains('open'))focus('menuup',$('mMenuPanel').querySelector('[data-mmenu="up"]'),false);
+      else focus('mmenu',$('mMenuBtn'),false);
+    }
   }
 }
 function updateTutorialUI(){
@@ -8215,16 +8269,16 @@ function updateTutorialUI(){
   $('tutorialStep').textContent=(tutorial.step+1)+'/6';
   const mobileTips=[
     '用左下摇杆把船开到最近的小岛',
-    '点右侧「停靠」泊入小岛，船员会自动下船采集',
+    '靠近沙滩后，点右下角冒出的「停靠」',
     '在建造区点「居民房屋」的建造（18木+6石+8纤维）',
-    '房屋已提高人口上限，食物和水充足时新居民会加入。点「石料」设优先，准备船炮材料',
-    '点右侧「升级」，安装船炮（20木+25石）',
-    '点「起航」，单指瞄准轻点或点「开炮」击中教练浮标'
+    '房屋已提高人口上限。点「石料」设优先，准备船炮材料',
+    '点右上「☰ 菜单」→「升级」，安装船炮（20木+25石）',
+    '点右下「起航」，装好船炮后直接点海面往教练靶开炮'
   ];
   let text=mobileMode?mobileTips[tutorial.step]:TUTORIAL_TEXT[tutorial.step];
-  if((tutorial.step===2||tutorial.step===3)&&dockClosed)text=mobileMode?'点右侧「岛屿」重开面板，再继续教程':'按 Tab 或点「岛屿」重开面板，再继续教程';
-  else if(tutorial.step===2&&!state.docked)text=mobileMode?'点右侧「停靠」泊入小岛，再建造居民房屋':'按 E 停靠小岛，再建造居民房屋';
-  else if(tutorial.step===3&&!state.docked)text=mobileMode?'点右侧「停靠」泊入小岛，继续采集船炮材料':'按 E 停靠小岛，继续采集船炮材料';
+  if((tutorial.step===2||tutorial.step===3)&&dockClosed)text=mobileMode?'点右下「岛屿」重开面板，再继续教程':'按 Tab 或点「岛屿」重开面板，再继续教程';
+  else if(tutorial.step===2&&!state.docked)text=mobileMode?'靠近沙滩后点右下「停靠」，再建造居民房屋':'按 E 停靠小岛，再建造居民房屋';
+  else if(tutorial.step===3&&!state.docked)text=mobileMode?'靠近沙滩后点右下「停靠」，继续采集船炮材料':'按 E 停靠小岛，继续采集船炮材料';
   else if(tutorial.step===3&&state.res.stone>=25&&state.res.wood<20)text='石料已足够，改点「木材」设为优先，补足 20 木材';
   $('tutorialText').textContent=text;
   $('tutorialProgress').textContent=tutorial.step===2?'居民房屋 '+(house?1:0)+'/1 · 木 '+state.res.wood+'/18 · 石 '+state.res.stone+'/6 · 纤维 '+state.res.fiber+'/8':
