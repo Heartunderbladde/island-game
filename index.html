@@ -4623,7 +4623,7 @@ function updateBoarding(dt){
           tgt.flash = 0.2;
           if(f.ranged) b.shots.push({x: f.x, y: f.y, tx: tgt.x, ty: tgt.y, life: 0.18, max: 0.18, side});
           else f.lunge = 0.2;
-          b.texts.push({x: tgt.x, y: tgt.y-8, text: '-' + dmg, life: 0.7, color: side === 0 ? '#ffd94a' : '#ff8f8f'});
+          b.texts.push({x: tgt.x, y: tgt.y-8, text: '-' + fmtDmg(dmg), life: 0.7, color: side === 0 ? '#ffd94a' : '#ff8f8f'});
           if(Math.random() < 0.25) SFX.play('hit');
         }
       }
@@ -4740,7 +4740,7 @@ function drawBoarding(t){
   };
   b.ours.forEach(drawFighter);b.enemies.forEach(drawFighter);
   ctx.font = canvasFont(7);ctx.textAlign = 'center';
-  for(const ft of b.texts){ctx.fillStyle=ft.color;ctx.fillText(ft.text,ox+ft.x,oy+ft.y-8)}
+  for(const ft of b.texts){ctx.fillStyle=ft.color;ctx.fillText(cleanNumText(ft.text),ox+ft.x,oy+ft.y-8)}
   if(b.intro > 0){
     ctx.fillStyle='rgba(5,16,29,0.75)';ctx.fillRect(px+50,py+66,W-100,24);
     ctx.fillStyle='#ffd94a';ctx.font=canvasFont(10,700);ctx.fillText('搭接跳板，海盗登船！',px+W/2,py+81);
@@ -6378,8 +6378,10 @@ const floaters = [];
 const flashes = [];
 const traces = [];
 const particles = [];
+function fmtDmg(v){ return Math.max(0, Math.round(Number(v) || 0)); }
+function cleanNumText(text){ return String(text).replace(/\d+\.\d+/g, m => String(Math.round(Number(m)))); }
 function floatText(x, y, text, color){
-  const f = {x, y, text, color: color || '#fff', life: 2.6, maxLife: 2.6, el: null};
+  const f = {x, y, text: cleanNumText(text), color: color || '#fff', life: 2.6, maxLife: 2.6, el: null};
   floaters.push(f);
   if(floaters.length > 10){
     const old = floaters.shift();
@@ -8175,14 +8177,14 @@ function updateDockPanel(force){
       '<span class="resName">' + RES_CN[k] + '</span>' +
       '<span class="mark ' + prio[k] + '">' + MARK[prio[k]] + '</span>' +
       '<div class="bar"><i style="width:' + pct.toFixed(0) + '%"></i></div>' +
-      '<span class="num">' + o.res[k] + '</span></div>';
+      '<span class="num">' + Math.floor(o.res[k] || 0) + '</span></div>';
   }).join('');
   const hurt = crew.filter(c => c.st === 'injured' || c.st === 'down');
   const hurtTxt = hurt.length
     ? ' · <span style="color:#ffc857">🦴 伤员 ' + hurt.map(c => Math.ceil(c.t) + 's').join(' ') + '</span>' : '';
   html += '<div class="tip">船员 ' + busy + '/' + crew.length + ' 工作' + hurtTxt + ' · 野兽 ' + beastsAlive + '/' + o.beasts.filter(b=>!b.isRaider).length +
     (raidersAlive ? ' · <span style="color:#ff8f8f">☠ 登岛海盗 ' + raidersAlive + '</span>' : '') +
-    (bossAlive ? ' · <span style="color:#ff6a6a">'+((o.boss.isFinal?'👑深渊':'👑巨兽'))+' ' + o.boss.hp + '/' + o.boss.maxHp + '</span>' : '') +
+    (bossAlive ? ' · <span style="color:#ff6a6a">'+((o.boss.isFinal?'👑深渊':'👑巨兽'))+' ' + Math.ceil(o.boss.hp) + '/' + Math.ceil(o.boss.maxHp) + '</span>' : '') +
     ' · 船炮 ' + cannonInfo + '</div>';
   if(goal){
     html += '<div class="tip">🎯 目标：' + UP_INFO[goal].name + '</div>' +

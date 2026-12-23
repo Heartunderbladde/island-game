@@ -8,6 +8,11 @@
 - 日期：2026-12-23
 - 历史：Kimi 初版 → DeepSeek 接手（装备/货船武装/宝箱分级/美术）→ Kimi 继续（v2.1–v2.4）→ DeepSeek 修复与平衡（v2.5–v2.6）→ Kimi Code（v2.7、v3.3 UI、v3.5–v3.10）
 
+## 战斗数字显示统一取整（后续提交追加）
+- 只改显示层不改任何伤害/扣血公式：新增 `fmtDmg(v)=Math.max(0,Math.round(Number(v)||0))` 与 `cleanNumText`（把字符串中的小数数字四舍五入为整数）；`floatText` 统一经 `cleanNumText` 清洗所有世界/DOM 飘字。
+- 接舷战 `b.texts` 生成时用 `fmtDmg` 且 `drawBoarding` 绘制时再经 `cleanNumText` 兜底；停靠面板 Boss 血量改为 `Math.ceil`，岛屿资源库存行显示改为 `Math.floor`；主 HUD 船体耐久本就已 `Math.ceil`。
+- CDP 真实浏览器 7/7 通过：验证 `damageShip(…,4.333…)` 与船员受击实际扣血仍保留原浮点精度（`4.3333`/`7.4568`），而浮字、DOM `.floatTxt`、接舷画布文字、Boss 血量 `38/50`、库存 `123` 均无小数，运行错误 `[]`。
+
 ## 日常小海怪/海盗战斗 BGM（蒙德管弦风格原创 9/8 曲，同分支后续提交）
 - 调研参考：蒙德野外战斗曲《Photon of Fluctuation》为 B 小调 9/8（滑步吉格律动）；《Rhythm from Ancient Times》C 小调 130 BPM；蒙德整体为德式古典管弦+长笛/短笛/圆号/竖琴/铃鼓，调式含 Mixolydian/Lydian 明亮色彩，战斗音乐强调平滑切入与渐进叠层（来源见会话 WebSearch：MuseScore 9/8 谱、SongBPM/Musicstax、Di Zeng 原神音乐分析）。
 - 为避免版权风险未照搬原曲旋律或音频，使用 Web Audio 实时合成**原创旋律** `MOND_BGM`：B 小调 9/8、附点四分音符 112 BPM（八分 0.1786s）、32 小节循环 51.43s；和声 Bm–G–D–F#7 等，第 17 小节用 E/D（II 级大和弦）带 G# 形成 Lydian 桥段；乐句终止小节用 2+2+2+3 交拍。
