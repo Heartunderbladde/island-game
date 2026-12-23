@@ -327,6 +327,7 @@ select:disabled{color:#93a6b4;background:#263442;}
         <span class="chip" id="weather">☀ 晴朗</span>
         <span class="chip gold" id="actInfo">第一幕·余潮</span>
         <span class="chip" id="omenInfo"></span>
+        <button id="btnIsland" class="btnIcon" style="display:none" title="打开岛屿面板 (Tab)" aria-controls="dockPanel" aria-expanded="false">🏝 岛屿</button>
       </div>
       <div class="hudRow actionRow">
         <span class="hudLabel">操作</span>
@@ -1538,6 +1539,7 @@ let gearOpen = false, gearSig = '';
 addEventListener('keydown', e => {
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault();
   keys[e.code] = true;
+  if(e.code === 'Tab' && state.docked){ e.preventDefault(); if(!e.repeat) toggleDockPanel(); }
   if(e.code === 'KeyE') toggleDock();
   if(e.code === 'KeyU') toggleUpPanel();
   if(e.code === 'KeyG') toggleGearPanel();
@@ -1550,6 +1552,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => keys[e.code] = false);
 $('btnUp').onclick = () => toggleUpPanel();
 $('btnGear').onclick = () => toggleGearPanel();
+$('btnIsland').onclick = () => toggleDockPanel();
 
 // 音频三态：全开 → 仅音效 → 全关（本地记忆，不进存档）
 const AUDIO_MODES = [
@@ -1653,6 +1656,15 @@ function findNear(){
     }
   }
   nearIsl = best;
+}
+function toggleDockPanel(){
+  if(!state.docked) return;
+  const panel = $('dockPanel'), show = panel.style.display !== 'block';
+  panel.style.display = show ? 'block' : 'none';
+  dockInteractT = 3;
+  if(show) updateDockPanel(true);
+  updateHUD();
+  updatePrompt();
 }
 function toggleDock(){
   if(state.docked){
@@ -6681,11 +6693,16 @@ function updateHUD(){
   pg.textContent=ps.reason==='增长中'?'新居民 '+Math.floor(state.housing.growthT)+'/'+GROWTH_PERIOD+'s':ps.reason;
   pg.className='chip'+(ps.reason==='增长中'?' ok':' bad');pg.title='出生消耗 食物4 + 水3；房屋提供人口容量';
   $('btnTorch').textContent = '🌙出工:' + (state.torchMode ? '开' : '关');
+  const islandOpen = !!state.docked && $('dockPanel').style.display === 'block';
+  $('btnIsland').style.display = state.docked ? 'inline-block' : 'none';
+  $('btnIsland').setAttribute('aria-expanded', islandOpen ? 'true' : 'false');
+  $('btnIsland').title = (islandOpen ? '关闭' : '打开') + '岛屿面板 (Tab)';
 }
 function updatePrompt(){
   const p = $('prompt');
   if(state.docked){
-    p.textContent = '已停靠 ' + state.docked.name + ' · 按 E 起航';
+    const panelClosed = $('dockPanel').style.display !== 'block';
+    p.textContent = '已停靠 ' + state.docked.name + (panelClosed ? ' · 按 Tab 打开岛屿面板' : '') + ' · 按 E 起航';
     p.style.display = 'block';
   } else if(nearIsl){
     p.textContent = '按 E 停靠 ' + nearIsl.name;
@@ -6804,7 +6821,7 @@ function updateDockPanel(force){
   const cannonInfo = !state.up.cannon ? '未安装船炮'
     : cannonT > 0 ? '冷却 ' + cannonT.toFixed(1) + 's' : '就绪（空格）';
   let html = '<button class="closeX" id="dockClose" title="关闭面板 (Esc)">×</button>' +
-    '<h3>🏝 ' + o.name + (o.cave ? ' 🕳' : '') + '<span class="panelHint">Esc 关闭</span></h3>';
+    '<h3>🏝 ' + o.name + (o.cave ? ' 🕳' : '') + '<span class="panelHint">Esc 关闭 · Tab 开合</span></h3>';
   html += '<div class="dim" style="font-size:.78em;margin-bottom:2px">点资源行设优先级：· 普通 → ★ 优先 → ✕ 禁采</div>';
   html += Object.keys(RES_CN).map(k => {
     const pct = o.max[k] ? o.res[k]/o.max[k]*100 : 0;
