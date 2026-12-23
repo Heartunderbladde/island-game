@@ -5822,7 +5822,7 @@ function drawBuilding(bx, by, kind, t, level){
   level = level || 1;
   ctx.save();
   ctx.translate(bx, by);
-  const bsc = 1 + (level-1)*0.12;
+  const bsc = kind==='house' ? ([0.72,1,1.14,1.28][level-1]||1) : (1 + (level-1)*0.12);
   ctx.scale(bsc, bsc);
   const R = (x,y,w,h,c) => { ctx.fillStyle = c; ctx.fillRect(x,y,w,h); };
   const E = (x,y,rx,ry,c) => { ctx.fillStyle = c; ell(x,y,rx,ry); };
@@ -5946,13 +5946,7 @@ function drawBuilding(bx, by, kind, t, level){
     E(0,-28,4,4,'#fff0a0');R(-3,-29,6,2,'#fff6c8');
     ctx.save();ctx.globalAlpha=.12+.05*Math.sin(t*3);R(0,-30,45,3,'#ffe5a0');ctx.restore();
   } else if(kind === 'house'){
-    R(-18,2,36,4,'#665440');R(-16,-12,30,15,'#a8794d');
-    for(let i=0;i<4;i++)R(-15,-10+i*3,28,1,'#c49a68');
-    roof(-18,-17,34,'#3f5668');R(-11,-22,5,10,'#76513c');R(-12,-23,7,2,'#9a7156');smoke(-8,-25,0.62);
-    R(-4,-8,8,11,'#35271f');R(-2,-6,2,2,'#d8b45a');
-    R(-13,-8,6,6,'#8fd3ff');R(7,-8,6,6,'#8fd3ff');R(-10,-8,1,6,'#f0e0c0');R(10,-8,1,6,'#f0e0c0');
-    R(-13,-5,6,1,'#f0e0c0');R(7,-5,6,1,'#f0e0c0');barrel(14,-1,'#7a5230');
-    R(-17,0,7,2,'#8b5a2b');R(-16,-2,5,2,'#e8c979');
+    drawHouseStage(level,t,R,E,roof,smoke);
   } else if(kind === 'smithy'){
     R(-18,2,36,3,'#555158');
     // 石砌锻炉、烟囱与开放炉火
@@ -5983,6 +5977,68 @@ function drawBuilding(bx, by, kind, t, level){
   }
   ctx.restore();
 }
+const HOUSE_STAGE_NAMES=['营地木棚','木屋','石基木楼','潮汐庄园'];
+function houseStageName(level){return HOUSE_STAGE_NAMES[Math.max(0,Math.min(3,(level||1)-1))]}
+function drawHouseStage(level,t,R,E,roof,smoke){
+  const win=(x,y,w=5,h=5,warm=false)=>{
+    R(x,y,w,h,'#3b2b22');R(x+1,y+1,w-2,h-2,warm?'#ffe59a':'#8fd3ff');
+    R(x+2,y+1,1,h-2,'rgba(255,255,255,.45)');R(x+1,y+2,w-2,1,'rgba(50,40,30,.35)');
+  };
+  const lantern=(x,y)=>{
+    ctx.save();ctx.globalAlpha=.2+.12*Math.sin(t*4+x);E(x,y,4,4,'#ffd76a');ctx.restore();
+    R(x-1,y-2,3,4,'#3a2c22');R(x,y-1,1,2,'#ffe59a');
+  };
+  if(level<=1){
+    R(-15,2,30,4,'#5c4935');R(-13,-8,25,10,'#795738');R(-12,-7,4,9,'#8b6643');R(-7,-8,2,10,'#5e412a');
+    for(let i=0;i<4;i++)R(-12,-6+i*2,23,1,i%2?'#68492f':'#8d6945');
+    R(-15,-11,28,4,'#5d4c34');R(-12,-14,22,3,'#6f5d3e');R(-9,-16,14,2,'#7f6b45');
+    R(-5,-14,7,3,'#8c7954');R(4,-12,5,3,'#4f432f');R(-13,-10,3,2,'#3f3425');
+    R(-3,-6,5,8,'#34261d');R(-2,-5,3,6,'#4b3524');R(1,-3,1,1,'#d8b45a');
+    R(-11,-4,5,4,'#706452');R(-10,-3,3,2,'#8b7c66');R(7,-5,2,2,'#2b2119');
+    R(10,0,5,3,'#5c422b');R(11,-2,4,2,'#8b6540');R(-17,3,4,2,'#7c6245');
+  }else if(level===2){
+    R(-18,2,36,4,'#665440');R(-16,-12,30,15,'#a8794d');
+    for(let i=0;i<4;i++)R(-15,-10+i*3,28,1,'#c49a68');
+    roof(-18,-17,34,'#3f5668');R(-11,-22,5,10,'#76513c');R(-12,-23,7,2,'#9a7156');smoke(-8,-25,0.62);
+    R(-4,-8,8,11,'#35271f');R(-2,-6,2,2,'#d8b45a');
+    R(-13,-8,6,6,'#8fd3ff');R(7,-8,6,6,'#8fd3ff');R(-10,-8,1,6,'#f0e0c0');R(10,-8,1,6,'#f0e0c0');
+    R(-13,-5,6,1,'#f0e0c0');R(7,-5,6,1,'#f0e0c0');R(13,-1,5,6,'#7a5230');R(12,1,7,1,'#3e3a36');
+    R(-17,0,7,2,'#8b5a2b');R(-16,-2,5,2,'#e8c979');
+  }else if(level===3){
+    R(-22,1,44,6,'#656d70');for(let x=-20;x<20;x+=7){R(x,2,5,2,'#8b9293');R(x+1,4,4,1,'#4d5558')}
+    R(-18,-24,36,25,'#9b6d45');R(-18,-13,36,2,'#5a3c26');R(-17,-24,2,25,'#5f412b');R(15,-24,2,25,'#5f412b');
+    for(let y=-22;y<-14;y+=3)R(-15,y,30,1,'#b08054');for(let y=-10;y<-1;y+=3)R(-15,y,30,1,'#8a603c');
+    roof(-21,-31,42,'#2f4b5c');R(-5,-35,10,6,'#8b6542');roof(-7,-38,14,'#3f6174');win(-2,-34,4,3,true);
+    R(11,-40,6,12,'#7b7f7d');R(10,-42,8,3,'#555c5d');R(12,-38,4,1,'#a6abaa');smoke(14,-44,.2);
+    win(-13,-21,5,5,true);win(7,-21,5,5,false);win(-14,-8,5,5,false);win(9,-8,5,5,true);
+    R(-5,-9,10,11,'#35271f');R(-7,-11,14,3,'#3f5668');R(-6,-9,1,10,'#d8b45a');R(5,-9,1,10,'#d8b45a');
+    R(-4,-7,2,2,'#ffd76a');R(-15,-12,7,2,'#5a3c26');R(-14,-11,5,2,'#e07a5a');
+    R(7,-12,7,2,'#5a3c26');R(8,-11,5,2,'#8fc76a');lantern(-8,-7);lantern(8,-7);
+    R(18,-8,7,10,'#8a623d');roof(17,-12,10,'#59412c');R(19,-5,4,6,'#3b2b20');
+    R(-24,2,4,3,'#6a4a2a');R(-22,-1,1,4,'#8b6a3a');
+  }else{
+    R(-26,2,52,7,'#5c686d');for(let x=-24;x<24;x+=8){R(x,3,6,2,'#899496');R(x+1,6,5,1,'#404c52')}
+    R(-23,-28,46,30,'#8e633f');R(-21,-27,42,6,'#c49a68');R(-23,-15,46,2,'#d8b45a');R(-23,-8,46,1,'#5a3c26');
+    for(let x=-20;x<20;x+=8)R(x,-26,2,28,'#6b492f');
+    R(-25,-20,3,21,'#e0c38a');R(22,-20,3,21,'#e0c38a');
+    roof(-25,-38,28,'#2f6373');roof(0,-38,28,'#2f6373');
+    R(-22,-35,24,2,'#d8b45a');R(2,-35,24,2,'#d8b45a');R(-17,-41,14,2,'#63a4ad');R(4,-41,14,2,'#63a4ad');
+    R(11,-50,12,23,'#a8794d');R(12,-48,10,3,'#e0c38a');R(12,-32,10,1,'#d8b45a');
+    roof(8,-56,18,'#276b78');R(10,-57,14,2,'#e8c979');R(15,-64,2,8,'#5a3d25');
+    const flagX=Math.sin(t*3)>0?2:0;R(17,-63+flagX,8,4,'#d8b45a');R(19,-62+flagX,6,2,'#2f6373');
+    R(9,-45,16,3,'#d8b45a');R(10,-42,1,6,'#f2ead8');R(22,-42,1,6,'#f2ead8');
+    win(13,-47,6,5,true);win(14,-38,5,4,true);
+    for(const [x,y,w] of [[-18,-25,6],[-10,-25,6],[5,-25,6],[15,-25,5],[-18,-13,6],[-10,-13,6],[5,-13,6],[14,-13,5]])win(x,y,w,5,true);
+    R(-5,-12,10,14,'#2d2420');R(-3,-10,6,10,'#4a3324');R(1,-5,1,2,'#ffd76a');
+    R(-12,-16,24,3,'#d8b45a');R(-10,-14,1,4,'#f2ead8');R(8,-14,1,4,'#f2ead8');
+    R(-9,-4,2,2,'#5ac8c0');R(7,-4,2,2,'#5ac8c0');
+    R(-31,-17,8,12,'#5f8a94');E(-27,-18,5,2,'#8fc3cb');R(-29,-5,2,7,'#6b4b2e');R(-24,-5,2,7,'#6b4b2e');R(-24,-11,7,1,'#d8b45a');
+    R(-20,3,9,2,'#6a4a2a');R(-19,1,7,2,'#e06a5a');R(11,3,10,2,'#6a4a2a');R(12,1,8,2,'#8fc76a');
+    R(-15,-49,4,9,'#7b7f7d');R(-16,-50,6,2,'#555c5d');smoke(-13,-53,.1);smoke(14,-68,.55);
+    lantern(-9,-9);lantern(9,-9);lantern(0,-19);
+    ctx.save();ctx.globalAlpha=.08+.04*Math.sin(t*2.5);E(0,-20,30,32,'#5fe0d0');ctx.restore();
+  }
+}
 function drawRuinedBuilding(bx,by,b,t){
   const level=b.level||1,scale=1+(level-1)*.12;
   ctx.save();ctx.translate(bx,by);ctx.scale(scale,scale);
@@ -5998,7 +6054,7 @@ function drawRuinedBuilding(bx,by,b,t){
   ctx.restore();
 }
 function drawBuildingHealth(bx,by,b){
-  const ratio=Math.max(0,Math.min(1,b.hp/b.maxHp)),w=30,y=Math.round(by-(36+6*((b.level||1)-1)));
+  const ratio=Math.max(0,Math.min(1,b.hp/b.maxHp)),w=30,offset=b.type==='house'?[26,40,60,88][Math.max(0,Math.min(3,(b.level||1)-1))]:36+6*((b.level||1)-1),y=Math.round(by-offset);
   ctx.fillStyle='rgba(5,12,20,.78)';ctx.fillRect(Math.round(bx-w/2)-1,y-1,w+2,5);
   ctx.fillStyle='#401d20';ctx.fillRect(Math.round(bx-w/2),y,w,3);
   ctx.fillStyle=ratio>.55?'#6fce62':ratio>.25?'#ffc857':'#ff5f56';
@@ -6166,7 +6222,7 @@ function drawIsland(o, t){
       ctx.fillStyle = 'rgba(220,220,230,0.55)';
       ctx.fillRect(bx+6,by-23-sy,2,2);ctx.fillRect(bx+8,by-28-sy,3,3);
     }
-    if(!bd.ruined && blv >= 4){
+    if(!bd.ruined && blv >= 4 && bd.type!=='house'){
       ctx.strokeStyle = 'rgba(255,217,74,'+(0.4+0.3*Math.sin(t*3)).toFixed(2)+')';
       ctx.strokeRect(bx-27,by-32,54,45);
     }
@@ -6379,128 +6435,148 @@ function drawCaptainFigure(t){
   ctx.fillStyle = '#ffd76a'; ctx.fillRect(-5, -13, 10, 1); ctx.fillRect(-1, -16, 2, 1);
   ctx.fillStyle = '#f2ead8'; ctx.fillRect(4, -17, 1, 3); ctx.fillRect(5, -16, 1, 1);
 }
-function drawBoat(t){
-  const bob = state.docked ? Math.sin(t*2) : 0;
-  const bx = Math.round(boat.x - cam.x), by = Math.round(boat.y - cam.y + bob);
-  const hl = state.up.hull, sl = state.up.sail;
-  const L = 12 + hl*3, W = 6 + Math.min(hl, 6);
-  const hullAngle = Number.isFinite(boat.angle) ? boat.angle : 0;
-  // 水面投影
+const HULL_STAGE_NAMES=['旧木汽船','加固修补艇','尾楼艇','铁甲加固艇','金边铁甲舰','撞角战舰','旧世工程舰','方舟旗舰'];
+const SAIL_STAGE_NAMES=['旧亚麻帆','拼接补缀帆','潮汐条纹帆','双层副帆','青金风帆','辉煌多层帆','星辉符文帆','方舟圣帆'];
+function hullStageName(level){return HULL_STAGE_NAMES[Math.max(0,Math.min(7,(level||1)-1))]}
+function sailStageName(level){return SAIL_STAGE_NAMES[Math.max(0,Math.min(7,(level||1)-1))]}
+function drawBoatHullArt(hl,L,W,t){
+  const x0=-L/2,x1=L/2,hw=W/2;
+  const R=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))};
+  const E=(x,y,rx,ry,c)=>{ctx.fillStyle=c;ell(x,y,rx,ry)};
+  const P=(pts,c,stroke='#201b1b')=>{ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();ctx.fillStyle=c;ctx.fill();ctx.strokeStyle=stroke;ctx.lineWidth=1;ctx.stroke()};
+  const body=(side,deck,trim,spanScale=1)=>{
+    const span=(x1-x0)*spanScale,bx1=x0+span;
+    P([[x0,-hw+1],[bx1-3,-hw],[bx1+2,-hw+2],[bx1+5,0],[bx1+2,hw-2],[bx1-3,hw],[x0,hw-1],[x0-2,hw-3],[x0-2,-hw+3]],side);
+    R(x0+3,-hw+2,span-7,W-4,deck);
+    R(x0+2,-hw+1,span-1,1,trim);R(x0+2,hw-2,span-1,1,trim);
+    for(let x=Math.round(x0+5);x<bx1-4;x+=5)R(x,-hw+2,1,W-4,'rgba(50,35,25,.2)');
+  };
   ctx.save();
-  ctx.globalAlpha = 0.22; ctx.fillStyle = '#06243f';
-  ell(bx, by+5, L*0.55, W*0.72);
+  if(hl===1){
+    body('#3e2a1c','#8b5a2b','#b58a5c',.76);
+    R(x0+1,-hw+2,2,W-4,'#2b211b');R(-4,-hw+2,4,2,'#5b4333');R(-3,-1,3,5,'#6c7478');R(-2,-4,2,3,'#424a50');
+    R(x0+5,hw-3,5,1,'#d8c39a');R(x0+5,hw-4,1,2,'#d8c39a');
+  }else if(hl===2){
+    body('#3a2a20','#9d6e3e','#d0a56a');
+    for(const x of [-7,-2,3]){R(x,-hw,1,W,'#4d5660');R(x+1,-hw+1,1,W-2,'#8a939a')}
+    R(-8,-1,3,2,'#e0b46a');R(-7,-2,1,4,'#e0b46a');R(2,-3,4,3,'#7a4f2a');R(3,-2,2,1,'#c99b5b');
+    E(5,2,2,2,'#6d4424');R(4,1,2,1,'#c8a46a');R(x1+1,-2,2,4,'#69737b');R(x0+4,-hw+2,9,1,'#4a8ad1');
+    R(-6,-3,3,3,'#3d2a1b');R(-5,-2,1,1,'#8fd3ff');
+  }else if(hl===3){
+    body('#3a2a1d','#a47445','#d6b06e');
+    R(x0+2,-hw+1,7,W-2,'#7a5230');R(x0+1,-hw,8,1,'#b08050');R(x0+2,-2,4,2,'#8fd3ff');R(x0+2,1,4,2,'#8fd3ff');
+    R(x0+3,-4,4,2,'#f0e0c0');R(x1-6,-hw+2,4,W-4,'#6a4a2a');
+    for(const x of [-7,-3,2,6])R(x,-hw,1,2,'#d8b45a');
+    R(x1-2,-2,3,4,'#d8b45a');E(x0+4,0,2,2,'#ffd76a');
+    R(x0+4,-5,2,1,'#5d3d24');R(x0+5,-5,3,2,'#d64545');
+  }else if(hl===4){
+    body('#252c34','#4d5862','#78848f');
+    for(const x of [-9,-3,3]){R(x,-hw,3,W,'#343d47');for(const y of [-hw+2,0,hw-3])R(x+1,y,1,1,'#b8c4cc')}
+    R(-7,-5,5,10,'#39424c');R(-6,-4,2,2,'#8fd3ff');R(-2,-4,2,2,'#8fd3ff');R(-6,2,2,2,'#8fd3ff');R(-2,2,2,2,'#8fd3ff');
+    R(-7,-7,3,6,'#4c555f');R(-7,-8,3,1,'#aab4bd');
+    E(5,hw-1,3,3,'#e05242');E(5,hw-1,1.5,1.5,'#f2ead8');R(x1+1,-3,3,6,'#7d8892');
+    for(let x=-8;x<10;x+=4)R(x,hw-1,2,1,'#c8d0d8');
+  }else if(hl===5){
+    body('#162b3b','#2c485a','#d8b45a');
+    R(x0+1,-hw, L,1,'#e8c86a');R(x0+1,hw-1,L,1,'#e8c86a');
+    R(-7,-5,9,10,'#233f52');R(-6,-6,11,2,'#d8b45a');R(-5,-3,3,3,'#ffe59a');R(0,-3,3,3,'#ffe59a');R(-5,2,3,2,'#5ad6d0');R(0,2,3,2,'#5ad6d0');
+    for(const x of [-8,-3]){R(x,-6,2,7,'#3b444c');R(x-1,-7,4,1,'#d8b45a')}
+    for(const x of [-7,0,6]){R(x,hw-1,3,2,'#1a2028');R(x,hw-2,2,1,'#d8b45a')}
+    ctx.save();ctx.globalAlpha=.25+.15*Math.sin(t*3);E(x0,0,4,4,'#ffd76a');ctx.restore();R(x0,-1,2,2,'#ffe59a');
+  }else if(hl===6){
+    body('#202b3a','#46586c','#9fb3c8');
+    P([[x1+1,-3],[x1+11,0],[x1+1,3],[x1+3,0]],'#d8b45a','#3b2c1b');
+    R(-9,-hw+1,L-5,2,'#d8b45a');R(-9,hw-3,L-5,2,'#d8b45a');
+    R(-7,-5,13,10,'#2e4257');R(-6,-6,11,2,'#6f879c');R(-5,-3,3,3,'#8fe8ff');R(0,-3,3,3,'#8fe8ff');
+    for(const y of [-hw-2,hw+1]){P([[-8,y],[4,y],[6,y+1],[-8,y+2]],'#34495d');R(-6,y+1,10,1,'#d8b45a')}
+    R(5,-hw-2,1,7,'#5d3d24');R(6,-hw-2,5,3,'#d64545');R(6,-hw+1,3,2,'#ffd76a');
+    R(x1-2,-4,3,8,'#d8b45a');
+  }else if(hl===7){
+    body('#1c2934','#3b4d59','#c47d3a');
+    for(const y of [-hw-4,hw+1]){P([[-10,y],[4,y],[8,y+1],[-6,y+3],[-10,y+2]],'#2b5666','#5ad6d0');R(-6,y+1,10,1,'#5ad6d0')}
+    R(-10,-2,20,2,'#c47d3a');R(-7,-5,2,10,'#c47d3a');E(2,0,4,4,'#d8b45a');E(2,0,2,2,'#384b55');
+    R(-8,-4,4,8,'#263b48');R(-7,-3,2,2,'#6ff5e8');R(-7,1,2,2,'#6ff5e8');
+    R(x1,0,12,2,'#8b5a2b');R(x1+8,-2,4,2,'#d8b45a');
+    ctx.save();ctx.globalAlpha=.14+.05*Math.sin(t*3);P([[x1+2,-1],[x1+28,-5],[x1+28,5],[x1+2,1]],'#ffe59a');ctx.restore();
+    for(let i=0;i<3;i++){const p=(t*.7+i*.33)%1;ctx.save();ctx.globalAlpha=(1-p)*.35;E(x0-p*10,-2-p*5,2+p*3,2+p*2,'#d8e4e8');ctx.restore()}
+    R(7,-6,2,12,'#5ad6d0');
+  }else{
+    ctx.save();for(let i=0;i<5;i++){const p=(t*.8+i*.2)%1;ctx.globalAlpha=(1-p)*.6;E(x0-p*18,(i-2)*2,2,1,'#6ff5e8')}ctx.restore();
+    body('#101c2b','#20384a','#e8c86a');
+    for(const y of [-hw-5,hw+2]){P([[-12,y],[7,y],[12,y+1],[-5,y+4],[-12,y+2]],'#17364a','#d8b45a');R(-8,y+1,15,1,'#6ff5e8')}
+    R(x0+1,-hw,L,1,'#ffe08a');R(x0+1,hw-1,L,1,'#ffe08a');
+    for(const x of [-10,-4,3]){R(x,-3,4,2,'#64f4e8');R(x,2,4,1,'#64f4e8')}
+    ctx.save();ctx.globalAlpha=.3+.15*Math.sin(t*4);E(-1,0,8,6,'#5ff5e8');ctx.restore();E(-1,0,4,3,'#d8ffff');E(-1,0,2,1.5,'#ffffff');
+    P([[x1,-3],[x1+9,-2],[x1+12,0],[x1+9,2],[x1,3],[x1+3,0]],'#e8c86a');E(x1+6,0,2,2,'#fff0a0');
+    for(const [x,col] of [[-11,'#e05242'],[-7,'#5ad6d0'],[-3,'#ffd76a']]){R(x,-9,1,5,'#d8b45a');R(x+1,-9+Math.round(Math.sin(t*5+x)),4,2,col)}
+  }
   ctx.restore();
+}
+function drawBoatSailArt(sl,L,W,t){
+  const R=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))};
+  const E=(x,y,rx,ry,c)=>{ctx.fillStyle=c;ell(x,y,rx,ry)};
+  const panel=(x,w,len,col,trim)=>{
+    const y=-len/2;
+    R(x-1,y-2,1,len+4,'#5d3d24');
+    ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+w,y+1);ctx.lineTo(x+w,y+len-2);ctx.lineTo(x+w-1,y+len);ctx.lineTo(x+1,y+len-1);ctx.lineTo(x,y+len-2);ctx.closePath();
+    ctx.fillStyle=col;ctx.fill();ctx.strokeStyle='#4d3f30';ctx.lineWidth=1;ctx.stroke();
+    R(x,y,w,1,trim);R(x,y+len-2,w,1,trim);R(x,y,1,len-1,trim);
+  };
   ctx.save();
-  ctx.translate(bx, by);
-  ctx.rotate(hullAngle);
-  // 船体暗色描边
-  ctx.fillStyle = '#2a180e';
-  ctx.fillRect(-L/2-2, -W/2-1, L+2, W+2);
-  ctx.fillRect(-L/2-1, -W/2-2, L, W+4);
-  ctx.fillRect(L/2-1, -W/2, 3, W);
-  ctx.fillRect(L/2+1, -W/2+2, 3, W-4);
-  // 船体主色
-  ctx.fillStyle = '#4a2f1c';
-  ctx.fillRect(-L/2-1, -W/2-1, L, W+2);
-  ctx.fillRect(L/2, -W/2+1, 2, W-2);
-  ctx.fillRect(L/2+2, -W/2+2, 1, W-4);
-  ctx.fillStyle = '#8b5a2b';
-  ctx.fillRect(-L/2, -W/2, L-1, W);
-  ctx.fillRect(L/2-1, -W/2+1, 2, W-2);
-  // 甲板与木板纹
-  ctx.fillStyle = '#caa06a';
-  ctx.fillRect(-L/2+2, -W/2+1, L-5, W-2);
-  ctx.fillStyle = '#b58a5c';
-  for(let x=-L/2+4; x<L/2-4; x+=5) ctx.fillRect(x, -W/2+2, 1, W-4);
-  ctx.fillStyle = '#e0ba84';
-  ctx.fillRect(-L/2+2, -W/2+1, L-5, 1);
-  // 船体等级外观
-  if(hl >= 3){ // 尾楼
-    ctx.fillStyle = '#6a4a2a'; ctx.fillRect(-L/2+1, -W/2+1, 4, W-2);
-    ctx.fillStyle = '#4b321c'; ctx.fillRect(-L/2+1, -W/2+1, 4, 1);
+  if(sl===1){
+    panel(-2,2,8,'#cbb996','#9d8b6d');R(-1,-2,1,2,'#e8dcc0');R(-1,1,1,2,'#8f7d60');
+  }else if(sl===2){
+    panel(-2,4,13,'#eee4cf','#b8a786');R(-1,-3,2,1,'#b8a786');R(-1,0,2,1,'#b8a786');R(0,2,2,2,'#d8c8a8');
+  }else if(sl===3){
+    panel(-2,4,15,'#f2ead8','#4a8ad1');R(-2,-5,4,2,'#4a8ad1');R(-2,4,4,2,'#4a8ad1');R(-1,-1,2,3,'#4a8ad1');R(0,-1,1,2,'#7ab4ea');
+  }else if(sl===4){
+    panel(-4,5,17,'#f2ead8','#4a8ad1');panel(3,3,10,'#e8dfc9','#4a8ad1');R(-3,-6,3,2,'#4a8ad1');R(-3,5,3,2,'#4a8ad1');R(4,-1,1,3,'#4a8ad1');
+  }else if(sl===5){
+    panel(-4,5,19,'#3c9fb0','#e8c86a');panel(3,4,12,'#d8b45a','#fff0a0');R(-2,-7,1,14,'#9fe5dc');R(4,-4,1,8,'#fff2c8');
+    R(-5,8,2,6,'#2f7f92');R(4,7,2,7,'#d8b45a');
+  }else if(sl===6){
+    panel(-9,4,19,'#f5efe2','#e8c86a');panel(-3,5,21,'#f5efe2','#4aa8c8');panel(4,4,14,'#e8d7a6','#d8b45a');
+    R(-1,-5,3,10,'#d8b45a');R(-3,-1,7,3,'#d8b45a');R(0,-7,1,2,'#fff6c8');R(-10,10,2,6,'#4aa8c8');R(7,8,2,6,'#e8c86a');
+  }else if(sl===7){
+    ctx.save();ctx.globalAlpha=.16+.08*Math.sin(t*4);E(-2,0,13,14,'#5ff5e8');ctx.restore();
+    panel(-10,5,21,'#263a68','#6ff5e8');panel(-3,5,23,'#2c4275','#d8b45a');panel(5,4,16,'#263a68','#6ff5e8');
+    R(-1,-6,3,12,'#6ff5e8');R(-4,-1,9,2,'#d8b45a');for(const [x,y] of [[-7,-4],[8,-3],[-6,5],[7,4]])R(x,y,1,1,'#fff6c8');
+    R(0,-9,1,18,'rgba(111,245,232,.5)');
+  }else{
+    ctx.save();for(let i=0;i<6;i++){const p=(t+i*.17)%1;ctx.globalAlpha=(1-p)*.8;E(-10-p*20,-8+i*3,1.5,1.5,i%2?'#6ff5e8':'#ffe59a')}ctx.restore();
+    panel(-13,4,21,'#f7f4e8','#e8c86a');panel(-7,5,25,'#e9fbf7','#e8c86a');panel(0,5,23,'#d8f3ee','#d8b45a');panel(7,4,15,'#f7f4e8','#e8c86a');
+    R(-5,-8,2,16,'#d8b45a');R(-8,-2,8,4,'#5ad6d0');R(-4,-6,2,2,'#ffffff');R(1,-5,2,2,'#6ff5e8');R(8,-3,2,5,'#5ad6d0');
+    R(-12,10,2,8,'#5ad6d0');R(-5,12,2,8,'#e8c86a');R(3,11,2,7,'#5ad6d0');
   }
-  if(hl >= 5){ // 金舷条 + 船舱
-    ctx.fillStyle = '#d8b45a';
-    ctx.fillRect(-L/2, -W/2, L, 1);
-    ctx.fillRect(-L/2, W/2-1, L, 1);
-    ctx.fillStyle = '#6a4a2a'; ctx.fillRect(-L/2+4, -W/2+2, 5, Math.max(3, W-4));
-    ctx.fillStyle = '#3c2a19'; ctx.fillRect(-L/2+5, -W/2+3, 3, 2);
-    ctx.fillStyle = '#ffd97a';
-    if(Math.sin(t*2.3) > 0.2) ctx.fillRect(-L/2+6, -W/2+4, 1, 1);
-  }
-  if(hl >= 7){ // 船首斜桅
-    ctx.fillStyle = '#6a4a2a'; ctx.fillRect(L/2+2, 0, 4, 1);
-    ctx.fillRect(L/2+5, -1, 1, 2);
-  }
-  if(hl >= 8){ // 船首像
-    ctx.fillStyle = '#d8b45a'; ctx.fillRect(L/2-1, -1, 2, 2);
-  }
-  // 桅杆与索具
-  ctx.fillStyle = '#5d3d24'; ctx.fillRect(-1, -1, 2, 2);
-  if(sl >= 4){
-    ctx.fillStyle = '#d8ccb4';
-    ctx.fillRect(-L/2+3, -Math.floor(W/2)-1, 1, Math.max(3, W-2));
-    ctx.fillRect(L/2-5, -Math.floor(W/2)-1, 1, Math.max(3, W-2));
-  }
-  // 船帆等级外观
-  const sw = W - 1 + Math.ceil(sl*1.5);
-  ctx.fillStyle = '#b9a98e'; ctx.fillRect(-2, -Math.floor(sw/2), 3, sw);
-  ctx.fillStyle = '#f2ead8'; ctx.fillRect(-2, -Math.floor(sw/2), 2, sw-1);
-  ctx.fillStyle = '#fffaf0'; ctx.fillRect(-2, -Math.floor(sw/2)+1, 1, sw-3);
-  ctx.fillStyle = '#d8ccb4'; ctx.fillRect(-2, Math.floor(sw/2)-2, 3, 2);
-  if(sl >= 3){ // 蓝条纹
-    ctx.fillStyle = '#4a8ad1';
-    ctx.fillRect(-2, -Math.floor(sw/2), 3, 1);
-    ctx.fillRect(-2, Math.floor(sw/2)-1, 3, 1);
-    ctx.fillStyle = '#7ab4ea'; ctx.fillRect(-2, Math.floor(sw/2)-2, 2, 1);
-  }
-  if(sl >= 5){ // 帆布补丁
-    ctx.fillStyle = '#d8c8a8'; ctx.fillRect(-1, -Math.floor(sw/4), 1, 2);
-  }
-  if(sl >= 6){ // 金缎带
-    ctx.fillStyle = '#e8c85a'; ctx.fillRect(-2, -1, 3, 2);
-  }
-  if(sl >= 8){ // 前副帆
-    ctx.fillStyle = '#f2ead8'; ctx.fillRect(L/2-3, -Math.floor(sw/3), 2, Math.floor(sw/1.5));
-    ctx.fillStyle = '#d8ccb4'; ctx.fillRect(L/2-3, Math.floor(sw/4)-1, 2, 1);
-  }
-  // 桅顶旗
-  ctx.fillStyle = '#5d3d24'; ctx.fillRect(-1, -Math.floor(sw/2)-4, 1, 4);
-  ctx.fillStyle = '#d64545'; ctx.fillRect(0, -Math.floor(sw/2)-4, 3, 2);
-  ctx.fillStyle = '#ffd97a'; ctx.fillRect(1, -Math.floor(sw/2)-4, 1, 1);
-  // 侧舷炮（等级越高炮位越多）
-  const cn = state.up.cannon;
-  if(cn > 0){
-    const n = Math.min(3, 1 + Math.floor((cn-1)/2));
+  const topY=sl===1?-9:sl===2?-11:sl===3?-12:sl===4?-14:sl===5?-16:sl===6?-18:sl===7?-20:-22;
+  R(-2,topY-3,1,5,'#5d3d24');
+  const fc=['#d64545','#4a8ad1','#4a8ad1','#4aa8c8','#2f8fa0','#d8b45a','#6ff5e8','#ffd76a'][sl-1];
+  R(-1,topY-3,4+(sl>4?1:0),2,fc);if(sl>=4)R(1,topY-1,3,1,fc);
+  ctx.restore();
+}
+function drawBoat(t){
+  const bob=state.docked?Math.sin(t*2):0,bx=Math.round(boat.x-cam.x),by=Math.round(boat.y-cam.y+bob);
+  const hl=state.up.hull,sl=state.up.sail,L=12+hl*3,W=6+Math.min(hl,6);
+  const hullAngle=Number.isFinite(boat.angle)?boat.angle:0;
+  ctx.save();ctx.globalAlpha=.22;ctx.fillStyle='#06243f';ell(bx,by+5,L*.6,W*.8);ctx.restore();
+  ctx.save();ctx.translate(bx,by);ctx.rotate(hullAngle);
+  drawBoatHullArt(hl,L,W,t);
+  drawBoatSailArt(sl,L,W,t);
+  const cn=state.up.cannon;
+  if(cn>0){
+    const n=Math.min(3,1+Math.floor((cn-1)/2));
     for(let i=0;i<n;i++){
-      const cx = -3 + i*3;
-      ctx.fillStyle = '#3a3a42'; ctx.fillRect(cx, W/2-1, 2, 2);
-      ctx.fillStyle = '#22222a'; ctx.fillRect(cx, W/2+1, 2, 1);
-      ctx.fillStyle = '#b0b0b8'; ctx.fillRect(cx, W/2-1, 2, 1);
-      if(lastFireT > 0){
-        ctx.fillStyle = '#ffd94a'; ctx.fillRect(cx-1, W/2+2, 3, 2);
-        ctx.fillStyle = '#ff8a3a'; ctx.fillRect(cx, W/2+3, 1, 1);
-        ctx.fillStyle = 'rgba(255,240,180,0.6)'; ctx.fillRect(cx+2, W/2+1, 1, 2);
-      }
+      const cx=-3+i*3;ctx.fillStyle='#3a3a42';ctx.fillRect(cx,W/2-1,2,2);
+      ctx.fillStyle='#22222a';ctx.fillRect(cx,W/2+1,2,1);ctx.fillStyle='#b0b0b8';ctx.fillRect(cx,W/2-1,2,1);
+      if(lastFireT>0){ctx.fillStyle='#ffd94a';ctx.fillRect(cx-1,W/2+2,3,2);ctx.fillStyle='#ff8a3a';ctx.fillRect(cx,W/2+3,1,1)}
     }
   }
-  if(boat.leak){
-    ctx.fillStyle = 'rgba(80,160,230,' + (0.55 + Math.abs(Math.sin(t*5))*0.35).toFixed(2) + ')';
-    ctx.fillRect(-L/2+2, W/2-2, 2, 2);
-    ctx.fillRect(-L/2+4, W/2-1, 1, 1);
-    ctx.fillRect(-L/2+1, W/2, 1, 1 + Math.round(Math.abs(Math.sin(t*4))*2));
-  }
+  if(boat.leak){ctx.fillStyle='rgba(80,160,230,.75)';ctx.fillRect(-L/2+2,W/2-2,2,2);ctx.fillRect(-L/2+4,W/2-1,1,2)}
+  ctx.fillStyle='#7a5230';ctx.fillRect(Math.round(-L/2-5),Math.round(W/2-1),6,3);
   ctx.restore();
-  // 甲板位置随船体旋转，但船长本人始终保持屏幕直立，避免转向后头朝下
-  const capDx = -L/2+4, capDy = 1;
-  const capX = Math.round(bx + capDx*Math.cos(hullAngle) - capDy*Math.sin(hullAngle));
-  const capY = Math.round(by + capDx*Math.sin(hullAngle) + capDy*Math.cos(hullAngle));
-  ctx.save();
-  ctx.translate(capX,capY);ctx.scale(PERSON_SCALE,PERSON_SCALE);
-  drawCaptainFigure(t);
-  ctx.restore();
-  const labelY = Math.round(by + W/2 + 13);
-  worldLabel('船长',bx,labelY,'#ffe08a',6);
+  const capDx=-L/2-2,capDy=W/2+2,capX=Math.round(bx+capDx*Math.cos(hullAngle)-capDy*Math.sin(hullAngle)),capY=Math.round(by+capDx*Math.sin(hullAngle)+capDy*Math.cos(hullAngle));
+  ctx.save();ctx.translate(capX,capY);ctx.scale(PERSON_SCALE*.85,PERSON_SCALE*.85);drawCaptainFigure(t);ctx.restore();
+  const labelY=Math.round(by+W/2+13);worldLabel('船长',bx,labelY,'#ffe08a',6);
 }
 function drawShip(s, t){
   const x = Math.round(s.x - cam.x), y = Math.round(s.y - cam.y + Math.sin(t*2 + s.seed));
@@ -7295,7 +7371,7 @@ function updateDockPanel(force){
     }
     const maxed=buildingMaxed(b),uc=maxed?null:upgradeCostFor(def,lv);
     return '<div class="card"><div class="cardHead">'+
-      '<span class="cardTitle">'+def.name+' <span class="lvTag">Lv.'+(maxed?'MAX':lv)+'</span></span>'+
+      '<span class="cardTitle">'+def.name+(b.type==='house'?' · '+houseStageName(lv):'')+' <span class="lvTag">Lv.'+(maxed?'MAX':lv)+'</span></span>'+
       '<span class="cardActions">'+(maxed?'<span class="tag gold">'+((b.type==='house'&&!hasTech('carpentry'))?'需研究':'已满级')+'</span>':
         '<button data-up="'+bi+'" '+(canAfford(uc)?'':'disabled')+'>升级</button>')+
       '<button class="btnMini" data-dem="'+bi+'" title="拆除只返还基础造价的一半（升级投入不返还）">拆除</button>'+
@@ -7530,6 +7606,7 @@ function renderUpPanel(force){
     mileBar + housingHtml +
     Object.keys(UP_INFO).map(k => {
       const l = state.up[k], max = l >= MAX_UP[k],highLocked=['hull','sail','tools'].includes(k)&&l>=4&&!hasTech('engineering');
+      const stageText=k==='hull'?hullStageName(l):k==='sail'?sailStageName(l):'',nextText=k==='hull'?hullStageName(l+1):k==='sail'?sailStageName(l+1):'';
       return '<div class="card' + (goal === k ? ' goalRow' : '') + '" data-upitem="' + k + '">' +
         '<div class="cardHead"><span class="cardTitle">' + UP_INFO[k].name +
           '<span class="lvTag">Lv.' + l + (max ? ' MAX' : ' / ' + MAX_UP[k]) + '</span></span>' +
@@ -7538,6 +7615,7 @@ function renderUpPanel(force){
             (goal === k ? '🎯' : '◎') + '</button>' +
            '<button data-k="' + k + '"' + (!highLocked&&canAfford(upCost(k)) ? '' : ' disabled') + '>'+(highLocked?'需研究':'升级')+'</button>') +
           '</span></div>' +
+        (stageText?'<div class="cardSub" style="color:#ffe5a0">外观：'+stageText+(max?'':' → 下一形态 '+nextText)+'</div>':'')+
         '<div class="cardSub">' + (max ? '已满级' : UP_INFO[k].desc(l)) + '</div>' +
         (max ? '' : '<div class="chips">' + reqChips(upCost(k)) + '</div>') +
         '</div>';
