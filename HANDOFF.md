@@ -8,6 +8,13 @@
 - 日期：2026-12-23
 - 历史：Kimi 初版 → DeepSeek 接手（装备/货船武装/宝箱分级/美术）→ Kimi 继续（v2.1–v2.4）→ DeepSeek 修复与平衡（v2.5–v2.6）→ Kimi Code（v2.7、v3.3 UI、v3.5–v3.10）
 
+## 日常小海怪/海盗战斗 BGM（蒙德管弦风格原创 9/8 曲，同分支后续提交）
+- 调研参考：蒙德野外战斗曲《Photon of Fluctuation》为 B 小调 9/8（滑步吉格律动）；《Rhythm from Ancient Times》C 小调 130 BPM；蒙德整体为德式古典管弦+长笛/短笛/圆号/竖琴/铃鼓，调式含 Mixolydian/Lydian 明亮色彩，战斗音乐强调平滑切入与渐进叠层（来源见会话 WebSearch：MuseScore 9/8 谱、SongBPM/Musicstax、Di Zeng 原神音乐分析）。
+- 为避免版权风险未照搬原曲旋律或音频，使用 Web Audio 实时合成**原创旋律** `MOND_BGM`：B 小调 9/8、附点四分音符 112 BPM（八分 0.1786s）、32 小节循环 51.43s；和声 Bm–G–D–F#7 等，第 17 小节用 E/D（II 级大和弦）带 G# 形成 Lydian 桥段；乐句终止小节用 2+2+2+3 交拍。
+- 四级渐进 `SFX.cbLevel`：每次进入战斗固定 Lv1（拨弦低音+铃鼓+稀疏长笛引子），此后结合交战时长 `cbElapsed` 与威胁值 `combatThreat()` 按间隔（2.5s/4s）逐级升 Lv2（弓弦持续低音+琶音+长笛/小提琴主旋律）、Lv3（圆号长音+定音鼓+弦乐断奏+和弦三度/六度旋律和声）、Lv4（铜管强奏加倍+铜管重音和弦+镲片），减员后延迟 10s 缓慢回落。
+- 音色函数 `cbPluck/cbBowed/cbBrass/cbLead/cbDrum/cbTimp` 全部走独立 `cbBus`（避开 SFX 2600Hz 低通，直连压缩器 `comp`），带延迟混响与立体声声像；lookahead 调度器每 35ms 预排 0.16s 音符，按 288 个八分位置循环。`SFX.updateBgm(dt)` 统一仲裁：Boss 岛（原 `bossMusic`）> 日常战斗曲 > 日常 MP3；日常 MP3 战前 `pause()` 保留 `currentTime`，战后恢复续播。
+- 实测（CDP Chrome + OfflineAudioContext 按真实压缩器/主音量链渲染）：四级 RMS 0.0406 / 0.0682 / 0.0755 / 0.0805 严格递增，峰值 <0.89 不削波，日常 MP3 音量0.4 时基准 RMS 0.0964；15/15 实时断言通过（乐谱网格、引子从 Lv1 开始、2→3→4 不跳级、海怪触发、音乐开关、Boss 岛优先、脱战淡出并续播 MP3、运行错误 `[]`）。
+
 ## 非战斗发展阶段自定义循环 BGM（feat/development-bgm）
 - 用户提供音频 `12月23日.mp3` 复制为 `audio/dev-bgm.mp3`（8,061,855 字节），随仓库一起部署，HTML 用相对路径 `audio/dev-bgm.mp3` 加载。
 - `SFX.devAudio`（`<audio loop>`，音量 0.4）+ `SFX.updateBgm()` 在主循环与每次用户输入 `SFX.init()` 中驱动；`isBgmCombat()` 在怪物（`monster`）、未撤退海盗船（`pirates`）、接舷战（`boarding`）、敌方炮弹（`pballs`）或 Boss 弹幕（`bossShots`）、驻守/船员 `fight`、登岛海盗（`isRaider`）、追人的陆兽、停靠/交战 Boss 时判为战斗。
