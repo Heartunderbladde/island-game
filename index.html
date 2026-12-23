@@ -181,6 +181,16 @@ button:not(:disabled):hover{background:#3a86c8;border-color:var(--ui-gold);}
 
 /* ---------- DOM 浮字层（宝箱/掉落/摘要） ---------- */
 #floatLayer{position:absolute;inset:0;pointer-events:none;z-index:15;overflow:hidden;}
+#worldPromptLayer{position:absolute;inset:0;pointer-events:none;z-index:8;overflow:hidden;}
+.worldRepairPrompt{position:absolute;min-width:54px;min-height:28px;padding:3px 10px;border:2px solid #263c4d;border-radius:7px;
+  background:#f5e7bd;color:#172536;box-shadow:2px 2px 0 rgba(7,22,38,.35);font-family:inherit;font-size:clamp(13px,1.5vmin,16px);
+  font-weight:700;line-height:1.2;white-space:nowrap;pointer-events:auto;cursor:pointer;transform:translate(-50%,-100%);touch-action:manipulation;}
+.worldRepairPrompt::after{content:"";position:absolute;left:50%;bottom:-6px;width:8px;height:8px;background:#f5e7bd;
+  border-right:2px solid #263c4d;border-bottom:2px solid #263c4d;transform:translateX(-50%) rotate(45deg);}
+.worldRepairPrompt:hover{background:#fff0c8;transform:translate(-50%,calc(-100% - 2px));}
+.worldRepairPrompt:hover::after{background:#fff0c8;}
+.worldRepairPrompt:active{transform:translate(-50%,calc(-100% + 1px));}
+.worldRepairPrompt.insufficient{background:#e4d5b1;color:#6b4b3d;}
 #aimHud{position:absolute;z-index:16;display:none;pointer-events:none;max-width:190px;padding:5px 8px;
   background:rgba(5,16,29,.94);border-left:3px solid var(--ui-gold);color:#f4f7fa;font-size:13px;font-weight:600;
   line-height:1.35;white-space:nowrap;text-shadow:none;transform:translate(14px,14px);}
@@ -371,6 +381,7 @@ select:disabled{color:#93a6b4;background:#263442;}
     <div id="help">WASD / 方向键 移动 · E 停靠/起航 · Esc 关闭面板 · 滚轮 指针缩放 · U 升级 · G 装备 · T 蓝图 · 空格/左键 瞄准开炮 · 1/2/3 使用道具</div>
     <div id="banner"></div>
     <div id="floatLayer"></div>
+    <div id="worldPromptLayer" aria-label="场景交互提示"></div>
     <div id="aimHud" role="status"></div>
   </div>
 </div>
@@ -1066,7 +1077,8 @@ function save(){
         dock: i.dock, dockPos: i.dockPos, smithy: !!i.smithy, smithyPos: i.smithyPos,
         armory: !!i.armory, armoryPos: i.armoryPos,
         bossFinal: !!(i.boss && i.boss.isFinal),
-        buildings: i.buildings.map(b => ({type: b.type, level: b.level || 1, pos: b.pos}))})),
+        buildings: i.buildings.map(b => ({type: b.type, level: b.level || 1, pos: b.pos,
+          hp: b.hp, maxHp: b.maxHp, ruined: !!b.ruined}))})),
       ships: ships.map(s => ({a: islands.indexOf(s.a), b: s.b ? islands.indexOf(s.b) : -1,
         res1: s.res1, res2: s.res2, x: s.x, y: s.y, cargo: s.cargo, leg: s.leg,
         state: s.state, name: s.name, crew: s.crew, hp: s.hp, maxHp: s.maxHp, leak: !!s.leak})),
@@ -1125,7 +1137,9 @@ function load(){
         if(r.dock){ islands[i].dock = true; islands[i].dockPos = r.dockPos || null; }
         if(r.smithy){ islands[i].smithy = true; islands[i].smithyPos = r.smithyPos || sampleOn(islands[i], 20); }
         if(r.armory){ islands[i].armory = true; islands[i].armoryPos = r.armoryPos || sampleOn(islands[i], 20); }
-        if(r.buildings) islands[i].buildings = r.buildings.map(b => ({type: b.type, level: b.level || 1, t: 0, pos: b.pos}));
+        if(r.buildings) islands[i].buildings = r.buildings.map(b => ensureBuildingState({
+          type: b.type, level: b.level || 1, t: 0, pos: b.pos, hp: b.hp, ruined: !!b.ruined
+        }));
         if(r.bossFinal && islands[i].boss){
           islands[i].boss.isFinal = true;
           islands[i].boss.maxHp = FINAL_BOSS_HP;
@@ -1470,10 +1484,16 @@ function itemSlots(){ return 2 + 2*state.up.hull; }
 function itemCount(){ return state.items.medkit + state.items.keg + state.items.fixkit; }
 function crewCount(){ return state.up.crew; }
 const POPULATION_CAP=100, GROWTH_PERIOD=30, GROWTH_COST={food:4,water:3};
-function houseCapacity(b){return 4+Math.max(0,(b.level||1)-1)*2}
+function houseCapacity(b){return b.ruined?0:4+Math.max(0,(b.level||1)-1)*2}
 function housingCap(){
-  let houses=0;for(const o of islands)for(const b of o.buildings)if(b.type==='house')houses+=houseCapacity(b);
+  let houses=0;for(const o of islands)for(const b of o.buildings)if(b.type==='house'&&!b.ruined)houses+=houseCapacity(b);
   return Math.min(POPULATION_CAP,2+(state.housing.legacy||0)+houses);
+}
+function labPower(){
+  let power=0;
+  for(const o of islands)for(const b of o.buildings)
+    if((b.type==='lab'||b.type==='laboratory')&&!b.ruined)power+=b.level||1;
+  return power;
 }
 function populationStatus(){
   const cap=housingCap();
@@ -1614,6 +1634,7 @@ $('dockPanel').addEventListener('click', e => {
   const o = state.docked;
   if(!o) return;
   const d = btn.dataset;
+  if(d.repair !== undefined) return repairBuilding(o,o.buildings[+d.repair]);
   if(d.b) return build(o, d.b);
   if(d.up !== undefined) return upgradeBuilding(o, +d.up);
   if(d.dem !== undefined) return demolishBuilding(o, +d.dem);
@@ -1857,15 +1878,141 @@ function upgradeCostFor(def, level){
   Object.keys(def.cost).forEach(k => out[k] = Math.ceil(def.cost[k] * mul));
   return out;
 }
+function buildingMaxHp(level){ return 160 + Math.max(0,(level||1)-1)*80; }
+function ensureBuildingState(b){
+  b.level = Math.max(1,Math.floor(b.level||1));
+  b.maxHp = buildingMaxHp(b.level);
+  const ruined = !!b.ruined || (typeof b.hp === 'number' && b.hp <= 0);
+  b.ruined = ruined;
+  b.hp = ruined ? 0 : Number.isFinite(b.hp) ? Math.max(1,Math.min(b.maxHp,b.hp)) : b.maxHp;
+  b.t = Number.isFinite(b.t) ? b.t : 0;
+  b.flashT = Number.isFinite(b.flashT) ? b.flashT : 0;
+  return b;
+}
+function buildingIsActive(b){ return !!b && !b.ruined && b.hp > 0; }
+function buildingInvestedCost(b){
+  const def = BUILDINGS[b.type], total = {};
+  if(!def) return total;
+  Object.keys(def.cost).forEach(k => total[k] = def.cost[k]);
+  for(let lv=1;lv<(b.level||1);lv++){
+    const cost = upgradeCostFor(def,lv);
+    Object.keys(cost).forEach(k => total[k] = (total[k]||0)+cost[k]);
+  }
+  return total;
+}
+function repairCostFor(b){
+  const invested = buildingInvestedCost(b), out = {};
+  Object.keys(invested).forEach(k => out[k] = Math.ceil(invested[k]*0.5));
+  return out;
+}
+function aliveRaiders(o){ return o.beasts.filter(b => b.isRaider && b.hp > 0); }
+function repairProblem(o,b){
+  if(aliveRaiders(o).length) return '先清除岛上所有登岛海盗';
+  const cost = repairCostFor(b), missing = [];
+  for(const k of Object.keys(cost)){
+    const lack = Math.max(0,cost[k]-(state.res[k]||0));
+    if(lack > 0) missing.push(RES_CN[k]+' '+lack);
+  }
+  return missing.length ? '材料不足：'+missing.join('、') : '';
+}
+function damageBuilding(o,b,amount){
+  ensureBuildingState(b);
+  if(!buildingIsActive(b)) return;
+  const dmg = Math.max(1,Math.round(amount||1));
+  b.hp = Math.max(0,b.hp-dmg);
+  b.flashT = 0.2;
+  floatText(b.pos.x,b.pos.y-28,'-'+dmg,'#ff8f8f');
+  flashes.push({x:b.pos.x,y:b.pos.y-5,r:4,life:0.22,color:'255,100,80'});
+  if(b.hp > 0) return;
+  b.ruined = true;
+  b.t = 0;
+  for(const r of o.beasts) if(r.buildingTarget===b){ r.buildingTarget=null;r.atkT=0; }
+  for(let i=0;i<20;i++) particles.push({x:b.pos.x+rnd(-13,13),y:b.pos.y+rnd(-9,5),
+    vx:rnd(-10,10),vy:rnd(-16,2),life:rnd(.55,1.25),size:ri(1,2),color:i%3?'#817260':'#b09a7c'});
+  flashes.push({x:b.pos.x,y:b.pos.y-4,r:18,life:.7,color:'190,150,110'});
+  SFX.play('demolish');
+  banner('🏚 '+o.name+'的'+BUILDINGS[b.type].name+' Lv.'+b.level+'被海盗拆成废墟！清剿后可修复');
+  save();updateHUD();if(state.docked===o)updateDockPanel(true);
+}
+function repairBuilding(o,b){
+  if(!b || !b.ruined) return false;
+  const problem = repairProblem(o,b);
+  if(problem){ banner('🔧 '+problem);return false; }
+  const cost = repairCostFor(b);
+  if(!pay(cost)) return false;
+  b.ruined = false;
+  b.maxHp = buildingMaxHp(b.level);
+  b.hp = b.maxHp;
+  b.t = 0;
+  b.flashT = 0;
+  buildBurst(b.pos.x,b.pos.y);
+  floatText(b.pos.x,b.pos.y-28,'🔧 修复完成','#9fe08a');
+  SFX.play('build');
+  banner('🔧 '+BUILDINGS[b.type].name+'已修复，Lv.'+b.level+'功能恢复');
+  save();updateHUD();if(state.docked===o)updateDockPanel(true);
+  return true;
+}
+function repairPromptAt(x,y){
+  for(let i=repairPromptHits.length-1;i>=0;i--){
+    const h=repairPromptHits[i];
+    if(x>=h.x&&x<=h.x+h.w&&y>=h.y&&y<=h.y+h.h)return h;
+  }
+  return null;
+}
+function syncRepairPrompts(t){
+  const layer=$('worldPromptLayer'),stage=$('stage');
+  if(!layer||!stage)return;
+  const active=new Set(),placed=[];
+  repairPromptHits.length=0;
+  const stageW=stage.clientWidth||VW,stageH=stage.clientHeight||VH;
+  const suppressed=upOpen||gearOpen||loreOpen;
+  for(const o of islands){
+    if(suppressed||aliveRaiders(o).length)continue;
+    for(const b of o.buildings){
+      ensureBuildingState(b);
+      if(!b.ruined)continue;
+      const phase=b.pos.x*.013+b.pos.y*.017,bob=Math.sin(t*Math.PI+phase)*1.8;
+      let sx=(b.pos.x-cam.x)*viewScale,sy=(b.pos.y-cam.y-26-2*((b.level||1)-1)+bob)*viewScale;
+      if(sx<20||sx>VW-20||sy<24||sy>VH+8)continue;
+      while(placed.some(p=>Math.abs(p.x-sx)<38&&Math.abs(p.y-sy)<22))sy-=22;
+      placed.push({x:sx,y:sy});
+      let el=repairPromptEls.get(b);
+      if(!el){
+        el=document.createElement('button');el.type='button';el.className='worldRepairPrompt';el.textContent='修复';
+        el.onmousedown=e=>{e.preventDefault();e.stopPropagation()};
+        el.oncontextmenu=e=>e.preventDefault();
+        el.onclick=e=>{
+          e.preventDefault();e.stopPropagation();repairBuilding(o,b);syncRepairPrompts(performance.now()/1000);
+        };
+        layer.appendChild(el);repairPromptEls.set(b,el);
+      }
+      const problem=repairProblem(o,b),def=BUILDINGS[b.type];
+      el.style.left=(sx/VW*stageW).toFixed(2)+'px';el.style.top=(sy/VH*stageH).toFixed(2)+'px';
+      el.title=def.name+' · '+(problem||'修复成本 '+plainCost(repairCostFor(b)));
+      el.setAttribute('aria-label','修复'+def.name);el.classList.toggle('insufficient',!!problem);
+      const scaleX=stageW/VW*viewScale,scaleY=stageH/VH*viewScale;
+      const w=(el.offsetWidth||58)/scaleX,h=(el.offsetHeight||30)/scaleY;
+      repairPromptHits.push({o,b,x:sx-w/2,y:sy-h,w,h:h+5});
+      active.add(b);
+    }
+  }
+  for(const [b,el] of repairPromptEls){
+    if(!active.has(b)){el.remove();repairPromptEls.delete(b)}
+  }
+}
 function upgradeBuilding(o, idx){
   const b = o.buildings[idx];
-  if(!b || (b.level||1) >= BUILD_MAX_LEVEL) return;
+  if(!b || b.ruined || (b.level||1) >= BUILD_MAX_LEVEL) return;
+  ensureBuildingState(b);
   const def = BUILDINGS[b.type];
   if(buildingMaxed(b)){if(b.type==='house')banner('⚗ 先研究「框架营造」再升级房屋');return}
   const cost = upgradeCostFor(def, b.level||1);
   if(!canAfford(cost)) return;
   pay(cost);
+  const oldMax = b.maxHp;
   b.level = (b.level||1) + 1;
+  b.maxHp = buildingMaxHp(b.level);
+  b.hp = Math.min(b.maxHp,b.hp+b.maxHp-oldMax);
   SFX.play('upgrade');
   buildBurst(b.pos.x, b.pos.y);
   save(); updateDockPanel(); updateHUD();
@@ -1890,7 +2037,7 @@ function applyRefund(cost){
 }
 function demolishBuilding(o, idx){
   const b = o.buildings[idx];
-  if(!b) return;
+  if(!b || b.ruined) return;
   const def = BUILDINGS[b.type];
   const refund = halfRefund(def.cost);
   const rt = plainCost(refund);
@@ -1977,7 +2124,7 @@ function build(o, type){
   if(def.tech&&!hasTech(def.tech)){banner('⚗ 需要先研究：'+TECHS[def.tech].name);return}
   if(!canAfford(def.cost)) return;
   pay(def.cost);
-  const nb = {type: type, t: 0, pos: buildingPlot(o)};
+  const nb = ensureBuildingState({type: type, t: 0, pos: buildingPlot(o)});
   o.buildings.push(nb);
   SFX.play('build');
   buildBurst(nb.pos.x, nb.pos.y);
@@ -1997,11 +2144,15 @@ function buildDock(o){
 }
 function updateBuildings(dt){
   for(const o of islands){
+    for(const b of o.buildings){
+      ensureBuildingState(b);
+      b.flashT = Math.max(0,b.flashT-dt);
+    }
     if(!o.buildings.length || availableGarrisonWorkers(o).length<=0) continue;
     const beastsAlive = o.beasts.some(b => b.hp > 0) || (o.boss && o.boss.hp > 0);
     const slow = (beastsAlive ? 2 : 1) * weatherWorkMul();
     for(const b of o.buildings){
-      if(!BUILDINGS[b.type].interval)continue;
+      if(!buildingIsActive(b) || !BUILDINGS[b.type].interval)continue;
       b.t += dt;
       const iv = BUILDINGS[b.type].interval * slow / (b.level || 1);
       if(b.t >= iv){ b.t = 0; o.stock[BUILDINGS[b.type].res]++; }
@@ -2712,14 +2863,47 @@ function killCrewInCombat(c, source){
   SFX.play('breach');
   save(); updateHUD(); if(state.docked) updateDockPanel();
 }
+function updateRaiderBuildingAttack(o,b,defenders,dt,biteDmg,chaseSp){
+  const defended = defenders.some(c => !c.hidden && !c.aboard && c.hp > 0);
+  if(defended && !b.demolisher) return false;
+  for(const building of o.buildings) ensureBuildingState(building);
+  const candidates = o.buildings.filter(buildingIsActive);
+  if(!candidates.length){ b.buildingTarget=null;return false; }
+  let target = b.buildingTarget;
+  if(!target || !buildingIsActive(target) || candidates.indexOf(target)<0){
+    target = null;
+    let best = Infinity;
+    for(const building of candidates){
+      const d = Math.hypot(building.pos.x-b.x,building.pos.y-b.y);
+      if(d < best){ best=d;target=building; }
+    }
+  }
+  b.buildingTarget = target;
+  b.target = null;
+  b.aggro = true;
+  b.flip = target.pos.x < b.x ? -1 : 1;
+  const d = Math.hypot(target.pos.x-b.x,target.pos.y-b.y);
+  if(d > 12){
+    const s = Math.min(d-12,chaseSp*dt);
+    if(s > 0) moveOnLand(o,b,b.x+(target.pos.x-b.x)/d*s,b.y+(target.pos.y-b.y)/d*s);
+  }
+  b.atkT -= dt;
+  if(d <= 18 && b.atkT <= 0){
+    b.atkT = 1.15;
+    damageBuilding(o,target,Math.max(2,Math.round(biteDmg)));
+  }
+  return true;
+}
 function updateBeasts(dt){
   if(tutorial.active) return;
   for(const o of islands){
   const isDocked = state.docked === o;
   const defenders = isDocked ? crew.concat(o.garrisonCrew || []) : (o.garrisonCrew || []);
-  if(!isDocked && !defenders.length) continue;
+  const hasRaiders = o.beasts.some(b => b.isRaider && b.hp > 0);
+  if(!isDocked && !defenders.length && !hasRaiders) continue;
   const foes = o.boss ? o.beasts.concat([o.boss]) : o.beasts;
   for(const b of foes){
+    if(!isDocked && !defenders.length && !b.isRaider) continue;
     if(!insideIsland(o,b.x,b.y)){const p=sampleOn(o,8);b.x=p.x;b.y=p.y;b.tx=p.x;b.ty=p.y}
     if(!Number.isFinite(b.tx)||!Number.isFinite(b.ty)||!insideIsland(o,b.tx,b.ty)){b.tx=b.x;b.ty=b.y}
     const boss = !!b.isBoss;
@@ -2747,6 +2931,7 @@ function updateBeasts(dt){
       continue;
     }
     b.cool -= dt;
+    if(b.isRaider && updateRaiderBuildingAttack(o,b,defenders,dt,biteDmg,chaseSp)) continue;
     // 深渊之主：周期性掀起巨浪，范围伤害所有靠近的船员
     if(finalBoss && b.aggro){
       b.slamT = (b.slamT === undefined ? 4 : b.slamT) - dt;
@@ -3092,6 +3277,7 @@ let cannonT = 0, pirateT = FIRST_PIRATE_DELAY, lastFireT = 0, aimActiveT = 0, ai
 const FIRST_MONSTER_DELAY = 300; // 开局至少 5 分钟才出现首个自然海怪
 let monster = null, monsterT = FIRST_MONSTER_DELAY;
 const mouse = {x: VW/2, y: VH/2, wx: WORLD_W/2, wy: WORLD_H/2, inside: false};
+const repairPromptHits = [], repairPromptEls = new Map();
 canvas.addEventListener('mousemove', e => {
   mouse.inside=true;
   const r = canvas.getBoundingClientRect();
@@ -3105,8 +3291,13 @@ canvas.addEventListener('mouseleave',()=>{mouse.inside=false});
 const pan = {x: 0, y: 0, dragging: false, lastT: 0, zoomHoldT: 0};
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 canvas.addEventListener('mousedown', e => {
-  if(e.button === 0){ aimActiveT=0.45;aimFireT=0.45;fireCannon(); }
-  else { pan.dragging = true; pan.zoomHoldT = 0; pan.lastT = performance.now()/1000; }
+  if(e.button === 0){
+    const prompt=repairPromptAt(mouse.x,mouse.y);
+    if(prompt){
+      e.preventDefault();e.stopPropagation();repairBuilding(prompt.o,prompt.b);syncRepairPrompts(performance.now()/1000);return;
+    }
+    aimActiveT=0.45;aimFireT=0.45;fireCannon();
+  }else { pan.dragging = true; pan.zoomHoldT = 0; pan.lastT = performance.now()/1000; }
 });
 addEventListener('mousemove', e => {
   if(!pan.dragging) return;
@@ -3277,11 +3468,12 @@ function deployRaiders(p, o){
     if(!insideIsland(o,x,y)){ const q = sampleOn(o,10); x=q.x; y=q.y; }
     o.beasts.push({x,y,tx:landing.x,ty:landing.y,hp,maxHp:hp,wt:0,cool:0,atkT:rnd(0.2,0.8),
       respawnT:999999,aggro:true,flip:1,seed:Math.random()*10,isRaider:true,home:p,growth:g,
+      demolisher:i%2===0,buildingTarget:null,
       raiderDmg:dmg,raidSpeed:(24+p.kind.tier*2)*(1+0.15*g)});
   }
   p.retreat = true;
   p.target = null;
-  banner('☠ ' + count + ' 名海盗在「' + o.name + '」登岛！采集队准备迎战，致命伤将造成真实减员');
+  banner('☠ ' + count + ' 名海盗在「' + o.name + '」登岛！部分海盗正在拆建筑，采集队准备迎战');
   SFX.play('pirate');
 }
 function updateShoreRaid(p, dt){
@@ -4960,7 +5152,7 @@ function availableGarrisonWorkers(o){return (o.garrisonCrew||[]).filter(g=>g.hp>
 function gwTarget(o, w){
   const cands = [];
   for(const nd of o.nodes) if(o.res[nd.kind] > 0) cands.push(nd);
-  for(const b of o.buildings) if(b.pos) cands.push(b.pos);
+  for(const b of o.buildings) if(b.pos && !b.ruined) cands.push(b.pos);
   if(o.smithyPos) cands.push(o.smithyPos);
   if(o.armoryPos) cands.push(o.armoryPos);
   if(o.cave && o.cavePos) cands.push(o.cavePos);
@@ -5677,6 +5869,27 @@ function drawBuilding(bx, by, kind, t, level){
   }
   ctx.restore();
 }
+function drawRuinedBuilding(bx,by,b,t){
+  const level=b.level||1,scale=1+(level-1)*.12;
+  ctx.save();ctx.translate(bx,by);ctx.scale(scale,scale);
+  ctx.fillStyle='rgba(0,0,0,.22)';ell(0,5,19,6);
+  ctx.fillStyle='#4d4740';ctx.fillRect(-17,1,34,4);
+  ctx.fillStyle='#696159';ctx.fillRect(-14,-5,8,7);ctx.fillRect(4,-3,10,5);
+  ctx.fillStyle='#918376';ctx.fillRect(-13,-6,6,2);ctx.fillRect(5,-4,7,2);
+  ctx.fillStyle='#302b28';ctx.fillRect(-12,-3,4,4);ctx.fillRect(6,-1,5,2);
+  ctx.save();ctx.translate(-1,-3);ctx.rotate(-.32);ctx.fillStyle='#51402f';ctx.fillRect(-12,-2,25,3);ctx.restore();
+  ctx.fillStyle='#a3937e';ctx.fillRect(-19,3,5,3);ctx.fillRect(14,2,6,3);ctx.fillRect(-5,4,5,2);
+  ctx.fillStyle='#6a5b4c';ctx.fillRect(-18,1,3,2);ctx.fillRect(16,-1,3,3);
+  if(Math.sin(t*2+b.pos.x)>.65){ctx.fillStyle='rgba(184,164,137,.45)';ctx.fillRect(-8,-9,2,2);ctx.fillRect(7,-7,1,1)}
+  ctx.restore();
+}
+function drawBuildingHealth(bx,by,b){
+  const ratio=Math.max(0,Math.min(1,b.hp/b.maxHp)),w=30,y=Math.round(by-(36+6*((b.level||1)-1)));
+  ctx.fillStyle='rgba(5,12,20,.78)';ctx.fillRect(Math.round(bx-w/2)-1,y-1,w+2,5);
+  ctx.fillStyle='#401d20';ctx.fillRect(Math.round(bx-w/2),y,w,3);
+  ctx.fillStyle=ratio>.55?'#6fce62':ratio>.25?'#ffc857':'#ff5f56';
+  ctx.fillRect(Math.round(bx-w/2),y,Math.max(1,Math.round(w*ratio)),3);
+}
 function drawDock(o, t){
   if(!o.dockPos){const p=islandShorePoint(o,o.x+o.R,o.y,-5);o.dockPos={x:p.x,y:p.y}}
   const sp = o.dockPos;
@@ -5822,22 +6035,26 @@ function drawIsland(o, t){
     ctx.fillStyle = 'rgba(255,217,74,0.8)';
     if(Math.sin(t*2.7 + cx) > 0.55) ctx.fillRect(cx-1, cy+1, 1, 1);
   }
+  const raidThreat = o.beasts.some(b => b.isRaider && b.hp > 0);
   for(const bd of o.buildings){
-    const bx = Math.round(bd.pos.x - cam.x), by = Math.round(bd.pos.y - cam.y);
-    drawBuilding(bx, by, bd.type, t, bd.level || 1);
-    {
-      const blv = bd.level || 1;
-      for(let li=0; li<blv; li++){ ctx.fillStyle = '#ffd94a'; ctx.fillRect(bx-7+li*4, Math.round(bd.pos.y-cam.y)+12, 3, 2); }
-      if(blv >= 2){
-        const sy = Math.round(Math.sin(t*2 + bd.pos.x)*1);
-        ctx.fillStyle = 'rgba(220,220,230,0.55)';
-        ctx.fillRect(bx+6, Math.round(bd.pos.y-cam.y)-23-sy, 2, 2);
-        ctx.fillRect(bx+8, Math.round(bd.pos.y-cam.y)-28-sy, 3, 3);
-      }
-      if(blv >= 4){
-        ctx.strokeStyle = 'rgba(255,217,74,' + (0.4 + 0.3*Math.sin(t*3)).toFixed(2) + ')';
-        ctx.strokeRect(bx-27, Math.round(bd.pos.y-cam.y)-32, 54, 45);
-      }
+    ensureBuildingState(bd);
+    const bx = Math.round(bd.pos.x - cam.x), by = Math.round(bd.pos.y-cam.y);
+    if(bd.ruined) drawRuinedBuilding(bx,by,bd,t);
+    else drawBuilding(bx,by,bd.type,t,bd.level||1);
+    if(bd.flashT > 0 && !bd.ruined){
+      ctx.save();ctx.globalAlpha=Math.min(.55,bd.flashT*3);ctx.fillStyle='#ff493d';ell(bx,by-7,22,16);ctx.restore();
+    }
+    if(!bd.ruined && (bd.hp < bd.maxHp || raidThreat)) drawBuildingHealth(bx,by,bd);
+    const blv = bd.level || 1;
+    for(let li=0;li<blv;li++){ctx.fillStyle=bd.ruined?'#8b8174':'#ffd94a';ctx.fillRect(bx-7+li*4,by+12,3,2)}
+    if(!bd.ruined && blv >= 2){
+      const sy = Math.round(Math.sin(t*2 + bd.pos.x)*1);
+      ctx.fillStyle = 'rgba(220,220,230,0.55)';
+      ctx.fillRect(bx+6,by-23-sy,2,2);ctx.fillRect(bx+8,by-28-sy,3,3);
+    }
+    if(!bd.ruined && blv >= 4){
+      ctx.strokeStyle = 'rgba(255,217,74,'+(0.4+0.3*Math.sin(t*3)).toFixed(2)+')';
+      ctx.strokeRect(bx-27,by-32,54,45);
     }
   }
   if(o.smithy && o.smithyPos) drawBuilding(Math.round(o.smithyPos.x-cam.x), Math.round(o.smithyPos.y-cam.y), 'smithy', t);
@@ -6894,8 +7111,8 @@ function updateDockPanel(force){
   if(!state.docked) return;
   const o = state.docked;
   // 签名：内容没变就不重建 DOM（下拉选择/按钮操作不再被周期性重绘打断）
-  const sigNow = JSON.stringify([o.res, prio, o.garrison, Math.ceil(o.caveCd),
-    o.buildings.map(b => [b.type, b.level || 1]), o.dock, o.smithy, o.armory,
+  const sigNow = JSON.stringify([o.res,prio,o.garrison,aliveRaiders(o).length,Math.ceil(o.caveCd),
+    o.buildings.map(b => [b.type,b.level||1,Math.ceil(b.hp||0),!!b.ruined]), o.dock, o.smithy, o.armory,
     ships.map(x => [x.name, x.state, Math.ceil(x.hp || 0), !!x.leak, x.cargo, x.leg]),
     state.res, state.up.cannon, state.up.crew, Math.floor(state.housing.growthT), goal, Math.ceil(cannonT*2)]);
   if(!force && sigNow === dockSig) return;
@@ -6943,22 +7160,30 @@ function updateDockPanel(force){
   html += '<div class="secTitle">🏠 已建建筑（' + o.buildings.length + ' 座' +
     (o.buildings.length && o.garrison <= 0 ? ' · 生产建筑需驻守；房屋除外' : '') + '）</div>';
   html += o.buildings.map((b, bi) => {
-    const def = BUILDINGS[b.type];
-    const lv = b.level || 1;
-    const iv = def.interval ? (def.interval / lv).toFixed(1) : '';
-    const maxed = buildingMaxed(b);
-    const uc = maxed ? null : upgradeCostFor(def, lv);
-    return '<div class="card"><div class="cardHead">' +
-      '<span class="cardTitle">' + def.name + ' <span class="lvTag">Lv.' + (maxed ? 'MAX' : lv) + '</span></span>' +
-      '<span class="cardActions">' +
-      (maxed ? '<span class="tag gold">'+((b.type==='house'&&!hasTech('carpentry'))?'需研究':'已满级')+'</span>'
-             : '<button data-up="' + bi + '" ' + (canAfford(uc) ? '' : 'disabled') + '>升级</button>') +
-      '<button class="btnMini" data-dem="' + bi + '" title="拆除只返还基础造价的一半（升级投入不返还）">拆除</button>' +
-      '</span></div>' +
-      '<div class="cardSub">' + buildingDesc(b.type,lv) + (b.type==='house'?' · 当前容量+'+houseCapacity(b):'') + '</div>' +
-      (b.type==='clinic'?'<div class="btnRow"><button data-heal="'+bi+'">救治（食物6 水4）</button></div>':'') +
-      (maxed ? '' : '<div class="chips">' + reqChips(uc) + '</div>') +
-      '</div>';
+    ensureBuildingState(b);
+    const def=BUILDINGS[b.type],lv=b.level||1,ratio=Math.max(0,b.hp/b.maxHp);
+    const hpCol=ratio>.55?'#6fce62':ratio>.25?'#ffc857':'#ff5f56';
+    const hpHtml='<div class="cardSub">耐久 '+Math.ceil(b.hp)+' / '+b.maxHp+'</div>'+
+      '<div class="bar"><i style="width:'+(ratio*100).toFixed(0)+'%;background:'+hpCol+'"></i></div>';
+    if(b.ruined){
+      const cost=repairCostFor(b),problem=repairProblem(o,b);
+      return '<div class="card locked"><div class="cardHead"><span class="cardTitle">'+def.name+
+        ' <span class="lvTag">Lv.'+lv+' · 废墟</span></span><span class="cardActions">'+
+        '<button data-repair="'+bi+'" title="'+(problem||'按累计投入的50%原地修复')+'" '+(problem?'disabled':'')+'>修复</button>'+
+        '</span></div><div class="cardSub">原有功能已停止；修复后恢复原等级与满耐久</div>'+
+        '<div class="chips">'+reqChips(cost)+'</div>'+
+        '<div class="cardSub" style="color:'+(problem?'#ff8f8f':'#9fe08a')+'">'+(problem||'材料齐备，可以修复')+'</div></div>';
+    }
+    const maxed=buildingMaxed(b),uc=maxed?null:upgradeCostFor(def,lv);
+    return '<div class="card"><div class="cardHead">'+
+      '<span class="cardTitle">'+def.name+' <span class="lvTag">Lv.'+(maxed?'MAX':lv)+'</span></span>'+
+      '<span class="cardActions">'+(maxed?'<span class="tag gold">'+((b.type==='house'&&!hasTech('carpentry'))?'需研究':'已满级')+'</span>':
+        '<button data-up="'+bi+'" '+(canAfford(uc)?'':'disabled')+'>升级</button>')+
+      '<button class="btnMini" data-dem="'+bi+'" title="拆除只返还基础造价的一半（升级投入不返还）">拆除</button>'+
+      '</span></div>'+hpHtml+
+      '<div class="cardSub">'+buildingDesc(b.type,lv)+(b.type==='house'?' · 当前容量+'+houseCapacity(b):'')+'</div>'+
+      (b.type==='clinic'?'<div class="btnRow"><button data-heal="'+bi+'">救治（食物6 水4）</button></div>':'')+
+      (maxed?'':'<div class="chips">'+reqChips(uc)+'</div>')+'</div>';
   }).join('') || '<div class="tip dim">还没有建筑。</div>';
   html += '<div class="secTitle">🛠 营地与生产建筑</div>';
   html += Object.keys(BUILDINGS).map(k => {
@@ -7462,6 +7687,21 @@ if(DEV_MODE){
     o.smithy = o.armory = o.dock = true;
     o.smithyPos = sampleOn(o,28); o.armoryPos = sampleOn(o,28); o.garrison = 8;
   }
+  if(qp('raidbuild')||qp('ruins')){
+    const o=islands[0];
+    if(o.buildings.length<3){
+      o.buildings.length=0;
+      for(const type of ['house','lumber','quarry'])o.buildings.push(ensureBuildingState({type,pos:buildingPlot(o)}));
+    }
+    o.garrison=0;syncGarrisonRoster();pirateT=99999;monsterT=99999;
+    if(qp('ruins')){
+      o.buildings.forEach((b,i)=>{ensureBuildingState(b);if(i<2){b.hp=0;b.ruined=true}else if(i===2)b.hp=Math.round(b.maxHp*.45)});
+    }else{
+      if(qp('raidfast'))for(const b of o.buildings)b.hp=Math.min(b.hp,4);
+      const p={kind:PIRATE_KINDS[2],growth:0,raidIsland:o,raided:false,x:o.x+o.R,y:o.y};
+      deployRaiders(p,o);
+    }
+  }
   if(qp('debug')){
     window.__dbg = [];
     const log = m => { window.__dbg.push((performance.now()/1000).toFixed(1) + ' ' + m); if(window.__dbg.length > 12) window.__dbg.shift(); };
@@ -7659,6 +7899,7 @@ function loop(ts){
 
   render(t);
   drawMini();
+  syncRepairPrompts(t);
   updateHUD();
   updatePrompt();
 
