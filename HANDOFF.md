@@ -8,6 +8,11 @@
 - 日期：2026-12-23
 - 历史：Kimi 初版 → DeepSeek 接手（装备/货船武装/宝箱分级/美术）→ Kimi 继续（v2.1–v2.4）→ DeepSeek 修复与平衡（v2.5–v2.6）→ Kimi Code（v2.7、v3.3 UI、v3.5–v3.10）
 
+## 手机端一键快捷道具栏与漏水点修修复（后续提交追加）
+- 问题根因：移动端隐藏了 `#hud .actionRow`（内含 `itMed/itKeg/itFix`），导致手机无法像桌面点 chip 使用道具；`leakWarn` 文案写「⚠漏水(点修)」但未绑定 onclick；菜单 `mFix` 在 `fixkit===0` 时禁用，挡住了 `useFixkit()` 原生的「漏水时耗 10 木材堵漏」分支。
+- 新增 `#mQuickItems`（在 `#mobileControls` 内，三个按钮 `#mQuickFix/#mQuickMed/#mQuickKeg`）：位于 HUD 正下方（竖屏 top≈100px、横屏 top≈88px、左侧 x=4px），z-index 38、pointer-events auto、touch-action manipulation，点击调用 `SFX.init()` + 原 `useFixkit/useMedkit/useKeg` 并立即 `updateMobileHud()`，不误触 canvas 开炮、不解除停靠。菜单打开、模态面板打开或序章时隐藏；切回桌面 `setMobileMode(false)` 显式重置其 inline display。
+- 状态联动（在 `updateMobileHud`）：`fixkit>0` 显示「🔧 修理×N」，否则若 `boat.leak && wood>=10` 显示「🪵 堵漏」且可用，其余情况禁用；漏水或 `hp < maxHp*0.5` 且有修补能力时加 `.urgent` 红框脉冲；有低血船员（<35%）时药包同样 `.urgent`；菜单 `mFix` 同步支持木材堵漏。`#leakWarn` 绑定 `useFixkit()` 点击并 `pointer-events:auto`。
+
 ## 战斗数字显示统一取整（后续提交追加）
 - 只改显示层不改任何伤害/扣血公式：新增 `fmtDmg(v)=Math.max(0,Math.round(Number(v)||0))` 与 `cleanNumText`（把字符串中的小数数字四舍五入为整数）；`floatText` 统一经 `cleanNumText` 清洗所有世界/DOM 飘字。
 - 接舷战 `b.texts` 生成时用 `fmtDmg` 且 `drawBoarding` 绘制时再经 `cleanNumText` 兜底；停靠面板 Boss 血量改为 `Math.ceil`，岛屿资源库存行显示改为 `Math.floor`；主 HUD 船体耐久本就已 `Math.ceil`。

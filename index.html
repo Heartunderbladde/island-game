@@ -468,6 +468,16 @@ body.mobile-ui .panel{touch-action:pan-y;user-select:text;-webkit-user-select:te
 .mobile-ui .mMenuGrid button:disabled{opacity:.45;}
 .mobile-ui #mBackdrop{display:none;position:fixed;inset:0;background:rgba(2,10,20,.46);z-index:45;pointer-events:auto;touch-action:none;}
 .mobile-ui #mBackdrop.show{display:block;}
+.mobile-ui #mQuickItems{display:none;position:fixed;top:calc(max(4px,env(safe-area-inset-top)) + 96px);left:max(4px,env(safe-area-inset-left));
+  gap:5px;pointer-events:auto;touch-action:manipulation;z-index:38;}
+.mobile-ui #mQuickItems button{min-height:38px;min-width:68px;padding:5px 8px;font-size:12px;font-weight:700;border-radius:8px;
+  border:1.5px solid rgba(143,195,234,.78);background:rgba(12,36,58,.94);color:#edf6ff;box-shadow:0 3px 10px rgba(0,0,0,.35);
+  touch-action:manipulation;pointer-events:auto;-webkit-tap-highlight-color:transparent;}
+.mobile-ui #mQuickItems button:disabled{opacity:.42;}
+.mobile-ui #mQuickItems .mqFix{border-color:#e8c979;background:rgba(42,64,38,.95);}
+.mobile-ui #mQuickItems button.urgent{border-color:#ff6a6a;box-shadow:0 0 0 2px rgba(255,106,106,.35),0 3px 12px rgba(0,0,0,.4);animation:mqUrgentPulse 1s ease-in-out infinite;}
+@keyframes mqUrgentPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+.mobile-ui #leakWarn{pointer-events:auto;cursor:pointer;}
 
 @media (max-height:500px) and (orientation:landscape){
   .mobile-ui #hud{max-height:78px;width:min(56vw,400px);padding:3px 4px;}
@@ -481,6 +491,8 @@ body.mobile-ui .panel{touch-action:pan-y;user-select:text;-webkit-user-select:te
   .mobile-ui #stickCaption{font-size:9px;bottom:4px;}
   .mobile-ui #mobileContext{bottom:max(10px,env(safe-area-inset-bottom));}
   .mobile-ui #mobileContext button{min-height:42px;min-width:80px;font-size:13px;padding:6px 12px;}
+  .mobile-ui #mQuickItems{top:calc(max(4px,env(safe-area-inset-top)) + 84px);}
+  .mobile-ui #mQuickItems button{min-height:34px;min-width:62px;font-size:11.5px;padding:3px 7px;}
   .mobile-ui #dockPanel,.mobile-ui #upPanel,.mobile-ui #gearPanel,.mobile-ui #techPanel,.mobile-ui #lorePanel{
     width:min(82vw,560px)!important;max-height:70dvh!important;}
   .mobile-ui #lorePanel{max-height:76dvh!important;}
@@ -563,6 +575,11 @@ body.mobile-ui .panel{touch-action:pan-y;user-select:text;-webkit-user-select:te
       <div id="mobileContext">
         <button id="mIsland" aria-pressed="false">🏝 岛屿</button>
         <button id="mDock">停靠</button>
+      </div>
+      <div id="mQuickItems" role="group" aria-label="快捷道具">
+        <button type="button" id="mQuickFix" class="mqFix" title="一键修船+堵漏（修补工具不足时，漏水可用10木材堵漏）">🔧 修理</button>
+        <button type="button" id="mQuickMed" class="mqMed" title="一键治疗全体船员">💊 药包</button>
+        <button type="button" id="mQuickKeg" class="mqKeg" title="一键炸伤附近敌人">💣 炸药</button>
       </div>
       <button id="mMenuBtn" aria-expanded="false" aria-controls="mMenuPanel">☰ 菜单</button>
       <div id="mMenuPanel" role="menu" aria-label="航海管理菜单">
@@ -4073,7 +4090,7 @@ function setMobileMode(on, persist=false){
   document.body.dataset.inputMode = mobileMode ? 'touch' : 'pc';
   $('btnInputMode').textContent = mobileMode ? '⌨ 键鼠' : '📱 触屏';
   $('btnInputMode').title = mobileMode ? '当前触屏界面，点击切换键鼠界面' : '当前键鼠界面，点击切换触屏界面';
-  if(!mobileMode){ resetTouchControls(); closeMobileMenu(); $('mBackdrop').classList.remove('show'); }
+  if(!mobileMode){ resetTouchControls(); closeMobileMenu(); $('mBackdrop').classList.remove('show'); if($('mQuickItems')) $('mQuickItems').style.display = 'none'; }
   if(persist){ try{ localStorage.setItem(INPUT_MODE_KEY, mobileMode ? 'touch' : 'pc'); }catch(_){} }
   tutorialUiSig = '';
 }
@@ -4260,6 +4277,10 @@ $('mIsland').onclick = () => mobilePanelAction('island');
 $('mMed').onclick = () => { closeMobileMenu(); useMedkit(); updateMobileHud(); };
 $('mKeg').onclick = () => { closeMobileMenu(); useKeg(); updateMobileHud(); };
 $('mFix').onclick = () => { closeMobileMenu(); useFixkit(); updateMobileHud(); };
+$('mQuickFix').onclick = e => { e.stopPropagation(); SFX.init(); useFixkit(); updateMobileHud(); };
+$('mQuickMed').onclick = e => { e.stopPropagation(); SFX.init(); useMedkit(); updateMobileHud(); };
+$('mQuickKeg').onclick = e => { e.stopPropagation(); SFX.init(); useKeg(); updateMobileHud(); };
+$('leakWarn').onclick = e => { e.stopPropagation(); SFX.init(); useFixkit(); updateMobileHud(); };
 $('mTorch').onclick = () => { closeMobileMenu(); $('btnTorch').onclick(); updateMobileHud(); };
 $('mAudio').onclick = () => { $('btnAudio').onclick(); setTxt($('mAudio'), '音频 '+$('btnAudio').textContent); };
 $('mInput').onclick = () => { closeMobileMenu(); toggleInputMode(); };
@@ -4275,9 +4296,21 @@ function updateMobileHud(){
   setTxt($('mDock'), state.docked ? '起航' : '停靠');
   const islandOpen = !!state.docked && $('dockPanel').style.display === 'block';
   $('mIsland').setAttribute('aria-pressed', islandOpen ? 'true' : 'false');
+  const canWoodPlug = state.items.fixkit <= 0 && boat.leak && state.res.wood >= 10;
+  const fixText = canWoodPlug ? '🪵 堵漏' : '🔧 修理×' + state.items.fixkit;
+  const fixOk = state.items.fixkit > 0 || canWoodPlug;
+  const needFixUrgent = fixOk && (boat.leak || boat.hp < maxHp()*0.5);
+  const needMedUrgent = state.items.medkit > 0 && crew.some(c => c.hp > 0 && c.hp < crewMaxHp(c)*0.35);
   setTxt($('mMed'), '药包×'+state.items.medkit); $('mMed').disabled = state.items.medkit <= 0;
   setTxt($('mKeg'), '炸药×'+state.items.keg); $('mKeg').disabled = state.items.keg <= 0;
-  setTxt($('mFix'), '修理×'+state.items.fixkit); $('mFix').disabled = state.items.fixkit <= 0;
+  setTxt($('mFix'), canWoodPlug ? '堵漏(10木)' : '修理×'+state.items.fixkit); $('mFix').disabled = !fixOk;
+  setTxt($('mQuickFix'), fixText); $('mQuickFix').disabled = !fixOk;
+  $('mQuickFix').classList.toggle('urgent', needFixUrgent);
+  $('mQuickFix').title = state.items.fixkit > 0 ? '一键修船+堵漏（+20耐久）' : (canWoodPlug ? '消耗10木材堵住漏水（点击即用）' : '没有修补工具');
+  setTxt($('mQuickMed'), '💊 药包×' + state.items.medkit); $('mQuickMed').disabled = state.items.medkit <= 0;
+  $('mQuickMed').classList.toggle('urgent', needMedUrgent);
+  setTxt($('mQuickKeg'), '💣 炸药×' + state.items.keg); $('mQuickKeg').disabled = state.items.keg <= 0;
+  $('mQuickItems').style.display = (story.seen && !modal && !$('mMenuPanel').classList.contains('open')) ? 'flex' : 'none';
   setTxt($('mTorch'), '火把:'+(state.torchMode ? '开' : '关'));
   setTxt($('mAudio'), '音频 '+$('btnAudio').textContent);
 }
