@@ -4,9 +4,28 @@
 - 仓库：https://github.com/Heartunderbladde/island-game （分支 `main`，tag 管理可回退版本）
 - 在线试玩（GitHub Pages，main 根目录自动部署）：**https://heartunderbladde.github.io/island-game/**
 - 下一阶段设计：`DESIGN_EVENTS.md`（事件导演 / 潮讯 / 里程碑激励 / 挑战与机遇事件，v2.8–v3.0）
-- 当前最新 tag：**v4.5.0**（`main` 与 tag 均已推送）
+- 当前最新 tag：**v4.6.0**（`main` 与 tag 均已推送）
 - 日期：2026-12-23
 - 历史：Kimi 初版 → DeepSeek 接手（装备/货船武装/宝箱分级/美术）→ Kimi 继续（v2.1–v2.4）→ DeepSeek 修复与平衡（v2.5–v2.6）→ Kimi Code（v2.7、v3.3 UI、v3.5–v3.10）
+
+## v4.6.0 新手教程右键/中键拖拽介绍 + 船长命名弹窗
+- **需求来源**：用户要求在新手教程里加入「中键和右键可以拖拽屏幕」的功能介绍，并在完成所有新手教程后给一个文本输入框让玩家给船长取名字、把船长替换为取的名字。本窗口直接在 `main`（v4.5.0 `2c48870`）上实现，无外部依赖、不新增存档键
+- **教程内拖拽介绍（保持 6 步与索引 0..5 不变，避免旧档迁移风险）**：
+  - 第 1 步（`step=0`，进度标识仍为 `1/6`）`TUTORIAL_TEXT[0]` 改为「用 WASD / 方向键把船开到最近的小岛；按住鼠标右键或中键拖动可临时平移屏幕，松手后缓回船位」；手机 `mobileTips[0]` 同步提示电脑端右键/中键操作
+  - 复用现有 `pan` 平移实现（canvas `mousedown` 非左键即右键/中键设 `pan.dragging=true`、window `mousemove` 用 `movementX/Y` 改 `pan.x/y`、松手回正）：在 mousemove 拖拽时设运行时 `tutorial.panTried=true`（不写入存档），`updateTutorialUI` sig 加入 `panTried`，第 1 步进度行实时显示「可按住右键或中键试拖屏幕 · 开船靠近小岛继续」或「✓ 已体验右键/中键拖拽平移（松手后缓回船位）」；试拖不是强制卡步条件，直接开船靠岛照常推进 2/6
+- **船长命名**：
+  - 新增 `state.captainName`（默认 `''`，空串表示默认「船长」）与 `state.captainNamePrompted`（默认 false），两者写入原 `save()` JSON 并在 `load()` 恢复（旧档缺字段安全初始化且不自动弹窗）；不新增 localStorage 存档键
+  - 弹窗 DOM `#captainNameBackdrop` / `#captainNamePanel`（非 `.panel` 类，不进 `panelManager` 拖拽/Esc 栈），fixed 居中 `z-index:1900/1901`，输入框 `maxlength=12`、移动端字号 16px（防 iOS 聚焦缩放）；按钮「确认名字」（`#captainNameOk`）与「以后再说」（`#captainNameLater`），输入框回车确认、Esc 或窗口 Esc 关闭弹窗
+  - `finishTutorial(skipped)` 末尾在 `!state.captainNamePrompted` 时调用 `openCaptainNameModal(false)`：自然完成与跳过都会弹一次；打开时调用 `resetInputState()` 防按住方向键继续走船、清除 `pan.dragging`、延迟自动聚焦并选中输入框；关闭时 blur 输入框并保存、重绘装备面板
+  - 键盘隔离：全局 window keydown 最前面增加 `if(captainNameModalOpen){ Esc 则关命名框; return; }`，输入框自身 keydown 也 `stopPropagation()` 并处理 Enter/Esc；加上 v4.4.1 `isEditableInputTarget` 保护，打字 WASD/空格/方向键/E/U 均不影响船或面板，Esc 也不会穿透触发 `closeTopLayerByEsc` 关掉底层其它面板
+  - 清洗与显示：`sanitizeCaptainName` 先去除 `<...>` 标签再去残余尖括号与控制字符、`trim`、截断 12 字；`captainDisplayName()` 返回 `state.captainName || '船长'`；`drawBoat` 船下 `worldLabel` 改用 `captainDisplayName()` 替换原「船长」；`renderGearPanel` 首行 `<b>` 与 `<option value="0">` 改用 `escapeCaptainHtml(captainDisplayName())` 并加入 `gearSig`，船长行尾新增小按钮 `data-renamecap`（点击 `openCaptainNameModal(true)` 预填当前名字随时重改）
+
+### 实测与验收（真实浏览器，47/47 断言全过，所有 `__errs=[]`）
+- PC **1280×720 非 mobileMode 精确视口 `part=tut` 30/30 PASS**：第 1 步 `1/6` 文本含右键/中键与拖动平移介绍；真实 DOM `MouseEvent` 右键和中键 `mousedown(button 2/1)`+`mousemove(movementX/Y)`+`mouseup` 使 `pan.x/y` 改变、松手 `pan.dragging=false`、`boat.x/y` 不变、`panTried=true` 且进度行变「已体验」、步数仍 `1/6`；完整走完 6 步（靠近岛→真实 E 停靠→未建房堆材料不跳步→真实点击建造首座居民房屋→石料木齐备→升级面板真实点击 `button[data-k="cannon"]` 装炮→E 集结登船自动离岸刷教练浮标→命中浮标）后 `tutorial.done=true` 且命名框弹出、输入框自动聚焦；弹窗内空格不开炮、WASD/方向键不进 `keys`、聚焦与非聚焦 Esc 均只关命名框而底层 `upPanel` 保持打开；标签清洗、Enter 确认更新为「林潮生」、劫持检测 `drawBoat` 的 `worldLabel` 确认绘制「林潮生」且不再绘制「船长」、装备面板 `<b>` 与 `<option value="0">` 均为「林潮生」、点真实「改名」按钮改「阿潮」并即时刷新、写入正常存档 JSON
+- **刷新与旧档 `part=reload` 8/8 PASS**：真实页面刷新后从存档恢复「阿潮」、画面标签仍是「阿潮」且不重复弹窗；旧档无 `captainName`/`captainNamePrompted` 回退「船长」且不弹框；旧 `version` 缺失的 5 步存档 `step=4` 正确映射到 6 步索引 5 不越界；`version:2` 6 步旧档 `step=3` 原样保留；跳过教程也弹一次适配文案的命名框，点「以后再说」关闭并保留默认「船长」
+- 手机 **390×844（iPhone 12 Pro 预设自动 `mobileMode=true`）`part=mob` 7/7 PASS**：手机文案提示适配；完成教程弹出命名框完整落在视口内（矩形 `19.5,311.9` 到 `370.9,532.1`），输入框字号 16px、遮罩拦截底层触点；点确认设为「小海船长」并写入存档。另用浏览器工具原生 `page.element.fill` 填入「海风」+ `page.element.press_key Enter` 真实键盘确认：弹窗关闭，画面船下标签实拍变为「海风」
+- 弹窗关闭后操作恢复 `part=post` **2/2 PASS**（W 键正常移动、空格/`fireCannon` 正常生成炮弹）；25 个受保护函数源码对比 v4.5.0 **0 改动**
+- 验收截图随提交保存在 `ui-audit/`：`captain-tutorial-pan-1280.png`（PC 1/6 视角拖拽介绍卡）、`captain-name-modal-mobile-390.png`（手机命名弹窗）、`captain-named-gear-1280.png`（装备面板自定义名「林潮生」与改名按钮）；三张均已目视检查清晰可读。临时测试服务器与脚本已清理，`.srv.js` 保持未跟踪
 
 ## v4.5.0 浮层面板可拖拽 + Esc 单层关闭栈整合
 - **纯整合分支**：`feat/draggable-panels-esc-stack`（基点 v4.4.0 `7836964`）的单提交 `e622c75` 以 `git cherry-pick` 合入 `main`（v4.4.1 `eca89c3`），初始生成 `88df24f` 后连同本节文档 `--amend` 为单个 `v4.5.0` 提交（父提交仍为 `eca89c3`，满足 `.api-push.js` 单提交快进推送）。冲突仅键盘块一处：保留 v4.4.1 的 `if(!e.repeat)` 包 `E/U/G/T` 与 `isEditableInputTarget`/`resetInputState`，Esc 采用分支的 `e.preventDefault(); if(!e.repeat) closeTopLayerByEsc()`。未移动或覆盖另一窗口的分支/工作树；QoL 分支 `feat/autopilot-chests-telescope`（岛屿情报/自动航行等）尚未合入当前 main，本次未夹带。分支 3 张 `ui-audit/uipanels-*.png` 保留

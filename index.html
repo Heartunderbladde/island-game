@@ -203,6 +203,19 @@ button:not(:disabled):hover{background:#3a86c8;border-color:var(--ui-gold);}
 .blueprintCard.done{border-left-color:#9fe08a}.blueprintCard.researching{border-left-color:#8fd3ff}
 .techMeta{font-size:12px;color:#bdd2e2;line-height:1.5;margin:5px 0}.techActions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .techReason{font-size:12px;color:#ffd8a8;line-height:1.35;}
+#captainNameBackdrop{position:fixed;left:0;top:0;width:100vw;height:100vh;background:rgba(2,10,18,.45);z-index:1900;}
+#captainNamePanel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(90vw,400px);
+  background:var(--ui-bg);border:1px solid var(--ui-line);border-top:3px solid var(--ui-gold);
+  box-shadow:6px 6px 0 rgba(2,10,18,.6);border-radius:4px;padding:14px 16px 13px;color:var(--ui-text);z-index:1901;}
+#captainNamePanel h3{color:var(--ui-gold);font-size:16px;margin:0 0 8px;letter-spacing:.04em;}
+.capNameTip{font-size:13px;line-height:1.5;color:var(--ui-text);margin-bottom:10px;}
+#captainNameInput{width:100%;min-height:40px;padding:8px 10px;font-size:16px;color:var(--ui-text);
+  background:rgba(4,14,24,.92);border:1px solid var(--ui-line);border-radius:4px;outline:none;user-select:text;-webkit-user-select:text;}
+#captainNameInput:focus{border-color:var(--ui-gold);}
+.capNameBtns{display:flex;gap:10px;align-items:center;margin-top:12px;}
+.capNameBtns #captainNameOk{min-height:36px;padding:6px 18px;font-size:14px;}
+.capNameBtns #captainNameLater{min-height:36px;padding:6px 12px;font-size:13px;}
+.capNameHint{font-size:11px;color:var(--ui-muted);margin-top:8px;line-height:1.4;}
 @media(max-width:700px){.blueprintGrid{grid-template-columns:1fr}}
 .floatTxt{position:absolute;transform:translate(-50%,-50%);max-width:min(42%,440px);
   background:rgba(7,22,38,.82);border:1px solid var(--ui-line-soft);border-radius:6px;
@@ -515,6 +528,14 @@ body.mobile-ui .panel{touch-action:pan-y;user-select:text;-webkit-user-select:te
     <div id="tutorialPanel" style="display:none">
       <div class="tutorialHead">新手教程 <span id="tutorialStep">1/6</span><button id="tutorialSkip">跳过</button></div>
       <div id="tutorialText"></div><div id="tutorialProgress"></div>
+    </div>
+    <div id="captainNameBackdrop" style="display:none"></div>
+    <div id="captainNamePanel" role="dialog" aria-modal="true" aria-labelledby="captainNameTitle" style="display:none">
+      <h3 id="captainNameTitle">⚓ 给船长起个名字</h3>
+      <div id="captainNameTip" class="capNameTip">新手教程完成！给你的船长取个名字吧。</div>
+      <input type="text" id="captainNameInput" maxlength="12" placeholder="输入船长名字（1–12字）" autocomplete="off" enterkeyhint="done">
+      <div class="capNameBtns"><button id="captainNameOk">确认名字</button><button id="captainNameLater" class="btnMini">以后再说</button></div>
+      <div class="capNameHint">回车确认 · 留空保持原名 · 之后可在装备面板点「改名」修改</div>
     </div>
     <div id="labGuidePanel" style="display:none" aria-label="实验室进阶教程">
       <div class="tutorialHead"><span style="white-space:nowrap">研究所进阶</span> <span id="labGuideStep">1/3</span><button id="labGuideSkip">跳过</button><button id="labGuideClose" title="关闭本步提示">×</button></div>
@@ -1641,6 +1662,8 @@ const state = {
   labGuide: {unlocked: false, active: false, done: false, skipped: false, step: 0, houseUpgraded: false},
   roles: {},
   journal: {entries: [], seq: 1},
+  captainName: '',
+  captainNamePrompted: false,
   docked: null,
   won: false,
   finalWon: false,
@@ -1660,7 +1683,7 @@ if(DEV_MODE && /[?&]cleardata=1/.test(location.search)){
   try{ localStorage.removeItem(SAVE_KEY); }catch(e){}
 }
 const HAS_SAVE_AT_BOOT = (() => { try{return !!localStorage.getItem(SAVE_KEY)}catch(e){return false} })();
-const tutorial = {active: !HAS_SAVE_AT_BOOT, step: 0, done: HAS_SAVE_AT_BOOT, skipped: false, target: null};
+const tutorial = {active: !HAS_SAVE_AT_BOOT, step: 0, done: HAS_SAVE_AT_BOOT, skipped: false, target: null, panTried: false};
 const story = {seen: HAS_SAVE_AT_BOOT};
 let loreOpen = false, prologuePage = 0, lastStoryAct = 0;
 let tutorialBuoy = null, tutorialFadeT = 0, tutorialUiSig = '';
@@ -1688,7 +1711,8 @@ function save(){
       labGuide: {unlocked: state.labGuide.unlocked, active: state.labGuide.active, done: state.labGuide.done,
         skipped: state.labGuide.skipped, step: state.labGuide.step, houseUpgraded: state.labGuide.houseUpgraded},
       housing: {legacy: state.housing.legacy, growthT: state.housing.growthT},
-      tech: {researched: state.tech.researched, active: state.tech.active, progress: state.tech.progress}, roles: state.roles, journal: state.journal
+      tech: {researched: state.tech.researched, active: state.tech.active, progress: state.tech.progress}, roles: state.roles, journal: state.journal,
+      captainName: state.captainName, captainNamePrompted: state.captainNamePrompted
     }));
   }catch(e){}
 }
@@ -1724,6 +1748,8 @@ function load(){
       if(state.labGuide.done)state.labGuide.active=false;
     }
     if(d.roles&&typeof d.roles==='object')state.roles=d.roles;
+    state.captainName = sanitizeCaptainName(d.captainName || '');
+    state.captainNamePrompted = !!d.captainNamePrompted || !!state.captainName;
     if(d.journal&&Array.isArray(d.journal.entries)){
       const seen=new Set();state.journal.entries=d.journal.entries.filter(e=>e&&typeof e.key==='string'&&!seen.has(e.key)&&seen.add(e.key)).map(e=>({key:e.key,day:Number(e.day)||1,seq:Number(e.seq)||1,type:String(e.type||'day'),title:String(e.title||''),text:String(e.text||'')})).slice(-JOURNAL_LIMIT);
       state.journal.seq=Math.max(Number(d.journal.seq)||1,...state.journal.entries.map(e=>e.seq+1),1);
@@ -2230,6 +2256,10 @@ function resetInputState(){
   boat.vx = 0; boat.vy = 0;
 }
 addEventListener('keydown', e => {
+  if(captainNameModalOpen){
+    if(e.code === 'Escape'){ e.preventDefault(); closeCaptainNameModal(false); }
+    return;
+  }
   if(isEditableInputTarget(e.target)) return;
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault();
   keys[e.code] = true;
@@ -4227,6 +4257,7 @@ canvas.addEventListener('mousedown', e => {
 });
 addEventListener('mousemove', e => {
   if(!pan.dragging) return;
+  if(Math.abs(e.movementX) + Math.abs(e.movementY) >= 2) tutorial.panTried = true;
   pan.x -= e.movementX / viewScale;
   pan.y -= e.movementY / viewScale;
   const m = 400;
@@ -7748,7 +7779,7 @@ function drawBoat(t){
   const capX=Math.round(bx+capLocalX*Math.cos(hullAngle)-2.5*cs),capY=Math.round(by+capLocalX*Math.sin(hullAngle)+7.5*cs);
   ctx.save();ctx.translate(capX,capY);ctx.scale(cs,cs);drawCaptainFigure(t);ctx.restore();
   drawBoatHelmRail(hl,capX,capY,W);
-  const labelY=Math.round(by+(L/2)*Math.abs(Math.sin(hullAngle))+(W/2)*Math.abs(Math.cos(hullAngle))+14);worldLabel('船长',bx,labelY,'#ffe08a',6);
+  const labelY=Math.round(by+(L/2)*Math.abs(Math.sin(hullAngle))+(W/2)*Math.abs(Math.cos(hullAngle))+14);worldLabel(captainDisplayName(),bx,labelY,'#ffe08a',6);
 }
 function drawShip(s, t){
   const x = Math.round(s.x - cam.x), y = Math.round(s.y - cam.y + Math.sin(t*2 + s.seed));
@@ -8922,7 +8953,7 @@ panelManager.init();
 function renderGearPanel(force){
   const sig = JSON.stringify(state.gear) + JSON.stringify(state.equip) +
     JSON.stringify(state.shipGear) + JSON.stringify(state.shipEquip) +
-    state.up.crew + totalGarrison() + ships.length + state.up.tools + JSON.stringify(state.roles) + hasTech('tactics');
+    state.up.crew + totalGarrison() + ships.length + state.up.tools + JSON.stringify(state.roles) + hasTech('tactics') + '|' + state.captainName;
   if(!force && $('gearPanel')._uiPointerDown) return;
   if(!force && sig === gearSig) return;
   gearSig = sig;
@@ -8934,9 +8965,9 @@ function renderGearPanel(force){
     const e = state.equip[i] || {};
     const w = e.weapon, a = e.armor;
     crewRows += '<div class="crewRow">' +
-      '<div class="crewLine1"><b>' + (i === 0 ? '船长' : '船员 ' + (i+1)) + '</b> · 攻击 ' + crewDmg() + (w ? '+' + w.atk : '') +
+      '<div class="crewLine1"><b>' + (i === 0 ? escapeCaptainHtml(captainDisplayName()) : '船员 ' + (i+1)) + '</b> · 攻击 ' + crewDmg() + (w ? '+' + w.atk : '') +
         ' · 生命 ' + CREW_HP + (a ? '+' + a.hp : '') +
-        ' · 护甲 ' + (a ? a.def : 0) + (w ? ' · ⚔战斗型' : '') + '</div>' +
+        ' · 护甲 ' + (a ? a.def : 0) + (w ? ' · ⚔战斗型' : '') + (i === 0 ? ' <button class="btnMini" data-renamecap="1" title="给船长改名字">改名</button>' : '') + '</div>' +
       '<div class="crewLine2">武器：' + gearName(w) + ' · 护甲：' + gearName(a) +
         (w ? ' <button class="btnMini" data-unequip="' + i + ':weapon">卸下武器</button>' : '') +
         (a ? ' <button class="btnMini" data-unequip="' + i + ':armor">卸下护甲</button>' : '') +
@@ -8944,7 +8975,7 @@ function renderGearPanel(force){
         [['balanced','均衡'],['guard','🛡 抗伤（生命/防御，吸引敌人）'],['damage','⚔ 输出（攻击+20%）']].map(r=>'<option value="'+r[0]+'"'+(crewRole({idx:i})===r[0]?' selected':'')+'>'+r[1]+'</option>').join('')+'</select></div>':'')+'</div>';
   }
   const crewOptions = Array.from({length: n}, (_, i) =>
-    '<option value="' + i + '">' + (i === 0 ? '船长' : '船员' + (i+1)) + '</option>').join('');
+    '<option value="' + i + '">' + (i === 0 ? escapeCaptainHtml(captainDisplayName()) : '船员' + (i+1)) + '</option>').join('');
   const cards = state.gear.map(g => {
     const r = RARITIES[g.rarity];
     return '<div class="gearCard' + (r.glow ? ' glow' : '') + '" style="--rar:' + r.color + '">' +
@@ -9012,6 +9043,7 @@ function renderGearPanel(force){
     const parts = b.dataset.unequip.split(':');
     unequipGear(+parts[0], parts[1]);
   });
+  $('gearPanel').querySelectorAll('button[data-renamecap]').forEach(b => b.onclick = () => openCaptainNameModal(true));
   $('gearPanel').querySelectorAll('select[data-role]').forEach(s=>s.onchange=()=>{state.roles[s.dataset.role]=s.value;save();renderGearPanel(true);if(state.docked)syncMainCrewRoster()});
   $('gearClose').onclick = () => toggleGearPanel();
 }
@@ -9194,8 +9226,50 @@ initializeJournal();
 renderPrologue();
 
 // ================= 新手教程（真实新档内引导，v3.27） =================
+function sanitizeCaptainName(s){
+  return String(s == null ? '' : s).replace(/<[^>]*>/g, '').replace(/[<>\u0000-\u001f\u007f]/g, '').trim().slice(0, 12);
+}
+function captainDisplayName(){ return state.captainName || '船长'; }
+function escapeCaptainHtml(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+let captainNameModalOpen = false;
+function openCaptainNameModal(fromRename=false){
+  captainNameModalOpen = true;
+  state.captainNamePrompted = true;
+  if(typeof pan !== 'undefined') pan.dragging = false;
+  if(typeof resetInputState === 'function') resetInputState();
+  save();
+  $('captainNameTip').textContent = fromRename
+    ? '输入新的船长名字，确认后船旁标签与装备面板立即更新。'
+    : (tutorial.skipped ? '给船上的船长取个名字吧，之后船旁就会显示他的名字。' : '新手教程完成！给你的船长取个名字吧，之后船旁就会显示他的名字。');
+  $('captainNameInput').value = state.captainName || '';
+  $('captainNameBackdrop').style.display = 'block';
+  $('captainNamePanel').style.display = 'block';
+  setTimeout(() => { const i = $('captainNameInput'); try{ i.focus(); i.select(); }catch(_){} }, 30);
+}
+function closeCaptainNameModal(applyName){
+  if(!captainNameModalOpen) return;
+  if(applyName){
+    const v = sanitizeCaptainName($('captainNameInput').value);
+    if(v){ state.captainName = v; toast('船长名字已设为「' + v + '」'); }
+  }
+  state.captainNamePrompted = true;
+  captainNameModalOpen = false;
+  $('captainNameBackdrop').style.display = 'none';
+  $('captainNamePanel').style.display = 'none';
+  if(document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  save(); updateHUD();
+  if(typeof renderGearPanel === 'function') renderGearPanel(true);
+}
+$('captainNameOk').onclick = () => closeCaptainNameModal(true);
+$('captainNameLater').onclick = () => closeCaptainNameModal(false);
+$('captainNameInput').addEventListener('keydown', e => {
+  e.stopPropagation();
+  if(e.key === 'Enter' || e.code === 'Enter'){ e.preventDefault(); closeCaptainNameModal(true); }
+  else if(e.key === 'Escape' || e.code === 'Escape'){ e.preventDefault(); closeCaptainNameModal(false); }
+});
+
 const TUTORIAL_TEXT = [
-  '用 WASD / 方向键把船开到最近的小岛',
+  '用 WASD / 方向键把船开到最近的小岛；按住鼠标右键或中键拖动可临时平移屏幕，松手后缓回船位',
   '按 E 停靠小岛，船员会自动下船采集',
   '先在建造区点击「居民房屋」的建造（18木+6石+8纤维）',
   '房屋已提高人口上限，食物和水充足时新居民会自动加入。点「石料」设为优先，准备船炮材料',
@@ -9218,6 +9292,7 @@ function finishTutorial(skipped){
   clearTutorialTarget(); tutorialFadeT = skipped ? 0 : 1.2; tutorialUiSig = ''; tutorialFocusKey = '';
   save(); updateHUD();
   toast(skipped ? '已跳过新手教程 · 继续自由航行' : '教程完成 · 下一步：研究方舟蓝图，升级营地并探索更远海域');
+  if(!state.captainNamePrompted) openCaptainNameModal(false);
 }
 function spawnTutorialBuoy(){
   if(tutorialBuoy || !tutorial.active || tutorial.step !== 5 || state.docked) return;
@@ -9274,12 +9349,12 @@ function updateTutorialUI(){
   if(upOpen || gearOpen || loreOpen || techOpen){ panel.style.display='none'; return; }
   if(!tutorial.active && tutorialFadeT <= 0){ panel.style.display='none'; return; }
   const house=tutorialHasHouse(),dockClosed=!!state.docked&&$('dockPanel').style.display!=='block';
-  const sig=tutorial.step+'|'+tutorial.active+'|'+state.res.stone+'|'+state.res.wood+'|'+state.res.fiber+'|'+house+'|'+!!state.docked+'|'+dockClosed+'|'+mobileMode+'|'+tutorialFadeT.toFixed(1);
+  const sig=tutorial.step+'|'+tutorial.active+'|'+tutorial.panTried+'|'+state.res.stone+'|'+state.res.wood+'|'+state.res.fiber+'|'+house+'|'+!!state.docked+'|'+dockClosed+'|'+mobileMode+'|'+tutorialFadeT.toFixed(1);
   panel.style.display='block';panel.classList.toggle('done',!tutorial.active);
   if(sig===tutorialUiSig)return;tutorialUiSig=sig;
   $('tutorialStep').textContent=(tutorial.step+1)+'/6';
   const mobileTips=[
-    '用左下摇杆把船开到最近的小岛',
+    '用左下摇杆把船开到最近的小岛（电脑上可按住右键或中键拖动平移屏幕）',
     '靠近沙滩后，点右下角冒出的「停靠」',
     '在建造区点「居民房屋」的建造（18木+6石+8纤维）',
     '房屋已提高人口上限。点「石料」设优先，准备船炮材料',
@@ -9292,7 +9367,8 @@ function updateTutorialUI(){
   else if(tutorial.step===3&&!state.docked)text=mobileMode?'靠近沙滩后点右下「停靠」，继续采集船炮材料':'按 E 停靠小岛，继续采集船炮材料';
   else if(tutorial.step===3&&state.res.stone>=25&&state.res.wood<20)text='石料已足够，改点「木材」设为优先，补足 20 木材';
   $('tutorialText').textContent=text;
-  $('tutorialProgress').textContent=tutorial.step===2?'居民房屋 '+(house?1:0)+'/1 · 木 '+state.res.wood+'/18 · 石 '+state.res.stone+'/6 · 纤维 '+state.res.fiber+'/8':
+  $('tutorialProgress').textContent=tutorial.step===0?(mobileMode?'双指缩放地图 · 右键/中键拖拽为电脑端操作':(tutorial.panTried?'✓ 已体验右键/中键拖拽平移（松手后缓回船位）':'可按住右键或中键试拖屏幕 · 开船靠近小岛继续')):
+    tutorial.step===2?'居民房屋 '+(house?1:0)+'/1 · 木 '+state.res.wood+'/18 · 石 '+state.res.stone+'/6 · 纤维 '+state.res.fiber+'/8':
     tutorial.step===3?'石料 '+state.res.stone+'/25 · 木材 '+state.res.wood+'/20 · 人口上限 '+housingCap():
     tutorial.step===4?'船炮 '+(state.up.cannon>=1?1:0)+'/1 · 20木 + 25石':
     tutorial.step===5?(state.docked?'等待起航':'教练靶命中 0/1'):'';
