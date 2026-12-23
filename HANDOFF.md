@@ -8,6 +8,13 @@
 - 日期：2026-12-23
 - 历史：Kimi 初版 → DeepSeek 接手（装备/货船武装/宝箱分级/美术）→ Kimi 继续（v2.1–v2.4）→ DeepSeek 修复与平衡（v2.5–v2.6）→ Kimi Code（v2.7、v3.3 UI、v3.5–v3.10）
 
+## 首次生产建筑「驻守→离岛自动生产」两步指引（后续提交）
+- 机制背景：生产建筑（`BUILDINGS[type].interval && BUILDINGS[type].res`）在 `updateBuildings` 中要求 `availableGarrisonWorkers(o).length > 0`（即岛上有 `st='work'` 的驻守船员）才会把产出累加进 `o.stock`；无人驻守时工厂不产。驻守后所有岛屿在后台持续生产，并经 `updateGarrison` 每 20s 将 `stock` 运回主船。
+- 一次性状态 `let prodGuide = {done, active, isl}` 声明在 `load()` 之前并写入 `save().prodGuide`、`load()` 恢复（旧档缺字段默认 `{done:false,active:false,isl:-1}`，不崩）。`build(o,type)` 成功且为生产类建筑且 `!prodGuide.done` 时置 `done=true, active=true, isl` 并发 banner 引导，非生产建筑（如房屋、实验室）不触发。
+- UI：`updateDockPanel` 在 `#btnGarr` 按钮行正上方插入 `prodGuideCardHtml`（不依赖会被 `applyTutorialFocus` 清除的 `.tutorialFocus`，改用独立 `.guideFocus` 金色脉冲描边），并在第1步时显示旁边的「👈 点『驻守』」箭头与给 `#btnGarr` 加 `.guideFocus`。触发后 `dockPanelRevealGuide` 把指引卡滚到吸顶 `h3` 下方 34px 处（避开 `.panel h3{position:sticky}` 遮挡），并设 `dockInteractT=4` 防立即重绘。
+- 第1步点 `leaveGarrison` 使 `o.garrison>0` 后，`dockSig` 因含 `prodGuide.active` 立即刷新成第2步（去掉驻守按钮高亮，手机端 `#mDock` 加 `.guideFocus` 提示关面板后点「起航」，卡内另有醒目的「⚓ 立即起航离开小岛」按钮 `data-prod-leave`——因为手机停靠面板打开时 `mDock` 因 `mobileModalOpen` 被隐藏，提供卡内一键 `toggleDock()` 直接离岛更稳）。离岛 `undock()` 以事件方式把 `prodGuide.active=false` 并弹完成提示，不按位置轮询防读档误触发；卡片 `×`（`#prodGuideClose`）手动关闭后不再弹出。
+- 测试与截图：CDP 真实 Chrome 全项通过（非生产建筑不触发、真实建造按钮触发第1步且按钮在可视区内、驻守后切第2步在岗工人数1、E 离岛完成且后台20s 真实产出木材 `woodProduced>0`、只触发一次、×关闭、存档读写与旧档兼容、手机指引高亮与卡内立即起航按钮，0 报错）。截图 `ui-audit/prod-guide-step1-1280.png`、`prod-guide-step2-1280.png`、`prod-guide-step1-mobile.png`、`prod-guide-step2-mobile.png`。
+
 ## 船长下岛 WASD 步行控制（debug 修复：原代码船长永不下船，后续提交）
 - **根因**：原代码 `spawnCrew` 写死 `aboard: i===0`、`c.st='aboard'`，`updateCrew` 对 `c.aboard` 直接钉在船位（注释「船长永不下船」）；`updateBoat` 第一行 `if(state.docked || boarding) return;` 停靠时 WASD 完全无效，船又不能开上陆地（`collideIslands`），所以停靠时按 WASD 没有任何角色移动。
 - **实现（复用 `crew[0]` 船籍对象，新增 `manual` 标记，不改 `activeCrew` 人口计算）**：

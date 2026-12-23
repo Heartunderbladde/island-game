@@ -298,6 +298,8 @@ select:disabled{color:#93a6b4;background:#263442;}
 
 #mapMode{pointer-events:auto;position:absolute;right:3px;bottom:3px;min-height:24px;padding:1px 7px;font-size:12px;background:rgba(7,22,38,.94);}
 #mapWrap #minimap{pointer-events:auto;cursor:crosshair;touch-action:none;}
+.guideFocus{outline:3px solid #ffd94a!important;outline-offset:3px;animation:guideFocusPulse 1.1s ease-in-out infinite;}
+@keyframes guideFocusPulse{0%,100%{box-shadow:0 0 0 0 rgba(255,217,74,.7)}50%{box-shadow:0 0 0 5px rgba(255,217,74,.22)}}
 #autoNavChip{display:none;position:fixed;z-index:38;max-width:min(90vw,440px);padding:5px 12px;min-height:30px;
   font-size:12.5px;font-weight:700;line-height:1.35;border-radius:6px;cursor:pointer;text-align:left;
   background:rgba(10,34,54,.95);border:1.5px solid var(--ui-gold);color:#ffe9a8;box-shadow:3px 3px 0 rgba(2,10,18,.45);}
@@ -1663,6 +1665,7 @@ let loreOpen = false, prologuePage = 0, lastStoryAct = 0;
 let tutorialBuoy = null, tutorialFadeT = 0, tutorialUiSig = '';
 let suppressSave = false; // 重新开局/沉船重开时禁止自动保存，避免 beforeunload 把旧存档又写回去
 let autoNav = null, navGrid = null;
+let prodGuide = {done: false, active: false, isl: -1};
 let intelOpen = false, intelSig = '', intelT = 0, intelFilter = 'all';
 function save(){
   if(suppressSave) return;
@@ -1687,6 +1690,7 @@ function save(){
       labGuide: {unlocked: state.labGuide.unlocked, active: state.labGuide.active, done: state.labGuide.done,
         skipped: state.labGuide.skipped, step: state.labGuide.step, houseUpgraded: state.labGuide.houseUpgraded},
       housing: {legacy: state.housing.legacy, growthT: state.housing.growthT},
+      prodGuide: {done: !!prodGuide.done, active: !!prodGuide.active, isl: prodGuide.isl | 0},
       tech: {researched: state.tech.researched, active: state.tech.active, progress: state.tech.progress}, roles: state.roles, journal: state.journal
     }));
   }catch(e){}
@@ -1695,6 +1699,12 @@ function load(){
   try{
     const d = JSON.parse(localStorage.getItem(SAVE_KEY));
     if(!d) return;
+    if(d.prodGuide && typeof d.prodGuide === 'object'){
+      prodGuide.done = !!d.prodGuide.done;
+      prodGuide.active = !!d.prodGuide.active;
+      prodGuide.isl = Number.isInteger(d.prodGuide.isl) ? d.prodGuide.isl : -1;
+      if(prodGuide.active && (prodGuide.isl < 0 || prodGuide.isl >= islands.length)) prodGuide.active = false;
+    } else { prodGuide.done = false; prodGuide.active = false; prodGuide.isl = -1; }
     if(d.tutorial){
       tutorial.done = !!d.tutorial.done;
       tutorial.skipped = !!d.tutorial.skipped;
@@ -2297,6 +2307,8 @@ $('dockPanel').addEventListener('click', e => {
   const btn = e.target.closest('button');
   if(!btn || btn.disabled) return;
   if(btn.id === 'dockClose'){ closePanels(); return; }
+  if(btn.id === 'prodGuideClose'){ prodGuide.active = false; save(); updateDockPanel(true); updateMobileHud(); return; }
+  if(btn.hasAttribute('data-prod-leave')){ const mc = manualCaptain(); if(mc) boardManualCaptain(mc); toggleDock(); return; }
   const o = state.docked;
   if(!o) return;
   const d = btn.dataset;
@@ -2403,12 +2415,15 @@ function toggleDock(){
 function undock(){
   const mc = manualCaptain();
   if(mc) boardManualCaptain(mc);
+  const leavingProdGuide = prodGuide.active;
+  prodGuide.active = false;
   state.docked = null;
   crew.length = 0;
   cannonballs.length = 0;
   SFX.play('dock');
   $('dockPanel').style.display = 'none';
   save();
+  if(leavingProdGuide){ banner('🏭 指引完成：你离开后驻守船员仍在岛上自动生产，物资会定期运回主船，无需守在岛上！'); updateHUD(); updateMobileHud(); }
 }
 function reclaimStock(o, shipped){
   const got = Object.keys(o.stock).filter(k => o.stock[k] > 0);
@@ -2822,7 +2837,31 @@ function build(o, type){
   o.buildings.push(nb);
   SFX.play('build');
   buildBurst(nb.pos.x, nb.pos.y);
-  save(); updateDockPanel(); updateHUD();
+  if(BUILDINGS[type] && BUILDINGS[type].interval && BUILDINGS[type].res && !prodGuide.done){
+    prodGuide.done = true; prodGuide.active = true; prodGuide.isl = islands.indexOf(o);
+    save(); updateDockPanel(true);
+    dockPanelRevealGuide(o);
+    banner('🏭 第一座生产建筑建成！下一步点「留1人驻守」安排人手生产，再按 E 起航离开小岛持续运转');
+  } else {
+    save(); updateDockPanel(); updateHUD();
+  }
+}
+function dockPanelRevealGuide(o){
+  const p = $('dockPanel'), btn = $('btnGarr');
+  if(!p || !btn || !o || prodGuide.isl !== islands.indexOf(o)) return;
+  dockInteractT = 4;
+  const card = $('prodGuideClose') && $('prodGuideClose').closest('.card');
+  const pr = p.getBoundingClientRect(), target = card || btn, tr = target.getBoundingClientRect();
+  p.scrollTop = Math.max(0, p.scrollTop + (tr.top - pr.top) - 34);
+}
+function prodGuideCardHtml(o){
+  const needG = o.garrison <= 0;
+  return '<div class="card" style="border-left:3px solid #ffd94a;background:rgba(58,46,16,.38);margin:6px 0">' +
+    '<div class="cardHead"><span class="cardTitle" style="color:#ffd94a">🏭 生产建筑启用指引</span><button class="btnMini" id="prodGuideClose" title="关闭指引">×</button></div>' +
+    (needG
+      ? '<div class="cardSub" style="color:#fff3c4"><b>第 1 步 / 共 2 步：点「驻守」安排生产人手</b><br>工厂没人干活是不会生产的。点下方发光的「留1人驻守」，留 1 名船员在这座岛上工作（系统会自动保留至少 1 人在船上）。</div>'
+      : '<div class="cardSub" style="color:#b7f0a0"><b>第 2 步 / 共 2 步：已留人驻守 ✓ — 起航离开这座岛</b><br>驻守船员已经开始生产。按 <b>E</b>（或点下面「立即起航」按钮、关掉本面板后点手机右下「起航」）离开小岛：你走后工厂照样在后台持续运转，攒下的物资会定期运回主船，不用守在岛上等！</div><div class="btnRow" style="margin-top:5px"><button data-prod-leave style="border-color:#ffd94a;background:#2c6ea8;font-weight:700">⚓ 立即起航离开小岛</button></div>') +
+    '</div>';
 }
 function buildDock(o){
   if(crewCount() < 35){ banner('⚓ 需要 35 人口解锁船坞'); return; }
@@ -4505,6 +4544,7 @@ function updateMobileHud(){
   $('mDock').style.display = showContext ? 'block' : 'none';
   $('mIsland').style.display = showContext && !!state.docked ? 'block' : 'none';
   setTxt($('mDock'), state.docked ? (manualCaptain() ? '回船' : '起航') : '停靠');
+  $('mDock').classList.toggle('guideFocus', !!(prodGuide.active && state.docked && prodGuide.isl === islands.indexOf(state.docked) && state.docked.garrison > 0));
   const islandOpen = !!state.docked && $('dockPanel').style.display === 'block';
   $('mIsland').setAttribute('aria-pressed', islandOpen ? 'true' : 'false');
   setTxt($('mMed'), '药包×'+state.items.medkit); $('mMed').disabled = state.items.medkit <= 0;
@@ -8742,7 +8782,7 @@ function updateDockPanel(force){
   const sigNow = JSON.stringify([o.res,prio,o.garrison,aliveRaiders(o).length,Math.ceil(o.caveCd),
     o.buildings.map(b => [b.type,b.level||1,Math.ceil(b.hp||0),!!b.ruined]), o.dock, o.smithy, o.armory,
     ships.map(x => [x.name, x.state, Math.ceil(x.hp || 0), !!x.leak, x.cargo, x.leg]),
-    state.res, state.up.cannon, state.up.crew, Math.floor(state.housing.growthT), goal, Math.ceil(cannonT*2)]);
+    state.res, state.up.cannon, state.up.crew, Math.floor(state.housing.growthT), goal, Math.ceil(cannonT*2), prodGuide.active, prodGuide.isl]);
   if(!force && sigNow === dockSig) return;
   dockSig = sigNow;
   const busy = crew.filter(c => !c.hidden && c.st !== 'wait' && c.st !== 'rest' && c.st !== 'injured' && c.st !== 'down').length;
@@ -8779,8 +8819,10 @@ function updateDockPanel(force){
     '<div class="cardSub">每30秒1人；下次出生消耗 食物 '+pop.cost.food+' + 水 '+pop.cost.water+'（每多1人两项各+1）。基础营地容量2。</div>'+
     '<div class="cardSub">每人口每50秒吃1食物、每36秒喝1水，按全部人口核算；当前每30秒共耗 食物 '+food30+'、水 '+water30+'。</div>'+
     '<div class="bar"><i style="width:'+Math.min(100,pop.progress*100).toFixed(0)+'%"></i></div></div>';
-  html += '<div class="btnRow">' +
-    '<button id="btnGarr">留1人驻守(' + o.garrison + ')</button>' +
+  const showPG = prodGuide.active && prodGuide.isl === islands.indexOf(o);
+  html += (showPG ? prodGuideCardHtml(o) : '') + '<div class="btnRow">' +
+    '<button id="btnGarr" class="' + (showPG && o.garrison <= 0 ? 'guideFocus' : '') + '">留1人驻守(' + o.garrison + ')</button>' +
+    (showPG && o.garrison <= 0 ? '<span style="color:#ffd94a;font-weight:700;align-self:center;font-size:.88em">👈 点「驻守」</span>' : '') +
     '<button id="btnGarrOut" ' + (o.garrison ? '' : 'disabled') + '>撤回1人</button>' +
     (o.cave ? '<button id="btnCave" ' + (o.caveCd > 0 ? 'disabled' : '') + '>探索洞穴' +
       (o.caveCd > 0 ? '(' + Math.ceil(o.caveCd) + 's)' : '') + '</button>' : '') +
