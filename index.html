@@ -5434,6 +5434,7 @@ const NORMAL_MONSTERS = [
   {id: 'shark', name: '礁鲨', hp: 10, dmg: 3, speed: 24, color: '#52798a'},
   {id: 'eel',   name: '盲鳗', hp: 12, dmg: 2, speed: 27, color: '#7a8a52'}
 ];
+const BOSS_LEASH_RADIUS = 620;
 const bossLairs = MONSTER_TYPES.map((type, i) => ({
   type, x: i % 2 ? 13200 : 2800, y: i < 2 ? 2500 : 9500, respawnT: 0
 }));
@@ -5474,9 +5475,11 @@ function spawnMonster(center, forcedType){
   monster = {x: center.x + Math.cos(a)*(isBoss ? 80 : 240), y: center.y + Math.sin(a)*(isBoss ? 80 : 240),
              hp: type.hp, maxHp: type.hp, type: type, state: 'warn', t: isBoss ? 4 : 3,
              atkT: 2.5, life: isBoss ? 240 : 65, seed: Math.random()*10, isMonster: true, boss: isBoss,
+             homeX: isBoss ? center.x : null, homeY: isBoss ? center.y : null,
+             leashR: isBoss ? BOSS_LEASH_RADIUS : 0,
              target: sel.target, targetIsBoat: sel.isBoat};
   const where = sel.target && sel.target !== boat ? '货船「' + sel.target.name + '」附近' : '附近';
-  banner(isBoss ? '☠ 海域 Boss【' + type.name + '】被惊动了！注意冲撞与技能预警' :
+  banner(isBoss ? '☠ 海域 Boss【' + type.name + '】被惊动了！注意技能预警；拉出领地会脱战回血' :
     '⚠ 普通海怪「' + type.name + '」在' + where + '游动……');
   SFX.play('monster');
 }
@@ -5686,6 +5689,26 @@ function monsterSkills(m, dt){
   }
 }
 
+function startBossLeash(m){
+  if(!m || !m.boss) return;
+  m.state = 'leash';
+  m.target = null;
+  m.targetIsBoat = false;
+  m.charge = null;
+  m.dash = null;
+  m.skills = null;
+  m.shellT = 0;
+  m.atkT = 0;
+  coilDpsT = 0;
+  clearBossFx();
+  banner('💨 ' + m.type.name + ' 失去仇恨，返回领地恢复');
+}
+function bossLeftTerritory(m, t){
+  if(!m || !m.boss || m.homeX == null || m.homeY == null) return false;
+  const r = m.leashR || BOSS_LEASH_RADIUS;
+  if(Math.hypot(m.x - m.homeX, m.y - m.homeY) > r + 8) return true;
+  return !!t && Math.hypot(t.x - m.homeX, t.y - m.homeY) > r;
+}
 function updateMonster(dt){
   if(tutorial.active) return;
   if(!monster) updateBossLairs(dt);
@@ -5704,17 +5727,56 @@ function updateMonster(dt){
   }
   if(!monster) return;
   const m = monster;
+  if(m.boss){
+    if(m.state === 'leash'){
+      const hx = m.homeX, hy = m.homeY;
+      const ldx = hx - m.x, ldy = hy - m.y, ld = Math.hypot(ldx, ldy);
+      if(ld <= 2){
+        m.x = hx; m.y = hy; m.state = 'idle';
+      } else {
+        const sp = Math.min(ld, Math.max(90, (m.type.speed || 20) * 2.4) * dt);
+        m.x += ldx / ld * sp; m.y += ldy / ld * sp;
+        collideIslands(m, 10);
+      }
+      return;
+    }
+    if(m.state === 'idle'){
+      // 在巢穴缓慢回血；回血期间不索敌、不受新炮弹锁定
+      if(m.hp < m.maxHp){
+        m.hp = Math.min(m.maxHp, m.hp + m.maxHp * 0.12 * dt);
+        return;
+      }
+      // 回满后，只有玩家/货船再次进入领地才会重新仇恨
+      const sel = pickMonsterTarget(m.x, m.y);
+      if(sel.target && Math.hypot(sel.target.x - m.homeX, sel.target.y - m.homeY) <= (m.leashR || BOSS_LEASH_RADIUS)){
+        m.state = 'active';
+        m.target = sel.target; m.targetIsBoat = sel.isBoat;
+        m.skills = null;
+        m.life = 240;
+        return;
+      }
+      m.life -= dt;
+      if(m.life <= 0){
+        clearBossFx();
+        monster = null;
+        banner('🐙 ' + m.type.name + '潜回了深海');
+      }
+      return;
+    }
+  }
   if(!monsterTargetValid(m.target)){
     const sel = pickMonsterTarget(m.x, m.y);
     m.target = sel.target; m.targetIsBoat = sel.isBoat;
   }
   const t = m.target;
   if(!t){
+    if(m.boss){ startBossLeash(m); return; }
     clearBossFx();
     monster = null;
     banner('🐙 ' + m.type.name + '消失在了远海');
     return;
   }
+  if(bossLeftTerritory(m, t)){ startBossLeash(m); return; }
   const dx = t.x-m.x, dy = t.y-m.y, d = Math.hypot(dx, dy);
   if(m.state === 'warn'){
     m.t -= dt;
@@ -8568,7 +8630,8 @@ function drawMonster(m, t){
   }
   // 血条与名字
   const w = m.boss ? 38 : 26, barY = Math.round(y - 20);
-  worldLabel((m.boss?'☠ ':'')+(m.type?m.type.name:'海怪'),x,barY-3,m.boss?'#ffd94a':'#c8f0e0',m.boss?7:6);
+  const bossStateTag = m.boss && m.state === 'leash' ? ' · 返回领地' : (m.boss && m.state === 'idle' && m.hp < m.maxHp ? ' · 回血中' : '');
+  worldLabel((m.boss?'☠ ':'')+(m.type?m.type.name:'海怪')+bossStateTag,x,barY-3,m.boss?'#ffd94a':'#c8f0e0',m.boss?7:6);
   ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(Math.round(x-w/2)-1, barY-1, w+2, 4);
   ctx.fillStyle = '#5a1a1a'; ctx.fillRect(Math.round(x-w/2), barY, w, 2);
   ctx.fillStyle = '#5ee05a';
