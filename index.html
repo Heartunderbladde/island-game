@@ -7561,6 +7561,7 @@ function renderUpPanel(force){
 
 function buy(k){
   if(!UP_INFO[k]||state.up[k] >= MAX_UP[k]) return;
+  if(k==='cannon'&&tutorial.active&&tutorial.step<4&&!tutorialHasHouse()){banner('🏠 新手教程：先建造一间居民房屋再安装船炮');return}
   if(['hull','sail','tools'].includes(k)&&state.up[k]>=4&&!hasTech('engineering')){banner('⚙ 需要研究「旧世工程」解锁高阶改造');return}
   const c = upCost(k);
   if(!canAfford(c)) return;

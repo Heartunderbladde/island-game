@@ -4,9 +4,16 @@
 - 仓库：https://github.com/Heartunderbladde/island-game （分支 `main`，tag 管理可回退版本）
 - 在线试玩（GitHub Pages，main 根目录自动部署）：**https://heartunderbladde.github.io/island-game/**
 - 下一阶段设计：`DESIGN_EVENTS.md`（事件导演 / 潮讯 / 里程碑激励 / 挑战与机遇事件，v2.8–v3.0）
-- 当前最新 tag：**v3.36**（`main` 与 tag 均已推送）
+- 当前最新 tag：**v3.36.1**（`main` 与 tag 均已推送）
 - 日期：2026-12-23
 - 历史：Kimi 初版 → DeepSeek 接手（装备/货船武装/宝箱分级/美术）→ Kimi 继续（v2.1–v2.4）→ DeepSeek 修复与平衡（v2.5–v2.6）→ Kimi Code（v2.7、v3.3 UI、v3.5–v3.10）
+
+## v3.36.1 整合“先房后炮”6步教程
+- cherry-pick `feat/tutorial-house-first` 的`b782085`无冲突；合并提交`6876421`。6步：靠岛→停靠→建房→材料→船炮→起航打教练靶
+- `tutorial.version=2`；无version的旧5步在active且step≥2时+1，范围0–5，完成/跳过档不重排。建房前额外拒绝`buy('cannon')`（仅教程内），保证第一个造物必为房屋
+- 全流程模拟：房屋后容量2→6、人口增长正常；真实采集石25/木20耗时109.9秒，加安装与试射估算124.9秒<3分钟；炮弹命中靶后无缝完成不清进度；跳过可用
+- 旧5步0/1/2/3/4映射0/1/3/4/5，越界clamp到5，资源/人口/科技不变。真实浏览器完成跳过序章→E停靠→点建房→U买炮→起航教练靶→hover后真实点击命中→完成；重载不重置
+- 1280×720看到3/6、4/6、6/6与教练靶；2048×1152蓝图锁卡与HUD可读；另一教程工作树/分支未修改
 
 ## v3.36 按天倒序航海日志系统
 - `state.journal={entries,seq}`写原SAVE_KEY；字段`key/day/seq/type/title/text`。当天日志键`day-N`去重，事件键`research-ID/trophy-ID/final-boss`去重；上限400条按序号保留最新
