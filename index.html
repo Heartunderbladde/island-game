@@ -7935,6 +7935,12 @@ if(DEV_MODE){
     o.smithy = o.armory = o.dock = true;
     o.smithyPos = sampleOn(o,28); o.armoryPos = sampleOn(o,28); o.garrison = 8;
   }
+  if(qp('houseLevels')){
+    const o=islands[0];o.buildings=[1,2,3,4].map((level,i)=>({type:'house',level,pos:buildingPlot(o),t:0}));
+    if(qp('hullLevel'))state.up.hull=Math.max(1,Math.min(8,+qp('hullLevel')));
+    if(qp('sailLevel'))state.up.sail=Math.max(1,Math.min(8,+qp('sailLevel')));
+    o.garrison=2;syncGarrisonRoster();
+  }
   if(qp('raidbuild')||qp('ruins')){
     const o=islands[0];
     if(o.buildings.length<3){
