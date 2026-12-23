@@ -1458,7 +1458,10 @@ function unequipGear(crewIdx, slot){
 }
 
 // ================= 派生数值 =================
-const MAX_UP = {hull: 8, sail: 8, tools: 8, cannon: 5};
+const MAX_UP = {hull: 8, sail: 8, tools: 12, cannon: 5};
+const TOOL_GATHER_BONUS = [0,0,3,6,9,12,16,20,24,28,32,36,40];
+function toolGatherBonus(level=state.up.tools){return TOOL_GATHER_BONUS[Math.max(0,Math.min(12,level|0))]||0}
+function toolDamageAt(level){return 1+Math.floor((level-1)/2)}
 const RES_CN = {wood: '木材', stone: '石料', fiber: '纤维', food: '食物', water: '水'};
 const RES_COLOR = {wood: '#8b5a2b', stone: '#9a9a9a', fiber: '#6fce62', food: '#e05a4a', water: '#4aa8e0'};
 const CREW_COLORS = ['#3f6fd1', '#4fae52', '#e08a3a', '#9a5ad1', '#d14a6a'];
@@ -1506,7 +1509,7 @@ function windHudStatus(){
   return ' · ' + (a > 0.25 ? '顺风' : a < -0.25 ? '逆风' : '侧风') + ' ' + Math.round(windSpeedMul(boat.vx,boat.vy)*100) + '%';
 }
 function weatherWorkMul(){ return (weather === 'rain' || weather === 'storm') ? 1.4 : 1; }
-function maxSpeed(){ const sl = shipEquipOf('sails'); return 40 * (1 + 0.15*(state.up.sail-1)) * (1 + 0.04*(state.up.hull-1)) * (1 + 0.10*(state.relics.chart||0)) * (sl ? sl.spdMul : 1) * (state._dev ? state._dev.speed : 1) * boatSpeedStatusMul(); }
+function maxSpeed(){ const sl = shipEquipOf('sails'); return 40 * (1 + 0.20*(state.up.sail-1)) * (1 + 0.04*(state.up.hull-1)) * (1 + 0.10*(state.relics.chart||0)) * (sl ? sl.spdMul : 1) * (state._dev ? state._dev.speed : 1) * boatSpeedStatusMul(); }
 function maxHp(){ const p = shipEquipOf('plate'); return 30 + 10*state.up.hull + 15*(state.relics.charm||0) + (p ? p.hp : 0); }
 function itemSlots(){ return 2 + 2*state.up.hull; }
 function itemCount(){ return state.items.medkit + state.items.keg + state.items.fixkit; }
@@ -1546,9 +1549,9 @@ function totalShipCrew(){ return ships.reduce((n,s) => n + (s.crew || 0), 0); }
 function activeCrew(){ return Math.max(0, crewCount() - totalGarrison() - totalShipCrew()); }
 function hungry(){ return state.res.food <= 0; }
 function thirsty(){ return state.res.water <= 0; }
-function gatherTime(){ return 2.4 / (1 + 0.25*(state.up.tools-1)) * ((hungry()||thirsty()) ? 1.8 : 1) * weatherWorkMul() * (crewSlowT > 0 ? 1.25 : 1); }
+function gatherTime(){ return 2.4 / (1 + toolGatherBonus()/100) * ((hungry()||thirsty()) ? 1.8 : 1) * weatherWorkMul() * (crewSlowT > 0 ? 1.25 : 1); }
 function carryAmt(){ return 3 + Math.floor((state.up.tools-1)/2) + 2*(state.relics.pack||0); }
-function crewDmg(){ return 1 + Math.floor((state.up.tools-1)/2); }
+function crewDmg(){ return toolDamageAt(state.up.tools); }
 function crewSpd(){ return 36 * (1 + 0.15*(state.relics.boots||0)) * (crewSlowT > 0 ? 0.8 : 1); } // 岛变大后提高基础步速；战吼减速
 function cannonDmg(){ if(state._dev && state._dev.oneshot) return 99; const sc = shipEquipOf('shipcannon'); return [0,1,1,2,2,3][state.up.cannon] + (sc ? sc.atk : 0); }
 function cannonCd(){ const sc = shipEquipOf('shipcannon'); return [0,1.6,1.0,0.7,0.55,0.45][state.up.cannon] * (1 - 0.15*(state.relics.heart||0)) * (sc ? sc.cdMul : 1); }
@@ -1582,7 +1585,7 @@ function upCost(k){
   const l = state.up[k];let c;
   if(k==='hull')c=l<5?{wood:16*l,stone:10*l}:{wood:38*l,stone:28*l,fiber:16*l};
   else if(k==='sail')c=l<5?{wood:8*l,fiber:12*l}:{wood:24*l,fiber:32*l,food:16*l};
-  else if(k==='tools')c=l<5?{wood:10*l,stone:8*l}:{wood:28*l,stone:26*l,fiber:16*l};
+  else if(k==='tools')c=l<5?{wood:10*l,stone:8*l}:{wood:Math.round(40*(1+0.45*(l-4))),stone:Math.round(32*(1+0.45*(l-4))),fiber:12*(l-4)};
   else c=[{wood:20,stone:25},{wood:40,stone:60},{wood:75,stone:105,fiber:40},
     {wood:120,stone:160,fiber:75},{wood:190,stone:240,fiber:120}][l];
   return c;
@@ -1867,7 +1870,7 @@ const TECHS={
   fieldKitchen:{icon:'🍲',name:'远航配给',pop:20,cost:{wood:45,food:30,fiber:20},time:25,desc:'解锁配给厨房，把岛上生产纳入稳定食物补给。'},
   rainCapture:{icon:'☔',name:'凝水集雨',pop:25,cost:{stone:45,fiber:30,water:25},time:28,desc:'解锁集雨水站，建立额外淡水生产。'},
   medicine:{icon:'⚕',name:'航海医学',pop:30,cost:{wood:55,fiber:50,food:35},time:32,desc:'解锁潮汐诊所与停靠救治，恢复船员生命。'},
-  engineering:{icon:'⚙',name:'旧世工程',pop:35,cost:{wood:80,stone:75,fiber:45},time:36,desc:'解锁船体、船帆与工具的5–8级高阶改造。'},
+  engineering:{icon:'⚙',name:'旧世工程',pop:35,cost:{wood:80,stone:75,fiber:45},time:36,desc:'解锁船体与船帆的5–8级、工具的5–12级高阶改造。'},
   ballistics:{icon:'💥',name:'破甲炮术',pop:40,cost:{wood:70,stone:95,fiber:55},time:40,desc:'炮弹可穿透重壳与装甲，保留高火力但需应对近身压力。'},
   tactics:{icon:'🛡',name:'协同接舷',pop:50,cost:{wood:90,fiber:75,food:60},time:45,desc:'解锁抗伤/输出战术分工与更可靠的掩护协作。'},
   cartography:{icon:'🗺',name:'潮汐测绘',pop:60,cost:{wood:100,stone:80,fiber:80},time:50,desc:'解锁四海潮汐守卫图鉴、封印状态与方舟航路记录。'},
@@ -7368,8 +7371,8 @@ function toggleTechPanel(){
 }
 const UP_INFO = {
   hull:   {name: '船体', desc: l => '道具栏 ' + (2+2*l) + ' → ' + (2+2*(l+1)) + '，耐久 ' + (30+10*l) + ' → ' + (40+10*l) + '，外观进化'},
-  sail:   {name: '船帆', desc: l => '航速 +' + ((l-1)*15) + '% → +' + (l*15) + '%，帆面更华丽'},
-  tools:  {name: '工具', desc: l => '采集速度 +' + ((l-1)*25) + '% → +' + (l*25) + '%，武器伤害' + (1+Math.floor((l-1)/2)) + '→' + (1+Math.floor(l/2)) + '，工具变色'},
+  sail:   {name: '船帆', desc: l => '航速加成 +' + ((l-1)*20) + '% → +' + (l*20) + '%，帆面更华丽'},
+  tools:  {name: '工具', desc: l => '采集效率 +' + toolGatherBonus(l) + '% → +' + toolGatherBonus(l+1) + '%，武器伤害 ' + toolDamageAt(l) + ' → ' + toolDamageAt(l+1) + '，工具变色'},
   cannon: {name: '船炮', desc: l => [
     '安装船炮：鼠标瞄准发射（伤害1 冷却1.6s）',
     '冷却 1.6s → 1.0s',
