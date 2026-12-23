@@ -18,19 +18,10 @@
 - 接舷战 `b.texts` 生成时用 `fmtDmg` 且 `drawBoarding` 绘制时再经 `cleanNumText` 兜底；停靠面板 Boss 血量改为 `Math.ceil`，岛屿资源库存行显示改为 `Math.floor`；主 HUD 船体耐久本就已 `Math.ceil`。
 - CDP 真实浏览器 7/7 通过：验证 `damageShip(…,4.333…)` 与船员受击实际扣血仍保留原浮点精度（`4.3333`/`7.4568`），而浮字、DOM `.floatTxt`、接舷画布文字、Boss 血量 `38/50`、库存 `123` 均无小数，运行错误 `[]`。
 
-## 日常小海怪/海盗战斗 BGM（蒙德管弦风格原创 9/8 曲，同分支后续提交）
-- 调研参考：蒙德野外战斗曲《Photon of Fluctuation》为 B 小调 9/8（滑步吉格律动）；《Rhythm from Ancient Times》C 小调 130 BPM；蒙德整体为德式古典管弦+长笛/短笛/圆号/竖琴/铃鼓，调式含 Mixolydian/Lydian 明亮色彩，战斗音乐强调平滑切入与渐进叠层（来源见会话 WebSearch：MuseScore 9/8 谱、SongBPM/Musicstax、Di Zeng 原神音乐分析）。
-- 为避免版权风险未照搬原曲旋律或音频，使用 Web Audio 实时合成**原创旋律** `MOND_BGM`：B 小调 9/8、附点四分音符 112 BPM（八分 0.1786s）、32 小节循环 51.43s；和声 Bm–G–D–F#7 等，第 17 小节用 E/D（II 级大和弦）带 G# 形成 Lydian 桥段；乐句终止小节用 2+2+2+3 交拍。
-- 四级渐进 `SFX.cbLevel`：每次进入战斗固定 Lv1（拨弦低音+铃鼓+稀疏长笛引子），此后结合交战时长 `cbElapsed` 与威胁值 `combatThreat()` 按间隔（2.5s/4s）逐级升 Lv2（弓弦持续低音+琶音+长笛/小提琴主旋律）、Lv3（圆号长音+定音鼓+弦乐断奏+和弦三度/六度旋律和声）、Lv4（铜管强奏加倍+铜管重音和弦+镲片），减员后延迟 10s 缓慢回落。
-- 音色函数 `cbPluck/cbBowed/cbBrass/cbLead/cbDrum/cbTimp` 全部走独立 `cbBus`（避开 SFX 2600Hz 低通，直连压缩器 `comp`），带延迟混响与立体声声像；lookahead 调度器每 35ms 预排 0.16s 音符，按 288 个八分位置循环。`SFX.updateBgm(dt)` 统一仲裁：Boss 岛（原 `bossMusic`）> 日常战斗曲 > 日常 MP3。
-- **海盗接近渐入（后续提交追加）**：`combatProximity()` 按最近未撤退海盗与主船距离在 1000px（0）→260px（1）间做 smoothstep；非海盗贴身威胁（海怪、接舷、敌方炮弹、近处交战船员/野兽/海盗）给高接近度。战斗曲启动时总线从 0 以 τ=0.5s 淡入，之后按 `3.2*prox` 节流更新 `setTargetAtTime`（τ=0.42s，避免每帧堆 AudioParam 事件）；日常 MP3 在非 Boss 战期间保持 `play()` 不暂停、音量设为 `0.4*max(0, 1 - prox/0.72)`，prox≥0.72 自然静音、退远再慢慢升回 0.4，进度全程连续。脱战/远出 1000px 时战斗曲以 τ=0.22s 淡出并停调度器。CDP 实测 9/9 通过：880px 增益 0.21/MP3 0.36 → 600px 增益 1.75/MP3 0.089 → 200px 增益 3.14/MP3 0 → 1300px 增益 0/MP3 0.4，海怪出现总线 0.68(120ms)→3.02(1.4s)。
-- 实测（CDP Chrome + OfflineAudioContext 按真实压缩器/主音量链渲染）：四级 RMS 0.0406 / 0.0682 / 0.0755 / 0.0805 严格递增，峰值 <0.89 不削波，日常 MP3 音量0.4 时基准 RMS 0.0964；15/15 实时断言通过（乐谱网格、引子从 Lv1 开始、2→3→4 不跳级、海怪触发、音乐开关、Boss 岛优先、脱战淡出并续播 MP3、运行错误 `[]`）。
-
-## 非战斗发展阶段自定义循环 BGM（feat/development-bgm）
-- 用户提供音频 `12月23日.mp3` 复制为 `audio/dev-bgm.mp3`（8,061,855 字节），随仓库一起部署，HTML 用相对路径 `audio/dev-bgm.mp3` 加载。
-- `SFX.devAudio`（`<audio loop>`，音量 0.4）+ `SFX.updateBgm()` 在主循环与每次用户输入 `SFX.init()` 中驱动；`isBgmCombat()` 在怪物（`monster`）、未撤退海盗船（`pirates`）、接舷战（`boarding`）、敌方炮弹（`pballs`）或 Boss 弹幕（`bossShots`）、驻守/船员 `fight`、登岛海盗（`isRaider`）、追人的陆兽、停靠/交战 Boss 时判为战斗。
-- 非战斗循环播放；进入战斗暂停，脱离战斗后从原 `currentTime` 继续；Boss 岛沿用原有 `bossMusic` 不与日常 BGM 叠音；`over`（沉船）、页面隐藏（`visibilitychange`）和 `pref.music=false`（HUD 音频按钮切到「仅音效/全静音」）都会暂停；首次播放受浏览器自动播放策略限制，首次点击/按键/触屏后自动解锁。
-- 实测（CDP Chrome + HTTP Range 206 音频流）：音频时长 335.91s、loop=true、音量 0.4；23/23 断言通过（未手势先静默、真实点击解锁播放、海盗/海怪/船员交战/登岛海盗/接舷/敌弹六种战斗暂停与续播、Boss 岛切换、音频开关、沉船停止、播至末尾无缝循环、运行错误 `[]`）。
+## 自定义 BGM 已全部撤下（等待用户换新曲）
+- 按用户要求移除了刚加入的日常 MP3 BGM（`audio/dev-bgm.mp3` 文件已从仓库删除）与原创 9/8 管弦合成战斗曲（`MOND_BGM`、`cb*` 声部/调度器、`updateBgm/combatBgm`、`isBgmCombat/combatProximity/combatThreat` 及相关主循环/可见性监听调用已全部清除）。
+- 当前仅保留游戏原有的 Web Audio 音效（`SFX.play/tone/noise`）和原 Boss 岛低音循环（`SFX.bossMusic`），音频按钮三档（全开/仅音效/全静音）照常控制原音效与 Boss 音乐；新增 `touchstart` 的 `SFX.init()` 解锁保留用于手机音效。下一步等用户提供新音频文件再重新接入 BGM。
+- 本分支的非 BGM 改动均保留：手机快捷道具栏、漏水点修、战斗数字取整、新手教程 UI/双资源高亮/手机菜单引导。
 
 ## 新手教程卡片位置与视觉重做（独立分支待整合）
 - 参考 GitHub：Unciv `TutorialTaskTable`（居中浮动卡、按周围组件占位自适应宽高：https://github.com/yairm210/Unciv/blob/master/core/src/com/unciv/ui/screens/worldscreen/TutorialTaskTable.kt ）、OpenMRS onboarding（target/title/content/placement 结构：https://github.com/openmrs/openmrs-esm-user-onboarding ）、step-progress-indicator（分段进度：https://github.com/SandroMaglione/step-progress-indicator ）
