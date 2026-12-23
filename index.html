@@ -28,6 +28,7 @@ html,body{height:100%;background:#0a1a2a;overflow:hidden;color:var(--ui-text);
 #wrap{width:100vw;height:100vh;display:flex;align-items:center;justify-content:center;}
 #stage{position:relative;width:min(100vw,177.78vh);height:min(56.25vw,100vh);}
 #game{width:100%;height:100%;image-rendering:auto;display:block;background:#1c6ea8;cursor:none;}
+body.captain-control #game{cursor:crosshair;}
 ::-webkit-scrollbar{width:8px;height:8px;}
 ::-webkit-scrollbar-thumb{background:#2c4f74;border-radius:4px;}
 ::-webkit-scrollbar-track{background:transparent;}
@@ -609,14 +610,15 @@ addEventListener('wheel', e => {
   viewScale = next;
   const newW = viewW(), newH = viewH();
   // 让指针下的世界坐标在缩放前后保持不动，镜头仍沿用现有的平移/回船机制
-  pan.x = focusX - nx*newW - (boat.x-newW/2);
-  pan.y = focusY - ny*newH - (boat.y-newH/2);
+  const cf = camFocus();
+  pan.x = focusX - nx*newW - (cf.x-newW/2);
+  pan.y = focusY - ny*newH - (cf.y-newH/2);
   pan.x = Math.max(-400, Math.min(400, pan.x));
   pan.y = Math.max(-400, Math.min(400, pan.y));
   pan.lastT = performance.now()/1000;
   pan.zoomHoldT = 4;
-  cam.x = Math.round(Math.max(0, Math.min(WORLD_W-newW, boat.x-newW/2+pan.x)));
-  cam.y = Math.round(Math.max(0, Math.min(WORLD_H-newH, boat.y-newH/2+pan.y)));
+  cam.x = Math.round(Math.max(0, Math.min(WORLD_W-newW, cf.x-newW/2+pan.x)));
+  cam.y = Math.round(Math.max(0, Math.min(WORLD_H-newH, cf.y-newH/2+pan.y)));
   mouse.x = nx*newW; mouse.y = ny*newH;
   mouse.wx = mouse.x+cam.x; mouse.wy = mouse.y+cam.y;
 }, {passive: true});
@@ -2215,6 +2217,7 @@ function pay(c){
 
 // ================= 输入 =================
 const keys = {};
+let mouseLeftHeld = false;
 let mobileMode = false, joyX = 0, joyY = 0;
 let upOpen = false, upSig = '';
 let gearOpen = false, gearSig = '';
@@ -2225,7 +2228,7 @@ function isEditableInputTarget(t){
 }
 function resetInputState(){
   for(const k of Object.keys(keys)) delete keys[k];
-  joyX = 0; joyY = 0;
+  joyX = 0; joyY = 0; mouseLeftHeld = false;
   if(typeof resetTouchControls === 'function') resetTouchControls();
   boat.vx = 0; boat.vy = 0;
 }
@@ -2241,7 +2244,7 @@ addEventListener('keydown', e => {
     if(e.code === 'KeyT') toggleTechPanel();
   }
   if(e.code === 'Escape'){ e.preventDefault(); if(!e.repeat) closeTopLayerByEsc(); }
-  if(e.code === 'Space') fireCannon();
+  if(e.code === 'Space'){ if(!captainOnIsland()) fireCannon(); }
   if(e.code === 'Digit1') useMedkit();
   if(e.code === 'Digit2') useKeg();
   if(e.code === 'Digit3') useFixkit();
@@ -3254,99 +3257,140 @@ function updateShips(dt){
 
 // ================= 船员 =================
 const crew = [];
-// ================= 船长上岸：巡逻走动、捡掉落物（不采集资源）、全类型陆战、集结回船 =================
+// ================= 船长上岸：玩家 WASD/摇杆控制移动、左键/触摸武器攻击、不采集、E 集结回船 =================
 function captainUnit(){
   if(!state.docked) return null;
   return crew.find(c => c && c.isCaptain) || null;
+}
+function captainOnIsland(){
+  if(!state.docked) return false;
+  const c = captainUnit();
+  return !!(c && !c.aboard && !c.rallyBoarded && !c.hidden);
+}
+function captainControllable(){
+  if(!captainOnIsland() || rally.active) return false;
+  const c = captainUnit();
+  return c.st !== 'rally' && c.hp > 0 && !['down','injured','rest'].includes(c.st);
+}
+function camFocus(){
+  if(captainOnIsland()){ const c = captainUnit(); return {x: c.x, y: c.y}; }
+  return {x: boat.x, y: boat.y};
 }
 function initCaptainAshore(c, o){
   const lp = o ? crewLanding(o) : {x: boat.x, y: boat.y};
   c.isCaptain = true; c.aboard = false; c.rallyBoarded = false;
   c.x = lp.x; c.y = lp.y; c.tx = lp.x; c.ty = lp.y;
   c.carry = null; c.pick = null; c.pk = null; c.target = null; c.hidden = false;
-  c.delay = 0.15; c.st = 'shore'; c.stT = 0; c.t = 0.6;
+  c.delay = 0.1; c.st = 'shore'; c.atkT = 0; c.aimAngle = boat.angle || 0;
   c.reachedLanding = true; c.crossing = false; c.route = null; c.stuckT = 0;
-  newCaptainPatrolTarget(c, o);
 }
-function newCaptainPatrolTarget(c, o){
-  c.target = null; c.pick = null; c.carry = null; c.stT = 0;
-  if(!o || o !== state.docked){ c.st = 'shore'; c.t = 1; return; }
-  const pk = nearestPickup(c, Math.max(280, (o.R || 80) * 1.6));
-  if(pk){ c.pk = pk; c.tx = pk.x; c.ty = pk.y; c.st = 'toPickup'; return; }
-  const p = sampleOn(o, 12) || {x: o.x, y: o.y};
-  c.tx = p.x; c.ty = p.y; c.st = 'shore'; c.t = rnd(1.0, 2.4);
+function captainTargets(o){
+  const list = o.beasts.filter(b => b && b.hp > 0);
+  if(o.boss && o.boss.hp > 0) list.push(o.boss);
+  return list;
 }
-function captainFindFoe(c, o){
-  const cur = c.st === 'fight' ? c.target : null;
-  if(cur && cur.hp > 0 && (cur.isRaider || cur.isBoss || cur === o.boss || o.beasts.indexOf(cur) >= 0)){
-    if(cur.isRaider || cur.isBoss || Math.hypot(cur.x - c.x, cur.y - c.y) <= 200) return cur;
+// 船长使用 0 号装备槽武器手动攻击：近战扇形斩、火枪沿瞄准线射击；无武器基础空手近战
+function captainAttack(){
+  if(!captainControllable()) return false;
+  const c = captainUnit();
+  if((c.atkT || 0) > 0) return false;
+  const o = state.docked, w = crewWeapon(c);
+  let tx = mouse.wx, ty = mouse.wy;
+  if(!mouse.inside || !Number.isFinite(tx) || !Number.isFinite(ty)){
+    // 键盘/手柄未指鼠标时：优先朝范围内最近敌人或移动朝向攻击
+    let nb = null, bd = Infinity;
+    for(const b of captainTargets(o)){ const d = Math.hypot(b.x - c.x, b.y - c.y); if(d < bd){ bd = d; nb = b; } }
+    if(nb){ tx = nb.x; ty = nb.y; }
+    else { tx = c.x + Math.cos(c.aimAngle || 0)*40; ty = c.y + Math.sin(c.aimAngle || 0)*40; }
   }
-  let best = null, bestPrio = 99, bestD = Infinity;
-  const consider = (b, prio, limit) => {
-    if(!b || b.hp <= 0) return;
+  const ang = Math.atan2(ty - (c.y - 2), tx - c.x);
+  c.aimAngle = ang;
+  const targets = captainTargets(o);
+  if(w && w.type === 'musket'){
+    const range = w.range || 72, cd = crewAtkCd(c);
+    c.atkT = cd;
+    const cosA = Math.cos(ang), sinA = Math.sin(ang);
+    let best = null, bestProj = Infinity;
+    for(const b of targets){
+      const dx = b.x - c.x, dy = b.y - (c.y - 2);
+      const proj = dx*cosA + dy*sinA, perp = Math.abs(dx*sinA - dy*cosA);
+      if(proj >= -4 && proj <= range + 4 && perp <= 11 && proj < bestProj){ best = b; bestProj = proj; }
+    }
+    if(!best){
+      for(const b of targets){
+        const d = Math.hypot(b.x - c.x, b.y - c.y), da = Math.abs(angDiff(ang, Math.atan2(b.y - (c.y - 2), b.x - c.x)));
+        if(d <= range + 4 && da <= 0.38){ if(!best || da < best._aimDa){ best = b; best._aimDa = da; } }
+      }
+    }
+    const endX = best ? best.x : c.x + cosA * range, endY = best ? best.y : (c.y - 2) + sinA * range;
+    const col = RARITIES[w.rarity].color;
+    traces.push({x1:c.x + cosA*5, y1:c.y - 3 + sinA*5, x2:endX, y2:endY, life:0.14, color:col});
+    flashes.push({x:c.x + cosA*8, y:c.y - 3 + sinA*8, r:4, life:0.12, color:'255,220,120'});
+    SFX.play('hit');
+    if(best){
+      const dmg = crewHitEnemy(best, crewAtk(c), w, c);
+      flashes.push({x:best.x, y:best.y, r:4, life:0.2, color:'255,220,120'});
+      floatText(best.x, best.y - 10, '-' + dmg, col);
+      if(best.hp <= 0) beastDeath(o, best);
+    }
+    return true;
+  }
+  // 近战武器或空手近战
+  const bare = !w, reach = w ? Math.max(20, (w.range || 6) + 14) : 18, cd = w ? w.cd : 0.45;
+  c.atkT = cd;
+  const raw = w ? crewAtk(c) : Math.max(2, crewDmg());
+  const col = w ? RARITIES[w.rarity].color : '#f0e0b8';
+  const ex = c.x + Math.cos(ang)*reach*0.85, ey = (c.y - 2) + Math.sin(ang)*reach*0.85;
+  traces.push({x1:c.x + Math.cos(ang)*3, y1:(c.y - 3) + Math.sin(ang)*3, x2:ex, y2:ey, life:0.14, color:col});
+  if(bare && !c._bareTip){ c._bareTip = true; floatText(c.x, c.y - 18, '空手近战（装备长剑/火枪更强）', '#d8e4f0'); }
+  let hitAny = false;
+  for(const b of targets.slice()){
     const d = Math.hypot(b.x - c.x, b.y - c.y);
-    if(d > limit) return;
-    if(prio < bestPrio || (prio === bestPrio && d < bestD)){ bestPrio = prio; bestD = d; best = b; }
-  };
-  for(const b of o.beasts){
-    if(!b || b.hp <= 0 || b.isBoss) continue;
-    if(b.isRaider) consider(b, 1, 340);
-    else consider(b, 3, b.aggro ? 140 : 65);
+    if(d > reach) continue;
+    const da = Math.abs(angDiff(ang, Math.atan2(b.y - (c.y - 2), b.x - c.x)));
+    if(d > 8 && da > 1.15) continue; // 扇形外但贴身 8 内仍可打到
+    hitAny = true;
+    const dmg = crewHitEnemy(b, raw, w, c);
+    flashes.push({x:b.x, y:b.y, r:4, life:0.2, color:'255,220,120'});
+    floatText(b.x, b.y - 10, '-' + dmg, col);
+    if(b.hp <= 0) beastDeath(o, b);
   }
-  if(o.boss && o.boss.hp > 0) consider(o.boss, 2, o.boss.aggro ? 280 : 135);
-  return best;
+  if(hitAny) SFX.play('hit');
+  return true;
+}
+function captainStep(o, c, nx, ny){
+  if(insideIsland(o, nx, ny)){ c.x = nx; c.y = ny; return; }
+  if(insideIsland(o, nx, c.y)){ c.x = nx; return; }
+  if(insideIsland(o, c.x, ny)){ c.y = ny; }
 }
 function updateCaptainAshore(c, o, dt){
-  if(c.carry) c.carry = null; // 船长不采集也不搬运资源
-  c.pick = null;
+  c.carry = null; c.pick = null; c.pk = null; c.target = null; // 不采集也不自动追敌
+  c.atkT = Math.max(0, (c.atkT || 0) - dt);
   if(c.hp <= 0){ killCrewInCombat(c, null); return; }
-  if(c.st === 'down' || c.st === 'injured'){ if(moveCrewHome(c, o, dt, 20)){ c.st = 'rest'; c.t = 4; } return; }
-  if(c.st === 'flee'){ if(moveCrewHome(c, o, dt, crewSpd()*1.6)){ c.st = 'rest'; c.t = 3; } return; }
-  if(c.st === 'rest'){ c.hp = Math.min(crewMaxHp(c), c.hp + dt*3); c.t -= dt; if(c.t <= 0){ c.hp = Math.max(c.hp, crewMaxHp(c)*0.6); newCaptainPatrolTarget(c, o); } return; }
-  if(c.delay > 0){ c.delay -= dt; return; }
-  const foe = captainFindFoe(c, o);
-  if(foe){
-    if(c.target !== foe){ c.target = foe; c.atkT = Math.min(c.atkT || 0, 0.2); }
-    c.st = 'fight';
-  }else if(c.st === 'fight'){
-    newCaptainPatrolTarget(c, o);
-  }
-  if(c.st === 'fight'){
-    const b = c.target;
-    if(!b || b.hp <= 0){ newCaptainPatrolTarget(c, o); return; }
-    const w = crewWeapon(c), range = w ? w.range : 6, cd = w ? w.cd : 0.8;
-    const d = Math.hypot(b.x - c.x, b.y - c.y);
-    if(d > range - 1) moveTo(c, b.x, b.y, crewSpd()*1.25, dt, o);
-    c.atkT -= dt;
-    if(c.atkT <= 0 && d <= range + 1){
-      c.atkT = cd;
-      const dmg = crewHitEnemy(b, crewAtk(c), w, c);
-      if(w && w.type === 'musket') traces.push({x1:c.x, y1:c.y-3, x2:b.x, y2:b.y-3, life:0.12, color:RARITIES[w.rarity].color});
-      flashes.push({x:b.x, y:b.y, r:3, life:0.2, color:'255,220,120'});
-      floatText(b.x, b.y - 8, '-' + dmg, w ? RARITIES[w.rarity].color : '#ffd94a');
-      SFX.play('hit');
-      if(b.hp <= 0) beastDeath(o, b);
-    }
+  if(c.st === 'down' || c.st === 'injured' || c.st === 'rest'){
+    c.t -= dt; c.hp = Math.min(crewMaxHp(c), c.hp + dt*3);
+    if(c.t <= 0){ c.hp = Math.max(c.hp, crewMaxHp(c)*0.55); c.st = 'shore'; }
     return;
   }
-  c.stT = (c.stT || 0) + dt;
-  c.pkScanT = (c.pkScanT === undefined ? 0 : c.pkScanT) - dt;
-  if(c.pkScanT <= 0){
-    c.pkScanT = 0.6;
-    const pk = nearestPickup(c, Math.max(280, (o.R || 80) * 1.6));
-    if(pk && c.st !== 'toPickup'){ c.pk = pk; c.tx = pk.x; c.ty = pk.y; c.st = 'toPickup'; c.stT = 0; return; }
+  if(c.delay > 0) c.delay -= dt;
+  let ix = 0, iy = 0;
+  if(keys.KeyW || keys.ArrowUp) iy -= 1;
+  if(keys.KeyS || keys.ArrowDown) iy += 1;
+  if(keys.KeyA || keys.ArrowLeft) ix -= 1;
+  if(keys.KeyD || keys.ArrowRight) ix += 1;
+  if(ix === 0 && iy === 0 && (Math.abs(joyX) > 0.12 || Math.abs(joyY) > 0.12)){ ix = joyX; iy = joyY; }
+  const il = Math.hypot(ix, iy);
+  if(il > 1){ ix /= il; iy /= il; }
+  c.st = 'shore';
+  if(il > 0.01){
+    c.aimAngle = Math.atan2(iy, ix);
+    const sp = crewSpd() * 1.15;
+    captainStep(o, c, c.x + ix*sp*dt, c.y + iy*sp*dt);
   }
-  if(c.st === 'toPickup'){
-    if(!c.pk || pickups.indexOf(c.pk) < 0 || c.stT > 20){ newCaptainPatrolTarget(c, o); return; }
-    if(moveTo(c, c.pk.x, c.pk.y, crewSpd()*1.15, dt, o)){ collectPickup(c.pk); c.pk = null; newCaptainPatrolTarget(c, o); }
-    return;
-  }
-  if(c.st !== 'shore'){ newCaptainPatrolTarget(c, o); return; }
-  if(c.stT > 15){ newCaptainPatrolTarget(c, o); return; }
-  if(moveTo(c, c.tx, c.ty, crewSpd(), dt, o)){
-    c.t -= dt;
-    if(c.t <= 0) newCaptainPatrolTarget(c, o);
-  }
+  // 掉落物仅贴身走过时顺手拾取，绝不改变位置/控制权
+  const pk = nearestPickup(c, 7);
+  if(pk) collectPickup(pk);
+  if(captainControllable() && (mouseLeftHeld || keys.Space)) captainAttack();
 }
 function spawnCrew(){
   rescueCaptain(); // 保底：船上不能没人
@@ -3379,7 +3423,7 @@ function syncMainCrewRoster(){
   for(let i=0;i<crew.length;i++)crew[i].idx=i;
 }
 function newShoreTarget(c){
-  if(c && c.isCaptain){ newCaptainPatrolTarget(c, state.docked); return; }
+  if(c && c.isCaptain){ c.target = null; c.pk = null; c.pick = null; c.carry = null; if(c.st !== 'fight') c.st = 'shore'; return; }
   c.reachedLanding=false;c.afterBoat=null;c.crossing=false;c.route=null;
   const pk = nearestPickup(c, 220);
   if(pk){ c.tx = pk.x; c.ty = pk.y; c.st = 'toPickup'; c.pk = pk; return; }
@@ -3465,7 +3509,7 @@ function moveCrewHome(c,o,dt,speed){
   return moveTo(c,boat.x,boat.y,speed,dt);
 }
 function finishCombat(c){
-  if(c && c.isCaptain){ newCaptainPatrolTarget(c, state.docked); return; }
+  if(c && c.isCaptain){ c.target = null; c.pk = null; c.pick = null; c.carry = null; if(c.st !== 'fight') c.st = 'shore'; return; }
   c.target = null;
   if(c.carry){c.st='boat';c.reachedLanding=false;c.route=null;return}
   if(c.hp <= crewMaxHp(c)*0.62){ c.st = 'flee';c.reachedLanding=false; floatText(c.x,c.y-12,'战斗结束 · 回船疗伤','#8fd3ff'); }
@@ -4340,7 +4384,8 @@ canvas.addEventListener('mousedown', e => {
     if(prompt){
       e.preventDefault();e.stopPropagation();repairBuilding(prompt.o,prompt.b);syncRepairPrompts(performance.now()/1000);return;
     }
-    aimActiveT=0.45;aimFireT=0.45;fireCannon();
+    if(captainOnIsland()){ if(captainControllable()){ mouseLeftHeld = true; captainAttack(); } }
+    else { aimActiveT=0.45;aimFireT=0.45;fireCannon(); }
   }else { pan.dragging = true; pan.zoomHoldT = 0; pan.lastT = performance.now()/1000; }
 });
 addEventListener('mousemove', e => {
@@ -4352,7 +4397,7 @@ addEventListener('mousemove', e => {
   pan.y = Math.max(-m, Math.min(m, pan.y));
   pan.lastT = performance.now()/1000;
 });
-addEventListener('mouseup', () => pan.dragging = false);
+addEventListener('mouseup', e => { pan.dragging = false; if(!e || e.button === 0) mouseLeftHeld = false; });
 function fireCannon(){
   if(!state.up.cannon || cannonT > 0 || boarding) return;
   aimActiveT=0.45;aimFireT=0.45;
@@ -4479,14 +4524,15 @@ function applyPinch(){
   if(!m || !pinchState) return;
   viewScale = Math.max(0.5, Math.min(2.5, pinchState.scale0 * m.dist / pinchState.d0));
   const newW = viewW(), newH = viewH();
-  pan.x = pinchState.wx - m.nx*newW - (boat.x - newW/2);
-  pan.y = pinchState.wy - m.ny*newH - (boat.y - newH/2);
+  const cf = camFocus();
+  pan.x = pinchState.wx - m.nx*newW - (cf.x - newW/2);
+  pan.y = pinchState.wy - m.ny*newH - (cf.y - newH/2);
   pan.x = Math.max(-400, Math.min(400, pan.x));
   pan.y = Math.max(-400, Math.min(400, pan.y));
   pan.lastT = performance.now()/1000;
   pan.zoomHoldT = 4;
-  cam.x = Math.round(Math.max(0, Math.min(WORLD_W-newW, boat.x-newW/2+pan.x)));
-  cam.y = Math.round(Math.max(0, Math.min(WORLD_H-newH, boat.y-newH/2+pan.y)));
+  cam.x = Math.round(Math.max(0, Math.min(WORLD_W-newW, cf.x-newW/2+pan.x)));
+  cam.y = Math.round(Math.max(0, Math.min(WORLD_H-newH, cf.y-newH/2+pan.y)));
   aimActiveT = 0;
 }
 canvas.addEventListener('touchstart', e => {
@@ -4541,6 +4587,7 @@ function handleTouchTap(x, y){
   updateMouseFromClient(x, y, false);
   const prompt = repairPromptAt(mouse.x, mouse.y);
   if(prompt){ repairBuilding(prompt.o, prompt.b); syncRepairPrompts(performance.now()/1000); return; }
+  if(captainOnIsland()){ if(captainControllable()) captainAttack(); return; }
   if(!state.up.cannon) return;
   aimActiveT = 0.45; aimFireT = 0.45; mobileAimAt = performance.now()/1000;
   fireCannon();
@@ -8149,6 +8196,7 @@ function drawCaptainAshore(c, t){
   ctx.fillStyle = '#4a1a1a'; ctx.fillRect(x-8, barY, 16, 2);
   ctx.fillStyle = ratio > 0.55 ? '#5ee05a' : ratio > 0.28 ? '#ffb04a' : '#ff4a4a';
   ctx.fillRect(x-8, barY, Math.max(1, Math.round(16*ratio)), 2);
+  if(c.atkT > 0){ ctx.fillStyle = '#8fd3ff'; ctx.fillRect(x-8, barY + 3, Math.max(1, Math.round(16*(1 - c.atkT/1.45))), 1); }
   worldLabel('船长', x, barY - 4, '#ffe08a', 6);
 }
 function drawCrew(c, t){
@@ -8514,7 +8562,7 @@ function updatePrompt(){
   if(mobileMode){
     if(state.docked){
       const panelClosed = $('dockPanel').style.display !== 'block';
-      p.textContent = panelClosed ? '已停靠 ' + state.docked.name + ' · 点「岛屿」开面板 / 点「起航」出海' : '';
+      p.textContent = panelClosed ? (captainControllable() ? '已停靠 ' + state.docked.name + ' · 摇杆控船长/点屏幕攻击 · 点「起航」集结回船' : '已停靠 ' + state.docked.name + ' · 点「岛屿」开面板 / 点「起航」出海') : '';
       p.style.display = panelClosed ? 'block' : 'none';
     } else if(nearIsl){
       p.textContent = '已靠近 ' + nearIsl.name + ' · 点右侧「停靠」泊船';
@@ -8524,7 +8572,7 @@ function updatePrompt(){
   }
   if(state.docked){
     const panelClosed = $('dockPanel').style.display !== 'block';
-    p.textContent = '已停靠 ' + state.docked.name + (panelClosed ? ' · 按 Tab 打开岛屿面板' : '') + ' · 按 E 起航';
+    p.textContent = captainControllable() ? '已停靠 ' + state.docked.name + (panelClosed ? ' · Tab 面板' : '') + ' · WASD 移动船长 · 左键/空格攻击 · E 集结回船' : '已停靠 ' + state.docked.name + (panelClosed ? ' · 按 Tab 打开岛屿面板' : '') + ' · 按 E 起航';
     p.style.display = 'block';
   } else if(nearIsl){
     p.textContent = '按 E 停靠 ' + nearIsl.name;
@@ -9290,6 +9338,7 @@ function drawMini(){
   const[x,y]=P(boat.x,boat.y);mctx.strokeStyle='rgba(255,229,160,.7)';mctx.beginPath();mctx.arc(x,y,6+Math.sin(state.stats.time*4),0,Math.PI*2);mctx.stroke();
   mctx.save();mctx.translate(x,y);mctx.rotate(boat.angle+Math.PI/2);mctx.fillStyle='#fff';mctx.strokeStyle='#071626';mctx.lineWidth=1.5;mctx.beginPath();mctx.moveTo(0,-6);mctx.lineTo(4,5);mctx.lineTo(0,3);mctx.lineTo(-4,5);mctx.closePath();mctx.fill();mctx.stroke();mctx.restore();
   mctx.save();mctx.font=canvasFont(8,700);mctx.textAlign='left';mctx.lineWidth=2;mctx.strokeStyle='rgba(3,10,18,.92)';mctx.strokeText('你',x+7,y-6);mctx.fillStyle='#ffe5a0';mctx.fillText('你',x+7,y-6);mctx.restore();
+  if(captainOnIsland()){ const cc = captainUnit(), [mx,my] = P(cc.x,cc.y); mctx.fillStyle='#ffd76a'; mctx.beginPath(); mctx.arc(mx,my,2.5,0,Math.PI*2); mctx.fill(); }
 }
 
 // ================= 《大融冰》背景故事 =================
@@ -9963,8 +10012,10 @@ function loop(ts){
     pan.y -= pan.y * Math.min(1, dt*3);
   }
   // 渲染相机统一取整：岛体/建筑/树/资源点共享同一基准，消除 ±1px 抖动
-  cam.x = Math.round(Math.max(0, Math.min(WORLD_W-viewW(), boat.x - viewW()/2 + pan.x)));
-  cam.y = Math.round(Math.max(0, Math.min(WORLD_H-viewH(), boat.y - viewH()/2 + pan.y)));
+  const cf = camFocus();
+  cam.x = Math.round(Math.max(0, Math.min(WORLD_W-viewW(), cf.x - viewW()/2 + pan.x)));
+  cam.y = Math.round(Math.max(0, Math.min(WORLD_H-viewH(), cf.y - viewH()/2 + pan.y)));
+  document.body.classList.toggle('captain-control', captainControllable());
 
   render(t);
   drawMini();
