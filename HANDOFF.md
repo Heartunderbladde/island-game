@@ -8,6 +8,12 @@
 - 日期：2026-12-23
 - 历史：Kimi 初版 → DeepSeek 接手（装备/货船武装/宝箱分级/美术）→ Kimi 继续（v2.1–v2.4）→ DeepSeek 修复与平衡（v2.5–v2.6）→ Kimi Code（v2.7、v3.3 UI、v3.5–v3.10）
 
+## 非战斗发展阶段自定义循环 BGM（feat/development-bgm）
+- 用户提供音频 `12月23日.mp3` 复制为 `audio/dev-bgm.mp3`（8,061,855 字节），随仓库一起部署，HTML 用相对路径 `audio/dev-bgm.mp3` 加载。
+- `SFX.devAudio`（`<audio loop>`，音量 0.4）+ `SFX.updateBgm()` 在主循环与每次用户输入 `SFX.init()` 中驱动；`isBgmCombat()` 在怪物（`monster`）、未撤退海盗船（`pirates`）、接舷战（`boarding`）、敌方炮弹（`pballs`）或 Boss 弹幕（`bossShots`）、驻守/船员 `fight`、登岛海盗（`isRaider`）、追人的陆兽、停靠/交战 Boss 时判为战斗。
+- 非战斗循环播放；进入战斗暂停，脱离战斗后从原 `currentTime` 继续；Boss 岛沿用原有 `bossMusic` 不与日常 BGM 叠音；`over`（沉船）、页面隐藏（`visibilitychange`）和 `pref.music=false`（HUD 音频按钮切到「仅音效/全静音」）都会暂停；首次播放受浏览器自动播放策略限制，首次点击/按键/触屏后自动解锁。
+- 实测（CDP Chrome + HTTP Range 206 音频流）：音频时长 335.91s、loop=true、音量 0.4；23/23 断言通过（未手势先静默、真实点击解锁播放、海盗/海怪/船员交战/登岛海盗/接舷/敌弹六种战斗暂停与续播、Boss 岛切换、音频开关、沉船停止、播至末尾无缝循环、运行错误 `[]`）。
+
 ## 新手教程卡片位置与视觉重做（独立分支待整合）
 - 参考 GitHub：Unciv `TutorialTaskTable`（居中浮动卡、按周围组件占位自适应宽高：https://github.com/yairm210/Unciv/blob/master/core/src/com/unciv/ui/screens/worldscreen/TutorialTaskTable.kt ）、OpenMRS onboarding（target/title/content/placement 结构：https://github.com/openmrs/openmrs-esm-user-onboarding ）、step-progress-indicator（分段进度：https://github.com/SandroMaglione/step-progress-indicator ）
 - 桌面改为水平居中大卡，实时避开HUD/海图/banner/eventPanel，取消top位移过渡、横幅出现立即避让；标题+键帽（WASD/E/建造/石料或木材/U/空格/Tab）+步骤徽章+一句任务+进度+6段条
