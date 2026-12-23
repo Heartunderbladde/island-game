@@ -1,0 +1,43 @@
+# 背景音乐署名与授权（Music Credits & Licenses）
+
+本目录中用于日常与战斗背景音乐的以下两个 MP3 文件，均来自作曲者 **Kevin MacLeod（incompetech.com）** 官方曲库，采用 **Creative Commons Attribution 4.0 International（CC BY 4.0）** 授权。
+
+- 许可证全文：https://creativecommons.org/licenses/by/4.0/
+- 官方授权说明页：https://incompetech.com/music/royalty-free/licenses/
+- **文件完整性声明**：两个 MP3 均按官方直链原字节下载，**未对音频文件本身做任何剪辑、混音、变速或转码**（No changes were made to the audio files.）。游戏代码仅控制播放、循环、暂停与音量淡入淡出。
+
+## 1. 日常背景音乐 → `audio/mondstadt-daily.mp3`
+
+```
+"Pippin the Hunchback" Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0 License
+https://creativecommons.org/licenses/by/4.0/
+```
+
+- 官方详情页：https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1400005&Search=Search
+- 官方原始 MP3：https://incompetech.com/music/royalty-free/mp3-royaltyfree/Pippin%20the%20Hunchback.mp3
+- ISRC：`USUAN1400005`
+- 官方标注时长：`00:03:13`（约 193 秒）
+- 官方配器：Guitar, Lute, Flute, Drums（官方描述：Understated medieval-type piece. Loopable.）
+- 文件大小：`7,732,382` 字节
+- SHA-256：`9cec8fe9f934f2e50f8137484e2456691e26fee31815ff851df8a9660f94f539`
+
+## 2. 战斗背景音乐 → `audio/mondstadt-combat.mp3`
+
+```
+"Five Armies" Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0 License
+https://creativecommons.org/licenses/by/4.0/
+```
+
+- 官方详情页：https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100875&Search=Search
+- 官方原始 MP3：https://incompetech.com/music/royalty-free/mp3-royaltyfree/Five%20Armies.mp3
+- ISRC：`USUAN1100875`
+- 官方标注时长：`00:02:36`（约 156 秒）
+- 官方配器：Cellos, French Horns, Trombones, Violins, Marimba, Trumpets, Percussion, Oboes, Clarinets, Flutes, Basses
+- 文件大小：`6,235,982` 字节
+- SHA-256：`f56746c90756db04675a80ebd29e22253177a6fcc16f56602da62af9eae8d733`
+
+## 兼容说明
+
+- `audio/dev-bgm.mp3` 是此前版本使用的本地开发 BGM 文件，目前仅作为日常曲目加载失败时的自动兜底，默认不再播放；完整音乐授权信息也会显示在游戏内「航海日志 → 世界与幕 · 资料附录 → 音乐授权与署名」中。

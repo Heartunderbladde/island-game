@@ -4,9 +4,17 @@
 - 仓库：https://github.com/Heartunderbladde/island-game （分支 `main`，tag 管理可回退版本）
 - 在线试玩（GitHub Pages，main 根目录自动部署）：**https://heartunderbladde.github.io/island-game/**
 - 下一阶段设计：`DESIGN_EVENTS.md`（事件导演 / 潮讯 / 里程碑激励 / 挑战与机遇事件，v2.8–v3.0）
-- 当前最新 tag：**v4.2.0**（`main` 与 tag 均已推送）
+- 当前最新 tag：**v4.3.0**（`main` 与 tag 均已推送）
 - 日期：2026-12-23
 - 历史：Kimi 初版 → DeepSeek 接手（装备/货船武装/宝箱分级/美术）→ Kimi 继续（v2.1–v2.4）→ DeepSeek 修复与平衡（v2.5–v2.6）→ Kimi Code（v2.7、v3.3 UI、v3.5–v3.10）
+
+## v4.3.0 正版授权原声日常/战斗 BGM（CC BY 4.0 原样使用）
+- 用户原希望从 B 站扒《原神》蒙德日常与战斗原曲直接发布；因公开 GitHub/Pages 分发受版权保护音频不可授权，明确说明后由用户在选项中选择“找可再分发的正版授权曲”。最终从 incompetech 官方选择两首 **CC BY 4.0** 曲目并原字节下载（未剪辑/转码，官方 Content-Length 与字节数一致，MP3 320kbps 44.1kHz 立体声）：
+  - 日常 `audio/mondstadt-daily.mp3` = **Pippin the Hunchback**（ISRC `USUAN1400005`，3:13，Guitar/Lute/Flute/Drums，官方标注 Loopable）：7,732,382 字节，SHA-256 `9cec8fe9f934f2e50f8137484e2456691e26fee31815ff851df8a9660f94f539`
+  - 战斗 `audio/mondstadt-combat.mp3` = **Five Armies**（ISRC `USUAN1100875`，2:36，弦乐/圆号/小号/木管/打击乐管弦战曲）：6,235,982 字节，SHA-256 `f56746c90756db04675a80ebd29e22253177a6fcc16f56602da62af9eae8d733`
+- CC BY 4.0 要求已落实：新建 `audio/CREDITS.md`（作者、ISRC、官方详情页与 MP3 直链、许可证链接 `https://creativecommons.org/licenses/by/4.0/`、完整英文署名块、文件大小与 SHA-256、未修改声明）；游戏内 `renderLore()` 在 `#worldAppendix` 末尾加入音乐署名卡，`#prologueAppendix` 仍为日志最后一项；README 技术说明同步更新
+- 播放接入 `SFX`：`devAudio` 默认源改为 `audio/mondstadt-daily.mp3`（`loop=true`、`devBgmVol=0.45`），监听 `error` 一次性回退旧 `audio/dev-bgm.mp3`（旧文件保留不删）。重写 `combatBgm(on, instant)` 驱动懒创建的 `cbAudio`（`audio/mondstadt-combat.mp3`，loop），目标音量 `clamp(cbTargetGain/3.2*0.68,0,0.68)` 每帧平滑逼近，脱战按线性速率淡出（约0.5秒）再 `pause()` 归零；复用原 `updateBgm` 的 `prox>0.02` 交叉淡化、日常压音、Boss 岛优先、音乐偏好关闭即时双停、切后台/沉船硬暂停。原 Web Audio 合成器函数（`scheduleCombatStep`/`cbBus` 等）保留不删但默认不再启动，`cbTimer` 防御性清理
+- 实测（本地支持 HTTP Range 的临时服务器 + 真实浏览器 `page.element.click` 用户手势）：手势前 5/5 与播放阶段 **8/8 全 PASS**，错误监听 `[]`。206 字节范围请求与字节数正确；元数据时长实测日常 **193.19s**、战斗 **155.79s** 与官方一致；日常实播 `paused=false, loop=true, vol=0.45`；远战 prox0.15 时战斗曲播放 `vol=0.102` 且日常压至 `0.356`（`cbTimer===null` 未启合成器）；近战 prox1 战斗升到 `0.68`、日常降到 `0` 且日常播放时间连续不重置；脱战1.8s后战斗曲 `paused=true`、日常回到 `0.45` 持续播放；关闭音乐双停、开启只恢复日常；Boss 优先立即暂停日常并令战斗曲淡出意愿归零。日志截图确认署名卡可读且序章仍最后。临时测试文件已清理
 
 ## v4.2.0 基础生产解锁顺序整合（含与 BGM 共同主线兼容）
 - 分支 `feat/production-unlock-order` 提交 `f480ef9` 先经本窗口 `git cherry-pick` 无冲突合入为 `4d3c027`；整合期间另一 BGM 窗口把 `4d3c027` 与 BGM 分支合并为 `aed3dc2` 推到远端 main（本窗口本地 main 同步到该共同基线），本窗口未回退或覆盖 BGM/教程等其它分支工作，只在 `aed3dc2` 上补同人口蓝图排序修正、文档和当前基线回归后推送

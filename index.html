@@ -702,16 +702,22 @@ const SFX = {
     if(!on){ this.bossMusic(false); this.combatBgm(false, true); }
     this.updateBgm(0);
   },
-  devAudio: null, devBgmWanted: false, devBgmVol: 0.4,
+  devAudio: null, devBgmWanted: false, devBgmVol: 0.45, devBgmFallback: false,
+  cbAudio: null, cbAudioWanted: false, cbAudioVol: 0, cbAudioLastMs: 0,
   cbOn: false, cbTimer: null, cbStep: 0, cbNextT: 0, cbElapsed: 0, cbLevel: 0, cbPeak: 0, cbHold: 0, cbCombatPrev: false,
   cbBus: null, cbVerbIn: null, cbNoiseBuf: null, cbNotes: 0, cbTargetGain: 3.2, cbParamT: 0, cbLastTarget: -1, cbProx: 0,
   updateBgm(dt){
     try{
       if(!this.devAudio){
-        this.devAudio = new Audio('audio/dev-bgm.mp3');
+        this.devAudio = new Audio('audio/mondstadt-daily.mp3');
         this.devAudio.loop = true;
         this.devAudio.preload = 'auto';
         this.devAudio.volume = this.devBgmVol;
+        this.devAudio.addEventListener('error', () => {
+          if(!this.devBgmFallback && this.devAudio.src.includes('mondstadt-daily.mp3')){
+            this.devBgmFallback = true; this.devAudio.src = 'audio/dev-bgm.mp3'; this.devAudio.load();
+          }
+        });
       }
       const bossFight = !!(state.docked && state.docked.boss && state.docked.boss.hp > 0);
       const rawCombat = isBgmCombat();
@@ -777,47 +783,42 @@ const SFX = {
     }
     return true;
   },
+  // 战斗播放已授权原声 MP3（Five Armies，原样未改）；保留渐入/距离音量与 Boss/静音优先级
   combatBgm(on, instant){
-    if(on){
-      if(!this.pref.music || over || document.hidden || !this.ctx) return;
-      if(this.ctx.state === 'suspended') this.ctx.resume();
-      if(!this.ensureCombatAudio()) return;
-      const now = this.ctx.currentTime;
-      if(this.cbOn){
-        const tg = Math.max(0, this.cbTargetGain);
-        if(now - this.cbParamT > 0.12 && Math.abs(tg - this.cbLastTarget) > 0.03){
-          this.cbParamT = now; this.cbLastTarget = tg;
-          this.cbBus.gain.cancelScheduledValues(now);
-          this.cbBus.gain.setTargetAtTime(Math.max(0.0001, tg), now, 0.42);
-        }
-        return;
+    if(this.cbTimer){ clearInterval(this.cbTimer); this.cbTimer = null; }
+    const nowMs = performance.now();
+    const dt = this.cbAudioLastMs ? Math.min(0.25, Math.max(0.001, (nowMs - this.cbAudioLastMs)/1000)) : 0.05;
+    this.cbAudioLastMs = nowMs;
+    const hardMute = !this.pref.music || over || document.hidden;
+    if(on && !hardMute){
+      if(!this.cbAudio){
+        try{
+          this.cbAudio = new Audio('audio/mondstadt-combat.mp3');
+          this.cbAudio.loop = true; this.cbAudio.preload = 'auto'; this.cbAudio.volume = 0;
+        }catch(e){ return; }
       }
-      this.cbBus.gain.cancelScheduledValues(now);
-      this.cbBus.gain.setValueAtTime(0, now);
-      this.cbBus.gain.setTargetAtTime(Math.max(0.0001, this.cbTargetGain), now, 0.5);
-      this.cbParamT = now; this.cbLastTarget = this.cbTargetGain;
+      this.cbAudioWanted = true;
+      const target = Math.max(0, Math.min(0.68, (this.cbTargetGain / 3.2) * 0.68));
+      if(this.cbAudio.paused){
+        this.cbAudioVol = instant ? target : Math.min(target, 0.03);
+        this.cbAudio.volume = this.cbAudioVol;
+        const p = this.cbAudio.play();
+        if(p && p.catch) p.catch(() => { this.cbAudioVol = 0; });
+      }
+      this.cbAudioVol = instant ? target : this.cbAudioVol + (target - this.cbAudioVol) * Math.min(1, dt * 7);
+      this.cbAudio.volume = Math.max(0, Math.min(1, Math.round(this.cbAudioVol * 1000) / 1000));
       this.cbOn = true;
-      this.cbStep = 0; this.cbNextT = now + 0.06;
-      if(this.cbTimer) clearInterval(this.cbTimer);
-      this.cbTimer = setInterval(() => {
-        if(!this.cbOn || !this.ctx || this.ctx.state !== 'running') return;
-        const t = this.ctx.currentTime, E = MOND_BGM.E;
-        if(this.cbNextT < t - 0.1) this.cbNextT = t + 0.02;
-        while(this.cbNextT < t + 0.16){
-          this.scheduleCombatStep(this.cbStep, this.cbNextT, this.cbLevel || 1);
-          this.cbStep = (this.cbStep + 1) % 288;
-          this.cbNextT += E;
-        }
-      }, 35);
     } else {
-      if(!this.cbOn) return;
-      this.cbOn = false;
-      if(this.cbTimer){ clearInterval(this.cbTimer); this.cbTimer = null; }
-      if(this.ctx && this.cbBus){
-        const now = this.ctx.currentTime;
-        this.cbBus.gain.cancelScheduledValues(now);
-        if(instant) this.cbBus.gain.setValueAtTime(0, now);
-        else this.cbBus.gain.setTargetAtTime(0, now, 0.22);
+      this.cbAudioWanted = false;
+      if(!this.cbAudio){ this.cbOn = false; return; }
+      if(instant || hardMute || this.cbAudio.paused){
+        if(!this.cbAudio.paused) this.cbAudio.pause();
+        this.cbAudioVol = 0; this.cbAudio.volume = 0; this.cbOn = false;
+      } else {
+        this.cbAudioVol = Math.max(0, Math.min(this.cbAudioVol || this.cbAudio.volume, this.cbAudio.volume) - dt * 1.5);
+        this.cbAudio.volume = Math.max(0, Math.round(this.cbAudioVol * 1000) / 1000);
+        if(this.cbAudio.volume <= 0.01){ this.cbAudio.pause(); this.cbAudio.volume = 0; this.cbOn = false; }
+        else this.cbOn = true;
       }
     }
   },
@@ -8644,7 +8645,7 @@ function renderLore(){
  const sorted=state.journal.entries.slice().sort((a,b)=>b.day-a.day||b.seq-a.seq);
  const logs=sorted.map((e,i)=>'<div class="loreEntry journalItem'+(i===0?' latest':'')+'" data-journal-key="'+e.key+'"><div class="journalDate">第'+e.day+'天 · '+(JOURNAL_TYPES[e.type]||'航海记录')+'</div><b>'+e.title+'</b><p>'+e.text+'</p></div>').join('');
  $('lorePanel').innerHTML='<button class="closeX" id="loreClose">×</button><h3>航海日志 · 大融冰</h3><div class="tip">最新记录在最上方；同日按发生先后倒序。世界设定与序章附在末尾。</div><div class="secTitle">航海记录</div><div id="journalList">'+(logs||'<div class="tip dim">序章结束后开始记录。</div>')+'</div>'+
-  '<div class="secTitle">世界与幕 · 资料附录</div><div id="worldAppendix">'+STORY_ACTS.map(a=>'<div class="loreEntry journalAppendix"><b>'+a[0]+'</b><p>'+a[1]+'</p></div>').join('')+entries.map(e=>'<div class="loreEntry journalAppendix"><b>'+e[0]+'</b><p>'+e[1]+'</p></div>').join('')+'</div>'+
+  '<div class="secTitle">世界与幕 · 资料附录</div><div id="worldAppendix">'+STORY_ACTS.map(a=>'<div class="loreEntry journalAppendix"><b>'+a[0]+'</b><p>'+a[1]+'</p></div>').join('')+entries.map(e=>'<div class="loreEntry journalAppendix"><b>'+e[0]+'</b><p>'+e[1]+'</p></div>').join('')+'<div class="loreEntry journalAppendix"><b>音乐授权与署名 · CC BY 4.0</b><p>日常曲：Pippin the Hunchback；战斗曲：Five Armies · Kevin MacLeod（incompetech.com）· Licensed under Creative Commons: By Attribution 4.0 License · https://creativecommons.org/licenses/by/4.0/ · 音频原样使用，未修改。</p></div></div>'+
   '<div id="prologueAppendix" class="loreEntry"><b>序章 · 大融冰</b>'+PROLOGUE.map(p=>'<p>'+p+'</p>').join('')+'</div>';
  $('loreClose').onclick=toggleLore;$('lorePanel').scrollTop=0;
 }
