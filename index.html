@@ -202,6 +202,7 @@ button:not(:disabled):hover{background:#3a86c8;border-color:var(--ui-gold);}
 .blueprintCard.unknown{display:flex;align-items:center;justify-content:center;min-height:84px;background:#050a0f;border-color:#18232d;color:#82909a;font-size:15px;letter-spacing:.04em;}
 .blueprintCard.done{border-left-color:#9fe08a}.blueprintCard.researching{border-left-color:#8fd3ff}
 .techMeta{font-size:12px;color:#bdd2e2;line-height:1.5;margin:5px 0}.techActions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.techReason{font-size:12px;color:#ffd8a8;line-height:1.35;}
 @media(max-width:700px){.blueprintGrid{grid-template-columns:1fr}}
 .floatTxt{position:absolute;transform:translate(-50%,-50%);max-width:min(42%,440px);
   background:rgba(7,22,38,.82);border:1px solid var(--ui-line-soft);border-radius:6px;
@@ -319,11 +320,13 @@ select:disabled{color:#93a6b4;background:#263442;}
 #tutorialSkip{min-height:22px;padding:0 6px;font-size:.72em;background:transparent;color:var(--ui-dim);}
 #tutorialText{margin-top:4px;}
 #tutorialProgress{color:#ffe5a0;font-size:.88em;margin-top:3px;font-variant-numeric:tabular-nums;}
-#labGuidePanel{position:absolute;top:8px;right:calc(18% + 18px);width:min(26%,340px);z-index:36;
+#labGuidePanel{position:absolute;top:8px;right:calc(18% + 18px);width:min(26%,340px);z-index:36;pointer-events:none;
   background:rgba(7,22,38,.97);border:1px solid var(--ui-gold);border-left:3px solid var(--ui-gold);
   padding:8px 11px;color:var(--ui-text);font-size:clamp(12px,1.5vmin,16px);line-height:1.45;box-shadow:3px 3px 0 rgba(2,10,18,.45);}
 #labGuideStep{margin-left:auto;font-variant-numeric:tabular-nums;color:var(--ui-gold);font-weight:700;}
+#labGuidePanel button{pointer-events:auto;}
 #labGuideSkip{min-height:24px;padding:1px 8px;font-size:.78em;background:transparent;color:var(--ui-dim);}
+#labGuideClose{min-height:24px;min-width:24px;padding:1px 6px;font-size:.85em;background:transparent;color:var(--ui-dim);}
 #labGuideText{margin-top:4px;}
 #labGuideProgress{color:#ffe5a0;font-size:.88em;margin-top:3px;font-variant-numeric:tabular-nums;}
 .mobile-ui #labGuidePanel{position:fixed;top:calc(max(4px,env(safe-area-inset-top)) + 96px);left:max(6px,env(safe-area-inset-left));
@@ -510,7 +513,7 @@ body.mobile-ui .panel{touch-action:pan-y;user-select:text;-webkit-user-select:te
       <div id="tutorialText"></div><div id="tutorialProgress"></div>
     </div>
     <div id="labGuidePanel" style="display:none" aria-label="实验室进阶教程">
-      <div class="tutorialHead">研究所进阶 <span id="labGuideStep">1/3</span><button id="labGuideSkip">跳过</button></div>
+      <div class="tutorialHead"><span style="white-space:nowrap">研究所进阶</span> <span id="labGuideStep">1/3</span><button id="labGuideSkip">跳过</button><button id="labGuideClose" title="关闭本步提示">×</button></div>
       <div id="labGuideText"></div><div id="labGuideProgress"></div>
     </div>
     <div id="mapWrap" aria-label="航海图，上方为北">
@@ -2211,21 +2214,38 @@ const keys = {};
 let mobileMode = false, joyX = 0, joyY = 0;
 let upOpen = false, upSig = '';
 let gearOpen = false, gearSig = '';
+function isEditableInputTarget(t){
+  if(!t || !t.tagName) return false;
+  const tag = String(t.tagName).toUpperCase();
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || t.isContentEditable === true;
+}
+function resetInputState(){
+  for(const k of Object.keys(keys)) delete keys[k];
+  joyX = 0; joyY = 0;
+  if(typeof resetTouchControls === 'function') resetTouchControls();
+  boat.vx = 0; boat.vy = 0;
+}
 addEventListener('keydown', e => {
+  if(isEditableInputTarget(e.target)) return;
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault();
   keys[e.code] = true;
   if(e.code === 'Tab' && state.docked){ e.preventDefault(); if(!e.repeat) toggleDockPanel(); }
-  if(e.code === 'KeyE' && !e.repeat) toggleDock();
-  if(e.code === 'KeyU') toggleUpPanel();
-  if(e.code === 'KeyG') toggleGearPanel();
-  if(e.code === 'KeyT') toggleTechPanel();
+  if(!e.repeat){
+    if(e.code === 'KeyE') toggleDock();
+    if(e.code === 'KeyU') toggleUpPanel();
+    if(e.code === 'KeyG') toggleGearPanel();
+    if(e.code === 'KeyT') toggleTechPanel();
+  }
   if(e.code === 'Escape'){ closePanels(); }
   if(e.code === 'Space') fireCannon();
   if(e.code === 'Digit1') useMedkit();
   if(e.code === 'Digit2') useKeg();
   if(e.code === 'Digit3') useFixkit();
 });
-addEventListener('keyup', e => keys[e.code] = false);
+addEventListener('keyup', e => { keys[e.code] = false; });
+addEventListener('blur', () => resetInputState());
+addEventListener('pagehide', () => resetInputState());
+document.addEventListener('visibilitychange', () => { if(document.hidden) resetInputState(); });
 $('btnUp').onclick = () => toggleUpPanel();
 $('btnGear').onclick = () => toggleGearPanel();
 $('btnTech').onclick = () => toggleTechPanel();
@@ -2625,11 +2645,28 @@ const TECHS={
 };
 function hasTech(id){return !!state.tech.researched[id]}
 function labPower(){let n=0;for(const o of islands)for(const b of o.buildings)if(b.type==='laboratory'&&buildingIsActive(b))n+=1+((b.level||1)-1)*.35;return n}
+function researchBlockReason(id){
+  const t=TECHS[id];if(!t)return '未知科技';
+  if(hasTech(id))return '已研究';
+  if(crewCount()<t.pop)return '需人口 '+t.pop+'（当前 '+crewCount()+'）';
+  if(labPower()<=0)return '需先建方舟实验室';
+  if(state.tech.active){
+    const cur=TECHS[state.tech.active];
+    return state.tech.active===id?'正在研究中':'已有研究：'+(cur?cur.name:state.tech.active);
+  }
+  if(!canAfford(t.cost)){
+    const lack=Object.keys(t.cost).filter(k=>(state.res[k]||0)<t.cost[k]).map(k=>RES_CN[k]||k).join('、');
+    return '材料不足：'+lack;
+  }
+  return '';
+}
 function startResearch(id){
-  const t=TECHS[id];if(!t||crewCount()<t.pop||hasTech(id)||state.tech.active)return;
-  if(labPower()<=0){banner('⚗ 先在一座停靠岛建造方舟实验室');return}
-  if(!pay(t.cost))return;
+  const t=TECHS[id];if(!t)return false;
+  const why=researchBlockReason(id);
+  if(why){banner('⚠ 无法研究「'+t.name+'」：'+why);renderTechPanel(true);return false;}
+  pay(t.cost);
   state.tech.active=id;state.tech.progress=0;SFX.play('upgrade');save();renderTechPanel(true);
+  return true;
 }
 function updateResearch(dt){
   const id=state.tech.active;if(!id)return;
@@ -8534,11 +8571,12 @@ function updateDockPanel(force){
     const def = BUILDINGS[k],locked=crewCount()<def.unlock;
     if(locked)return '<div class="blueprintCard unknown">🔒 人口 '+def.unlock+' 解锁</div>';
     const needTech=def.tech&&!hasTech(def.tech),dis=needTech||!canAfford(def.cost);
+    const bTitle=needTech?(' title="需先研究：'+TECHS[def.tech].name+'"'):(dis?' title="建造材料不足"':'');
     return '<div class="card">' +
       '<div class="cardHead"><span class="cardTitle">'+def.icon+' '+def.name+'</span>' +
       '<span class="tag '+(needTech?'lock':'ok')+'">'+(needTech?'需研究':'可建造')+'</span>'+
-      '<button data-b="'+k+'" '+(dis?'disabled':'')+'>建造</button></div>'+
-      '<div class="cardSub">'+buildingDesc(k)+'</div>'+
+      '<button data-b="'+k+'" '+(dis?'disabled':'')+bTitle+'>建造</button></div>'+
+      '<div class="cardSub">'+(needTech?'<span class="techReason">需先研究「'+TECHS[def.tech].name+'」</span><br>':'')+buildingDesc(k)+'</div>'+
       '<div class="chips">'+reqChips(def.cost)+'</div></div>';
   }).join('');
   html += workshopHtml(o);
@@ -8549,11 +8587,13 @@ function updateDockPanel(force){
     const key = sel.id || sel.dataset.shipdest || sel.dataset.shipr1 || sel.dataset.shipr2 || '';
     if(key) selState[key] = sel.value;
   });
+  const prevDockScroll = $('dockPanel').scrollTop;
   $('dockPanel').innerHTML = html;
   $('dockPanel').querySelectorAll('select').forEach(sel => {
     const key = sel.id || sel.dataset.shipdest || sel.dataset.shipr1 || sel.dataset.shipr2 || '';
     if(key && selState[key] !== undefined) sel.value = selState[key];
   });
+  $('dockPanel').scrollTop = prevDockScroll;
 }
 
 let techOpen=false,techSig='';
@@ -8577,15 +8617,21 @@ function renderTechPanel(force){
     if(r.kind==='building'){
       let built=0;if(BUILDINGS[r.id])for(const o of islands)built+=o.buildings.filter(b=>b.type===r.id).length;
       else if(r.id==='dock')built=islands.filter(o=>o.dock).length;else built=islands.filter(o=>o[r.id]).length;
-      return '<div class="blueprintCard'+(built?' done':'')+'"><b>'+r.icon+' '+r.name+'</b><div class="techMeta">'+r.desc+'<br>已建 '+built+' · 停靠岛屿建造</div><div class="chips">'+reqChips(r.cost)+'</div></div>';
+      const bd=BUILDINGS[r.id],reqTech=bd&&bd.tech?TECHS[bd.tech]:null;
+      const techNote=reqTech?(hasTech(bd.tech)?'已研究「'+reqTech.name+'」':'<span class="techReason">需先研究科技「'+reqTech.name+'」</span>'):'';
+      return '<div class="blueprintCard'+(built?' done':'')+'"><b>'+r.icon+' '+r.name+'</b><div class="techMeta">'+r.desc+'<br>'+(techNote?techNote+'<br>':'')+'建筑卡片 · 已建 '+built+' · '+(bd&&bd.tech&&!hasTech(bd.tech)?'研究解锁后':'')+'停靠岛屿建造</div><div class="chips">'+reqChips(r.cost)+'</div></div>';
     }
-    const done=hasTech(r.id),working=state.tech.active===r.id,dis=done||!!state.tech.active||power<=0||!canAfford(r.cost);
+    const done=hasTech(r.id),working=state.tech.active===r.id,why=done||working?'':researchBlockReason(r.id),dis=done||working||!!why;
+    const btnHtml=done?'<span class="tag ok">✓ 已研究</span>':working?'<span class="tag ok">研究中</span>':
+      '<button data-research="'+r.id+'" '+(dis?'disabled':'')+(why?' title="'+why+'"':'')+'>研究</button>'+(why?'<span class="techReason">'+why+'</span>':'');
     return '<div class="blueprintCard'+(done?' done':working?' researching':'')+'"><b>'+r.icon+' '+r.name+'</b>'+
       '<div class="techMeta">'+r.desc+'<br>研究时间 '+r.time+' 秒</div><div class="chips">'+reqChips(r.cost)+'</div>'+
-      '<div class="techActions">'+(done?'<span class="tag ok">✓ 已研究</span>':working?'<span class="tag ok">研究中</span>':'<button data-research="'+r.id+'" '+(dis?'disabled':'')+'>研究</button>')+'</div></div>';
+      '<div class="techActions">'+btnHtml+'</div></div>';
   }).join('')+'</div>';
   if(hasTech('cartography'))html+='<div class="secTitle">🗺 四海守卫航路</div><div class="tip">'+MONSTER_TYPES.map(m=>m.name+'·'+TROPHY_KEYS[m.id]+' '+(state.trophies[m.id]?'✓ 已封印':'◇ 未封印')).join('　')+'</div>';
+  const prevTechScroll=$('techPanel').scrollTop;
   $('techPanel').innerHTML=html;
+  $('techPanel').scrollTop=prevTechScroll;
   $('techClose').onclick=toggleTechPanel;
   $('techPanel').querySelectorAll('button[data-research]').forEach(b=>b.onclick=()=>startResearch(b.dataset.research));
 }
@@ -9060,9 +9106,11 @@ function labGuideHouseTarget(island){
   }
   return best;
 }
-function clearLabGuideFocus(){
+let labGuideDismissedStep = -1;
+function clearLabGuideFocus(resetKey=true){
   if(labGuideFocusEl) labGuideFocusEl.classList.remove('tutorialFocus');
-  labGuideFocusEl = null; labGuideFocusKey = '';
+  labGuideFocusEl = null;
+  if(resetKey) labGuideFocusKey = '';
 }
 function labGuideVisible(){
   const g = state.labGuide;
@@ -9078,25 +9126,67 @@ function finishLabGuide(skipped){
   toast(skipped ? '已跳过研究所进阶教程' : '✅ 研究所教程完成：实验室可研究科技，房屋升级提高人口容量');
 }
 $('labGuideSkip').onclick = () => finishLabGuide(true);
+$('labGuideClose').onclick = () => {
+  if(!state.labGuide) return;
+  labGuideDismissedStep = state.labGuide.step;
+  labGuideUiSig = '';
+  $('labGuidePanel').style.display = 'none';
+  clearLabGuideFocus(true);
+};
 function layoutLabGuidePanel(){
   const p = $('labGuidePanel');
   p.style.left = ''; p.style.right = ''; p.style.top = ''; p.style.bottom = ''; p.style.width = ''; p.style.maxHeight = '';
-  if(!mobileMode) return;
-  const openId = ['techPanel','upPanel','gearPanel','lorePanel','dockPanel'].find(id => $(id).style.display === 'block');
-  if(!openId) return;
-  const mr = $(openId).getBoundingClientRect(), gapBelow = window.innerHeight - mr.bottom;
-  if(gapBelow >= 105){
-    p.style.left = 'auto'; p.style.top = 'auto'; p.style.right = 'max(6px,env(safe-area-inset-right))';
-    p.style.bottom = 'max(8px,env(safe-area-inset-bottom))'; p.style.width = 'min(62vw,250px)';
-    p.style.maxHeight = Math.max(96, Math.floor(gapBelow - 12)) + 'px';
-  }else{
-    p.style.left = 'auto'; p.style.top = 'auto'; p.style.right = '6px'; p.style.bottom = '8px';
-    p.style.width = 'min(44vw,280px)'; p.style.maxHeight = '96px';
+  const openEls = ['techPanel','upPanel','gearPanel','lorePanel','dockPanel'].map(id => $(id)).filter(el => el && el.style.display === 'block');
+  if(!openEls.length) return;
+  const opRect = p.offsetParent ? p.offsetParent.getBoundingClientRect() : {left:0, top:0};
+  const rects = openEls.map(el => { const r = el.getBoundingClientRect(); return {l:r.left, r:r.right, t:r.top, b:r.bottom}; });
+  const hud = $('hud') ? $('hud').getBoundingClientRect() : null, map = $('mapWrap') ? $('mapWrap').getBoundingClientRect() : null;
+  const softRects = [hud, map].filter(r => r && (r.right - r.left) > 2 && (r.bottom - r.top) > 2).map(r => ({l:r.left, r:r.right, t:r.top, b:r.bottom}));
+  const vw = window.innerWidth, vh = window.innerHeight;
+  const defW = mobileMode ? Math.min(250, Math.round(vw * 0.56)) : 300;
+  const inside = pr => pr.left >= 4 && pr.top >= 4 && pr.right <= vw - 4 && pr.bottom <= vh - 4;
+  const overlaps = (pr, list) => list.some(r => pr.left < r.r - 2 && pr.right > r.l + 2 && pr.top < r.b - 2 && pr.bottom > r.t + 2);
+  const candidates = [];
+  for(const a of rects){
+    const lw = Math.min(defW, Math.floor(a.l - 16));
+    if(lw >= 140){
+      let lt = Math.max(a.t, 8);
+      if(softRects.some(r => r.r > 8 && r.l < lw && r.t < lt + 100)) lt = Math.max(...softRects.filter(r => r.r > 8 && r.l < lw).map(r => r.b)) + 8;
+      candidates.push({l:8, t:Math.round(lt), w:lw, maxH:Math.floor(Math.min(180, vh - lt - 12))});
+      candidates.push({l:8, t:Math.round(a.t), w:lw, maxH:160});
+    }
+    const rw = Math.min(defW, Math.floor(vw - a.r - 16)), rl = Math.round(a.r + 8);
+    if(rw >= 140){
+      let rt = Math.max(a.t, 8);
+      if(softRects.some(r => r.l < rl + rw && r.r > rl && r.t < rt + 100)) rt = Math.max(...softRects.filter(r => r.l < rl + rw && r.r > rl).map(r => r.b)) + 8;
+      candidates.push({l:rl, t:Math.round(rt), w:rw, maxH:Math.floor(Math.min(180, vh - rt - 12))});
+      candidates.push({l:rl, t:Math.round(a.t), w:rw, maxH:160});
+    }
+    const bl = Math.round(Math.max(8, Math.min(vw - defW - 8, a.l + (a.r - a.l - defW) / 2)));
+    const bMaxH = Math.floor(Math.min(180, vh - a.b - 16));
+    if(bMaxH >= 60) candidates.push({l:bl, t:Math.round(a.b + 8), w:defW, maxH:bMaxH});
+    const aMaxH = Math.floor(Math.min(180, a.t - 16));
+    if(aMaxH >= 60) candidates.push({l:bl, t:Math.round(a.t - 8 - aMaxH), w:defW, maxH:aMaxH});
+  }
+  const applyC = c => {
+    p.style.left = Math.round(c.l - opRect.left) + 'px';
+    p.style.top = Math.round(c.t - opRect.top) + 'px';
+    p.style.right = 'auto'; p.style.bottom = 'auto';
+    p.style.width = Math.round(c.w) + 'px'; p.style.maxHeight = Math.round(c.maxH) + 'px';
+  };
+  let ok = false;
+  for(const c of candidates){ applyC(c); const pr = p.getBoundingClientRect(); if(inside(pr) && !overlaps(pr, rects) && !overlaps(pr, softRects)){ ok = true; break; } }
+  if(!ok){
+    for(const c of candidates){ applyC(c); const pr = p.getBoundingClientRect(); if(inside(pr) && !overlaps(pr, rects)){ ok = true; break; } }
+  }
+  if(!ok){
+    p.style.left = 'auto'; p.style.top = 'auto'; p.style.width = Math.min(defW, 210) + 'px';
+    p.style.right = '6px'; p.style.bottom = '6px'; p.style.maxHeight = '76px';
   }
 }
 function renderLabGuideUI(){
   const p = $('labGuidePanel'), g = state.labGuide;
-  if(!labGuideVisible()){ p.style.display = 'none'; clearLabGuideFocus(); return; }
+  if(!labGuideVisible() || (g && labGuideDismissedStep === g.step)){ p.style.display = 'none'; clearLabGuideFocus(true); return; }
   p.style.display = 'block';
   const dockOpen = $('dockPanel').style.display === 'block';
   const modalId = ['techPanel','upPanel','gearPanel','lorePanel','dockPanel'].find(id => $(id).style.display === 'block');
@@ -9150,11 +9240,11 @@ function renderLabGuideUI(){
   $('labGuideProgress').textContent = prog;
 }
 function applyLabGuideFocus(){
-  clearLabGuideFocus();
-  if(!labGuideVisible()) return;
+  if(labGuideFocusEl){ labGuideFocusEl.classList.remove('tutorialFocus'); labGuideFocusEl = null; }
+  if(!labGuideVisible() || (state.labGuide && labGuideDismissedStep === state.labGuide.step)){ labGuideFocusKey = ''; return; }
   const g = state.labGuide;
   const focus = (key, el, scroll=true) => {
-    if(!el){ labGuideFocusKey = ''; return; }
+    if(!el) return;
     const target = el.closest('.card') || el;
     target.classList.add('tutorialFocus');
     labGuideFocusEl = target;
@@ -9215,7 +9305,7 @@ function updateLabGuide(){
       return;
     }
   }
-  if(changed){ labGuideUiSig = ''; save(); }
+  if(changed){ labGuideUiSig = ''; labGuideFocusKey = ''; labGuideDismissedStep = -1; save(); }
   renderLabGuideUI();
   applyLabGuideFocus();
 }

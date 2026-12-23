@@ -4,9 +4,24 @@
 - 仓库：https://github.com/Heartunderbladde/island-game （分支 `main`，tag 管理可回退版本）
 - 在线试玩（GitHub Pages，main 根目录自动部署）：**https://heartunderbladde.github.io/island-game/**
 - 下一阶段设计：`DESIGN_EVENTS.md`（事件导演 / 潮讯 / 里程碑激励 / 挑战与机遇事件，v2.8–v3.0）
-- 当前最新 tag：**v4.4.0**（`main` 与 tag 均已推送）
+- 当前最新 tag：**v4.4.1**（`main` 与 tag 均已推送）
 - 日期：2026-12-23
 - 历史：Kimi 初版 → DeepSeek 接手（装备/货船武装/宝箱分级/美术）→ Kimi 继续（v2.1–v2.4）→ DeepSeek 修复与平衡（v2.5–v2.6）→ Kimi Code（v2.7、v3.3 UI、v3.5–v3.10）
+
+## v4.4.1 整合进阶教程滚动/焦点、配给厨房研究反馈与 Alt+Tab 卡键修复
+- **纯整合分支**：`fix/tech-focus-scroll-kitchen-input`（基点 `320b30b`，已被 `7836964` 取代的旧主船提交）的两个提交 `f8f41e6`（主修复+3张截图）与 `91d62c0`（修正蓝图建筑卡 `hasTech(bd.tech)` 传科技 ID 字符串，原分支首版误传科技对象导致恒 false）以 `git cherry-pick` 合入 `main`（v4.4.0 `7836964`）。冲突仅在键盘处理块：HEAD 是 E 单独 `!e.repeat`，分支把 E/U/G/T 统一包进 `if(!e.repeat)`，取分支版本并保留 HEAD 的 Tab/Esc/Space/1/2/3 逻辑。cherry-pick 过程中曾产生中间提交 `5d29e53`/`d3a97aa`，已 `git reset --soft 7836964` 合并为**单个提交、父提交 `7836964`**，满足 `.api-push.js` 单提交快进推送要求。未移动或覆盖另一窗口的分支与工作树；分支自带 3 张 `ui-audit/techbugs-*.png` 保留
+- **根因与修复 1（教程每帧抢滚动/遮挡）**：原 `applyLabGuideFocus` 每帧先调 `clearLabGuideFocus()` 把 `labGuideFocusKey` 清空，导致后面的 `labGuideFocusKey !== key` 恒成立，每帧 `scrollTop` 拉回目标卡；`!el` 也清 key；`dockPanel`/`techPanel` 重建 `innerHTML` 丢 `scrollTop`；提示卡本体挡点击。修复：只移除 class 不清 focusKey（目标暂缺时保留 key），仅 `updateLabGuide` 步骤变化 `changed` 时重置 focusKey 与运行时 `labGuideDismissedStep`；两个面板 innerHTML 重绘前后保存/恢复 `scrollTop`；`#labGuidePanel{pointer-events:none}`、内部 button `pointer-events:auto`；`layoutLabGuidePanel` 在 PC/手机都在候选位中避开打开面板与 HUD/海图；新增 `#labGuideClose`（关闭当前步提示，运行时记忆不写档，步骤推进自动恢复）与原「跳过」并存。开局 6 步教程 `tutorialFocusKey` 原本就不每帧重置，实测确认同样不抢手动滚动
+- **根因与修复 2（配给厨房 `fieldKitchen` 远航配给路径无反馈）**：参数未改（科技 pop20、木45/食物30/纤20、25s；建筑厨房 pop20、`tech:'fieldKitchen'`、木45/石20/纤20）。原 `startResearch` 对人口/实验室/已有研究/缺料静默 return，按钮 disabled 无原因，蓝图建筑卡未区分科技是否已研究。新增 `researchBlockReason(id)` 返回具体原因，`startResearch` 返回 boolean 且失败 banner 提示「⚠ 无法研究「名称」：原因」+ 重绘；`renderTechPanel` 在研究按钮旁渲染可见 `.techReason` 文字与 title；蓝图建筑卡用 `hasTech(bd.tech)` 显示「已研究「远航配给」」或「需先研究科技「远航配给」」；`updateDockPanel` 厨房卡显示红字「需先研究「远航配给」」与禁用按钮 title
+- **根因与修复 3（Alt+Tab 卡方向键）**：keydown 只写 `keys[e.code]=true`，切走收不到 keyup，船还保留残余 `vx/vy`。新增 `resetInputState()`（清空 `keys`、`joyX/joyY=0`、`resetTouchControls()`、`boat.vx=boat.vy=0`），绑定 window `blur`、`pagehide` 和 document `visibilitychange`（`document.hidden`）；新增 `isEditableInputTarget` 跳过 INPUT/TEXTAREA/SELECT/contentEditable，方向键恢复后正常
+- **合并后实测（真实浏览器，全部 `__errs=[]`）**：
+  - 受保护函数源码对比 `7836964`：`maxSpeed/maxHp/crewDmg/crewSpd/gatherTime/upCost/buy/updateBoat/collideIslands/damageBoat/fireCannon/cannonDmg/cannonCd/drawShip/drawMini/updateRaiders/updateRaiderBuildingAttack/buildingMaxHp/damageBuilding/updateCrew` 等 **0 改动**；`BOAT_HULL_L/W` 22×14→56×28 不变
+  - PC **1280×720** A 组（滚动/穿透/布局/进阶完成/跳过/旧档）**26/26 PASS**；B 组（配给厨房全路径+Alt+Tab）**36/36 PASS**
+  - PC **2048×1152**（iframe 内 `innerWidth=2048, innerHeight=1152` 断言通过）A 组 **26/26 PASS**、B 组（含真实键盘 Tab 开关面板不离岸、真实 E 键停靠与 E 集结自动离岸）**38/38 PASS**
+  - 关键实测数字：首次聚焦后 `dockPanel.scrollTop` 为 917.6，手动设 0 后同步 120 次更新+真实 35 帧 rAF 均保持 0；`techPanel` 首次聚焦 276、手动 0 后 120 次+35 帧保持 0，手动 90.4 保持 0 且重绘后仍 90.4；开局教程高亮滚动 536 后手动 0 保持 0。提示卡文字区 `elementFromPoint` 落到下层画布 `game`；PC/手机提示卡矩形均不重叠打开面板
+  - 配给厨房路径逐项验证：无实验室原因「需先建方舟实验室」、缺料「材料不足：食物」、进行中「已有研究：框架营造」、人口10「需人口 20（当前 10）」；满足条件真实点击按钮精确扣 **45木/30食物/20纤**，跑满研究后 `hasTech('fieldKitchen')=true`，蓝图厨房卡变为「已研究「远航配给」」，停靠面板真实点击建成厨房精确扣 **45木/20石/20纤**；未研究时点禁用建造/研究按钮均无效果
+  - Alt+Tab：方向键 5 帧位移 +23.85px，分别触发 `blur`/`pagehide`/`visibilitychange(hidden)` 后 `keys` 清空、`vx=vy=0`、再跑 10–15 帧坐标变化 <0.01；恢复后方向键与 keyup 正常；`input` 按键不写入 `keys`；`repeat` U 不切换、首次 U 正常切换、Esc 正常关面板
+  - 手机触屏 **390×844 8/8 PASS**（iPhone 12 Pro 预设自动检测 `mobileMode=true`、提示卡在视口内且穿透、与蓝图面板不重叠、研究原因字号 ≥11px、切后台摇杆/触点清零、触屏↔键鼠切换正常）
+  - 视觉检查：1280×720（提示卡不挡蓝图面板且高亮金框清晰）、2048×1152、390×844 截图可读，分支 3 张原图已查看核对。临时测试服务器/脚本已清理，`.srv.js` 保持未跟踪
 
 ## v4.4.0 主船放大与船长入舱整合 + E 键号角集结登船
 - **分支整合**：`feat/boat-size-captain-inside` 的 `0b3e7fc` 经 `git cherry-pick` 无冲突合入（原 cherry-pick 提交 `320b30b`，后连同本节集结功能与文档 `--amend` 合并为单个 `v4.4.0` 提交，父提交为 `1302d09` 以便 API 快进推送）。分支自带 10 张 `ui-audit/boatsize-*.png` 验收图一并保留；分支未移动或覆盖其它工作树
