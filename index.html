@@ -305,6 +305,7 @@ select:disabled{color:#93a6b4;background:#263442;}
 #prologueText{font-size:1.05em;line-height:1.8;color:var(--ui-text);}
 .loreEntry{border-left:2px solid var(--ui-line);padding:7px 10px;margin:5px 0;background:rgba(13,36,58,.4);}
 .loreEntry b{color:var(--ui-gold);}.loreEntry p{margin-top:3px;color:var(--ui-dim);font-size:.9em;}
+.journalDate{font-size:12px;color:#8fd3ff;margin-bottom:3px}.journalItem{border-left:3px solid #315472;padding-left:10px}.journalItem.latest{border-left-color:var(--ui-gold);background:rgba(232,201,121,.07)}.journalAppendix{opacity:.92}
 /* ---------- v3.27 新手教程 ---------- */
 #tutorialPanel{position:absolute;top:8px;right:calc(18% + 18px);width:min(29%,380px);z-index:18;
   background:rgba(7,22,38,.96);border:1px solid var(--ui-gold);border-left:3px solid var(--ui-gold);
@@ -1032,6 +1033,7 @@ try{
 }
 
 // ================= 状态 =================
+const JOURNAL_LIMIT = 400;
 const boat = {x: WORLD_W/2, y: WORLD_H/2, vx: 0, vy: 0, angle: 0, hp: 40, leak: false};
 const state = {
   res: {wood: 20, stone: 10, fiber: 10, food: 15, water: 15}, // 开局各给一点
@@ -1047,6 +1049,7 @@ const state = {
   housing: {legacy: 0, growthT: 0},
   tech: {researched: {}, active: null, progress: 0},
   roles: {},
+  journal: {entries: [], seq: 1},
   docked: null,
   won: false,
   finalWon: false,
@@ -1092,7 +1095,7 @@ function save(){
       prio: prio, goal: goal, won: state.won, ev: ev, finalWon: state.finalWon,
       tutorial: {step: tutorial.step, done: tutorial.done, skipped: tutorial.skipped, target: tutorial.target}, storySeen: story.seen,
       housing: {legacy: state.housing.legacy, growthT: state.housing.growthT},
-      tech: {researched: state.tech.researched, active: state.tech.active, progress: state.tech.progress}, roles: state.roles
+      tech: {researched: state.tech.researched, active: state.tech.active, progress: state.tech.progress}, roles: state.roles, journal: state.journal
     }));
   }catch(e){}
 }
@@ -1119,6 +1122,10 @@ function load(){
     if(d.tech){state.tech.researched=d.tech.researched&&typeof d.tech.researched==='object'?d.tech.researched:{};
       state.tech.active=typeof d.tech.active==='string'?d.tech.active:null;state.tech.progress=Number.isFinite(d.tech.progress)?Math.max(0,d.tech.progress):0}
     if(d.roles&&typeof d.roles==='object')state.roles=d.roles;
+    if(d.journal&&Array.isArray(d.journal.entries)){
+      const seen=new Set();state.journal.entries=d.journal.entries.filter(e=>e&&typeof e.key==='string'&&!seen.has(e.key)&&seen.add(e.key)).map(e=>({key:e.key,day:Number(e.day)||1,seq:Number(e.seq)||1,type:String(e.type||'day'),title:String(e.title||''),text:String(e.text||'')})).slice(-JOURNAL_LIMIT);
+      state.journal.seq=Math.max(Number(d.journal.seq)||1,...state.journal.entries.map(e=>e.seq+1),1);
+    }
     if(d.items) Object.keys(state.items).forEach(k => { if(typeof d.items[k] === 'number') state.items[k] = d.items[k]; });
     if(d.relics) state.relics = d.relics;
     if(d.trophies) state.trophies = d.trophies;
@@ -1873,6 +1880,7 @@ function updateResearch(dt){
   const power=labPower();if(power<=0)return;
   state.tech.progress+=dt*power;
   if(state.tech.progress>=t.time){state.tech.progress=t.time;state.tech.researched[id]=true;state.tech.active=null;
+    addJournalEvent('research-'+id,'research','研究完成：'+t.name,t.desc);
     banner('⚗ 研究完成：'+t.icon+t.name+' · '+t.desc);SFX.play('goal');save();updateHUD();if(state.docked)updateDockPanel(true);
     if(id==='arkAnalysis'&&trophyCount()>=4)awakenFinalBoss()}
 }
@@ -2782,6 +2790,7 @@ function beastDeath(o, b){
     for(let i=0;i<5;i++) dropPickup(o, b.x+rnd(-8,8), b.y+rnd(-8,8), 'item', 1);
     for(let i=0;i<8;i++) dropPickup(o, b.x+rnd(-10,10), b.y+rnd(-10,10), 'meat', ri(3, 6));
     state.finalWon = true;
+    addJournalEvent('final-boss','final','击败深渊之主','四枚潮汐密钥在方舟之心共鸣，旧世界灯塔已点亮，通往新岸的航路已经确认。');
     banner('🏆 四枚潮汐密钥在方舟之心共鸣。深渊之主沉入海沟，旧世界最后的灯塔亮起，指向云顶高原上尚未被海水吞没的『新岸』。你把航迹分享给所有仍在漂流的人。海平面不会立刻退去，但人类终于有了下一个家。历时 ' + fmtTime(state.stats.time),3);
     SFX.play('goal');
     save();
@@ -4375,6 +4384,7 @@ function killMonster(){
   if(lair)lair.sealed=true;
   if(first){
     state.trophies[m.type.id] = true;
+    addJournalEvent('trophy-'+m.type.id,'trophy','击败'+m.type.name+'，取得'+TROPHY_KEYS[m.type.id],'击败'+m.type.name+'，取得'+m.trophy+'（'+TROPHY_KEYS[m.type.id]+'）。巢穴永久封印，不再刷新。');
     spawnCrate(m.x, m.y, 2);spawnCrate(m.x + 14, m.y + 8, 2);
     const n = trophyCount();
     banner('🏆 潮汐守卫【'+m.type.name+'】已封印！获得'+m.trophy+'（'+n+'/4），巢穴不再刷新');
@@ -5403,6 +5413,7 @@ function gainRes(k, n){
   state.stats.gathered += n;
 }
 function dayRollover(){
+  ensureDayLog(day);
   const parts = Object.keys(dayGained).filter(k => dayGained[k] > 0)
     .map(k => RES_CN[k] + '+' + dayGained[k]);
   let msg = '📅 第' + day + '天开始了';
@@ -7618,17 +7629,36 @@ const PROLOGUE=[
 '你有一艘捡来的旧汽船、两名愿意追随你的船员，还有半张指向『方舟港』的残图。先活下去，再找到那片最后的干地。'];
 const STORY_ACTS=[['第一幕·余潮','旧世界的山脊上，人们重新学会生活。'],['第二幕·黑帆','失去港口的人，也在寻找方舟。'],['第三幕·深潮','潮汐守卫守着旧世留下的密钥。'],['第四幕·旧世','灯塔的机械仍在海底等待。'],['第五幕·新岸','海没有退去，但人可以有新的家。']];
 const TROPHY_KEYS={kraken:'涡潮之钥',leviathan:'冰潮之钥',serpent:'暗潮之钥',crab:'甲潮之钥'};
-function closePrologue(){story.seen=true;$('prologuePanel').style.display='none';save();}
+const JOURNAL_TYPES={day:'当天记录',trophy:'潮汐密钥',research:'科技研究',final:'最终胜利',milestone:'重要里程碑'};
+function trimJournal(){const entries=state.journal.entries.sort((a,b)=>a.seq-b.seq).slice(-JOURNAL_LIMIT);state.journal.entries=entries;state.journal.seq=Math.max(state.journal.seq,...entries.map(e=>e.seq+1),1)}
+function addJournalEntry(key,type,title,text,dayValue=day){
+  if(state.journal.entries.some(e=>e.key===key))return false;
+  state.journal.entries.push({key,day:dayValue,seq:state.journal.seq++,type,title,text});trimJournal();return true;
+}
+function addJournalEvent(key,type,title,text){return addJournalEntry(key,type,title,text,day)}
+function ensureDayLog(d=day){
+  if(state.journal.entries.some(e=>e.key==='day-'+d))return false;
+  const act=STORY_ACTS[Math.max(0,evAct()-1)][0],text=`当前「${act}」；人口 ${crewCount()}/${housingCap()}，潮汐密钥 ${trophyCount()}/4。继续活下去，留意方舟与四海的动向。`;
+  return addJournalEntry('day-'+d,'day',d===1?'序章后 · 第1天':'第'+d+'天',text,d);
+}
+function initializeJournal(){if(story.seen)ensureDayLog(day)}
+function closePrologue(){const first=!story.seen;story.seen=true;$('prologuePanel').style.display='none';if(first)ensureDayLog(day);save();}
 $('prologueNext').onclick=()=>{if(prologuePage<2){prologuePage++;renderPrologue()}else closePrologue()};
 $('prologueSkip').onclick=closePrologue;
 function renderPrologue(){if(story.seen){$('prologuePanel').style.display='none';return}$('prologuePanel').style.display='block';$('prologueText').textContent=PROLOGUE[prologuePage];$('prologueNext').textContent=prologuePage===2?'起航':'继续'}
 function renderLore(){
  const entries=[['大融冰','21世纪后期，气候变暖越过临界点。格陵兰与南极冰盖崩解，海平面上升七十余米。'],['岛与船','城市、平原与海岸沉入海中，旧山脊成为岛。幸存者住在聚落、打捞船和漂流筏上。你的旧汽船叫「拾潮号」。'],['黑帆','失去港口的幸存者、旧海岸警卫和难民组成劫掠者。他们与你冲突，也在寻找同一条方舟航路。'],['四海潮汐守卫','深海巨章、利维坦、幽灵海蛇、远古巨蟹因暖海苏醒，守着方舟主灯塔的四枚潮汐密钥。'],['潮汐密钥与方舟','巨章吸盘=涡潮之钥；利维坦之牙=冰潮之钥；海蛇毒牙=暗潮之钥；巨蟹巨螯=甲潮之钥。方舟保存种子、淡水、资料与潮汐灯塔网络。'],['深渊之主与方舟之心','四枚密钥齐聚时，旧灯塔看门者深渊之主在方舟之心苏醒。击败它，才能点亮灯塔。'],['最后的干地','灯塔指向云顶高原托住的「新岸」。你的目标不只是活下去，还要把航路分享给仍在漂流的人。']];
- $('lorePanel').innerHTML='<button class="closeX" id="loreClose">×</button><h3>航海日志 · 大融冰</h3>'+STORY_ACTS.map((a,i)=>'<div class="loreEntry"><b>'+a[0]+'</b><p>'+a[1]+'</p></div>').join('')+entries.map(e=>'<div class="loreEntry"><b>'+e[0]+'</b><p>'+e[1]+'</p></div>').join('');$('loreClose').onclick=toggleLore;
+ const sorted=state.journal.entries.slice().sort((a,b)=>b.day-a.day||b.seq-a.seq);
+ const logs=sorted.map((e,i)=>'<div class="loreEntry journalItem'+(i===0?' latest':'')+'" data-journal-key="'+e.key+'"><div class="journalDate">第'+e.day+'天 · '+(JOURNAL_TYPES[e.type]||'航海记录')+'</div><b>'+e.title+'</b><p>'+e.text+'</p></div>').join('');
+ $('lorePanel').innerHTML='<button class="closeX" id="loreClose">×</button><h3>航海日志 · 大融冰</h3><div class="tip">最新记录在最上方；同日按发生先后倒序。世界设定与序章附在末尾。</div><div class="secTitle">航海记录</div><div id="journalList">'+(logs||'<div class="tip dim">序章结束后开始记录。</div>')+'</div>'+
+  '<div class="secTitle">世界与幕 · 资料附录</div><div id="worldAppendix">'+STORY_ACTS.map(a=>'<div class="loreEntry journalAppendix"><b>'+a[0]+'</b><p>'+a[1]+'</p></div>').join('')+entries.map(e=>'<div class="loreEntry journalAppendix"><b>'+e[0]+'</b><p>'+e[1]+'</p></div>').join('')+'</div>'+
+  '<div id="prologueAppendix" class="loreEntry"><b>序章 · 大融冰</b>'+PROLOGUE.map(p=>'<p>'+p+'</p>').join('')+'</div>';
+ $('loreClose').onclick=toggleLore;$('lorePanel').scrollTop=0;
 }
 function toggleLore(){loreOpen=!loreOpen;$('lorePanel').style.display=loreOpen?'block':'none';if(loreOpen){upOpen=false;gearOpen=false;techOpen=false;$('upPanel').style.display='none';$('gearPanel').style.display='none';$('techPanel').style.display='none';renderLore()}refreshEventPanel(true)}
 $('btnLore').onclick=toggleLore;
 function updateStory(){const a=evAct();$('actInfo').textContent=STORY_ACTS[a-1][0];if(a!==lastStoryAct){lastStoryAct=a;toast(STORY_ACTS[a-1][0]+'｜'+STORY_ACTS[a-1][1])}}
+initializeJournal();
 renderPrologue();
 
 // ================= 新手教程（真实新档内引导，v3.27） =================
@@ -7740,7 +7770,7 @@ if(DEV_MODE){
   if(qp('res')) Object.keys(state.res).forEach(k => state.res[k] = +(qp('res') || 99999));
   if(qp('up')) Object.keys(MAX_UP).forEach(k => state.up[k] = MAX_UP[k]);
   if(qp('crew')) state.up.crew = +qp('crew');
-  if(qp('day')) day = +qp('day');
+  if(qp('day')) {day = +qp('day');ensureDayLog(day)}
   if(qp('cannon')) state.up.cannon = Math.max(state.up.cannon, MAX_UP.cannon);
   if(qp('angle') !== null) boat.angle = (+qp('angle') || 0)*Math.PI/180;
   if(qp('warp') !== null){

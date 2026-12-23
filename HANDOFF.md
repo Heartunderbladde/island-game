@@ -4,9 +4,16 @@
 - 仓库：https://github.com/Heartunderbladde/island-game （分支 `main`，tag 管理可回退版本）
 - 在线试玩（GitHub Pages，main 根目录自动部署）：**https://heartunderbladde.github.io/island-game/**
 - 下一阶段设计：`DESIGN_EVENTS.md`（事件导演 / 潮讯 / 里程碑激励 / 挑战与机遇事件，v2.8–v3.0）
-- 当前最新 tag：**v3.35**（`main` 与 tag 均已推送）
+- 当前最新 tag：**v3.36**（`main` 与 tag 均已推送）
 - 日期：2026-12-23
 - 历史：Kimi 初版 → DeepSeek 接手（装备/货船武装/宝箱分级/美术）→ Kimi 继续（v2.1–v2.4）→ DeepSeek 修复与平衡（v2.5–v2.6）→ Kimi Code（v2.7、v3.3 UI、v3.5–v3.10）
+
+## v3.36 按天倒序航海日志系统
+- `state.journal={entries,seq}`写原SAVE_KEY；字段`key/day/seq/type/title/text`。当天日志键`day-N`去重，事件键`research-ID/trophy-ID/final-boss`去重；上限400条按序号保留最新
+- 新档在序章继续/跳过后才建第1天；跨天`dayRollover`补当天。自动保存的序章未完成档重开也不会提前建；旧档无日志从当前day开始，不伪造过去
+- 记录四守卫密钥（名称/别名/封印）、重要研究完成（名称/描述）、击败深渊之主；重载不重复
+- UI主列表按`day`降序、`seq`降序，同日真正最新在上；`STORY_ACTS`和七条世界设定移至附录，面板绝对最后固定`PROLOGUE`三句；重开`scrollTop=0`
+- 20项专项断言+序章未完成重开边界全部通过；真实浏览器走完跳过→第1、2、3天→重开，DOM顺序为第3→第2→第1天、无重复，滚动到底最后一项为序章；1280×720与2048×1152截图可读
 
 ## v3.35 拆房速度、全岛接敌与船员AI修复
 - 根因：拆房沿用低额 raiderDmg 与1.15s间隔，基线实测Lv1单人90.9秒、双人44.9秒；主船仅响应220px内且`b.aggro=true`的非持货非fight状态，守卫同样220px；fight分支距目标>range+24立即脱战；持货员战斗结束未安全续运；shore重选目标错误用`return`提前结束整轮`updateCrew`
