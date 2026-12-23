@@ -315,6 +315,24 @@ select:disabled{color:#93a6b4;background:#263442;}
 }
 
 #mapMode{pointer-events:auto;position:absolute;right:3px;bottom:3px;min-height:24px;padding:1px 7px;font-size:12px;background:rgba(7,22,38,.94);}
+#mapWrap #minimap{pointer-events:auto;cursor:pointer;touch-action:none;}
+#mapNorth,#mapCaption,#mapLegend{pointer-events:none;}
+#autoNavChip{display:none;position:fixed;z-index:38;max-width:min(90vw,440px);padding:5px 12px;min-height:30px;
+  font-size:12.5px;font-weight:700;line-height:1.35;border-radius:6px;cursor:pointer;text-align:left;
+  background:rgba(10,34,54,.95);border:1.5px solid var(--ui-gold);color:#ffe9a8;box-shadow:3px 3px 0 rgba(2,10,18,.45);}
+#intelPanel{display:none;left:50%;top:50%;transform:translate(-50%,-50%);width:min(94%,780px);max-height:80%;overflow-y:auto;z-index:37;}
+#intelPanel h3{margin-right:40px;}
+.mobile-ui #intelPanel{z-index:56;}
+.intelBar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0 8px;}
+.intelBar button.on{border-color:var(--ui-gold);color:#ffe9a8;background:rgba(86,62,22,.75);}
+.intelCard{border-left:3px solid var(--ui-line);margin:7px 0;}
+.intelCard.alert{border-left-color:#ff8f8f;}
+.intelCard.garrison{border-left-color:#9fe08a;}
+.intelCard.docked{border-left-color:#8fd3ff;border-left-width:4px;}
+.intelActions{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:4px;}
+.mobile-ui #btnIntel{min-height:22px;padding:0 5px;font-size:11px;}
+
+.mobile-ui #autoNavChip{font-size:11.5px;padding:4px 8px;max-width:min(60vw,230px);z-index:58;}
 #mapLegend{display:flex;flex-wrap:wrap;gap:3px 7px;margin-top:4px;padding:5px 6px;background:rgba(7,22,38,.94);
   border-left:2px solid var(--ui-gold);font-size:clamp(12px,1.2vmin,14px);line-height:1.45;color:var(--ui-text);}
 #mapLegend span{white-space:nowrap;}#mapLegend span:nth-child(1){color:#ffe5a0}#mapLegend span:nth-child(2){color:#ff8f8f}
@@ -383,7 +401,7 @@ body.mobile-ui .panel{touch-action:pan-y;user-select:text;-webkit-user-select:te
 
 .mobile-ui .panel{clip-path:none;border-radius:10px;border:1px solid var(--ui-line);border-top:3px solid var(--ui-gold);
   box-shadow:0 10px 30px rgba(0,0,0,.52);font-size:12px;line-height:1.36;}
-.mobile-ui #dockPanel,.mobile-ui #upPanel,.mobile-ui #gearPanel,.mobile-ui #techPanel,.mobile-ui #lorePanel{
+.mobile-ui #dockPanel,.mobile-ui #upPanel,.mobile-ui #gearPanel,.mobile-ui #techPanel,.mobile-ui #lorePanel,.mobile-ui #intelPanel{
   position:fixed;left:50%!important;right:auto!important;top:50%!important;bottom:auto!important;
   width:min(90vw,480px)!important;max-height:min(68dvh,520px)!important;transform:translate(-50%,-50%)!important;
   margin:0;padding:8px 10px 10px;z-index:50;overflow-y:auto;-webkit-overflow-scrolling:touch;}
@@ -477,7 +495,7 @@ body.mobile-ui .panel{touch-action:pan-y;user-select:text;-webkit-user-select:te
   .mobile-ui #stickCaption{font-size:9px;bottom:4px;}
   .mobile-ui #mobileContext{bottom:max(10px,env(safe-area-inset-bottom));}
   .mobile-ui #mobileContext button{min-height:42px;min-width:80px;font-size:13px;padding:6px 12px;}
-  .mobile-ui #dockPanel,.mobile-ui #upPanel,.mobile-ui #gearPanel,.mobile-ui #techPanel,.mobile-ui #lorePanel{
+  .mobile-ui #dockPanel,.mobile-ui #upPanel,.mobile-ui #gearPanel,.mobile-ui #techPanel,.mobile-ui #lorePanel,.mobile-ui #intelPanel{
     width:min(82vw,560px)!important;max-height:70dvh!important;}
   .mobile-ui #lorePanel{max-height:76dvh!important;}
   .mobile-ui #upPanel .upCardsWrap{display:grid;grid-template-columns:1fr 1fr;gap:4px;}
@@ -511,6 +529,7 @@ body.mobile-ui .panel{touch-action:pan-y;user-select:text;-webkit-user-select:te
         <span class="chip gold" id="actInfo">第一幕·余潮</span>
         <span class="chip" id="omenInfo"></span>
         <button id="btnIsland" class="btnIcon" style="display:none" title="打开岛屿面板 (Tab)" aria-controls="dockPanel" aria-expanded="false">🏝 岛屿</button>
+        <button id="btnIntel" class="btnIcon" style="display:none" title="望远镜岛屿情报：远程查看各岛状态">🔭 情报</button>
       </div>
       <div class="hudRow actionRow">
         <span class="hudLabel">操作</span>
@@ -543,7 +562,7 @@ body.mobile-ui .panel{touch-action:pan-y;user-select:text;-webkit-user-select:te
     </div>
     <div id="mapWrap" aria-label="航海图，上方为北">
       <canvas id="minimap" width="240" height="180"></canvas>
-      <span id="mapNorth">N ↑</span><span id="mapCaption">航海图</span>
+      <span id="mapNorth">N ↑</span><span id="mapCaption">点岛前往</span>
       <span class="chip" id="navInfo"></span>
       <button id="mapMode" title="切换全图 / 跟随">跟随</button>
       <div id="mapLegend"><span>◆ 霸主·潮汐守卫</span><span>✓ 已封印</span><span>♛ 深渊·方舟之心</span><span>▲ 你</span><span>● 海盗</span><span>□ 宝箱</span></div>
@@ -555,6 +574,8 @@ body.mobile-ui .panel{touch-action:pan-y;user-select:text;-webkit-user-select:te
     <div id="gearPanel" class="panel"></div>
     <div id="lorePanel" class="panel"></div>
     <div id="techPanel" class="panel"></div>
+    <div id="intelPanel" class="panel" role="dialog" aria-label="望远镜岛屿情报"></div>
+    <button id="autoNavChip" type="button" title="点击取消自动航行"></button>
     <div id="prologuePanel" class="panel" style="display:none"><h3>大融冰 · 序章</h3><div id="prologueText"></div><div class="btnRow"><button id="prologueNext">继续</button><button id="prologueSkip" class="btnMini">跳过</button></div></div>
     <button id="btnInputMode" title="切换触屏手游界面 / 键鼠界面">📱 触屏</button>
     <div id="help">WASD / 方向键 移动 · E 停靠/起航 · Esc 关闭面板 · 滚轮 指针缩放 · U 升级 · G 装备 · T 蓝图 · 空格/左键 瞄准开炮 · 1/2/3 使用道具</div>
@@ -577,6 +598,7 @@ body.mobile-ui .panel{touch-action:pan-y;user-select:text;-webkit-user-select:te
           <button data-mmenu="up">⚓ 升级</button>
           <button data-mmenu="gear">🎒 装备</button>
           <button data-mmenu="tech">📜 蓝图</button>
+          <button data-mmenu="intel" id="mIntelMenu" style="display:none">🔭 岛情</button>
           <button data-mmenu="lore">📖 日志</button>
           <button id="mMed">药包×0</button>
           <button id="mKeg">炸药×0</button>
@@ -1688,6 +1710,8 @@ const story = {seen: HAS_SAVE_AT_BOOT};
 let loreOpen = false, prologuePage = 0, lastStoryAct = 0;
 let tutorialBuoy = null, tutorialFadeT = 0, tutorialUiSig = '';
 let suppressSave = false; // 重新开局/沉船重开时禁止自动保存，避免 beforeunload 把旧存档又写回去
+let autoNav = null, navGrid = null;
+let intelOpen = false, intelSig = '', intelT = 0, intelFilter = 'all';
 function save(){
   if(suppressSave) return;
   try{
@@ -1873,6 +1897,19 @@ const RELICS = {
   chart: {name: '海图残卷', icon: '🗺', max: 2, desc: '每件航速+5%'},
   heart: {name: '海妖之心', icon: '💜', max: 2, desc: '每件炮冷却-7%'}
 };
+function relicEffectSummary(k, n){
+  switch(k){
+    case 'heart': return '船炮冷却共 -' + (7*n) + '%（炮击射速更快，需装有船炮）';
+    case 'pack':  return '船员单次搬运量 +' + n;
+    case 'boots': return '船员移动速度 +' + (8*n) + '%';
+    case 'charm': return '船体耐久上限 +' + (8*n);
+    case 'chart': return '主船航行速度 +' + (5*n) + '%';
+  }
+  return RELICS[k].desc;
+}
+function relicGainText(id){
+  return RELICS[id].icon + ' ' + RELICS[id].name + '（' + RELICS[id].desc + '，自动生效）';
+}
 function addRelic(){
   const avail = Object.keys(RELICS).filter(k => (state.relics[k]||0) < RELICS[k].max);
   if(!avail.length){ addItem('medkit'); return null; }
@@ -2263,6 +2300,7 @@ addEventListener('keydown', e => {
   if(isEditableInputTarget(e.target)) return;
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault();
   keys[e.code] = true;
+  if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)) cancelAutoNav(true);
   if(e.code === 'Tab' && state.docked){ e.preventDefault(); if(!e.repeat) toggleDockPanel(); }
   if(!e.repeat){
     if(e.code === 'KeyE') toggleDock();
@@ -2284,6 +2322,7 @@ $('btnUp').onclick = () => toggleUpPanel();
 $('btnGear').onclick = () => toggleGearPanel();
 $('btnTech').onclick = () => toggleTechPanel();
 $('btnIsland').onclick = () => toggleDockPanel();
+$('btnIntel').onclick = e => { e.stopPropagation(); toggleIntelPanel(); };
 
 // 音频三态：全开 → 仅音效 → 全关（本地记忆，不进存档）
 const AUDIO_MODES = [
@@ -2669,6 +2708,7 @@ const TECHS={
   carpentry:{icon:'🪚',name:'框架营造',pop:15,cost:{wood:35,fiber:25},time:20,desc:'解锁居民房屋升级，每级额外增加2容量。'},
   fieldKitchen:{icon:'🍲',name:'远航配给',pop:20,cost:{wood:45,food:30,fiber:20},time:25,desc:'解锁配给厨房，把岛上生产纳入稳定食物补给。'},
   rainCapture:{icon:'☔',name:'凝水集雨',pop:25,cost:{stone:45,fiber:30,water:25},time:28,desc:'解锁集雨水站，建立额外淡水生产。'},
+  telescope:{icon:'🔭',name:'潮汐望远镜',pop:28,cost:{wood:50,stone:40,fiber:30},time:30,desc:'解锁「岛屿情报」：远程实时查看各岛驻守、待运库存、建筑废墟与敌情，并可一键设为自动航行目标。'},
   medicine:{icon:'⚕',name:'航海医学',pop:30,cost:{wood:55,fiber:50,food:35},time:32,desc:'解锁潮汐诊所与停靠救治，恢复船员生命。'},
   engineering:{icon:'⚙',name:'旧世工程',pop:35,cost:{wood:80,stone:75,fiber:45},time:36,desc:'解锁船体与船帆的5–8级、工具的5–12级高阶改造。'},
   ballistics:{icon:'💥',name:'破甲炮术',pop:40,cost:{wood:70,stone:95,fiber:55},time:40,desc:'炮弹可穿透重壳与装甲，保留高火力但需应对近身压力。'},
@@ -3574,7 +3614,7 @@ function collectPickup(pk){
     floatText(pk.x, pk.y, '食物+' + pk.amount, '#e05a4a');
   } else if(pk.kind === 'relic'){
     const id = addRelic();
-    if(id) floatText(pk.x, pk.y, RELICS[id].icon + ' ' + RELICS[id].name, '#d8b4fe');
+    if(id) floatText(pk.x, pk.y, relicGainText(id), '#d8b4fe');
     else floatText(pk.x, pk.y, '💊 修理包', '#ffd94a');
   } else if(pk.kind === 'gear'){
     const g = pk.gear;
@@ -4468,11 +4508,11 @@ function closeMobileMenu(){
   $('mMenuBtn').setAttribute('aria-expanded', 'false');
 }
 function mobileModalOpen(){
-  return !!(upOpen || gearOpen || techOpen || loreOpen || $('dockPanel').style.display === 'block');
+  return !!(upOpen || gearOpen || techOpen || loreOpen || intelOpen || $('dockPanel').style.display === 'block');
 }
 function mobileCloseModals(){
-  upOpen = false; gearOpen = false; techOpen = false; loreOpen = false;
-  for(const id of ['upPanel','gearPanel','techPanel','lorePanel']) $(id).style.display = 'none';
+  upOpen = false; gearOpen = false; techOpen = false; loreOpen = false; intelOpen = false;
+  for(const id of ['upPanel','gearPanel','techPanel','lorePanel','intelPanel']) $(id).style.display = 'none';
   $('dockPanel').style.display = 'none';
   dockInteractT = 3;
   refreshEventPanel(true); tutorialUiSig = ''; updateMobileHud();
@@ -4485,6 +4525,7 @@ function mobilePanelAction(kind){
   else if(kind === 'tech'){ const was = techOpen; mobileCloseModals(); if(!was) toggleTechPanel(); }
   else if(kind === 'lore'){ const was = loreOpen; mobileCloseModals(); if(!was) toggleLore(); }
   else if(kind === 'island'){ if(state.docked){ const was = $('dockPanel').style.display === 'block'; mobileCloseModals(); if(!was) toggleDockPanel(); } }
+  else if(kind === 'intel'){ const was = intelOpen; mobileCloseModals(); if(!was) toggleIntelPanel(); }
   refreshEventPanel(true); tutorialUiSig = ''; updateMobileHud();
 }
 $('mMenuBtn').onclick = e => {
@@ -4519,7 +4560,7 @@ $('mAudio').onclick = () => { $('btnAudio').onclick(); setTxt($('mAudio'), '音�
 $('mInput').onclick = () => { closeMobileMenu(); toggleInputMode(); };
 function setTxt(el, text){ if(el && el.textContent !== text) el.textContent = text; }
 function syncMobileCloseX(){
-  for(const id of ['dockPanel','upPanel','gearPanel','techPanel','lorePanel']){
+  for(const id of ['dockPanel','upPanel','gearPanel','techPanel','lorePanel','intelPanel']){
     const p = $(id), x = p.querySelector('.closeX');
     if(!x) continue;
     if(!mobileMode){
@@ -4634,7 +4675,7 @@ function sinkPirate(p){
     floatText(p.x, p.y - 14, '旗舰掉落高级宝箱！', '#ffd94a');
     if(p.event){
       const rid = addRelic();
-      if(rid) floatText(p.x, p.y - 20, RELICS[rid].icon + ' ' + RELICS[rid].name, '#d8b4fe');
+      if(rid) floatText(p.x, p.y - 20, relicGainText(rid), '#d8b4fe');
       else state.res.wood += 20;
     }
   }
@@ -5969,7 +6010,7 @@ EVENTS.merchant = {
            if(rid){
              sparkBurst(boat.x, boat.y, '#d8b4fe', 14);
              SFX.play('eventGood');
-             toast('🚢 购得遗物：' + RELICS[rid].icon + RELICS[rid].name);
+             toast('🚢 购得遗物：' + relicGainText(rid));
            }
          }},
         {label: '离开', hint: '无事发生', apply(){}}
@@ -6136,7 +6177,7 @@ let evPanelSig = '';
 const EV_FAM_CN = {supply: '补给', people: '人群', trade: '贸易', opportunity: '机遇', challenge: '挑战'};
 function refreshEventPanel(force){
   const panel = $('eventPanel');
-  if(upOpen || gearOpen || loreOpen || techOpen){ panel.style.display = 'none'; evPanelSig = ''; return; }
+  if(upOpen || gearOpen || loreOpen || techOpen || intelOpen){ panel.style.display = 'none'; evPanelSig = ''; return; }
   if(!ev.active){ panel.style.display = 'none'; evPanelSig = ''; return; }
   const a = ev.active;
   const pct = Math.max(0, a.left / a.timeLimit * 100).toFixed(0);
@@ -6193,7 +6234,7 @@ function grantMilestone(m, quiet){
   let extra = '';
   if(m.crew === 40){
     const rid = addRelic();
-    extra = rid ? '，遗物 ' + RELICS[rid].icon + RELICS[rid].name : '，木材+20';
+    extra = rid ? '，遗物 ' + relicGainText(rid) : '，木材+20';
     if(!rid) state.res.wood += 20;
   }
   if(!quiet){
@@ -6266,6 +6307,11 @@ function updateEvents(dt){
 }
 
 // ================= 漂流补给箱 =================
+// 资源倍率随统一进度 threatGrowth() 平滑增长：g=0 为 1 倍，g=0.5 为 1.375 倍，g=1 封顶 2 倍（仅资源件数，不改装备/遗物/道具掉率）
+function crateResourceMul(){
+  const g = Math.max(0, Math.min(1, threatGrowth()));
+  return 1 + 0.5*g + 0.5*g*g;
+}
 const crates = [];
 let crateT = 25;
 function spawnCrate(x, y, tier, marked){
@@ -6274,7 +6320,8 @@ function spawnCrate(x, y, tier, marked){
   const loot = {};
   const kindNames = ['基础补给箱','中级走私箱','高级秘宝箱'];
   const totals = [ri(5, 12), ri(12, 22), ri(20, 34)];
-  const total = totals[tier];
+  const baseTotal = totals[tier], mul = crateResourceMul();
+  const total = Math.max(baseTotal, Math.round(baseTotal * mul));
   const ks = Object.keys(state.res);
   // 高级箱子资源更平均，避免纯运气只出同一种
   for(let i=0;i<total;i++){
@@ -6322,7 +6369,7 @@ function updateCrates(dt){
       Object.keys(c.loot).forEach(k => { gainRes(k, c.loot[k]); parts.push(RES_CN[k] + '+' + c.loot[k]); });
       if(c.item === 'relic'){
         const id = addRelic();
-        if(id) parts.push(RELICS[id].icon + RELICS[id].name);
+        if(id) parts.push(relicGainText(id));
       } else if(c.item === 'item'){
         const kinds = ['medkit', 'keg', 'fixkit'];
         const kind = kinds[ri(0, 2)];
@@ -6499,7 +6546,7 @@ function finishExplore(c, o){
     const roll = Math.random();
     if(roll < 0.25){
       const id = addRelic();
-      if(id) msg += ' ' + RELICS[id].icon + RELICS[id].name;
+      if(id) msg += ' ' + relicGainText(id);
     } else if(roll < 0.55){
       const kinds = ['medkit', 'keg', 'fixkit'];
       const kind = kinds[ri(0, 2)];
@@ -6605,6 +6652,253 @@ function updateTorch(dt){
 // ================= 船只移动 =================
 const wake = [];
 let wakeT = 0, devAutoFireT = 0;
+// ================= 小地图自动航行（A* 网格寻路 + 现有船体物理） =================
+const NAV_CELL = 200, NAV_COLS = Math.ceil(WORLD_W / NAV_CELL), NAV_ROWS = Math.ceil(WORLD_H / NAV_CELL);
+function pointBoatClear(x, y, margin){
+  margin = margin === undefined ? 14 : margin;
+  if(x < 16 || y < 16 || x > WORLD_W - 16 || y > WORLD_H - 16) return false;
+  for(const o of islands){
+    const dx = x - o.x, dy = y - o.y, d = Math.hypot(dx, dy);
+    if(d > (o.R || 200) + margin + 2) continue;
+    const c = coastAt(o, Math.atan2(dy, dx));
+    if(c.rIn >= c.rOut) continue;
+    const outLim = c.rOut + margin, inLim = Math.max(0, c.rIn - margin);
+    if(d >= outLim) continue;
+    if(c.rIn > 0 && d <= inLim) continue;
+    return false;
+  }
+  return true;
+}
+function lineBoatClear(x0, y0, x1, y1, margin){
+  const d = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.ceil(d / 14));
+  for(let s = 0; s <= n; s++){
+    const f = s / n;
+    if(!pointBoatClear(x0 + (x1 - x0)*f, y0 + (y1 - y0)*f, margin)) return false;
+  }
+  return true;
+}
+function ensureNavGrid(){
+  if(navGrid) return;
+  navGrid = new Uint8Array(NAV_COLS * NAV_ROWS);
+  for(let r = 0; r < NAV_ROWS; r++) for(let c = 0; c < NAV_COLS; c++)
+    navGrid[r*NAV_COLS + c] = pointBoatClear(c*NAV_CELL + NAV_CELL/2, r*NAV_CELL + NAV_CELL/2, 22) ? 1 : 0;
+}
+function nearestNavCell(gx, gy){
+  gx = Math.max(0, Math.min(NAV_COLS - 1, gx)); gy = Math.max(0, Math.min(NAV_ROWS - 1, gy));
+  if(navGrid[gy*NAV_COLS + gx]) return gy*NAV_COLS + gx;
+  for(let r = 1; r <= 12; r++) for(let dy = -r; dy <= r; dy++) for(let dx = -r; dx <= r; dx++){
+    if(Math.abs(dx) !== r && Math.abs(dy) !== r) continue;
+    const x = gx + dx, y = gy + dy;
+    if(x >= 0 && y >= 0 && x < NAV_COLS && y < NAV_ROWS && navGrid[y*NAV_COLS + x]) return y*NAV_COLS + x;
+  }
+  return -1;
+}
+function computeNavWaypoints(sx, sy, tx, ty){
+  ensureNavGrid();
+  const start = nearestNavCell(Math.floor(sx/NAV_CELL), Math.floor(sy/NAV_CELL));
+  const goal = nearestNavCell(Math.floor(tx/NAV_CELL), Math.floor(ty/NAV_CELL));
+  let raw = [];
+  if(start >= 0 && goal >= 0){
+    const N = NAV_COLS * NAV_ROWS, gArr = new Float32Array(N).fill(1e12), fArr = new Float32Array(N).fill(1e12);
+    const came = new Int32Array(N).fill(-1), closed = new Uint8Array(N), open = [];
+    const pushHeap = id => {
+      open.push(id); let i = open.length - 1;
+      while(i > 0){ const p = (i - 1) >> 1; if(fArr[open[p]] <= fArr[open[i]]) break; const t = open[p]; open[p] = open[i]; open[i] = t; i = p; }
+    };
+    const popHeap = () => {
+      const top = open[0], last = open.pop();
+      if(open.length){ open[0] = last; let i = 0; for(;;){ let l = i*2 + 1, r = l + 1, m = i; if(l < open.length && fArr[open[l]] < fArr[open[m]]) m = l; if(r < open.length && fArr[open[r]] < fArr[open[m]]) m = r; if(m === i) break; const t = open[m]; open[m] = open[i]; open[i] = t; i = m; } }
+      return top;
+    };
+    const gxG = goal % NAV_COLS, gyG = Math.floor(goal / NAV_COLS);
+    const heur = id => Math.hypot((id % NAV_COLS) - gxG, Math.floor(id / NAV_COLS) - gyG);
+    gArr[start] = 0; fArr[start] = heur(start); pushHeap(start);
+    let bestNode = start, bestH = heur(start), found = false, iter = 0;
+    const dirs = [[1,0,10],[-1,0,10],[0,1,10],[0,-1,10],[1,1,14],[1,-1,14],[-1,1,14],[-1,-1,14]];
+    while(open.length && iter++ < N*4){
+      const cur = popHeap();
+      if(closed[cur]) continue;
+      closed[cur] = 1;
+      if(cur === goal){ found = true; bestNode = goal; break; }
+      const cx = cur % NAV_COLS, cy = Math.floor(cur / NAV_COLS), hh = heur(cur);
+      if(hh < bestH){ bestH = hh; bestNode = cur; }
+      for(const [dx, dy, cost] of dirs){
+        const nx = cx + dx, ny = cy + dy;
+        if(nx < 0 || ny < 0 || nx >= NAV_COLS || ny >= NAV_ROWS) continue;
+        const ni = ny*NAV_COLS + nx;
+        if(!navGrid[ni] || closed[ni]) continue;
+        if(dx && dy && (!navGrid[cy*NAV_COLS + nx] || !navGrid[ny*NAV_COLS + cx])) continue;
+        const ng = gArr[cur] + cost;
+        if(ng < gArr[ni]){ gArr[ni] = ng; fArr[ni] = ng + heur(ni); came[ni] = cur; pushHeap(ni); }
+      }
+    }
+    const endNode = found ? goal : bestNode;
+    for(let n = endNode; n !== -1; n = came[n]){
+      raw.push({x: (n % NAV_COLS)*NAV_CELL + NAV_CELL/2, y: Math.floor(n / NAV_COLS)*NAV_CELL + NAV_CELL/2});
+      if(n === start) break;
+    }
+    raw.reverse();
+  }
+  const rawEnd = raw.length ? raw[raw.length - 1] : null;
+  if(pointBoatClear(tx, ty, 14)){
+    if(!rawEnd || Math.hypot(rawEnd.x - tx, rawEnd.y - ty) > 20) raw.push({x: tx, y: ty});
+    else { raw[raw.length - 1] = {x: tx, y: ty}; }
+  }
+  if(!raw.length) raw.push({x: tx, y: ty});
+  const wps = []; let anchor = {x: sx, y: sy}, idx = 0;
+  while(idx < raw.length){
+    let far = idx;
+    for(let j = Math.min(raw.length - 1, idx + 10); j > idx; j--){
+      if(lineBoatClear(anchor.x, anchor.y, raw[j].x, raw[j].y, 14)){ far = j; break; }
+    }
+    wps.push(raw[far]); anchor = raw[far]; idx = far + 1;
+  }
+  return wps;
+}
+function autoNavPaused(){
+  return !!(state.docked || boarding || over || !story.seen || tutorial.active ||
+    upOpen || gearOpen || loreOpen || techOpen || intelOpen ||
+    (state.labGuide && state.labGuide.active));
+}
+function resolveAutoNavTarget(wx, wy, snapWorldPx, fixedIsland){
+  let targetIsl = fixedIsland || null;
+  if(!targetIsl){
+    let bestD = Infinity;
+    for(const o of islands){
+      const d = Math.hypot(wx - o.x, wy - o.y), tol = Math.max(o.R || 100, snapWorldPx || 0);
+      if(d <= tol && d < bestD){ bestD = d; targetIsl = o; }
+    }
+  }
+  if(targetIsl){
+    let tx = null, ty = null;
+    for(const m of [22, 30, 38, 48, 60, 72]){
+      const sp = islandShorePoint(targetIsl, boat.x, boat.y, m);
+      if(pointBoatClear(sp.x, sp.y, 12)){ tx = sp.x; ty = sp.y; break; }
+    }
+    if(tx === null){
+      let bestD = Infinity;
+      for(let i = 0; i < 24; i++){
+        const a = i/24*Math.PI*2, sx = targetIsl.x + Math.cos(a)*1000, sy = targetIsl.y + Math.sin(a)*1000;
+        for(const m of [24, 36, 52, 70]){
+          const sp = islandShorePoint(targetIsl, sx, sy, m);
+          if(pointBoatClear(sp.x, sp.y, 12)){
+            const d = Math.hypot(sp.x - boat.x, sp.y - boat.y);
+            if(d < bestD){ bestD = d; tx = sp.x; ty = sp.y; }
+            break;
+          }
+        }
+      }
+    }
+    if(tx === null){ tx = targetIsl.x + (targetIsl.R || 120) + 40; ty = targetIsl.y; }
+    return {x: tx, y: ty, name: targetIsl.name, isIsland: true, arriveR: 30, islIdx: islands.indexOf(targetIsl)};
+  }
+  let tx = Math.max(24, Math.min(WORLD_W - 24, wx)), ty = Math.max(24, Math.min(WORLD_H - 24, wy));
+  if(!pointBoatClear(tx, ty, 14)){
+    let found = false;
+    for(let r = 40; r <= 640 && !found; r += 40){
+      for(let a = 0; a < 16; a++){
+        const x = tx + Math.cos(a/16*Math.PI*2)*r, y = ty + Math.sin(a/16*Math.PI*2)*r;
+        if(pointBoatClear(x, y, 14)){ tx = x; ty = y; found = true; break; }
+      }
+    }
+  }
+  return {x: tx, y: ty, name: '目标海域', isIsland: false, arriveR: 20, islIdx: -1};
+}
+function setAutoNavDestination(wx, wy, snapWorldPx, fixedIsland){
+  if(!story.seen) return false;
+  if(tutorial.active){ banner('🎓 新手教程期间请先用方向键/摇杆航行，完成教程后可点小地图自动航行'); return false; }
+  const t = resolveAutoNavTarget(wx, wy, snapWorldPx, fixedIsland);
+  if(Math.hypot(t.x - boat.x, t.y - boat.y) <= t.arriveR){ cancelAutoNav(true); banner('已在目的地附近'); return false; }
+  const wps = computeNavWaypoints(boat.x, boat.y, t.x, t.y);
+  autoNav = Object.assign({}, t, {wps, wpIdx: 0, stuckT: 0, bestD: Math.hypot(t.x - boat.x, t.y - boat.y), repaths: 0});
+  updateAutoNavHud();
+  SFX.play('open');
+  if(state.docked) banner('⚓ 已设定航线 → 「' + t.name + '」：按 E 正常起航后自动前往（点提示条可取消）');
+  else if(autoNavPaused()) banner('🧭 已设定航线 → 「' + t.name + '」，关闭当前界面后自动继续（点提示条可取消）');
+  else banner('🧭 自动航行 → 「' + t.name + '」（WASD/方向键/摇杆立即接管，点提示条可取消）');
+  return true;
+}
+function setAutoNavToIsland(idx){
+  const o = islands[idx];
+  if(!o) return false;
+  return setAutoNavDestination(o.x, o.y, 0, o);
+}
+function cancelAutoNav(silent){
+  if(!autoNav) return;
+  autoNav = null;
+  updateAutoNavHud();
+  if(!silent) banner('已取消自动航行');
+}
+function updateAutoNav(dt){
+  if(!autoNav) return;
+  if(autoNavPaused()){ updateAutoNavHud(); return; }
+  if(autoNav.wpIdx < autoNav.wps.length - 1){
+    const wp = autoNav.wps[autoNav.wpIdx];
+    if(Math.hypot(wp.x - boat.x, wp.y - boat.y) < 38) autoNav.wpIdx++;
+  }
+  const d = Math.hypot(autoNav.x - boat.x, autoNav.y - boat.y);
+  if(d <= autoNav.arriveR){
+    const nm = autoNav.name, isI = autoNav.isIsland;
+    autoNav = null; boat.vx *= 0.25; boat.vy *= 0.25;
+    updateAutoNavHud();
+    banner(isI ? '⚓ 已到达「' + nm + '」附近 · 可靠近后按 E 停靠' : '🧭 已到达目的地海域，自动航行结束');
+    SFX.play('dock');
+    return;
+  }
+  if(d < autoNav.bestD - 8){ autoNav.bestD = d; autoNav.stuckT = 0; }
+  else autoNav.stuckT += dt;
+  if(autoNav.stuckT > 4){
+    if(autoNav.repaths >= 3){
+      const nm = autoNav.name;
+      autoNav = null; boat.vx = 0; boat.vy = 0;
+      updateAutoNavHud();
+      banner('🧭 前方水道受阻，已停止自动航行（手动方向键/摇杆可接管）');
+      return;
+    }
+    autoNav.repaths++; autoNav.stuckT = 0;
+    autoNav.wps = computeNavWaypoints(boat.x, boat.y, autoNav.x, autoNav.y);
+    autoNav.wpIdx = 0;
+  }
+  updateAutoNavHud();
+}
+function updateAutoNavHud(){
+  const chip = $('autoNavChip');
+  if(!chip) return;
+  if(!autoNav){ chip.style.display = 'none'; return; }
+  chip.style.display = 'block';
+  const dist = Math.hypot(autoNav.x - boat.x, autoNav.y - boat.y);
+  let txt;
+  if(state.docked) txt = '⏸ 航线已设 → ' + autoNav.name + ' · 按 E 起航后自动前往（点此取消）';
+  else if(autoNavPaused()) txt = '⏸ 自动航行暂停 → ' + autoNav.name + '（点此取消）';
+  else txt = '🧭 自动航行 → ' + autoNav.name + ' · 距离 ' + Math.round(dist) + '（点此取消）';
+  if(chip.textContent !== txt) chip.textContent = txt;
+  if(mobileMode){
+    chip.style.right = 'auto'; chip.style.left = '6px';
+    const hr = $('hud').getBoundingClientRect(), tp = $('tutorialPanel');
+    let top = hr.bottom + 5;
+    if(tp && tp.style.display === 'block'){ const tr = tp.getBoundingClientRect(); if(tr.height > 0) top = Math.max(top, tr.bottom + 5); }
+    const lg = $('labGuidePanel');
+    if(lg && lg.style.display === 'block'){ const lr = lg.getBoundingClientRect(); if(lr.height > 0) top = Math.max(top, lr.bottom + 5); }
+    chip.style.top = Math.round(top) + 'px';
+  } else {
+    const mr = $('mapWrap').getBoundingClientRect();
+    chip.style.left = 'auto'; chip.style.right = Math.max(8, Math.round(window.innerWidth - mr.right)) + 'px';
+    chip.style.top = Math.round(mr.bottom + 6) + 'px';
+  }
+}
+function drawAutoNavWorld(t){
+  if(!autoNav) return;
+  const wp = autoNav.wps[autoNav.wpIdx] || autoNav;
+  const x = Math.round(autoNav.x - cam.x), y = Math.round(autoNav.y - cam.y);
+  const nx = Math.round(wp.x - cam.x), ny = Math.round(wp.y - cam.y);
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,217,122,0.4)'; ctx.setLineDash([3, 4]); ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(Math.round(boat.x - cam.x), Math.round(boat.y - cam.y)); ctx.lineTo(nx, ny); ctx.stroke();
+  ctx.setLineDash([]); ctx.strokeStyle = '#ffd94a'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(x, y, 10 + Math.sin(t*5)*2, 0, Math.PI*2); ctx.stroke();
+  ctx.fillStyle = '#ffd94a'; ctx.fillRect(x, y - 18, 1, 12); ctx.fillRect(x + 1, y - 18, 6, 4);
+  ctx.restore();
+}
 function updateBoat(dt){
   if(state.docked || boarding) return;
   let ix = 0, iy = 0;
@@ -6613,6 +6907,13 @@ function updateBoat(dt){
   if(keys.KeyA || keys.ArrowLeft)  ix -= 1;
   if(keys.KeyD || keys.ArrowRight) ix += 1;
   if(ix === 0 && iy === 0 && (Math.abs(joyX) > 0.12 || Math.abs(joyY) > 0.12)){ ix = joyX; iy = joyY; }
+  const manualInput = Math.abs(ix) > 0.01 || Math.abs(iy) > 0.01;
+  if(manualInput){ if(autoNav) cancelAutoNav(true); }
+  else if(autoNav && !autoNavPaused()){
+    const wp = autoNav.wps[autoNav.wpIdx] || autoNav;
+    const dx = wp.x - boat.x, dy = wp.y - boat.y, dl = Math.hypot(dx, dy);
+    if(dl > 0.5){ ix = dx/dl; iy = dy/dl; }
+  }
   const l = Math.hypot(ix, iy) || 1;
   if(l > 1){ ix /= l; iy /= l; }
   const hasHeadingInput = Math.abs(ix) > 0.01 || Math.abs(iy) > 0.01;
@@ -8249,6 +8550,7 @@ function render(t){
   drawTutorial(t);
   if(monster) drawMonster(monster, t);
   drawBoat(t);
+  drawAutoNavWorld(t);
   drawBoarding(t);
   if(nearIsl && !state.docked){
     ctx.strokeStyle = 'rgba(255,255,255,' + (0.35 + 0.25*Math.sin(t*3)).toFixed(2) + ')';
@@ -8395,6 +8697,10 @@ function updateHUD(){
   $('btnTorch').textContent = '🌙出工:' + (state.torchMode ? '开' : '关');
   const islandOpen = !!state.docked && $('dockPanel').style.display === 'block';
   $('btnIsland').style.display = state.docked ? 'inline-block' : 'none';
+  const intelReady = hasTech('telescope');
+  $('btnIntel').style.display = intelReady ? 'inline-block' : 'none';
+  $('btnIntel').setAttribute('aria-pressed', intelOpen ? 'true' : 'false');
+  if($('mIntelMenu')) $('mIntelMenu').style.display = intelReady ? 'block' : 'none';
   $('btnIsland').setAttribute('aria-expanded', islandOpen ? 'true' : 'false');
   $('btnIsland').title = (islandOpen ? '关闭' : '打开') + '岛屿面板 (Tab)';
 }
@@ -8674,9 +8980,113 @@ function renderTechPanel(force){
 }
 function toggleTechPanel(){
   techOpen=!techOpen;$('techPanel').style.display=techOpen?'block':'none';
-  if(techOpen){upOpen=false;gearOpen=false;loreOpen=false;$('upPanel').style.display='none';$('gearPanel').style.display='none';$('lorePanel').style.display='none';renderTechPanel(true);SFX.play('open')}
+  if(techOpen){upOpen=false;gearOpen=false;loreOpen=false;intelOpen=false;$('upPanel').style.display='none';$('gearPanel').style.display='none';$('lorePanel').style.display='none';$('intelPanel').style.display='none';renderTechPanel(true);SFX.play('open')}
   refreshEventPanel(true);
 }
+// ================= 望远镜远程岛屿情报 =================
+function islandIntelInfo(o, idx){
+  const raiders = aliveRaiders(o).length;
+  const beasts = o.beasts.filter(b => !b.isRaider && b.hp > 0).length;
+  const garCrew = o.garrisonCrew || [];
+  const garWork = availableGarrisonWorkers(o).length;
+  const garFight = garCrew.filter(g => g.hp > 0 && g.st === 'fight').length;
+  const shoreFight = state.docked === o ? crew.filter(c => !c.hidden && c.hp > 0 && c.st === 'fight').length : 0;
+  const ruinsList = o.buildings.filter(b => b.ruined || b.hp <= 0);
+  const activeB = o.buildings.filter(b => !b.ruined && b.hp > 0).length;
+  const bossAlive = !!(o.boss && o.boss.hp > 0);
+  const bossAggro = !!(bossAlive && o.boss.aggro);
+  const fighting = garFight + shoreFight > 0 || (bossAggro && (state.docked === o || garFight > 0));
+  const alert = raiders > 0 || garFight + shoreFight > 0 || ruinsList.length > 0 || bossAggro;
+  const stock = {};
+  for(const k of Object.keys(RES_CN)){ const n = Math.floor(o.stock[k] || 0); if(n > 0) stock[k] = n; }
+  const byType = {};
+  for(const b of o.buildings){
+    if(!byType[b.type]) byType[b.type] = {n: 0, maxLv: 1};
+    byType[b.type].n++; byType[b.type].maxLv = Math.max(byType[b.type].maxLv, b.level || 1);
+  }
+  const bHpSum = o.buildings.reduce((s, b) => s + Math.floor(b.hp || 0), 0);
+  return {o, idx, raiders, beasts, garWork, garFight, shoreFight, activeB, ruins: ruinsList.length,
+    ruinsTypes: ruinsList.map(b => (BUILDINGS[b.type] ? BUILDINGS[b.type].name : b.type)),
+    bossAlive, bossHp: bossAlive ? Math.ceil(o.boss.hp) : 0, bossMax: bossAlive ? Math.ceil(o.boss.maxHp || o.boss.hp) : 0,
+    bossAggro, fighting, alert, stock, byType, stockText: Object.keys(stock).map(k => RES_CN[k] + '+' + stock[k]).join(' ') || '无',
+    sig: [raiders,beasts,garWork,garFight,shoreFight,activeB,ruinsList.length,bHpSum,stockTextKey(stock),
+      o.buildings.map(b=>b.type+(b.level||1)+(b.ruined?'r':'')).join(','),
+      state.docked === o, o.dock, o.garrison, !!o.cave, o.cave ? Math.ceil(o.caveCd || 0) : 0, fighting, alert, o.shipT ? Math.ceil(o.shipT) : 0].join('|')
+  };
+}
+function stockTextKey(st){ return Object.keys(st).map(k => k + st[k]).join(','); }
+function renderIntelPanel(force){
+  const panel = $('intelPanel');
+  if(!hasTech('telescope')){ intelOpen = false; panel.style.display = 'none'; return; }
+  const infos = islands.map((o, idx) => islandIntelInfo(o, idx));
+  const gCount = infos.filter(i => i.o.garrison > 0 || (i.o.garrisonCrew || []).length > 0).length;
+  const aCount = infos.filter(i => i.alert).length;
+  const sig = intelFilter + '|' + infos.map(i => i.sig).join(';');
+  if(!force && sig === intelSig) return;
+  intelSig = sig;
+  const filtered = infos.filter(i => intelFilter === 'garrison' ? (i.o.garrison > 0 || (i.o.garrisonCrew || []).length > 0) : intelFilter === 'alert' ? i.alert : true);
+  filtered.sort((a, b) => {
+    const sa = (state.docked === a.o ? 1000 : 0) + (a.alert ? 200 : 0) + (a.o.garrison > 0 ? 50 : 0);
+    const sb = (state.docked === b.o ? 1000 : 0) + (b.alert ? 200 : 0) + (b.o.garrison > 0 ? 50 : 0);
+    return sb - sa || a.idx - b.idx;
+  });
+  let html = '<button class="closeX" id="intelClose" title="关闭 (Esc)">×</button><h3>🔭 潮汐望远镜 · 岛屿情报<span class="panelHint">实时远程观测 · Esc 关闭</span></h3>' +
+    '<div class="tip">无需开船回岛：共观测 ' + infos.length + ' 座岛，驻守 <b>' + gCount + '</b> 座、警报 <b style="color:#ff8f8f">' + aCount + '</b> 座 · 面板每 0.5 秒自动刷新真实状态</div>' +
+    '<div class="intelBar">' +
+      '<button data-intelfilter="all" class="' + (intelFilter === 'all' ? 'on' : '') + '">全部 (' + infos.length + ')</button>' +
+      '<button data-intelfilter="garrison" class="' + (intelFilter === 'garrison' ? 'on' : '') + '">驻守岛 (' + gCount + ')</button>' +
+      '<button data-intelfilter="alert" class="' + (intelFilter === 'alert' ? 'on' : '') + '">有警报 (' + aCount + ')</button>' +
+      '<span class="dim" style="font-size:12px">排序：当前停靠 → 警报 → 驻守</span></div>';
+  if(!filtered.length) html += '<div class="tip dim">当前筛选条件下没有岛屿。</div>';
+  html += filtered.map(i => {
+    const o = i.o, cls = (state.docked === o ? ' docked' : '') + (i.alert ? ' alert' : (o.garrison > 0 ? ' garrison' : ''));
+    const statusTag = i.fighting ? '<span class="tag lock" style="border-color:#ff8f8f;color:#ff8f8f">⚔ 交战中</span>' :
+      i.raiders > 0 ? '<span class="tag lock" style="color:#ff8f8f">☠ 海盗袭扰</span>' :
+      i.ruins > 0 ? '<span class="tag" style="color:#ffc857;border-color:#ffc857">废墟待修</span>' : '<span class="tag ok">✓ 平安</span>';
+    const metaTags = (state.docked === o ? '<span class="tag gold">📍 当前停靠</span>' : '') + (o.dock ? '<span class="tag ok">⚓ 码头</span>' : '');
+    const shipIn = Math.max(1, Math.ceil(GARRISON_SHIP_INTERVAL - (o.shipT || 0)));
+    const stockLine = '待运库存：<b>' + i.stockText + '</b>' + (i.stockText !== '无' ? '（约 ' + shipIn + 's 后定期运回）' : '');
+    const bNames = Object.keys(i.byType).slice(0, 5).map(t => {
+      const it = i.byType[t], def = BUILDINGS[t];
+      return (def ? def.name : t) + ' Lv' + it.maxLv + (it.n > 1 ? '×' + it.n : '');
+    }).join('、') + (Object.keys(i.byType).length > 5 ? ' 等' : '') || '无建筑';
+    const ruinLine = i.ruins > 0 ? '<div class="cardSub" style="color:#ffc857">🔧 废墟 ' + i.ruins + ' 座（' + i.ruinsTypes.slice(0, 4).join('、') + '）· ' + (i.raiders > 0 ? '<span style="color:#ff8f8f">有海盗，需先清敌再修复</span>' : '可远程查看，靠岛/清敌后修复') + '</div>' : '';
+    const bossLine = i.bossAlive ? ' · 👑 Boss 存活（HP ' + i.bossHp + '/' + i.bossMax + (i.bossAggro ? '，活跃' : '') + '）' : '';
+    const caveLine = o.cave ? ' · 🕳 洞穴' + ((o.caveCd || 0) > 0 ? '冷却 ' + Math.ceil(o.caveCd) + 's' : '可探索') : '';
+    return '<div class="card intelCard' + cls + '">' +
+      '<div class="cardHead"><span class="cardTitle">' + o.name + '</span><span class="cardActions">' + statusTag + metaTags + '</span></div>' +
+      '<div class="cardSub">驻守 <b>' + o.garrison + '</b> 人 · 在岗 ' + i.garWork + ' · 战斗 ' + (i.garFight + i.shoreFight) + ' 人 · ' + stockLine + '</div>' +
+      '<div class="cardSub">建筑 <b>' + o.buildings.length + '</b> 座（在用/完好 ' + i.activeB + ' · 废墟 ' + i.ruins + '）· ' + bNames + '</div>' + ruinLine +
+      '<div class="cardSub">敌情：野兽 ' + i.beasts + ' · 登岛海盗 <b style="color:' + (i.raiders ? '#ff8f8f' : '#9fe08a') + '">' + i.raiders + '</b>' + bossLine + caveLine + '</div>' +
+      '<div class="intelActions"><button class="btnMini" data-intelgo="' + i.idx + '">🧭 设为航线前往</button><span class="dim" style="font-size:11px">远程情报不受航行影响；前往需正常离港/航行</span></div></div>';
+  }).join('');
+  const st = panel.scrollTop;
+  panel.innerHTML = html;
+  panel.scrollTop = st;
+}
+function closeIntelPanel(){
+  intelOpen = false; $('intelPanel').style.display = 'none';
+  refreshEventPanel(true); updateMobileHud();
+}
+function toggleIntelPanel(){
+  if(!hasTech('telescope')){ banner('🔭 需先研究「潮汐望远镜」（人口 28 解锁）'); return false; }
+  if(intelOpen){ closeIntelPanel(); return false; }
+  upOpen=false; gearOpen=false; techOpen=false; loreOpen=false;
+  $('upPanel').style.display='none'; $('gearPanel').style.display='none'; $('techPanel').style.display='none'; $('lorePanel').style.display='none';
+  intelOpen = true; $('intelPanel').style.display = 'block';
+  renderLabGuideUI();
+  $('intelPanel').scrollTop = 0;
+  closeMobileMenu(); renderIntelPanel(true); SFX.play('open');
+  refreshEventPanel(true); updateMobileHud();
+  return true;
+}
+$('intelPanel').addEventListener('click', e => {
+  if(e.target.closest('#intelClose')){ closeIntelPanel(); return; }
+  const fb = e.target.closest('button[data-intelfilter]');
+  if(fb){ intelFilter = fb.dataset.intelfilter; intelSig = ''; renderIntelPanel(true); return; }
+  const gb = e.target.closest('button[data-intelgo]');
+  if(gb){ const idx = +gb.dataset.intelgo; closeIntelPanel(); setAutoNavToIsland(idx); }
+});
 const UP_INFO = {
   hull:   {name: '船体', desc: l => '道具栏 ' + (2+2*l) + ' → ' + (2+2*(l+1)) + '，耐久 ' + (30+10*l) + ' → ' + (40+10*l) + '，外观进化'},
   sail:   {name: '船帆', desc: l => '航速加成 +' + ((l-1)*20) + '% → +' + (l*20) + '%，帆面更华丽'},
@@ -8694,6 +9104,7 @@ function toggleUpPanel(){
   if(upOpen){
     gearOpen = false; $('gearPanel').style.display = 'none';
     techOpen=false;$('techPanel').style.display='none';
+    intelOpen=false;$('intelPanel').style.display='none';
     renderUpPanel(true); SFX.play('open');
   }
   refreshEventPanel(true);
@@ -8704,6 +9115,7 @@ function toggleGearPanel(){
   if(gearOpen){
     upOpen = false; $('upPanel').style.display = 'none';
     techOpen=false;$('techPanel').style.display='none';
+    intelOpen=false;$('intelPanel').style.display='none';
     renderGearPanel(true); SFX.play('open');
   }
   refreshEventPanel(true);
@@ -8714,6 +9126,7 @@ function closePanels(){
   if(techOpen){techOpen=false;$('techPanel').style.display='none'}
   if(state.docked){ $('dockPanel').style.display = 'none'; dockInteractT = 3; }
   if(loreOpen){loreOpen=false;$('lorePanel').style.display='none';refreshEventPanel(true)}
+  if(intelOpen){intelOpen=false;$('intelPanel').style.display='none';refreshEventPanel(true)}
   if(typeof closeMobileMenu === 'function') closeMobileMenu();
   if(!story.seen)closePrologue();
 }
@@ -8934,6 +9347,7 @@ function closeSingleEscPanel(el){
   else if(id === 'lorePanel'){ loreOpen = false; el.style.display = 'none'; refreshEventPanel(true); }
   else if(id === 'dockPanel'){ el.style.display = 'none'; dockInteractT = 3; if(typeof updatePrompt === 'function') updatePrompt(); }
   else if(id === 'prologuePanel'){ closePrologue(); }
+  else if(id === 'intelPanel'){ if(typeof closeIntelPanel === 'function') closeIntelPanel(); else el.style.display = 'none'; }
   else{
     const x = el.querySelector('.closeX');
     if(x) x.click(); else el.style.display = 'none';
@@ -9016,6 +9430,7 @@ function renderGearPanel(force){
     '<h3>⚔ 装备库与船员配装<span class="panelHint">G / Esc</span></h3>' +
     '<div class="tip">在船 ' + n + ' 人 · 装备库 ' + state.gear.length + '/' + GEAR_CAP +
       ' · 工具伤害+武器攻击，护甲提高生命并减伤</div>' +
+    '<div class="tip dim">💜 遗物（如海妖之心、风行之靴等）是<b>被动宝物，拿到即自动生效</b>，不放进这个装备背包里；按 U 在「遗物」栏可查看具体效果。</div>' +
     '<div class="sectionTitle">船员配装</div>' +
     (crewRows || '<div class="tip">当前没有可配装的船员，建造房屋增加人口或停靠海岛。</div>') +
     '<div class="sectionTitle">🚢 船体装备</div>' +
@@ -9060,10 +9475,13 @@ function renderUpPanel(force){
       : '<div class="milestoneBar">🔒 下一人口里程碑：' + nm.crew + ' 人' +
         ' <span class="dim">（现有 ' + crewCount() + ' / 需 ' + nm.crew + '，缺 ' + Math.max(0, nm.crew - crewCount()) + '；按 T 查看蓝图）</span></div>')
     : '<div class="milestoneBar">👥 人口里程碑已全部完成</div>';
-  const relicHtml = Object.keys(RELICS)
-    .filter(k => state.relics[k])
-    .map(k => '<span class="chip gold" title="' + RELICS[k].desc + '">' + RELICS[k].icon + RELICS[k].name + '×' + state.relics[k] + '</span>')
-    .join(' ');
+  const relicKeys = Object.keys(RELICS).filter(k => state.relics[k]);
+  const relicHtml = relicKeys.length
+    ? '<div class="secTitle">🏺 遗物（被动宝物 · 拿到即自动生效）</div>' +
+      '<div class="tip dim" style="margin-top:0">遗物会自动加在船和船员属性上，<b>拿到即生效、无需在 G 装备背包手动装备</b>，也不占道具栏；下方的「潮汐密钥」则是集齐后挑战最终 Boss 的解锁道具。</div>' +
+      '<div class="chips">' + relicKeys.map(k => '<span class="chip gold" title="' + RELICS[k].desc + '">' + RELICS[k].icon + RELICS[k].name + '×' + state.relics[k] + '</span>').join(' ') + '</div>' +
+      relicKeys.map(k => '<div class="cardSub" style="margin:3px 0;color:#e8d6ff">' + RELICS[k].icon + ' <b>' + RELICS[k].name + ' ×' + state.relics[k] + '</b>：' + relicEffectSummary(k, state.relics[k]) + '</div>').join('')
+    : '';
   const trophyHtml = '<div class="tip">🗝 潮汐密钥（' + trophyCount() + '/4）：' +
     MONSTER_TYPES.map(m => '<span style="color:' + (state.trophies[m.id] ? '#9fe08a' : '#5a6a7a') + '">' +
       m.trophy + '·' + TROPHY_KEYS[m.id] + (state.trophies[m.id] ? '✓' : '✗') + '</span>').join(' ') +
@@ -9094,7 +9512,7 @@ function renderUpPanel(force){
     '<h3>⚓ 船只升级<span class="panelHint">U / Esc</span></h3>' +
     (mobileMode ? upCardsHtml + housingHtml + mileBar
       : mileBar + housingHtml + upCardsHtml) +
-    (relicHtml ? '<div class="secTitle">🏺 遗物</div><div class="chips">' + relicHtml + '</div>' : '') +
+    relicHtml +
     (mobileMode ? '' : trophyHtml) +
     '<div class="tip dim">📅 第' + day + '天 · 道具栏 ' + itemCount() + '/' + itemSlots() + '</div>' +
     '<div class="btnRow"><button id="btnTechUp">方舟蓝图</button><button id="btnReset" style="border-color:#ff8f8f;color:#ff8f8f">重新开局</button></div>';
@@ -9158,12 +9576,59 @@ function banner(msg, priority){
 }
 let miniFollow = false;
 $('mapMode').onclick=()=>{miniFollow=!miniFollow;$('mapMode').textContent=miniFollow?'全图':'跟随';};
-function drawMini(){
+function miniView(){
   const mw=mini.width/MAP_SCALE,mh=mini.height/MAP_SCALE,spanW=miniFollow?2400:WORLD_W,spanH=miniFollow?1800:WORLD_H;
-  mctx.setTransform(MAP_SCALE,0,0,MAP_SCALE,0,0);
   const left=miniFollow?Math.max(0,Math.min(WORLD_W-spanW,boat.x-spanW/2)):0;
   const top=miniFollow?Math.max(0,Math.min(WORLD_H-spanH,boat.y-spanH/2)):0;
-  const sx=mw/spanW,sy=mh/spanH;
+  return {mw,mh,spanW,spanH,left,top,sx:mw/spanW,sy:mh/spanH};
+}
+const MINI_DEFAULT_TITLE = '一键前往：点击小地图上的岛屿图标即可自动航行到该岛（点海面去附近海域；点提示条或按方向键取消）';
+let miniHover = null;
+function clearMiniAim(){
+  mouse.inside = false; aimActiveT = 0; aimFireT = 0;
+  if(pan.dragging) pan.dragging = false;
+}
+function miniWorldFromEvent(e){
+  const r = mini.getBoundingClientRect(), mv = miniView();
+  const fx = Math.max(0, Math.min(1, (e.clientX - r.left)/(r.width || 1)));
+  const fy = Math.max(0, Math.min(1, (e.clientY - r.top)/(r.height || 1)));
+  return { wx: mv.left + fx*mv.spanW, wy: mv.top + fy*mv.spanH, rectW: r.width || 1, spanW: mv.spanW };
+}
+function findMiniIslandAt(wx, wy, maxCssPx, rectW, spanW){
+  const tolW = (maxCssPx / Math.max(1, rectW)) * spanW;
+  let best = null, bestD = Infinity;
+  for(const o of islands){
+    const d = Math.hypot(o.x - wx, o.y - wy);
+    if(d <= Math.max((o.R || 80)*1.1, tolW) && d < bestD){ bestD = d; best = o; }
+  }
+  return best;
+}
+mini.title = MINI_DEFAULT_TITLE;
+mini.addEventListener('pointerenter', clearMiniAim);
+mini.addEventListener('pointermove', e => {
+  clearMiniAim();
+  const p = miniWorldFromEvent(e);
+  miniHover = { x: p.wx, y: p.wy, isl: e.pointerType === 'touch' ? null : findMiniIslandAt(p.wx, p.wy, 18, p.rectW, p.spanW) };
+  mini.title = miniHover && miniHover.isl ? ('点击自动前往「' + miniHover.isl.name + '」') : MINI_DEFAULT_TITLE;
+});
+mini.addEventListener('pointerleave', () => { miniHover = null; mini.title = MINI_DEFAULT_TITLE; });
+mini.addEventListener('pointerdown', e => {
+  if(e.pointerType === 'mouse' && e.button !== 0) return;
+  e.preventDefault(); e.stopPropagation(); clearMiniAim(); SFX.init();
+  if(!story.seen) return;
+  if(tutorial.active){
+    banner('🎓 新手教程期间请先用方向键/摇杆航行，完成教程后可点小地图一键前往');
+    return;
+  }
+  const p = miniWorldFromEvent(e);
+  miniHover = { x: p.wx, y: p.wy, isl: findMiniIslandAt(p.wx, p.wy, 18, p.rectW, p.spanW) };
+  setAutoNavDestination(p.wx, p.wy, 18/Math.max(1, p.rectW)*p.spanW, miniHover.isl || null);
+});
+$('autoNavChip').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); });
+$('autoNavChip').onclick = e => { e.stopPropagation(); cancelAutoNav(false); };
+function drawMini(){
+  const v=miniView(),mw=v.mw,mh=v.mh,left=v.left,top=v.top,sx=v.sx,sy=v.sy;
+  mctx.setTransform(MAP_SCALE,0,0,MAP_SCALE,0,0);
   const P=(x,y,edge)=>{let px=(x-left)*sx,py=(y-top)*sy,inside=px>=0&&px<=mw&&py>=0&&py<=mh;if(edge){px=Math.max(4,Math.min(mw-4,px));py=Math.max(4,Math.min(mh-4,py))}return[px,py,inside]};
   const diamond=(x,y,col)=>{mctx.fillStyle=col;mctx.beginPath();mctx.moveTo(x,y-4);mctx.lineTo(x+4,y);mctx.lineTo(x,y+4);mctx.lineTo(x-4,y);mctx.closePath();mctx.fill();mctx.fillStyle='#3a2430';mctx.fillRect(x-1,y-1,2,2)};
   const crown=(x,y)=>{mctx.fillStyle='#fff';mctx.fillRect(x-4,y-4,8,8);mctx.fillStyle='#d83949';mctx.fillRect(x-3,y-2,6,5);mctx.fillRect(x-3,y-4,1,2);mctx.fillRect(x-1,y-4,1,2);mctx.fillRect(x+2,y-4,1,2);mctx.fillStyle='#fff';mctx.fillRect(x-2,y,1,1);mctx.fillRect(x+1,y,1,1)};
@@ -9184,6 +9649,31 @@ function drawMini(){
   const[x,y]=P(boat.x,boat.y);mctx.strokeStyle='rgba(255,229,160,.7)';mctx.beginPath();mctx.arc(x,y,6+Math.sin(state.stats.time*4),0,Math.PI*2);mctx.stroke();
   mctx.save();mctx.translate(x,y);mctx.rotate(boat.angle+Math.PI/2);mctx.fillStyle='#fff';mctx.strokeStyle='#071626';mctx.lineWidth=1.5;mctx.beginPath();mctx.moveTo(0,-6);mctx.lineTo(4,5);mctx.lineTo(0,3);mctx.lineTo(-4,5);mctx.closePath();mctx.fill();mctx.stroke();mctx.restore();
   mctx.save();mctx.font=canvasFont(8,700);mctx.textAlign='left';mctx.lineWidth=2;mctx.strokeStyle='rgba(3,10,18,.92)';mctx.strokeText('你',x+7,y-6);mctx.fillStyle='#ffe5a0';mctx.fillText('你',x+7,y-6);mctx.restore();
+  if(autoNav){
+    mctx.save();mctx.strokeStyle='rgba(255,217,122,.75)';mctx.lineWidth=1;mctx.setLineDash([3,2]);mctx.beginPath();
+    const startPt=P(boat.x,boat.y);mctx.moveTo(startPt[0],startPt[1]);
+    for(let i=autoNav.wpIdx;i<autoNav.wps.length;i++){const p=P(autoNav.wps[i].x,autoNav.wps[i].y);mctx.lineTo(p[0],p[1]);}
+    mctx.stroke();mctx.setLineDash([]);
+    const[gpx,gpy]=P(autoNav.x,autoNav.y,true);mctx.strokeStyle='#ffd94a';mctx.lineWidth=1.5;mctx.beginPath();mctx.arc(gpx,gpy,4.5,0,Math.PI*2);mctx.stroke();
+    mctx.fillStyle='#ffd94a';mctx.fillRect(Math.round(gpx),Math.round(gpy)-11,1,7);mctx.fillRect(Math.round(gpx)+1,Math.round(gpy)-11,4,3);
+    mctx.restore();
+  }
+  if(miniHover){
+    mctx.save();
+    const cssToMap=mw/Math.max(1,mini.getBoundingClientRect().width),ringR=6.5*cssToMap;
+    const[hx,hy]=miniHover.isl?P(miniHover.isl.x,miniHover.isl.y,false):P(miniHover.x,miniHover.y,false);
+    mctx.strokeStyle=miniHover.isl?'#ffe57a':'rgba(255,229,122,.8)';mctx.lineWidth=1.6*cssToMap;
+    mctx.beginPath();mctx.arc(hx,hy,ringR,0,Math.PI*2);mctx.stroke();
+    if(miniHover.isl){
+      const label=miniHover.isl.name.replace(/^[^\s]+\s/,'');
+      mctx.font=canvasFont(11*cssToMap,700);mctx.textAlign='center';
+      const lx=Math.max(mctx.measureText(label).width/2+4*cssToMap,Math.min(mw-mctx.measureText(label).width/2-4*cssToMap,hx));
+      const ly=hy-ringR-4*cssToMap>18*cssToMap?hy-ringR-4*cssToMap:hy+ringR+11*cssToMap;
+      mctx.lineWidth=3*cssToMap;mctx.strokeStyle='rgba(3,10,18,.95)';mctx.strokeText(label,lx,ly);
+      mctx.fillStyle='#ffe57a';mctx.fillText(label,lx,ly);
+    }
+    mctx.restore();
+  }
 }
 
 // ================= 《大融冰》背景故事 =================
@@ -9219,7 +9709,7 @@ function renderLore(){
   '<div id="prologueAppendix" class="loreEntry"><b>序章 · 大融冰</b>'+PROLOGUE.map(p=>'<p>'+p+'</p>').join('')+'</div>';
  $('loreClose').onclick=toggleLore;$('lorePanel').scrollTop=0;
 }
-function toggleLore(){loreOpen=!loreOpen;$('lorePanel').style.display=loreOpen?'block':'none';if(loreOpen){upOpen=false;gearOpen=false;techOpen=false;$('upPanel').style.display='none';$('gearPanel').style.display='none';$('techPanel').style.display='none';renderLore()}refreshEventPanel(true)}
+function toggleLore(){loreOpen=!loreOpen;$('lorePanel').style.display=loreOpen?'block':'none';if(loreOpen){upOpen=false;gearOpen=false;techOpen=false;intelOpen=false;$('upPanel').style.display='none';$('gearPanel').style.display='none';$('techPanel').style.display='none';$('intelPanel').style.display='none';renderLore()}refreshEventPanel(true)}
 $('btnLore').onclick=toggleLore;
 function updateStory(){const a=evAct();$('actInfo').textContent=STORY_ACTS[a-1][0];if(a!==lastStoryAct){lastStoryAct=a;toast(STORY_ACTS[a-1][0]+'｜'+STORY_ACTS[a-1][1])}}
 initializeJournal();
@@ -9346,7 +9836,7 @@ function applyTutorialFocus(){
 }
 function updateTutorialUI(){
   const panel=$('tutorialPanel');
-  if(upOpen || gearOpen || loreOpen || techOpen){ panel.style.display='none'; return; }
+  if(upOpen || gearOpen || loreOpen || techOpen || intelOpen){ panel.style.display='none'; return; }
   if(!tutorial.active && tutorialFadeT <= 0){ panel.style.display='none'; return; }
   const house=tutorialHasHouse(),dockClosed=!!state.docked&&$('dockPanel').style.display!=='block';
   const sig=tutorial.step+'|'+tutorial.active+'|'+tutorial.panTried+'|'+state.res.stone+'|'+state.res.wood+'|'+state.res.fiber+'|'+house+'|'+!!state.docked+'|'+dockClosed+'|'+mobileMode+'|'+tutorialFadeT.toFixed(1);
@@ -9431,7 +9921,7 @@ function clearLabGuideFocus(resetKey=true){
 }
 function labGuideVisible(){
   const g = state.labGuide;
-  return !!(g && g.unlocked && g.active && story.seen && !tutorial.active);
+  return !!(g && g.unlocked && g.active && story.seen && !tutorial.active && !intelOpen);
 }
 function finishLabGuide(skipped){
   const g = state.labGuide;
@@ -9453,7 +9943,7 @@ $('labGuideClose').onclick = () => {
 function layoutLabGuidePanel(){
   const p = $('labGuidePanel');
   p.style.left = ''; p.style.right = ''; p.style.top = ''; p.style.bottom = ''; p.style.width = ''; p.style.maxHeight = '';
-  const openEls = ['techPanel','upPanel','gearPanel','lorePanel','dockPanel'].map(id => $(id)).filter(el => el && el.style.display === 'block');
+  const openEls = ['techPanel','upPanel','gearPanel','lorePanel','dockPanel','intelPanel'].map(id => $(id)).filter(el => el && el.style.display === 'block');
   if(!openEls.length) return;
   const opRect = p.offsetParent ? p.offsetParent.getBoundingClientRect() : {left:0, top:0};
   const rects = openEls.map(el => { const r = el.getBoundingClientRect(); return {l:r.left, r:r.right, t:r.top, b:r.bottom}; });
@@ -9499,6 +9989,7 @@ function layoutLabGuidePanel(){
   if(!ok){
     p.style.left = 'auto'; p.style.top = 'auto'; p.style.width = Math.min(defW, 210) + 'px';
     p.style.right = '6px'; p.style.bottom = '6px'; p.style.maxHeight = '76px';
+
   }
 }
 function renderLabGuideUI(){
@@ -9506,7 +9997,7 @@ function renderLabGuideUI(){
   if(!labGuideVisible() || (g && labGuideDismissedStep === g.step)){ p.style.display = 'none'; clearLabGuideFocus(true); return; }
   p.style.display = 'block';
   const dockOpen = $('dockPanel').style.display === 'block';
-  const modalId = ['techPanel','upPanel','gearPanel','lorePanel','dockPanel'].find(id => $(id).style.display === 'block');
+  const modalId = ['techPanel','upPanel','gearPanel','lorePanel','dockPanel','intelPanel'].find(id => $(id).style.display === 'block');
   const modalBottom = modalId ? Math.round($(modalId).getBoundingClientRect().bottom) : -1;
   const localTarget = state.docked ? labGuideHouseTarget(state.docked) : null;
   const cost = g.step === 2 ? (localTarget ? localTarget.cost : (labGuideHouseTarget() || {}).cost) : null;
@@ -9825,6 +10316,7 @@ function loop(ts){
   SFX.bossMusic(state.docked && state.docked.boss && state.docked.boss.hp > 0
     ? (state.docked.boss.isFinal ? 'final' : 'normal') : false);
   SFX.updateBgm(dt);
+  updateAutoNav(dt);
   updateBoat(dt);
   updateCrew(dt);
   updateRally(dt);
@@ -9923,6 +10415,7 @@ function loop(ts){
   gearUiT += dt;
   if(gearOpen && gearUiT > 0.5){ gearUiT = 0; renderGearPanel(false); }
   techUiT+=dt;if(techOpen&&techUiT>.25){techUiT=0;renderTechPanel(false)}
+  intelT+=dt;if(intelOpen&&intelT>.5){intelT=0;renderIntelPanel(false)}
 
   saveT += dt;
   if(saveT > 5){ saveT = 0; save(); }
