@@ -8,6 +8,12 @@
 - 日期：2026-12-23
 - 历史：Kimi 初版 → DeepSeek 接手（装备/货船武装/宝箱分级/美术）→ Kimi 继续（v2.1–v2.4）→ DeepSeek 修复与平衡（v2.5–v2.6）→ Kimi Code（v2.7、v3.3 UI、v3.5–v3.10）
 
+## 装备溢出说明与手动丢弃/批量清理（聊天截图反馈「溢出有什么用/至少让我丢掉」，后续提交）
+- 规则核实：原代码 `GEAR_CAP=30`（`state.gear` 只装未穿戴船员装备），`addGear` 满 30 时 `state.res.wood+=12; return false` 自动折算木材；`SHIP_GEAR_CAP=12`，`addShipGear` 满 12 同样 `+12` 木材；`unequipGear` 包满时脱下装备也折 `+12` 木材。所以溢出本就不是白白消失，只是无法主动清包。
+- 新增 `discardBagGear(id)`（船员包单件丢弃 +12 木）、`discardShipBagGear(id)`（船装包单件丢弃，若 `state.shipEquip[g.slot]===id` 正在装备则拒绝）、`clearLowGear(which)`（`common` 清 rarity0、`low` 清 rarity≤1、`shipCommon` 清未装备普通船装；均走 `confirm()` 二次确认，只动 `state.gear`/`state.shipGear` 背包数组不动 `state.equip`/`shipEquip`，每件 +12 木）。
+- UI（`renderGearPanel`）：列表渲染用 `state.gear.slice().sort((a,b)=>b.rarity-a.rarity)` 品质降序（不改动原数组顺序），卡上加 `data-gcard`/`data-dgear`/`data-dsgear`；顶部加一段说明文字写明满 30/满 12 自动折算木材+12、手动丢弃规则与“身上装备先卸下再丢”；背包区上方加「清理普通装备（N）」「清理普通+精良（N）」按钮，船装区加「清理普通船装（N）」（数量为0禁用）。`renderGearPanel` 内保存并恢复 `gearPanel.scrollTop`，连丢多件不跳回顶部。
+- 测试与截图：CDP 真实 Chrome **6/6 全 PASS、0 异常**：满 30 溢出加 12 木且不超上限、品质降序与单件丢弃精确扣包/加 12 木/滚动保留/规则文案、confirm 取消不删与确认只清普通且不动 `state.equip`、low 清理、船装丢弃跳过已装备件保护、手机丢弃可点。截图 `ui-audit/gear-cleanup-panel-1280.png`、`gear-cleanup-bag-1280.png`、`gear-cleanup-panel-mobile.png`。
+
 ## 首次生产建筑「驻守→离岛自动生产」两步指引（后续提交）
 - 机制背景：生产建筑（`BUILDINGS[type].interval && BUILDINGS[type].res`）在 `updateBuildings` 中要求 `availableGarrisonWorkers(o).length > 0`（即岛上有 `st='work'` 的驻守船员）才会把产出累加进 `o.stock`；无人驻守时工厂不产。驻守后所有岛屿在后台持续生产，并经 `updateGarrison` 每 20s 将 `stock` 运回主船。
 - 一次性状态 `let prodGuide = {done, active, isl}` 声明在 `load()` 之前并写入 `save().prodGuide`、`load()` 恢复（旧档缺字段默认 `{done:false,active:false,isl:-1}`，不崩）。`build(o,type)` 成功且为生产类建筑且 `!prodGuide.done` 时置 `done=true, active=true, isl` 并发 banner 引导，非生产建筑（如房屋、实验室）不触发。

@@ -2023,6 +2023,41 @@ function addShipGear(g){
   state.shipGear.push(g);
   return true;
 }
+function discardBagGear(id){
+  const i = state.gear.findIndex(g => g.id === id);
+  if(i < 0) return false;
+  const g = state.gear[i];
+  state.gear.splice(i, 1);
+  state.res.wood += 12;
+  save(); updateHUD(); renderGearPanel(true);
+  banner('🗑 已丢弃 ' + g.name + '，折算回收木材+12');
+  return true;
+}
+function discardShipBagGear(id){
+  const g = state.shipGear.find(x => x.id === id);
+  if(!g || state.shipEquip[g.slot] === id) return false;
+  state.shipGear = state.shipGear.filter(x => x.id !== id);
+  state.res.wood += 12;
+  save(); updateHUD(); renderGearPanel(true);
+  banner('🗑 已丢弃船用装备 ' + g.name + '，折算回收木材+12');
+  return true;
+}
+function clearLowGear(which){
+  let pred, name, ship = false;
+  if(which === 'common'){ pred = g => g.rarity === 0; name = '普通'; }
+  else if(which === 'low'){ pred = g => g.rarity <= 1; name = '普通/精良'; }
+  else { ship = true; pred = g => g.rarity === 0 && state.shipEquip[g.slot] !== g.id; name = '普通未装备船用'; }
+  const list = ship ? state.shipGear : state.gear;
+  const n = list.filter(pred).length;
+  if(!n) return false;
+  if(typeof confirm === 'function' && !confirm('确定丢弃' + (ship ? '船用' : '') + '背包里全部 ' + n + ' 件「' + name + '」装备吗？每件折算回收木材+12（共+' + (n*12) + ' 木材）。')) return false;
+  if(ship) state.shipGear = state.shipGear.filter(g => !pred(g));
+  else state.gear = state.gear.filter(g => !pred(g));
+  state.res.wood += n * 12;
+  save(); updateHUD(); renderGearPanel(true);
+  banner('🧹 已清理 ' + n + ' 件' + name + '装备，腾出背包格子并回收木材+' + (n*12));
+  return true;
+}
 function shipGearStatText(g){
   if(g.slot === 'shipcannon') return '炮击伤害+' + g.atk + ' 冷却×' + g.cdMul.toFixed(2);
   if(g.slot === 'plate') return '耐久上限+' + g.hp + ' 受击减伤 ' + g.def;
@@ -9099,9 +9134,10 @@ function renderGearPanel(force){
   }
   const crewOptions = Array.from({length: n}, (_, i) =>
     '<option value="' + i + '">' + (i === 0 ? '船长' : '船员' + (i+1)) + '</option>').join('');
-  const cards = state.gear.map(g => {
+  const sortedGear = state.gear.slice().sort((a, b) => (b.rarity || 0) - (a.rarity || 0));
+  const cards = sortedGear.map(g => {
     const r = RARITIES[g.rarity];
-    return '<div class="gearCard' + (r.glow ? ' glow' : '') + '" style="--rar:' + r.color + '">' +
+    return '<div class="gearCard' + (r.glow ? ' glow' : '') + '" data-gcard="' + g.id + '" style="--rar:' + r.color + '">' +
       '<span class="gico">' + g.icon + '</span>' +
       '<span><span class="gname">' + g.name + '</span> ' +
       '<span style="color:' + r.color + ';font-size:.8em">[' + r.name + ']</span><br>' +
@@ -9110,6 +9146,7 @@ function renderGearPanel(force){
       (n > 0 ? ('<select data-eqsel="' + g.id + '">' + crewOptions + '</select>' +
         '<button class="btnMini" data-equip="' + g.id + '">装备</button>') :
         '<span class="tip">无空闲船员</span>') +
+      '<button class="btnMini" data-dgear="' + g.id + '" title="主动丢弃此装备并回收木材+12（与背包满溢出折算一致）" style="border-color:#8b5a5a;color:#ffb4a8">丢弃</button>' +
       '</span></div>';
   }).join('');
   // 船体装备槽与船用装备库
@@ -9122,35 +9159,48 @@ function renderGearPanel(force){
       (g ? ' <span class="gstat">' + shipGearStatText(g) + '</span> <button class="btnMini" data-sunequip="' + slot + '">卸下</button>' : '') +
       '</div></div>';
   }).join('');
-  const sgCards = state.shipGear.map(g => {
+  const sgCards = state.shipGear.slice().sort((a, b) => (b.rarity || 0) - (a.rarity || 0)).map(g => {
     const r = RARITIES[g.rarity];
     const equipped = state.shipEquip[g.slot] === g.id;
-    return '<div class="gearCard' + (r.glow ? ' glow' : '') + '" style="--rar:' + r.color + '">' +
+    return '<div class="gearCard' + (r.glow ? ' glow' : '') + '" data-sgcard="' + g.id + '" style="--rar:' + r.color + '">' +
       '<span class="gico">' + g.icon + '</span>' +
       '<span><span class="gname">' + g.name + '</span> ' +
       '<span style="color:' + r.color + ';font-size:.8em">[' + r.name + ']</span><br>' +
       '<span class="gstat">' + SHIP_GEAR_TYPES[g.slot].name + ' · ' + shipGearStatText(g) + '</span></span>' +
       '<span class="gearAssign">' +
-      (equipped ? '<span class="tag ok">已装备</span>' : '<button class="btnMini" data-sequip="' + g.id + '">装备</button>') +
+      (equipped ? '<span class="tag ok">已装备</span>' : '<button class="btnMini" data-sequip="' + g.id + '">装备</button>' +
+        '<button class="btnMini" data-dsgear="' + g.id + '" title="主动丢弃并回收木材+12" style="border-color:#8b5a5a;color:#ffb4a8">丢弃</button>') +
       '</span></div>';
   }).join('');
+  const nCommon = state.gear.filter(g => g.rarity === 0).length, nLow = state.gear.filter(g => (g.rarity || 0) <= 1).length;
+  const nSgCommon = state.shipGear.filter(g => g.rarity === 0 && state.shipEquip[g.slot] !== g.id).length;
+  const gearSt = $('gearPanel').scrollTop;
   $('gearPanel').innerHTML =
     '<button class="closeX" id="gearClose">×</button>' +
     '<h3>⚔ 装备库与船员配装<span class="panelHint">G / Esc</span></h3>' +
     '<div class="tip">在船 ' + n + ' 人 · 装备库 ' + state.gear.length + '/' + GEAR_CAP +
       ' · 工具伤害+武器攻击，护甲提高生命并减伤</div>' +
+    '<div class="tip dim">装备背包满（' + GEAR_CAP + ' 件）后新捡到的装备不会白丢，会<b>自动折算成木材+12</b>（船用装备库满 ' + SHIP_GEAR_CAP + ' 件同理）。点装备右侧「丢弃」可主动清掉腾出格子（同样折算木材+12）；已穿在身上的装备先点「卸下」放回背包后再丢。</div>' +
     '<div class="tip dim">💜 遗物（如海妖之心、风行之靴等）是<b>被动宝物，拿到即自动生效</b>，不放进这个装备背包里；按 U 在「遗物」栏可查看具体效果。</div>' +
     '<div class="sectionTitle">船员配装</div>' +
     (crewRows || '<div class="tip">当前没有可配装的船员，建造房屋增加人口或停靠海岛。</div>') +
     '<div class="sectionTitle">🚢 船体装备</div>' +
     slotRows +
     '<div class="sectionTitle">船用装备库（' + state.shipGear.length + '/' + SHIP_GEAR_CAP + '）</div>' +
+    (nSgCommon ? '<div class="btnRow" style="margin:4px 0"><button class="btnMini" data-clear="shipCommon">🧹 清理普通船装（' + nSgCommon + '件）</button></div>' : '') +
     (sgCards || '<div class="tip">暂无船用装备。打开宝箱、探索洞穴、远洋商船购买可获得。</div>') +
-    '<div class="sectionTitle">未装备的装备（' + state.gear.length + '/' + GEAR_CAP + '）</div>' +
+    '<div class="sectionTitle">未装备的装备（' + state.gear.length + '/' + GEAR_CAP + ' · 已按品质从高到低排列）</div>' +
+    '<div class="btnRow" style="margin:4px 0 6px">' +
+      '<button class="btnMini" data-clear="common" ' + (nCommon ? '' : 'disabled') + '>🧹 清理普通装备（' + nCommon + '）</button>' +
+      '<button class="btnMini" data-clear="low" ' + (nLow ? '' : 'disabled') + '>🧹 清理普通+精良（' + nLow + '）</button></div>' +
     (cards || '<div class="tip">暂无装备。探索洞穴、打开海盗/海怪宝箱，或建造铁匠铺/武器铺打造。</div>') +
     '<div class="tip dim">已沉货船 ' + (state.stats.shipsLost || 0) +
     ' · 损失船员 ' + (state.stats.crewLost || 0) +
     ' · 海怪战利品 ' + trophyCount() + '/4</div>';
+  $('gearPanel').scrollTop = gearSt;
+  $('gearPanel').querySelectorAll('button[data-dgear]').forEach(b => b.onclick = () => discardBagGear(b.dataset.dgear));
+  $('gearPanel').querySelectorAll('button[data-dsgear]').forEach(b => b.onclick = () => discardShipBagGear(b.dataset.dsgear));
+  $('gearPanel').querySelectorAll('button[data-clear]').forEach(b => b.onclick = () => clearLowGear(b.dataset.clear));
   $('gearPanel').querySelectorAll('button[data-equip]').forEach(b => b.onclick = () => {
     const g = state.gear.find(x => x.id === b.dataset.equip);
     const sel = $('gearPanel').querySelector('select[data-eqsel="' + b.dataset.equip + '"]');
