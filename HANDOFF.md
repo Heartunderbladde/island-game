@@ -4,9 +4,21 @@
 - 仓库：https://github.com/Heartunderbladde/island-game （分支 `main`，tag 管理可回退版本）
 - 在线试玩（GitHub Pages，main 根目录自动部署）：**https://heartunderbladde.github.io/island-game/**
 - 下一阶段设计：`DESIGN_EVENTS.md`（事件导演 / 潮讯 / 里程碑激励 / 挑战与机遇事件，v2.8–v3.0）
-- 当前最新 tag：**v4.3.0**（`main` 与 tag 均已推送）
+- 当前最新 tag：**v4.4.0**（`main` 与 tag 均已推送）
 - 日期：2026-12-23
 - 历史：Kimi 初版 → DeepSeek 接手（装备/货船武装/宝箱分级/美术）→ Kimi 继续（v2.1–v2.4）→ DeepSeek 修复与平衡（v2.5–v2.6）→ Kimi Code（v2.7、v3.3 UI、v3.5–v3.10）
+
+## v4.4.0 主船放大与船长入舱整合 + E 键号角集结登船
+- **分支整合**：`feat/boat-size-captain-inside` 的 `0b3e7fc` 经 `git cherry-pick` 无冲突合入（原 cherry-pick 提交 `320b30b`，后连同本节集结功能与文档 `--amend` 合并为单个 `v4.4.0` 提交，父提交为 `1302d09` 以便 API 快进推送）。分支自带 10 张 `ui-audit/boatsize-*.png` 验收图一并保留；分支未移动或覆盖其它工作树
+- **主船尺寸与船长入舱**：新增 `BOAT_HULL_L=[22,27,32,37,42,47,52,56]`、`BOAT_HULL_W=[14,16,18,20,22,24,26,28]`（旧 L=`12+hl*3` 即15–36、W=`6+min(hl,6)` 即7–12），统一 `boatHullDims/boatBayMetrics/boatHullPoly/drawBoatCockpitBay/drawBoatHelmRail`；8 级船体与 8 级船帆阶段外观适配更大尺寸重排；船长画在驾驶舱内舵机横杆前、屏幕直立；`drawShip` 货船与建筑绘制不变
+- **E 键号角集结（替代原 `toggleDock` 停靠分支直接 `undock()` 瞬收）**：`toggleDock` 停靠时若 `crew` 无 `explore` 船员则调用 `startRally()`，仍保留洞穴探索船员拦截警告；`startRally` 关闭面板、播放 `SFX.rallyHorn()`（C4→E4→G4 铜管双振荡器合成号角，走 sfxGain、受 `pref.sfx` 控制），在岸上落点 `crewLanding` 立起木杆红旗（`flagT` 0.34s 升起+展开+摆动），并用 `worldLabel('集结')` 在旗上方弹出两个字（0.28s 放大回弹、1.6s 渐隐）
+- **小跑与扬尘**：岸上船员进入 `st='rally'`，冲刺速度 `crewSpd()*3.5`（基础约 126px/s，为普通 36 的 3.5 倍），先经 `moveTo(...,o)` 寻路到岸上落点再经连续直线末段上船；最短可见时间 0.32s、4.5s 超时兜底保证不卡死；携带 `c.carry` 上船时用 `gainRes` 交付不丢货。移动时每 0.055s 生成脚下圆形灰尘（`rgba(214,217,220,…)` 圆+细描边，0.46s 渐隐扩散）；`drawCrew` 给 `rally` 用 13Hz 快迈腿频率，战斗汉字标签只对 fight/flee 显示故跑步小人头顶无汉字；船员登船设 `aboard=true` 自动隐藏岸上模型，全部登船且 `rally.t>=0.32` 后调用原 `undock()` 自动起航。重复按 E / 长按 `e.repeat` 不重复吹号角（`!e.repeat` + `rally.active` 守卫）；上岸面板/背景刷新保留。手机端集结时右下按钮显示「登船中」并隐藏「岛屿」键。运行时 `rally` 不进存档，旧档兼容
+- **开发中发现并修复**：① 初版扬尘误加 `c.reachedLanding` 条件，只有最后上岸短段冒灰，已改为全程移动即扬尘；② 初版 2.7×（97px/s）在跨岛 400px 外船员需 4.5s，提升为 3.5×（126px/s）后常规 1–2 秒、极端 350–430px 也约 2–3.2 秒
+- **验收（当前整合后代码真实浏览器）**：
+  - 18 个受保护函数源码与 `1302d09` 比对 **0 变化**（maxSpeed/maxHp/crewDmg/crewSpd/gatherTime/upCost/buy/updateBoat/collideIslands/damageBoat/fireCannon/cannonDmg/cannonCd/drawShip/drawMini/islandShorePoint/insideIsland/moveOnLand）
+  - PC **1280×720** 与 **2048×1152** 各 21 项共 **42/42 PASS**：L/W 精确且逐级递增、Lv1 明显大于旧15×7；真实 canvas 变换矩阵逐矩形角点检测，Lv8 船长全 72 角度×2 手臂动作共 **16,704/16,704 角点 100% 在船体轮廓内**（含望远镜），Lv7 全过，所有矩形水平竖直（屏幕直立），最大船长包围盒面积/船壳面积仅 **0.173**（<25% 不盖船）；8 级船体和 8 级船帆像素哈希各 **8/8 不同**；漏水蓝点与炮口火光差分 true，真实 `fireCannon` 生成 speed110 炮弹与正常冷却。集结两轮：实测平均冲刺 **125–126px/s**（正常36），单帧最大位移 **2.10px** 无瞬移，耗时 **0.97s/2.08s/2.32s/2.55s**（>0.32 非瞬完且 <4.2），携带货物交付差额精确相等，浅灰圆灰尘 107–331 个，除旗上「集结」外中文船员标签 **0**，号角只响一次（6 振荡器），全部登船后自动 `undock`、旗帜随后淡出、船立即可航行；洞穴探索船员正确拦截且不吹号角、4.5s 超时兜底与二次集结计时重置均通过
+  - 手机 **390×844 6/6 PASS**（停靠→关面板→点起航→「登船中」→自动离岸）；教程/劳动力/海盗回归 **4/4 PASS**（40s 采集搬运岛木减少、先房后炮 6 步与 E 集结联动完成、海盗正常追击移动）；v4.1.0 实验室教程、v4.2 解锁顺序、v4.3 两首 CC BY MP3 默认源全部保留；所有套件 `__errs` 均为 `[]`
+  - 新鲜实拍已目视检查：1280×720 Lv1 初始船、2048×1152 Lv8 旗舰倾斜航行（船长坐姿在舱内、圣帆/侧翼/标签/阴影清晰）、1280×720 集结中段特写（多名船员分散小跑、浅灰圆灰尘尾迹、红旗、金色「集结」无遮挡、底部进度提示、小人头顶无字）。临时测试脚本与服务器已清理，`.srv.js` 保持未跟踪
 
 ## v4.3.0 正版授权原声日常/战斗 BGM（CC BY 4.0 原样使用）
 - 用户原希望从 B 站扒《原神》蒙德日常与战斗原曲直接发布；因公开 GitHub/Pages 分发受版权保护音频不可授权，明确说明后由用户在选项中选择“找可再分发的正版授权曲”。最终从 incompetech 官方选择两首 **CC BY 4.0** 曲目并原字节下载（未剪辑/转码，官方 Content-Length 与字节数一致，MP3 320kbps 44.1kHz 立体声）：
