@@ -8,6 +8,28 @@
 - 日期：2026-12-23
 - 历史：Kimi 初版 → DeepSeek 接手（装备/货船武装/宝箱分级/美术）→ Kimi 继续（v2.1–v2.4）→ DeepSeek 修复与平衡（v2.5–v2.6）→ Kimi Code（v2.7、v3.3 UI、v3.5–v3.10）
 
+## 自动航行 / 箱子资源成长 / 望远镜岛屿情报（feat/autopilot-chests-telescope，基于 320b30b）
+- **分支与范围**：只在本任务工作树 `C:\Users\1\island-game-qol`、分支 `feat/autopilot-chests-telescope` 修改，未合并 main、未打 tag；保留 v4.3.0 BGM 文件与 `SFX.updateBgm` 驱动、v4.2 生产解锁顺序、船体外观/物理数值。
+
+### 1. 小地图点击自动航行
+- **映射**：抽出 `miniView()` 与 `drawMini()` 完全共用（`miniFollow=false` 全图 16000×12000；`miniFollow=true` 2400×1800 窗口），按 `minimap.getBoundingClientRect()` 比例反算世界坐标。监听 `#minimap` `pointerdown`（鼠标左键与触屏通用，`preventDefault`+`stopPropagation`），CSS 给 `#minimap` `pointer-events:auto; cursor:crosshair; touch-action:none`；`#mapWrap` 仍 `pointer-events:none`，`#mapMode` 按钮正常优先点击不触发航线。
+- **目标解析**：点中/接近岛屿（半径 `max(o.R, 屏幕10px换算距离)`）取 `islandShorePoint(o, boat.x, boat.y, margin)`（margin 22→64 尝试）保证 `pointBoatClear(tx,ty,12)` 的水面靠岸点，`arriveR=26`；点海面时落点经 `pointBoatClear(...,14)` 校验并就近螺旋修正，不进陆地。纯水面目标 `arriveR=20`。
+- **寻路**：200px 网格（80×60=4800 格）一次性惰性生成可通行位图（边距22px），8 向 A*（禁斜穿死角，二叉堆，找不到完全路径时退到最接近目标可达节点），再用 `lineBoatClear`（间隔14px采样）做窗口10点的视线拉直。转向、航速、风力、平滑加减速、`collideIslands` 全部复用原 `updateBoat`：仅在没有手动输入且未暂停时向当前 `wps[wpIdx]` 注入单位方向 `(ix,iy)`。
+- **停止与取消**：到达阈值后清空 `autoNav` 并把 `boat.vx/vy` 降至 25% 自动停稳（岛屿提示按 E 停靠但不自动停靠）。`WASD`/方向键 `keydown`、摇杆 `joyX/Y`（阈值0.12）、点提示条 `#autoNavChip` 立即取消。卡住检测：4 秒目标距离未拉近 8px 则重算路径，最多 3 次重规划仍受阻则清零速度可靠停止并提示。
+- **不绕过逻辑**：停靠时点图只设航线（提示按 E 起航），`toggleDock` 正常起航后立即生效，绝不自动离港；`upOpen/gearOpen/techOpen/loreOpen/intelOpen`、`tutorial.active`、`state.labGuide.active`、`boarding/over/!story.seen` 时暂停驱动（保留航线，关界面自动继续）；`tutorial.active` 时点击小地图只提示先用摇杆不启动航线；Esc 保持原有 `closePanels` 语义不绑定取消航线。桌面与小地图绘制剩余路径虚线、目标圆环小旗（跟随窗超界时贴边指示）。
+
+### 2. 箱子资源倍率
+- `crateResourceMul()`：`g = clamp(threatGrowth(),0,1)`，倍率 `m = 1 + 0.5g + 0.5g²`（平滑二次、封顶 2.0，无指数爆炸）。`spawnCrate` 中 `total = max(baseTotal, round(baseTotal * m))` 仍走原循环抽取 5 种资源（类型分布与原高档保底逻辑不变），`gearChance/relicChance/itemChance/sgearChance` 数值与掷骰顺序相对独立不改；刷新间隔 `crateT`、数量上限 `<3`、寿命全部不动。自然海箱与事件/海盗/Boss 箱共用 `spawnCrate` 统一适用（进度越高所有漂流补给都更丰厚）。
+
+### 3. 望远镜科技与远程岛屿情报
+- `TECHS.telescope`：人口 28、费用 `{wood:50, stone:40, fiber:30}`、研究 30 秒（位于人口25与人口30之间），`blueprintList` 人口稳定排序使原 10 项科技相对顺序完全不变。沿用 `startResearch` 实验室 `labPower()>0` 校验与扣费、`updateResearch` 完成写 `research-telescope` 日志与存档；旧档无此键默认未研究。
+- 入口：研究后 `updateHUD` 显示 HUD `#btnIntel`（桌面/手机 statusRow 均可见）与手机菜单 `#mIntelMenu[data-mmenu="intel"]`（`mobilePanelAction('intel')` 走原菜单互斥流程）；未研究隐藏且 `toggleIntelPanel` 拦截提示。只读 `#intelPanel`：列出每座岛名、当前停靠/码头标签、驻守人数、在岗/战斗人数、待运 `stock`（整数明细+运输倒计时）、建筑总数/在用/废墟及各类等级摘要、废墟类型与是否可先修（海盗未清提示先清敌）、野兽/登岛海盗/Boss 血量/洞穴冷却、交战状态标签；每 0.5 秒由主循环 `renderIntelPanel(false)` 按签名刷新并保留 `scrollTop`；支持全部/驻守岛/有警报筛选（默认排序：当前停靠→警报→驻守）与「🧭 设为航线前往」联动 `setAutoNavToIsland`。
+- 面板兼容：`closePanels`(Esc)、`×`、手机 `#mBackdrop`、`mobileCloseModals`、`mobileModalOpen`、`syncMobileCloseX`、`refreshEventPanel` 均已纳入；与 U/G/T/日志互斥；打开期间 `labGuideVisible()` 返回 false 让进阶教程暂时让位、关闭后自动恢复；桌面 z-index 37（高于 banner30/labGuide36），手机 z-index 56（高于 labGuide55）；`renderTechPanel` 同步保留滚动位置避免玩家下滑找人口28科技时被资源变化拉回顶部。
+
+### 测试
+- CDP 驱动真实 Chrome **41 项断言全部通过，0 FAIL**，页面异常 `[]`、资源加载失败 `[]`：桌面 1280×720 与 2048×1152、手机 390×844 与横屏 844×390；真实鼠标/触摸点地图两种模式、点击 `mapMode` 不误触、跨岛绕行（实测 55–87s 模拟到达、距目标 25–26px、0 次上岸）、手动键/摇杆/提示条取消、停靠记航线 E 起航生效、三类暂停与恢复、箱子各 400 个统计（基础箱早期均值 8.49、中期比值 1.41、后期比值 2.00，最低件数不降低，拾取入账=loot 总和且浮字一致）、研究门槛/扣费/写日志/蓝图顺序、情报远程读取与 14→77→91 实时自动刷新、滚动保留、筛选、Esc/×/互斥/背景关闭、科技存档与旧档兼容。
+- 截图：`ui-audit/qol-autopilot-1280.png`、`qol-intel-1280.png`、`qol-tech-telescope-1280.png`、`qol-intel-2048.png`、`qol-mobile-intel-390.png`、`qol-mobile-autopilot-390.png`、`qol-mobile-intel-landscape.png`（已人工逐张检查无遮挡、汉字清晰）。临时测试脚本已删除。
+
 ## v4.3.0 正版授权原声日常/战斗 BGM（CC BY 4.0 原样使用）
 - 用户原希望从 B 站扒《原神》蒙德日常与战斗原曲直接发布；因公开 GitHub/Pages 分发受版权保护音频不可授权，明确说明后由用户在选项中选择“找可再分发的正版授权曲”。最终从 incompetech 官方选择两首 **CC BY 4.0** 曲目并原字节下载（未剪辑/转码，官方 Content-Length 与字节数一致，MP3 320kbps 44.1kHz 立体声）：
   - 日常 `audio/mondstadt-daily.mp3` = **Pippin the Hunchback**（ISRC `USUAN1400005`，3:13，Guitar/Lute/Flute/Drums，官方标注 Loopable）：7,732,382 字节，SHA-256 `9cec8fe9f934f2e50f8137484e2456691e26fee31815ff851df8a9660f94f539`
