@@ -1845,6 +1845,19 @@ const RELICS = {
   chart: {name: '海图残卷', icon: '🗺', max: 2, desc: '每件航速+5%'},
   heart: {name: '海妖之心', icon: '💜', max: 2, desc: '每件炮冷却-7%'}
 };
+function relicEffectSummary(k, n){
+  switch(k){
+    case 'heart': return '船炮冷却共 -' + (7*n) + '%（炮击射速更快，需装有船炮）';
+    case 'pack':  return '船员单次搬运量 +' + n;
+    case 'boots': return '船员移动速度 +' + (8*n) + '%';
+    case 'charm': return '船体耐久上限 +' + (8*n);
+    case 'chart': return '主船航行速度 +' + (5*n) + '%';
+  }
+  return RELICS[k].desc;
+}
+function relicGainText(id){
+  return RELICS[id].icon + ' ' + RELICS[id].name + '（' + RELICS[id].desc + '，自动生效）';
+}
 function addRelic(){
   const avail = Object.keys(RELICS).filter(k => (state.relics[k]||0) < RELICS[k].max);
   if(!avail.length){ addItem('medkit'); return null; }
@@ -3373,7 +3386,7 @@ function collectPickup(pk){
     floatText(pk.x, pk.y, '食物+' + pk.amount, '#e05a4a');
   } else if(pk.kind === 'relic'){
     const id = addRelic();
-    if(id) floatText(pk.x, pk.y, RELICS[id].icon + ' ' + RELICS[id].name, '#d8b4fe');
+    if(id) floatText(pk.x, pk.y, relicGainText(id), '#d8b4fe');
     else floatText(pk.x, pk.y, '💊 修理包', '#ffd94a');
   } else if(pk.kind === 'gear'){
     const g = pk.gear;
@@ -4433,7 +4446,7 @@ function sinkPirate(p){
     floatText(p.x, p.y - 14, '旗舰掉落高级宝箱！', '#ffd94a');
     if(p.event){
       const rid = addRelic();
-      if(rid) floatText(p.x, p.y - 20, RELICS[rid].icon + ' ' + RELICS[rid].name, '#d8b4fe');
+      if(rid) floatText(p.x, p.y - 20, relicGainText(rid), '#d8b4fe');
       else state.res.wood += 20;
     }
   }
@@ -5768,7 +5781,7 @@ EVENTS.merchant = {
            if(rid){
              sparkBurst(boat.x, boat.y, '#d8b4fe', 14);
              SFX.play('eventGood');
-             toast('🚢 购得遗物：' + RELICS[rid].icon + RELICS[rid].name);
+             toast('🚢 购得遗物：' + relicGainText(rid));
            }
          }},
         {label: '离开', hint: '无事发生', apply(){}}
@@ -5992,7 +6005,7 @@ function grantMilestone(m, quiet){
   let extra = '';
   if(m.crew === 40){
     const rid = addRelic();
-    extra = rid ? '，遗物 ' + RELICS[rid].icon + RELICS[rid].name : '，木材+20';
+    extra = rid ? '，遗物 ' + relicGainText(rid) : '，木材+20';
     if(!rid) state.res.wood += 20;
   }
   if(!quiet){
@@ -6127,7 +6140,7 @@ function updateCrates(dt){
       Object.keys(c.loot).forEach(k => { gainRes(k, c.loot[k]); parts.push(RES_CN[k] + '+' + c.loot[k]); });
       if(c.item === 'relic'){
         const id = addRelic();
-        if(id) parts.push(RELICS[id].icon + RELICS[id].name);
+        if(id) parts.push(relicGainText(id));
       } else if(c.item === 'item'){
         const kinds = ['medkit', 'keg', 'fixkit'];
         const kind = kinds[ri(0, 2)];
@@ -6304,7 +6317,7 @@ function finishExplore(c, o){
     const roll = Math.random();
     if(roll < 0.25){
       const id = addRelic();
-      if(id) msg += ' ' + RELICS[id].icon + RELICS[id].name;
+      if(id) msg += ' ' + relicGainText(id);
     } else if(roll < 0.55){
       const kinds = ['medkit', 'keg', 'fixkit'];
       const kind = kinds[ri(0, 2)];
@@ -8924,6 +8937,7 @@ function renderGearPanel(force){
     '<h3>⚔ 装备库与船员配装<span class="panelHint">G / Esc</span></h3>' +
     '<div class="tip">在船 ' + n + ' 人 · 装备库 ' + state.gear.length + '/' + GEAR_CAP +
       ' · 工具伤害+武器攻击，护甲提高生命并减伤</div>' +
+    '<div class="tip dim">💜 遗物（如海妖之心、风行之靴等）是<b>被动宝物，拿到即自动生效</b>，不放进这个装备背包里；按 U 在「遗物」栏可查看具体效果。</div>' +
     '<div class="sectionTitle">船员配装</div>' +
     (crewRows || '<div class="tip">当前没有可配装的船员，建造房屋增加人口或停靠海岛。</div>') +
     '<div class="sectionTitle">🚢 船体装备</div>' +
@@ -8966,10 +8980,13 @@ function renderUpPanel(force){
       : '<div class="milestoneBar">🔒 下一人口里程碑：' + nm.crew + ' 人' +
         ' <span class="dim">（现有 ' + crewCount() + ' / 需 ' + nm.crew + '，缺 ' + Math.max(0, nm.crew - crewCount()) + '；按 T 查看蓝图）</span></div>')
     : '<div class="milestoneBar">👥 人口里程碑已全部完成</div>';
-  const relicHtml = Object.keys(RELICS)
-    .filter(k => state.relics[k])
-    .map(k => '<span class="chip gold" title="' + RELICS[k].desc + '">' + RELICS[k].icon + RELICS[k].name + '×' + state.relics[k] + '</span>')
-    .join(' ');
+  const relicKeys = Object.keys(RELICS).filter(k => state.relics[k]);
+  const relicHtml = relicKeys.length
+    ? '<div class="secTitle">🏺 遗物（被动宝物 · 拿到即自动生效）</div>' +
+      '<div class="tip dim" style="margin-top:0">遗物会自动加在船和船员属性上，<b>拿到即生效、无需在 G 装备背包手动装备</b>，也不占道具栏；下方的「潮汐密钥」则是集齐后挑战最终 Boss 的解锁道具。</div>' +
+      '<div class="chips">' + relicKeys.map(k => '<span class="chip gold" title="' + RELICS[k].desc + '">' + RELICS[k].icon + RELICS[k].name + '×' + state.relics[k] + '</span>').join(' ') + '</div>' +
+      relicKeys.map(k => '<div class="cardSub" style="margin:3px 0;color:#e8d6ff">' + RELICS[k].icon + ' <b>' + RELICS[k].name + ' ×' + state.relics[k] + '</b>：' + relicEffectSummary(k, state.relics[k]) + '</div>').join('')
+    : '';
   const trophyHtml = '<div class="tip">🗝 潮汐密钥（' + trophyCount() + '/4）：' +
     MONSTER_TYPES.map(m => '<span style="color:' + (state.trophies[m.id] ? '#9fe08a' : '#5a6a7a') + '">' +
       m.trophy + '·' + TROPHY_KEYS[m.id] + (state.trophies[m.id] ? '✓' : '✗') + '</span>').join(' ') +
@@ -9000,7 +9017,7 @@ function renderUpPanel(force){
     '<h3>⚓ 船只升级<span class="panelHint">U / Esc</span></h3>' +
     (mobileMode ? upCardsHtml + housingHtml + mileBar
       : mileBar + housingHtml + upCardsHtml) +
-    (relicHtml ? '<div class="secTitle">🏺 遗物</div><div class="chips">' + relicHtml + '</div>' : '') +
+    relicHtml +
     (mobileMode ? '' : trophyHtml) +
     '<div class="tip dim">📅 第' + day + '天 · 道具栏 ' + itemCount() + '/' + itemSlots() + '</div>' +
     '<div class="btnRow"><button id="btnTechUp">方舟蓝图</button><button id="btnReset" style="border-color:#ff8f8f;color:#ff8f8f">重新开局</button></div>';

@@ -8,6 +8,11 @@
 - 日期：2026-12-23
 - 历史：Kimi 初版 → DeepSeek 接手（装备/货船武装/宝箱分级/美术）→ Kimi 继续（v2.1–v2.4）→ DeepSeek 修复与平衡（v2.5–v2.6）→ Kimi Code（v2.7、v3.3 UI、v3.5–v3.10）
 
+## 遗物作用说明补全（用户疑惑「海妖之心」背包不能装备，后续提交）
+- 澄清事实：海妖之心是 `RELICS.heart` 被动遗物（自动生效，`cannonCd` 乘 `1 - 0.07*heart`，上限2件，每件船炮冷却 -7%，装船炮后打怪/Boss 都受益），不是 G 背包装备也不是 Boss 密钥（潮汐密钥 `trophies` 才是解锁深渊之主用途）。所有效果数值未改。
+- UI 说明改动：新增 `relicEffectSummary` 与 `relicGainText`；U 面板「🏺 遗物（被动宝物 · 拿到即自动生效）」区逐行列出中文合计效果（如 `船炮冷却共 -7%（炮击射速更快，需装有船炮）`），并说明无需 G 装备且区分下方潮汐密钥；G 装备面板顶部加一行提示说明遗物自动生效去 U 看；所有获得遗物的飘字/toast/事件文案改为 `relicGainText`（附名称+效果+自动生效）。
+- CDP 真实浏览器 5/5 通过（实测 `cannonCd` 1.6→1.488 自动生效、U/G 文案、手机 390 布局、0 报错），截图 `ui-audit/relic-heart-u-panel-1280.png`、`relic-note-g-panel-1280.png`、`relic-heart-u-panel-mobile.png`。
+
 ## 自动航行 / 箱子资源成长 / 望远镜岛屿情报（feat/autopilot-chests-telescope，基于 320b30b）
 - **分支与范围**：只在本任务工作树 `C:\Users\1\island-game-qol`、分支 `feat/autopilot-chests-telescope` 修改，未合并 main、未打 tag；保留 v4.3.0 BGM 文件与 `SFX.updateBgm` 驱动、v4.2 生产解锁顺序、船体外观/物理数值。
 
