@@ -4,9 +4,15 @@
 - 仓库：https://github.com/Heartunderbladde/island-game （分支 `main`，tag 管理可回退版本）
 - 在线试玩（GitHub Pages，main 根目录自动部署）：**https://heartunderbladde.github.io/island-game/**
 - 下一阶段设计：`DESIGN_EVENTS.md`（事件导演 / 潮讯 / 里程碑激励 / 挑战与机遇事件，v2.8–v3.0）
-- 当前最新 tag：**v3.32**（`main` 与 tag 均已推送）
+- 当前最新 tag：**v3.32.1**（`main` 与 tag 均已推送）
 - 日期：2026-12-23
 - 历史：Kimi 初版 → DeepSeek 接手（装备/货船武装/宝箱分级/美术）→ Kimi 继续（v2.1–v2.4）→ DeepSeek 修复与平衡（v2.5–v2.6）→ Kimi Code（v2.7、v3.3 UI、v3.5–v3.10）
+
+## v3.32.1 合并停靠面板独立开关
+- cherry-pick `fix/dock-panel-toggle` 的 `2cdf79f`；与v3.32蓝图按钮绑定冲突已手工保留双方，合并提交`d75fb94`
+- 停靠后HUD显示“🏝岛屿”；Esc/×仅关闭面板，岛屿按钮或Tab可重开且不离岸；提示同步显示Tab/E，重复E起航/停靠正常
+- 47项联合回归覆盖人口/住房/科技/存档、Esc/×/按钮/Tab/E与教程第一炮成本；真实浏览器完成全流程，1280×720与2048×1152 HUD和按钮可读
+- P0-D未提交战斗改动仍保留在工作区，不属于本修复tag
 
 ## v3.32 P0-C 人口蓝图、实验室与科技研究
 - HUD/U/停靠均可进入`T 方舟蓝图`；未达人口门槛只显示黑卡“锁+人口X解锁”，不出现名称、图标、效果、材料或研究时间；原建筑/工坊/船坞同步隐藏

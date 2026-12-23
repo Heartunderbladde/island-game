@@ -41,6 +41,7 @@
 | --- | --- |
 | 移动主船 | `WASD` 或方向键 |
 | 停靠 / 起航 | `E` |
+| 停靠时开合岛屿面板 | `Tab` 或 HUD「岛屿」按钮 |
 | 以鼠标指针为中心缩放地图 | 鼠标滚轮 |
 | 临时平移视角 | 右键或中键拖动 |
 | 瞄准并发射船炮 | 鼠标左键或空格 |
@@ -86,7 +87,7 @@ http://localhost:8000/index.html
 
 ## 版本管理
 
-当前游戏版本为 **v3.32**。主要版本通过 Git tag 保留，可在 [GitHub 仓库](https://github.com/Heartunderbladde/island-game) 中查看历史提交与可回退版本。
+当前游戏版本为 **v3.32.1**。主要版本通过 Git tag 保留，可在 [GitHub 仓库](https://github.com/Heartunderbladde/island-game) 中查看历史提交与可回退版本。
 
 ## 技术说明
 
