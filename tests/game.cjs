@@ -24,6 +24,7 @@ const tests = [
   "guardian-legacy",
   "preview",
   "controls",
+  "crew-land",
   "migration",
 ];
 (async () => {
@@ -207,6 +208,25 @@ const tests = [
               "nav",
             );
             cancelAutoNav(true);
+          });
+        }
+        if (test === "crew-land") {
+          await run(() => {
+            state.up.crew = 8;
+          });
+          await dock();
+          await p.waitForTimeout(80);
+          await run(() => {
+            const o = state.docked;
+            check(crew.length === 8, "crew count");
+            spreadIslandPeopleVisuals();
+            for (const c of crew) {
+              check(insideIsland(o, c.x, c.y), "crew logical off land " + c.idx);
+              check(
+                insideIsland(o, c._visX ?? c.x, c._visY ?? c.y),
+                "crew drawn off land " + c.idx,
+              );
+            }
           });
         }
         if (test === "camp") {

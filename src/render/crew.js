@@ -82,6 +82,11 @@ function drawCaptainAshore(c, t){
 }
 function drawCrew(c, t){
   if(c.hidden || c.aboard) return;
+  const o = state.docked;
+  if(o){
+    const vx = c._visX ?? c.x, vy = c._visY ?? c.y;
+    if(!insideIsland(o, c.x, c.y) || !insideIsland(o, vx, vy)) return;
+  }
   if(c.isCaptain){ drawCaptainAshore(c, t); return; }
   const x = Math.round((c._visX ?? c.x) - cam.x), y = Math.round((c._visY ?? c.y) - cam.y);
   ctx.save();ctx.translate(x,y);ctx.scale(PERSON_SCALE,PERSON_SCALE);ctx.translate(-x,-y);

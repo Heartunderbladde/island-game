@@ -4021,6 +4021,12 @@ function updateCaptainAshore(c, o, dt){
   if(pk) collectPickup(pk);
   if(captainControllable() && (mouseLeftHeld || keys.Space)) captainAttack();
 }
+// 船一靠岸，船员直接出现在岛上；上下船过渡不让人物走到海面上。
+function crewSpawnSpot(o, idx){
+  if(!o) return {x:boat.x, y:boat.y};
+  const lp=crewLanding(o);
+  return islandSpreadSpot(o, lp.x, lp.y, Math.max(0, Number.isFinite(idx)?idx:0), 7.0);
+}
 function spawnCrew(){
   rescueCaptain(); // 保底：船上不能没人
   crew.length = 0;
@@ -4028,7 +4034,8 @@ function spawnCrew(){
   const o = state.docked;
   for(let i=0;i<n;i++){
     const isCap = i === 0;
-    const c = {x: boat.x, y: boat.y, st: 'shore', tx: 0, ty: 0, t: 0,
+    const spawn = !isCap && o ? crewSpawnSpot(o, i) : {x: boat.x, y: boat.y};
+    const c = {x: spawn.x, y: spawn.y, st: 'shore', tx: 0, ty: 0, t: 0,
                carry: null, pick: null, delay: i*0.6, idx: i, phase: rnd(0, 6),
                hp: CREW_HP, atkT: 0, target: null, hidden: false,
                isCaptain: isCap, aboard: false};
@@ -4040,9 +4047,11 @@ function spawnCrew(){
 }
 function appendAboardCrew(){
   if(!state.docked||crew.length>=activeCrew())return;
-  const i=crew.length,isCap=i===0,c={x:boat.x,y:boat.y,st:'shore',tx:0,ty:0,t:0,carry:null,pick:null,delay:0.4,
+  const i=crew.length,isCap=i===0,o=state.docked;
+  const spawn=!isCap?crewSpawnSpot(o,i):{x:boat.x,y:boat.y};
+  const c={x:spawn.x,y:spawn.y,st:'shore',tx:0,ty:0,t:0,carry:null,pick:null,delay:0.4,
     idx:i,phase:rnd(0,6),hp:CREW_HP,atkT:0,target:null,hidden:false,isCaptain:isCap,aboard:false};
-  if(isCap) initCaptainAshore(c, state.docked);
+  if(isCap) initCaptainAshore(c, o);
   c.hp=crewMaxHp(c);if(!isCap)newShoreTarget(c);crew.push(c);
 }
 function syncMainCrewRoster(){
@@ -7658,7 +7667,7 @@ function spreadIslandPeopleVisuals(){
           for(let k = 0; k < 12; k++){
             const a = baseAng + k * Math.PI / 6;
             const nx = lx + Math.cos(a) * rr, ny = ly + Math.sin(a) * rr;
-            if(!hits(nx, ny)){ vx = nx; vy = ny; ok = true; break; }
+            if(!hits(nx, ny) && insideIsland(o, nx, ny)){ vx = nx; vy = ny; ok = true; break; }
           }
         }
         for(let ring = 1; ring <= 8 && !ok; ring++){
@@ -7666,7 +7675,7 @@ function spreadIslandPeopleVisuals(){
           for(let k = 0; k < 18; k++){
             const a = baseAng + k * Math.PI / 9;
             const nx = lx + Math.cos(a) * rr, ny = ly + Math.sin(a) * rr;
-            if(!hits(nx, ny)){ vx = nx; vy = ny; ok = true; break; }
+            if(!hits(nx, ny) && insideIsland(o, nx, ny)){ vx = nx; vy = ny; ok = true; break; }
           }
         }
       }
@@ -9882,6 +9891,11 @@ function drawCaptainAshore(c, t){
 }
 function drawCrew(c, t){
   if(c.hidden || c.aboard) return;
+  const o = state.docked;
+  if(o){
+    const vx = c._visX ?? c.x, vy = c._visY ?? c.y;
+    if(!insideIsland(o, c.x, c.y) || !insideIsland(o, vx, vy)) return;
+  }
   if(c.isCaptain){ drawCaptainAshore(c, t); return; }
   const x = Math.round((c._visX ?? c.x) - cam.x), y = Math.round((c._visY ?? c.y) - cam.y);
   ctx.save();ctx.translate(x,y);ctx.scale(PERSON_SCALE,PERSON_SCALE);ctx.translate(-x,-y);

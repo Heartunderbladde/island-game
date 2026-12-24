@@ -1,3 +1,9 @@
+// 船一靠岸，船员直接出现在岛上；上下船过渡不让人物走到海面上。
+function crewSpawnSpot(o, idx){
+  if(!o) return {x:boat.x, y:boat.y};
+  const lp=crewLanding(o);
+  return islandSpreadSpot(o, lp.x, lp.y, Math.max(0, Number.isFinite(idx)?idx:0), 7.0);
+}
 function spawnCrew(){
   rescueCaptain(); // 保底：船上不能没人
   crew.length = 0;
@@ -5,7 +11,8 @@ function spawnCrew(){
   const o = state.docked;
   for(let i=0;i<n;i++){
     const isCap = i === 0;
-    const c = {x: boat.x, y: boat.y, st: 'shore', tx: 0, ty: 0, t: 0,
+    const spawn = !isCap && o ? crewSpawnSpot(o, i) : {x: boat.x, y: boat.y};
+    const c = {x: spawn.x, y: spawn.y, st: 'shore', tx: 0, ty: 0, t: 0,
                carry: null, pick: null, delay: i*0.6, idx: i, phase: rnd(0, 6),
                hp: CREW_HP, atkT: 0, target: null, hidden: false,
                isCaptain: isCap, aboard: false};
@@ -17,9 +24,11 @@ function spawnCrew(){
 }
 function appendAboardCrew(){
   if(!state.docked||crew.length>=activeCrew())return;
-  const i=crew.length,isCap=i===0,c={x:boat.x,y:boat.y,st:'shore',tx:0,ty:0,t:0,carry:null,pick:null,delay:0.4,
+  const i=crew.length,isCap=i===0,o=state.docked;
+  const spawn=!isCap?crewSpawnSpot(o,i):{x:boat.x,y:boat.y};
+  const c={x:spawn.x,y:spawn.y,st:'shore',tx:0,ty:0,t:0,carry:null,pick:null,delay:0.4,
     idx:i,phase:rnd(0,6),hp:CREW_HP,atkT:0,target:null,hidden:false,isCaptain:isCap,aboard:false};
-  if(isCap) initCaptainAshore(c, state.docked);
+  if(isCap) initCaptainAshore(c, o);
   c.hp=crewMaxHp(c);if(!isCap)newShoreTarget(c);crew.push(c);
 }
 function syncMainCrewRoster(){

@@ -148,7 +148,7 @@ function spreadIslandPeopleVisuals(){
           for(let k = 0; k < 12; k++){
             const a = baseAng + k * Math.PI / 6;
             const nx = lx + Math.cos(a) * rr, ny = ly + Math.sin(a) * rr;
-            if(!hits(nx, ny)){ vx = nx; vy = ny; ok = true; break; }
+            if(!hits(nx, ny) && insideIsland(o, nx, ny)){ vx = nx; vy = ny; ok = true; break; }
           }
         }
         for(let ring = 1; ring <= 8 && !ok; ring++){
@@ -156,7 +156,7 @@ function spreadIslandPeopleVisuals(){
           for(let k = 0; k < 18; k++){
             const a = baseAng + k * Math.PI / 9;
             const nx = lx + Math.cos(a) * rr, ny = ly + Math.sin(a) * rr;
-            if(!hits(nx, ny)){ vx = nx; vy = ny; ok = true; break; }
+            if(!hits(nx, ny) && insideIsland(o, nx, ny)){ vx = nx; vy = ny; ok = true; break; }
           }
         }
       }
