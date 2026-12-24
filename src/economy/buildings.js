@@ -1,7 +1,8 @@
 // ================= 建筑 =================
 const BUILDINGS = {
   house:      {name: '居民房屋', icon:'🏠', cost: {wood: 18, stone: 6, fiber: 8}, color: '#d8b45a', unlock: 2, capacity: 4},
-  ranch:      {name: '农场', icon:'🌾', cost: {wood: 60, stone:30, fiber: 30}, res: 'food',  interval: 10, color: '#e05a4a', unlock: 5},
+  // 沿用原存档中的 ranch 键，保留升级、修复、目标与食物产量。
+  ranch:      {name: '捕鱼场', icon:'🐟', cost: {wood: 60, stone:30, fiber: 30}, res: 'food',  interval: 10, color: '#59b9de', unlock: 5},
   distillery: {name: '蒸馏厂', icon:'💧', cost: {wood: 70, stone: 50, fiber:30}, res: 'water', interval: 8,  color: '#4aa8e0', unlock: 5},
   lumber:     {name: '伐木场', icon:'🪵', cost: {wood: 30, stone: 15}, res: 'wood',  interval: 8,  color: '#8b5a2b', unlock: 10},
   quarry:     {name: '石材厂', icon:'🪨', cost: {wood: 45, stone: 25}, res: 'stone', interval: 10, color: '#9a9a9a', unlock: 15},
@@ -13,7 +14,7 @@ const BUILDINGS = {
   beacon:     {name: '潮汐灯塔', icon:'🗼', cost:{wood:160,stone:180,fiber:120},color:'#ffe5a0',unlock:100,tech:'lighthouse'}
 };
 const TECHS={
-  carpentry:{icon:'🪚',name:'框架营造',pop:15,cost:{wood:35,fiber:25},time:20,desc:'解锁居民房屋升级，每级额外增加2容量。'},
+  carpentry:{icon:'🪚',name:'框架营造',pop:BUILDINGS.laboratory.unlock,cost:{wood:35,fiber:25},time:20,desc:'解锁居民房屋升级，每级额外增加2容量。'},
   fieldKitchen:{icon:'🍲',name:'远航配给',pop:20,cost:{wood:45,food:30,fiber:20},time:25,desc:'解锁配给厨房，把岛上生产纳入稳定食物补给。'},
   rainCapture:{icon:'☔',name:'凝水集雨',pop:25,cost:{stone:45,fiber:30,water:25},time:28,desc:'解锁集雨水站，建立额外淡水生产。'},
   telescope:{icon:'🔭',name:'潮汐望远镜',pop:28,cost:{wood:50,stone:40,fiber:30},time:30,desc:'解锁「岛屿情报」：远程实时查看各岛驻守、待运库存、建筑废墟与敌情，并可一键设为自动航行目标。'},
@@ -37,8 +38,8 @@ function researchBlockReason(id){
     return state.tech.active===id?'正在研究中':'已有研究：'+(cur?cur.name:state.tech.active);
   }
   if(!canAfford(t.cost)){
-    const lack=Object.keys(t.cost).filter(k=>(state.res[k]||0)<t.cost[k]).map(k=>RES_CN[k]||k).join('、');
-    return '材料不足：'+lack;
+    const lack=Object.keys(t.cost).filter(k=>state.res[k]<t.cost[k]).map(k=>(t.cost[k]-state.res[k])+' '+RES_CN[k]);
+    return '还缺 '+lack.join('、');
   }
   return '';
 }
@@ -63,11 +64,11 @@ function updateResearch(dt){
 function buildingMaxed(b){return (b.level||1)>=BUILD_MAX_LEVEL||(b.type==='house'&&!hasTech('carpentry'))}
 function buildingDesc(type,level=1){
   const d=BUILDINGS[type];
-  if(type==='house')return hasTech('carpentry')?'提供人口容量；升级每级再+2，无需驻守':crewCount()>=15?'提供4人口容量；研究「框架营造」后可升级':'提供4人口容量，无需驻守';
+  if(type==='house')return hasTech('carpentry')?'提供人口容量；升级每级再+2，无需驻守':crewCount()>=TECHS.carpentry.pop?'提供4人口容量；研究「框架营造」后可升级':'提供4人口容量，无需驻守';
   if(type==='laboratory')return '选择科技进行研究；多座实验室与升级提高研究速度';
   if(type==='clinic')return '消耗食物6、水4，救治本岛船员与驻守伤员';
   if(type==='beacon')return '点亮新岸航路，记录四海封印与漂流者共享网络';
-  return '产出：'+RES_CN[d.res]+' / '+(d.interval/level).toFixed(1)+'s';
+  return (type==='ranch'?'仅限水边的鱼群资源点 · ':'')+'产出：'+RES_CN[d.res]+' / '+(d.interval/level).toFixed(1)+'s';
 }
 const BUILD_MAX_LEVEL = 4;
 // 建筑升级造价：L1→L2 ×2，L2→L3 ×4，L3→L4 ×6

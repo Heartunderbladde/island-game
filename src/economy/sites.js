@@ -1,4 +1,4 @@
-// ================= 生产资源点槽位（伐木场/石材厂/蒸馏厂/农场建在橙色光点资源点上） =================
+// ================= 生产资源点槽位（伐木场/石材厂/蒸馏厂/捕鱼场） =================
 const startingIsland = islands.reduce((a,b) => Math.hypot(a.x-WORLD_W/2,a.y-WORLD_H/2) <
   Math.hypot(b.x-WORLD_W/2,b.y-WORLD_H/2) ? a : b);
 const RESOURCE_SLOT_TYPES = ['lumber', 'quarry', 'distillery', 'ranch'];
@@ -35,11 +35,67 @@ function desiredSiteTypes(o){
   while(out.length < count) out.push(base[Math.floor(rng() * 4)]);
   return out;
 }
+// 锚点在真实岸线内侧，撒网方向指向外海或潟湖。岸上留足站位，网心必须落在水中。
+const FISH_BANK_INSET=11, NET_CAST_DISTANCE=30;
+function fishingDirection(o,p){
+  if(!p || !insideIsland(o,p.x,p.y)) return null;
+  const dx=p.x-o.x,dy=p.y-o.y,r=Math.hypot(dx,dy),c=coastAt(o,Math.atan2(dy,dx));
+  const side=Math.abs(c.rOut-r-FISH_BANK_INSET)<0.1 ? 1 :
+    c.rIn>36 && Math.abs(r-c.rIn-FISH_BANK_INSET)<0.1 ? -1 : 0;
+  if(!side || !r) return null;
+  const x=side*dx/r,y=side*dy/r;
+  if(insideIsland(o,p.x+x*NET_CAST_DISTANCE,p.y+y*NET_CAST_DISTANCE)) return null;
+  return {x,y};
+}
+function fishingBank(o,obstacles){
+  let best=null,score=-Infinity;
+  for(let i=0;i<COAST_K;i++){
+    const a=2*Math.PI*i/COAST_K,c=coastAt(o,a);
+    if(c.rOut-c.rIn<20) continue;
+    for(const side of c.rIn>36 ? [-1,1] : [1]){
+      const r=side===1 ? c.rOut-FISH_BANK_INSET : c.rIn+FISH_BANK_INSET;
+      const p={x:o.x+Math.cos(a)*r,y:o.y+Math.sin(a)*r},dir=fishingDirection(o,p);
+      if(!dir) continue;
+      // 同时检查网的两侧，优先平缓、开阔的湾岸。
+      const clear=[-8,8].every(d=>!insideIsland(o,p.x+dir.x*29-dir.y*d,p.y+dir.y*29+dir.x*d));
+      let distance=85;
+      for(const q of obstacles) distance=Math.min(distance,Math.hypot(p.x-q.x,p.y-q.y));
+      const value=distance+(side<0?8:0)+(clear?14:0)+Math.abs(dir.x)*10+dir.y*5;
+      if(value>score){ score=value; best=p; }
+    }
+  }
+  return best;
+}
+function positionFisheries(o){
+  const sites=o.buildSites.filter(s=>s.type==='ranch');
+  const buildings=o.buildings.filter(b=>b.type==='ranch');
+  if(!sites.length && !buildings.length) return;
+  const occupied=[...o.buildSites.filter(s=>s.type!=='ranch'),
+    ...o.buildings.filter(b=>b.type!=='ranch').map(b=>b.pos),...(o.campBuildings||[]),
+    o.cavePos,o.dockPos,o.guardianGate,o.armoryPos,o.smithyPos].filter(Boolean);
+  // 按旧坐标配对，避免同岛两个捕鱼场读档后交换等级或错占空槽。
+  const pairs=buildings.map(b=>{
+    const i=sites.findIndex(s=>slotBuilding(o,s)===b);
+    return {b,s:i>=0?sites.splice(i,1)[0]:null};
+  });
+  for(const pair of pairs) if(!pair.s) pair.s=sites.shift();
+  for(const {b,s} of pairs.concat(sites.map(s=>({s})))){
+    const source=b?.pos || s;
+    const p=fishingDirection(o,source) ? source : fishingBank(o,occupied);
+    if(!p) throw new Error('找不到可用的捕鱼岸线：'+o.name);
+    if(s){ s.x=p.x; s.y=p.y; }
+    if(b) b.pos={x:p.x,y:p.y};
+    occupied.push(p);
+  }
+}
 function ensureBuildSites(o){
   if(o.sitesReady) return o.buildSites;
   o.sitesReady = true;
   if(Array.isArray(o.buildSites) && o.buildSites.length === desiredSiteTypes(o).length &&
-     o.buildSites.every(s => s && isSlotBuildType(s.type) && Number.isFinite(s.x) && Number.isFinite(s.y) && insideIsland(o, s.x, s.y))) return o.buildSites;
+     o.buildSites.every(s => s && isSlotBuildType(s.type) && Number.isFinite(s.x) && Number.isFinite(s.y) && insideIsland(o, s.x, s.y))){
+    positionFisheries(o);
+    return o.buildSites;
+  }
   const types = desiredSiteTypes(o), usedB = new Set(), sites = [];
   const fixedObstacles = [...(o.campBuildings || [])];
   if(o.cavePos) fixedObstacles.push(o.cavePos);
@@ -56,6 +112,7 @@ function ensureBuildSites(o){
 
       pt = {x: b.pos.x, y: b.pos.y}; usedB.add(b); break;
     }
+    if(!pt && type==='ranch') pt=fishingBank(o,[...fixedObstacles,...sites,...o.buildings.map(b=>b.pos).filter(Boolean)]);
     if(!pt){
       let fallback = null, clearance = -1;
       for(let attempt = 0; attempt < 160; attempt++){
@@ -75,6 +132,7 @@ function ensureBuildSites(o){
     sites.push({type, x: pt.x, y: pt.y});
   }
   o.buildSites = sites;
+  positionFisheries(o);
   return sites;
 }
 function handleBuildSiteClick(o, s){
@@ -116,15 +174,11 @@ function drawBuildSite(o, s, t){
     ctx.fillStyle = '#c4f0ff'; ctx.fillRect(px+1 + Math.round(Math.sin(t*3)*2), py+1, 3, 1);
     ctx.fillStyle = '#9a7040'; ctx.fillRect(px-3, py-8, 2, 5); ctx.fillRect(px+2, py-7, 2, 4);
   } else {
-    // 农场资源点：耕地垄与嫩苗
-    ctx.fillStyle = '#6e4a2a'; ctx.fillRect(px-11, py-4, 22, 8);
-    for(let r = 0; r < 3; r++){
-      ctx.fillStyle = '#8a6038'; ctx.fillRect(px-10, py-3+r*3, 20, 1);
-      for(let c = 0; c < 5; c++){
-        ctx.fillStyle = c % 2 ? '#4fae52' : '#6fd46a';
-        ctx.fillRect(px - 9 + c*4, py - 5 + r*3, 2, 2);
-      }
-    }
+    const dir=fishingDirection(o,s);
+    ctx.fillStyle='#65472d'; ctx.fillRect(px-2,py-10,2,14);
+    ctx.fillStyle='#f5edce'; ctx.fillRect(px,py-10,9,6);
+    drawSilverFish(px+4,py-7,1);
+    if(dir) drawFishShoal(px+dir.x*NET_CAST_DISTANCE,py+dir.y*NET_CAST_DISTANCE,t);
   }
   // 统一的橙色小光点/小光标（悬浮在资源点上方，呼吸发光）
   const pulse = 0.5 + 0.5*Math.sin(t*4 + s.x*0.07), gx = px, gy = py - 25 - Math.round(pulse);
@@ -149,7 +203,7 @@ function build(o, type, slotOpt){
     const freeOfType = o.buildSites.filter(s => s.type === type && !slotBuilding(o, s));
     let slot = slotOpt || freeOfType[0] || null;
     if(slot && !freeOfType.includes(slot)) slot = null;
-    if(!slot){
+    if(!slot || (type==='ranch' && !fishingDirection(o,slot))){
       banner('⛔ 「' + o.name + '」的' + def.name + '资源点已用完（本岛限 ' + o.buildSites.filter(s => s.type === type).length + ' 个；橙色光点处才可建，可去其它岛找）');
       return false;
     }

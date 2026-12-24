@@ -6,6 +6,9 @@ const file = pathToFileURL(
 ).href;
 const tests = [
   "camp",
+  "captain-swing",
+  "production",
+  "research",
   "farm",
   "bgm",
   "cannon12",
@@ -140,8 +143,9 @@ const tests = [
               "old port",
             );
             check(
-              o.buildings[0].type === "ranch" && o.buildings[0].level === 3,
-              "farm retained",
+              o.buildings[0].type === "ranch" && o.buildings[0].level === 3 &&
+                fishingDirection(o, o.buildings[0].pos),
+              "legacy farm retained at water",
             );
             check(
               !tutorial.active &&
@@ -291,6 +295,177 @@ const tests = [
               o.campChestDone && o.campBuildings[0].ruined && !o.beasts.length,
               "load",
             );
+          });
+        }
+        if (test === "captain-swing") {
+          await dock();
+          await run(() => {
+            const o=state.docked, c=captainUnit();
+            const enemy=(x,y)=>({x:c.x+x, y:c.y-2+y, hp:100});
+            const front=enemy(10,0), flank=enemy(12,18), rear=enemy(-5,0), far=enemy(28,0);
+            o.beasts=[front,flank,rear,far];
+            Object.assign(mouse,{inside:true,wx:c.x+80,wy:c.y-2});
+            const sword=makeGear("sword",2);
+            state.equip[0]={weapon:sword};
+            const dmg=crewAtk(c);
+            traces.length=0;
+            check(captainAttack() && !captainAttack() && c.atkT===sword.cd, "one swing per cooldown");
+            check(front.hp===100-dmg && flank.hp===100-dmg && rear.hp===100 && far.hp===100,
+              "sweep only the forward sector");
+            check(c.swing && !traces.length,"sword replaces straight trace");
+            for(const dt of [0.06,0.08,0.15]){
+              updateCaptainAshore(c,o,dt);
+              drawCaptainAshore(c,1);
+            }
+            check(!c.swing && front.hp===100-dmg && flank.hp===100-dmg, "sweep expires without repeat hits");
+            c.atkT=0;
+            o.beasts=[enemy(-16,-9),enemy(-16,9)];
+            mouse.wx=c.x-50;
+            captainAttack();
+            check(o.beasts.every(b=>b.hp===100-dmg), "left-facing arc across angle wrap");
+            updateCaptainAshore(c,o,1);
+            mouse.wx=c.x+50;
+            state.equip[0].weapon=makeGear("musket",0);
+            o.beasts=[enemy(15,0),enemy(40,0)];
+            captainAttack();
+            check(o.beasts[0].hp<100 && o.beasts[1].hp===100 && !c.swing && traces.length===1,"single musket shot");
+            c.atkT=0; delete state.equip[0];
+            o.beasts=[enemy(9,0),enemy(20,0)];
+            captainAttack();
+            check(c.atkT===0.45 && !c.swing && traces.length===2 &&
+              o.beasts[0].hp===100-Math.max(2,crewDmg()) && o.beasts[1].hp===100,"original bare hand");
+            o.beasts=[];
+          });
+        }
+        if (test === "production") {
+          await dock();
+          await run(() => {
+            const o=state.docked;
+            check(BUILDINGS.ranch.name==="捕鱼场" && BUILDINGS.ranch.interval===10 &&
+              BUILDINGS.ranch.res==="food" && BUILDINGS.ranch.unlock===5,"fishery balance");
+            for(const island of islands){
+              check(island.buildSites.map(s=>s.type).join()===desiredSiteTypes(island).join(),"site mix");
+              for(const s of island.buildSites.filter(s=>s.type==="ranch")){
+                const dir=fishingDirection(island,s);
+                check(dir && insideIsland(island,s.x,s.y) &&
+                  !insideIsland(island,s.x+dir.x*NET_CAST_DISTANCE,s.y+dir.y*NET_CAST_DISTANCE),"water reach");
+              }
+            }
+            o.beasts=[];
+            state.up.crew=30;
+            state.tech.researched.fieldKitchen=state.tech.researched.rainCapture=true;
+            for (const k in state.res) state.res[k]=3000;
+            const types=["ranch","lumber","quarry","distillery","fiberworks","kitchen","collector"];
+            for(const type of types) check(build(o,type),"build "+type);
+            o.garrison=types.length;
+            syncGarrisonRoster();
+            updateGWorkers(o,0.05);
+            const people=o.garrisonCrew;
+            check(people.every(w=>atProductionPost(w)&&insideIsland(o,w.x,w.y)) &&
+              new Set(people.map(w=>w.post)).size===types.length,"distinct staffed posts");
+            for(const w of people){
+              cam.x=w.x-180;cam.y=w.y-115;
+              for(const t of [0.2,0.6,1.2,2.1,2.6]) drawGWorker(w,t);
+            }
+            const food=o.stock.food;
+            updateBuildings(7*weatherWorkMul());
+            check(o.stock.food===food+1,"kitchen food at seven seconds");
+            updateBuildings(3*weatherWorkMul()+0.001);
+            check(o.stock.food===food+2,"fishery food at ten seconds");
+            const original=people[0].post;
+            people[0].st="fight"; updateGWorkers(o,0.05);
+            check(!people[0].post && !atProductionPost(people[0]),"stop during combat");
+            people[0].st="work"; updateGWorkers(o,0.05);
+            check(people[0].post===original,"resume work");
+            people.length=1;o.garrison=1;people[0].t=0;
+            updateGWorkers(o,0.05);
+            check(people[0].post!==original && !people[0].working,"rotate with limited staff");
+            for(let i=0;i<1200&&!people[0].working;i++) updateGWorkers(o,0.05);
+            check(atProductionPost(people[0]),"walk to next post");
+            const old=people[0].post;
+            old.hp=0;old.ruined=true;updateGWorkers(o,0.05);
+            check(people[0].post!==old,"leave ruins");
+            o.garrison=0;syncGarrisonRoster();const before=o.stock.food;updateBuildings(50);
+            check(!people.length && before===o.stock.food,"withdrawal stops production");
+            // Recreate two inland farms on one island, including a damaged building and a ruin.
+            save();
+            const d=JSON.parse(localStorage.getItem(SAVE_KEY));
+            const record=d.isl[islands.indexOf(o)];
+            const a=record.sites.find(s=>s.type==="ranch"), b=record.sites.find(s=>s.type==="quarry");
+            Object.assign(a,fixedCampPoint(o));
+            b.type="ranch";
+            record.buildings=[{type:"ranch",pos:{x:b.x,y:b.y},level:3,hp:97},
+              {type:"ranch",pos:{x:a.x,y:a.y},level:2,hp:0,ruined:true}];
+            d.goal="upgrade:ranch:3";d.res.wood=1;d.up.crew=5;
+            suppressSave=true;
+            localStorage.setItem(SAVE_KEY,JSON.stringify(d));
+          });
+          await p.reload();
+          const coords=await run(() => {
+            const o=startingIsland, [first,second]=o.buildings;
+            check(first.level===3 && first.hp===97 && second.ruined && second.level===2,"old levels and durability");
+            check(goalInfo(goal)?.name.includes("捕鱼场"),"old goal migrated");
+            check(slotTypeCounts(o).free.ranch===0 && o.buildings.every(b=>fishingDirection(o,b.pos)) &&
+              Math.hypot(first.pos.x-second.pos.x,first.pos.y-second.pos.y)>30,"two shoreline slots");
+            save();
+            return JSON.stringify(o.buildings.map(b=>b.pos));
+          });
+          await p.reload();
+          const saved=await run(()=>JSON.stringify(startingIsland.buildings.map(b=>b.pos)));
+          if(coords!==saved) throw Error("fisheries moved after reload");
+        }
+        if (test === "research") {
+          await run(() => {
+            state.up.crew=10;
+            backfillMilestones();
+            Object.keys(state.res).forEach(k=>state.res[k]=1000);
+            check(researchBlockReason("carpentry"),"no lab");
+            for(const type of ["house","house","laboratory"]) check(build(startingIsland,type),"build "+type);
+            updateQuests();
+            Object.assign(state.res,{wood:23,stone:110,fiber:42});
+            updateLabGuide();toggleTechPanel();updateLabGuide();
+            const btn=document.querySelector('[data-research="carpentry"]');
+            check(state.labGuide.step===1 && labPower()===1 && housingCap()===10,"screenshot setup");
+            check(btn,"carpentry card missing when lab unlocks at 10");
+            check(btn.disabled && btn.title.includes("12") && $("labGuideText").textContent.includes("12"),
+              "missing twelve wood in both places");
+            btn.click();
+            check(!state.tech.active && state.res.wood===23,"no charge on insufficient materials");
+            gainRes("wood",12);renderTechPanel(false);updateLabGuide();
+            check(document.querySelector('[data-research="carpentry"]:enabled.tutorialFocus'),"ready to research");
+          });
+          const research=p.locator('[data-research="carpentry"]');
+          if(width===390) await research.tap(); else await research.click();
+          await run(()=>{
+            check(state.tech.active==="carpentry" && state.res.wood===0 && state.res.fiber===17,"start from actual button");
+            check(!startResearch("carpentry"),"cannot requeue");
+            updateResearch(5);save();
+          });
+          await p.reload();
+          await run(()=>{
+            check(state.tech.active==="carpentry" && state.tech.progress>=5,"keep research on reload");
+            const lab=startingIsland.buildings.find(b=>b.type==="laboratory");
+            lab.ruined=true;
+            const paused=state.tech.progress;
+            updateResearch(10);
+            check(state.tech.progress===paused,"pause when laboratory is ruined");
+            lab.ruined=false;updateResearch(20);updateLabGuide();
+            check(hasTech("carpentry") && state.labGuide.step===2 && !state.tech.active,"unlock upgrade lesson");
+            toggleTechPanel();
+            for(const [id,t] of Object.entries(TECHS)){
+              if(id==="carpentry") continue;
+              state.up.crew=t.pop-1;
+              check(researchBlockReason(id).includes("人口"),"locked "+id);
+              state.up.crew=t.pop;
+              Object.keys(state.res).forEach(k=>state.res[k]=1000);
+              renderTechPanel(true);
+              const btn=document.querySelector('[data-research="'+id+'"]');
+              check(btn && !btn.disabled,"button "+id);
+              btn.click();
+              check(state.tech.active===id,"start "+id);
+              updateResearch(t.time);
+              check(hasTech(id) && !state.tech.active,"finish "+id);
+            }
           });
         }
         if (test === "farm") {

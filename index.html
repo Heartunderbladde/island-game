@@ -1972,6 +1972,7 @@ function load(){
     boat.leak = !!d.leak;
     if(d.isl)
       d.isl.slice(0, islands.length).forEach((r,i) => {
+        islands[i].sitesReady = false;
         if(Array.isArray(r.sites) && r.sites.length) islands[i].buildSites = r.sites.map(s => ({type: s.type, x: Number(s.x), y: Number(s.y)}));
         if(r.res) islands[i].res = r.res;
         if(typeof r.garrison === 'number') islands[i].garrison = r.garrison;
@@ -2924,7 +2925,8 @@ function useFixkit(){
 // ================= 建筑 =================
 const BUILDINGS = {
   house:      {name: '居民房屋', icon:'🏠', cost: {wood: 18, stone: 6, fiber: 8}, color: '#d8b45a', unlock: 2, capacity: 4},
-  ranch:      {name: '农场', icon:'🌾', cost: {wood: 60, stone:30, fiber: 30}, res: 'food',  interval: 10, color: '#e05a4a', unlock: 5},
+  // 沿用原存档中的 ranch 键，保留升级、修复、目标与食物产量。
+  ranch:      {name: '捕鱼场', icon:'🐟', cost: {wood: 60, stone:30, fiber: 30}, res: 'food',  interval: 10, color: '#59b9de', unlock: 5},
   distillery: {name: '蒸馏厂', icon:'💧', cost: {wood: 70, stone: 50, fiber:30}, res: 'water', interval: 8,  color: '#4aa8e0', unlock: 5},
   lumber:     {name: '伐木场', icon:'🪵', cost: {wood: 30, stone: 15}, res: 'wood',  interval: 8,  color: '#8b5a2b', unlock: 10},
   quarry:     {name: '石材厂', icon:'🪨', cost: {wood: 45, stone: 25}, res: 'stone', interval: 10, color: '#9a9a9a', unlock: 15},
@@ -2936,7 +2938,7 @@ const BUILDINGS = {
   beacon:     {name: '潮汐灯塔', icon:'🗼', cost:{wood:160,stone:180,fiber:120},color:'#ffe5a0',unlock:100,tech:'lighthouse'}
 };
 const TECHS={
-  carpentry:{icon:'🪚',name:'框架营造',pop:15,cost:{wood:35,fiber:25},time:20,desc:'解锁居民房屋升级，每级额外增加2容量。'},
+  carpentry:{icon:'🪚',name:'框架营造',pop:BUILDINGS.laboratory.unlock,cost:{wood:35,fiber:25},time:20,desc:'解锁居民房屋升级，每级额外增加2容量。'},
   fieldKitchen:{icon:'🍲',name:'远航配给',pop:20,cost:{wood:45,food:30,fiber:20},time:25,desc:'解锁配给厨房，把岛上生产纳入稳定食物补给。'},
   rainCapture:{icon:'☔',name:'凝水集雨',pop:25,cost:{stone:45,fiber:30,water:25},time:28,desc:'解锁集雨水站，建立额外淡水生产。'},
   telescope:{icon:'🔭',name:'潮汐望远镜',pop:28,cost:{wood:50,stone:40,fiber:30},time:30,desc:'解锁「岛屿情报」：远程实时查看各岛驻守、待运库存、建筑废墟与敌情，并可一键设为自动航行目标。'},
@@ -2960,8 +2962,8 @@ function researchBlockReason(id){
     return state.tech.active===id?'正在研究中':'已有研究：'+(cur?cur.name:state.tech.active);
   }
   if(!canAfford(t.cost)){
-    const lack=Object.keys(t.cost).filter(k=>(state.res[k]||0)<t.cost[k]).map(k=>RES_CN[k]||k).join('、');
-    return '材料不足：'+lack;
+    const lack=Object.keys(t.cost).filter(k=>state.res[k]<t.cost[k]).map(k=>(t.cost[k]-state.res[k])+' '+RES_CN[k]);
+    return '还缺 '+lack.join('、');
   }
   return '';
 }
@@ -2986,11 +2988,11 @@ function updateResearch(dt){
 function buildingMaxed(b){return (b.level||1)>=BUILD_MAX_LEVEL||(b.type==='house'&&!hasTech('carpentry'))}
 function buildingDesc(type,level=1){
   const d=BUILDINGS[type];
-  if(type==='house')return hasTech('carpentry')?'提供人口容量；升级每级再+2，无需驻守':crewCount()>=15?'提供4人口容量；研究「框架营造」后可升级':'提供4人口容量，无需驻守';
+  if(type==='house')return hasTech('carpentry')?'提供人口容量；升级每级再+2，无需驻守':crewCount()>=TECHS.carpentry.pop?'提供4人口容量；研究「框架营造」后可升级':'提供4人口容量，无需驻守';
   if(type==='laboratory')return '选择科技进行研究；多座实验室与升级提高研究速度';
   if(type==='clinic')return '消耗食物6、水4，救治本岛船员与驻守伤员';
   if(type==='beacon')return '点亮新岸航路，记录四海封印与漂流者共享网络';
-  return '产出：'+RES_CN[d.res]+' / '+(d.interval/level).toFixed(1)+'s';
+  return (type==='ranch'?'仅限水边的鱼群资源点 · ':'')+'产出：'+RES_CN[d.res]+' / '+(d.interval/level).toFixed(1)+'s';
 }
 const BUILD_MAX_LEVEL = 4;
 // 建筑升级造价：L1→L2 ×2，L2→L3 ×4，L3→L4 ×6
@@ -3242,7 +3244,7 @@ function buildingPlot(o){
   }
   return best || sampleOn(o, 26);
 }
-// ================= 生产资源点槽位（伐木场/石材厂/蒸馏厂/农场建在橙色光点资源点上） =================
+// ================= 生产资源点槽位（伐木场/石材厂/蒸馏厂/捕鱼场） =================
 const startingIsland = islands.reduce((a,b) => Math.hypot(a.x-WORLD_W/2,a.y-WORLD_H/2) <
   Math.hypot(b.x-WORLD_W/2,b.y-WORLD_H/2) ? a : b);
 const RESOURCE_SLOT_TYPES = ['lumber', 'quarry', 'distillery', 'ranch'];
@@ -3279,11 +3281,67 @@ function desiredSiteTypes(o){
   while(out.length < count) out.push(base[Math.floor(rng() * 4)]);
   return out;
 }
+// 锚点在真实岸线内侧，撒网方向指向外海或潟湖。岸上留足站位，网心必须落在水中。
+const FISH_BANK_INSET=11, NET_CAST_DISTANCE=30;
+function fishingDirection(o,p){
+  if(!p || !insideIsland(o,p.x,p.y)) return null;
+  const dx=p.x-o.x,dy=p.y-o.y,r=Math.hypot(dx,dy),c=coastAt(o,Math.atan2(dy,dx));
+  const side=Math.abs(c.rOut-r-FISH_BANK_INSET)<0.1 ? 1 :
+    c.rIn>36 && Math.abs(r-c.rIn-FISH_BANK_INSET)<0.1 ? -1 : 0;
+  if(!side || !r) return null;
+  const x=side*dx/r,y=side*dy/r;
+  if(insideIsland(o,p.x+x*NET_CAST_DISTANCE,p.y+y*NET_CAST_DISTANCE)) return null;
+  return {x,y};
+}
+function fishingBank(o,obstacles){
+  let best=null,score=-Infinity;
+  for(let i=0;i<COAST_K;i++){
+    const a=2*Math.PI*i/COAST_K,c=coastAt(o,a);
+    if(c.rOut-c.rIn<20) continue;
+    for(const side of c.rIn>36 ? [-1,1] : [1]){
+      const r=side===1 ? c.rOut-FISH_BANK_INSET : c.rIn+FISH_BANK_INSET;
+      const p={x:o.x+Math.cos(a)*r,y:o.y+Math.sin(a)*r},dir=fishingDirection(o,p);
+      if(!dir) continue;
+      // 同时检查网的两侧，优先平缓、开阔的湾岸。
+      const clear=[-8,8].every(d=>!insideIsland(o,p.x+dir.x*29-dir.y*d,p.y+dir.y*29+dir.x*d));
+      let distance=85;
+      for(const q of obstacles) distance=Math.min(distance,Math.hypot(p.x-q.x,p.y-q.y));
+      const value=distance+(side<0?8:0)+(clear?14:0)+Math.abs(dir.x)*10+dir.y*5;
+      if(value>score){ score=value; best=p; }
+    }
+  }
+  return best;
+}
+function positionFisheries(o){
+  const sites=o.buildSites.filter(s=>s.type==='ranch');
+  const buildings=o.buildings.filter(b=>b.type==='ranch');
+  if(!sites.length && !buildings.length) return;
+  const occupied=[...o.buildSites.filter(s=>s.type!=='ranch'),
+    ...o.buildings.filter(b=>b.type!=='ranch').map(b=>b.pos),...(o.campBuildings||[]),
+    o.cavePos,o.dockPos,o.guardianGate,o.armoryPos,o.smithyPos].filter(Boolean);
+  // 按旧坐标配对，避免同岛两个捕鱼场读档后交换等级或错占空槽。
+  const pairs=buildings.map(b=>{
+    const i=sites.findIndex(s=>slotBuilding(o,s)===b);
+    return {b,s:i>=0?sites.splice(i,1)[0]:null};
+  });
+  for(const pair of pairs) if(!pair.s) pair.s=sites.shift();
+  for(const {b,s} of pairs.concat(sites.map(s=>({s})))){
+    const source=b?.pos || s;
+    const p=fishingDirection(o,source) ? source : fishingBank(o,occupied);
+    if(!p) throw new Error('找不到可用的捕鱼岸线：'+o.name);
+    if(s){ s.x=p.x; s.y=p.y; }
+    if(b) b.pos={x:p.x,y:p.y};
+    occupied.push(p);
+  }
+}
 function ensureBuildSites(o){
   if(o.sitesReady) return o.buildSites;
   o.sitesReady = true;
   if(Array.isArray(o.buildSites) && o.buildSites.length === desiredSiteTypes(o).length &&
-     o.buildSites.every(s => s && isSlotBuildType(s.type) && Number.isFinite(s.x) && Number.isFinite(s.y) && insideIsland(o, s.x, s.y))) return o.buildSites;
+     o.buildSites.every(s => s && isSlotBuildType(s.type) && Number.isFinite(s.x) && Number.isFinite(s.y) && insideIsland(o, s.x, s.y))){
+    positionFisheries(o);
+    return o.buildSites;
+  }
   const types = desiredSiteTypes(o), usedB = new Set(), sites = [];
   const fixedObstacles = [...(o.campBuildings || [])];
   if(o.cavePos) fixedObstacles.push(o.cavePos);
@@ -3300,6 +3358,7 @@ function ensureBuildSites(o){
 
       pt = {x: b.pos.x, y: b.pos.y}; usedB.add(b); break;
     }
+    if(!pt && type==='ranch') pt=fishingBank(o,[...fixedObstacles,...sites,...o.buildings.map(b=>b.pos).filter(Boolean)]);
     if(!pt){
       let fallback = null, clearance = -1;
       for(let attempt = 0; attempt < 160; attempt++){
@@ -3319,6 +3378,7 @@ function ensureBuildSites(o){
     sites.push({type, x: pt.x, y: pt.y});
   }
   o.buildSites = sites;
+  positionFisheries(o);
   return sites;
 }
 function handleBuildSiteClick(o, s){
@@ -3360,15 +3420,11 @@ function drawBuildSite(o, s, t){
     ctx.fillStyle = '#c4f0ff'; ctx.fillRect(px+1 + Math.round(Math.sin(t*3)*2), py+1, 3, 1);
     ctx.fillStyle = '#9a7040'; ctx.fillRect(px-3, py-8, 2, 5); ctx.fillRect(px+2, py-7, 2, 4);
   } else {
-    // 农场资源点：耕地垄与嫩苗
-    ctx.fillStyle = '#6e4a2a'; ctx.fillRect(px-11, py-4, 22, 8);
-    for(let r = 0; r < 3; r++){
-      ctx.fillStyle = '#8a6038'; ctx.fillRect(px-10, py-3+r*3, 20, 1);
-      for(let c = 0; c < 5; c++){
-        ctx.fillStyle = c % 2 ? '#4fae52' : '#6fd46a';
-        ctx.fillRect(px - 9 + c*4, py - 5 + r*3, 2, 2);
-      }
-    }
+    const dir=fishingDirection(o,s);
+    ctx.fillStyle='#65472d'; ctx.fillRect(px-2,py-10,2,14);
+    ctx.fillStyle='#f5edce'; ctx.fillRect(px,py-10,9,6);
+    drawSilverFish(px+4,py-7,1);
+    if(dir) drawFishShoal(px+dir.x*NET_CAST_DISTANCE,py+dir.y*NET_CAST_DISTANCE,t);
   }
   // 统一的橙色小光点/小光标（悬浮在资源点上方，呼吸发光）
   const pulse = 0.5 + 0.5*Math.sin(t*4 + s.x*0.07), gx = px, gy = py - 25 - Math.round(pulse);
@@ -3393,7 +3449,7 @@ function build(o, type, slotOpt){
     const freeOfType = o.buildSites.filter(s => s.type === type && !slotBuilding(o, s));
     let slot = slotOpt || freeOfType[0] || null;
     if(slot && !freeOfType.includes(slot)) slot = null;
-    if(!slot){
+    if(!slot || (type==='ranch' && !fishingDirection(o,slot))){
       banner('⛔ 「' + o.name + '」的' + def.name + '资源点已用完（本岛限 ' + o.buildSites.filter(s => s.type === type).length + ' 个；橙色光点处才可建，可去其它岛找）');
       return false;
     }
@@ -3836,7 +3892,8 @@ function captainTargets(o){
   for(const b of o.campBuildings || []) if(b.hp > 0) list.push(b);
   return list;
 }
-// 船长使用 0 号装备槽武器手动攻击：近战扇形斩、火枪沿瞄准线射击；无武器基础空手近战
+// 刀光与伤害共用出手方向、半径和半角。一次攻击只结算一次，动画不重复扣血。
+const CAPTAIN_SWING = {duration:0.26, halfAngle:1.2};
 function captainAttack(){
   if(!captainControllable()) return false;
   const c = captainUnit();
@@ -3884,19 +3941,24 @@ function captainAttack(){
     return true;
   }
   // 近战武器或空手近战
-  const bare = !w, reach = w ? Math.max(20, (w.range || 6) + 14) : 18, cd = w ? w.cd : 0.45;
+  const bare = !w, sword = w?.type==='sword';
+  const reach = sword ? (w.range || 6) + 17 : 18, cd = w ? w.cd : 0.45;
   c.atkT = cd;
   const raw = w ? crewAtk(c) : Math.max(2, crewDmg());
   const col = w ? RARITIES[w.rarity].color : '#f0e0b8';
-  const ex = c.x + Math.cos(ang)*reach*0.85, ey = (c.y - 2) + Math.sin(ang)*reach*0.85;
-  traces.push({x1:c.x + Math.cos(ang)*3, y1:(c.y - 3) + Math.sin(ang)*3, x2:ex, y2:ey, life:0.14, color:col});
+  if(sword){
+    c.swing = {age:0, ang, reach, color:col, direction:c.faceDir};
+  }else{
+    const ex = c.x + Math.cos(ang)*reach*0.85, ey = (c.y - 2) + Math.sin(ang)*reach*0.85;
+    traces.push({x1:c.x + Math.cos(ang)*3, y1:(c.y - 3) + Math.sin(ang)*3, x2:ex, y2:ey, life:0.14, color:col});
+  }
   if(bare && !c._bareTip){ c._bareTip = true; floatText(c.x, c.y - 18, '空手近战（装备长剑/火枪更强）', '#d8e4f0'); }
   let hitAny = false;
-  for(const b of targets.slice()){
-    const d = Math.hypot(b.x - c.x, b.y - c.y);
+  for(const b of targets){
+    const d = Math.hypot(b.x - c.x, b.y - (sword ? c.y-2 : c.y));
     if(d > reach) continue;
     const da = Math.abs(angDiff(ang, Math.atan2(b.y - (c.y - 2), b.x - c.x)));
-    if(d > 8 && da > 1.15) continue; // 扇形外但贴身 8 内仍可打到
+    if(sword ? da > CAPTAIN_SWING.halfAngle : (d > 8 && da > 1.15)) continue;
     hitAny = true;
     if(b.isCampBuilding){ damageCampBuilding(o, b, raw, c); continue; }
     const dmg = crewHitEnemy(b, raw, w, c);
@@ -3927,6 +3989,7 @@ function captainStep(o, c, nx, ny){
   }
 }
 function updateCaptainAshore(c, o, dt){
+  if(c.swing && ((c.swing.age+=dt)>=CAPTAIN_SWING.duration || !captainControllable() || crewWeapon(c)?.type!=='sword')) c.swing=null;
   c.carry = null; c.pick = null; c.pk = null; c.target = null; // 不采集也不自动追敌
   c.atkT = Math.max(0, (c.atkT || 0) - dt);
   if(c.hp <= 0){ killCrewInCombat(c, null); return; }
@@ -7253,7 +7316,7 @@ function refreshEventPanel(force){
 
 // ---- 人口里程碑：开埠礼 + 船旗 ----
 const MILESTONES = [
-  {crew: 5,  name: '农场与蒸馏厂', types: ['ranch','distillery'], flag: '#55a6e8', events: '岛民商队、老水手'},
+  {crew: 5,  name: '捕鱼场与蒸馏厂', types: ['ranch','distillery'], flag: '#55a6e8', events: '岛民商队、老水手'},
   {crew: 10, name: '伐木场', type: 'lumber', flag: '#47c7b0', events: '漂流瓶海图'},
   {crew: 15, name: '石材厂', type: 'quarry', flag: '#61d463', events: '海怪踪迹'},
   {crew: 20, name: '纤维厂', type: 'fiberworks', flag: '#e9a63b', events: '远洋商船（v3.0）'},
@@ -7446,8 +7509,7 @@ function updateCrates(dt){
 }
 
 // ================= 驻守采集 =================
-// ---- 驻守小人动画（v3.13）：纯视觉，产出仍按 o.garrison 计算 ----
-const GW_CAP = 8; // 每岛最多显示的驻守小人（再多就挤了）
+// 分配实际驻守人员到工位，不另造人物，产出仍按原来的全岛驻守规则计算。
 const GARRISON_SHIP_INTERVAL = 20;
 function syncGarrisonRoster(){
   for(const o of islands){
@@ -7458,38 +7520,71 @@ function syncGarrisonRoster(){
       const localIdx=o.garrisonCrew.length;
       const homeSpot=islandSpreadSpot(o, camp.x, camp.y, localIdx, 7.0);
       o.garrisonCrew.push({x:homeSpot.x,y:homeSpot.y,tx:px,ty:py,t:rnd(0,3),seed:rnd(0,10),working:false,
-        st:'work',hp:20,atkT:0,target:null,idx:0,delay:0,hidden:false,aboard:false});
+        st:'work',hp:20,atkT:0,target:null,idx:0,delay:0,hidden:false,aboard:false,newArrival:true});
     }
     if(o.garrisonCrew.length>o.garrison)o.garrisonCrew.length=o.garrison;
   }
   let slot=activeCrew();for(const o of islands)for(const g of o.garrisonCrew){g.idx=slot++;const mh=crewMaxHp(g);g.hp=Math.min(mh,g.hp||mh)}
 }
 function availableGarrisonWorkers(o){return (o.garrisonCrew||[]).filter(g=>g.hp>0&&g.st==='work')}
-// 目标点：资源点/建筑/工坊/洞穴优先（分散工位），其次随机岸点
+function atProductionPost(w){
+  return w.st==='work' && w.hp>0 && w.working && w.post && buildingIsActive(w.post);
+}
+function assignProductionPost(o,w,b){
+  const dir=b.type==='ranch' ? fishingDirection(o,b.pos) : null;
+  const scale=1+((b.level||1)-1)*0.12;
+  const dx=dir ? dir.x*4 : (b.type==='lumber'?14:b.type==='quarry'?-14:-8)*scale;
+  const dy=dir ? dir.y*4 : (b.type==='distillery'?3:7)*scale;
+  const {x,y}=b.pos;
+  w.post=b; w.fishingDir=dir; w.working=false;
+  w.route=null; w.crossing=false; w.stuckT=0;
+  w.tx=x; w.ty=y;
+  for(const [mx,my] of [[1,1],[-1,1],[1,-1],[-1,-1]]){
+    if(insideIsland(o,x+dx*mx,y+dy*my)){ w.tx=x+dx*mx; w.ty=y+dy*my; break; }
+  }
+  if(w.newArrival){ w.x=w.tx; w.y=w.ty; }
+}
+// 空余人员仍在岛上采集。每个工位只分配一人，人手不足时依次轮换。
 function gwTarget(o, w){
   const cands = [];
   for(const nd of o.nodes) if(o.res[nd.kind] > 0) cands.push(nd);
-  for(const b of o.buildings) if(b.pos && !b.ruined) cands.push(b.pos);
-  if(o.smithyPos) cands.push(o.smithyPos);
-  if(o.armoryPos) cands.push(o.armoryPos);
-  if(o.cave && o.cavePos) cands.push(o.cavePos);
   const p = cands.length && Math.random() < 0.75 ? cands[ri(0, cands.length-1)] : sampleOn(o, 12);
   const spot = islandSpreadSpot(o, p.x, p.y, Number.isFinite(w.idx) ? w.idx : (w.seed || 0) * 37, 9.5);
   w.tx = spot.x; w.ty = spot.y;
 }
 function updateGWorkers(o, dt){
+  const posts=o.buildings.filter(b=>BUILDINGS[b.type]?.interval && buildingIsActive(b));
+  const free=new Set(posts);
   for(const w of o.garrisonCrew){
-    if(w.st!=='work')continue;
+    if(!w.post) continue;
+    if(w.st==='work' && w.hp>0 && free.delete(w.post)) continue;
+    w.post=null; w.working=false;
+    if(w.st==='work') gwTarget(o,w);
+  }
+  for(const w of o.garrisonCrew){
+    if(w.st!=='work'||w.hp<=0)continue;
+    if(free.size && (!w.post || (w.working && w.t<=0))){
+      const start=o.nextPost||0;
+      for(let n=0;n<posts.length;n++){
+        const i=(start+n)%posts.length, b=posts[i];
+        if(!free.delete(b)) continue;
+        if(w.post) free.add(w.post);
+        assignProductionPost(o,w,b);
+        o.nextPost=(i+1)%posts.length;
+        break;
+      }
+    }
+    w.newArrival=false;
     if(w.working){
       w.t -= dt;
-      if(w.t <= 0){ gwTarget(o, w); w.working = false; }
+      if(!w.post && w.t <= 0){ gwTarget(o, w); w.working = false; }
       continue;
     }
     const dx = w.tx - w.x, dy = w.ty - w.y, d = Math.hypot(dx, dy);
-    if(d < 1.5){ w.working = true; w.t = rnd(3, 7); continue; }
+    if(d < 1.5){ w.working = true; w.t = w.post ? 12 : rnd(3, 7); continue; }
     const x0=w.x,y0=w.y;moveTo(w,w.tx,w.ty,26,dt,o);
     w.stuckT=Math.hypot(w.x-x0,w.y-y0)<.02?(w.stuckT||0)+dt:0;
-    if(w.stuckT>8){w.stuckT=0;w.route=null;w.crossing=false;gwTarget(o,w)}
+    if(w.stuckT>8){w.stuckT=0;w.route=null;w.crossing=!!w.post;if(!w.post)gwTarget(o,w)}
   }
 }
 function updateGarrisonCombat(o,dt){
@@ -7548,7 +7643,8 @@ function spreadIslandPeopleVisuals(){
     }
     if(o.garrisonCrew) for(const w of o.garrisonCrew) if(w) people.push(w);
     if(!people.length) continue;
-    people.sort((a, b) => (b.isCaptain ? 1 : 0) - (a.isCaptain ? 1 : 0) || (a.idx ?? 0) - (b.idx ?? 0));
+    const rank=p=>p.isCaptain ? 2 : atProductionPost(p) ? 1 : 0;
+    people.sort((a, b) => rank(b)-rank(a) || (a.idx ?? 0) - (b.idx ?? 0));
     const placed = [];
     const hits = (x, y) => placed.some(q => Math.hypot(q.x - x, q.y - y) < minD);
     for(let pi = 0; pi < people.length; pi++){
@@ -8406,7 +8502,7 @@ function drawGearSprite(px, py, g, t){
     ctx.fillRect(px + 5 - (ph % 3), py - 4 + bob, 1, 1);
   }
 }
-function drawBuilding(bx, by, kind, t, level){
+function drawBuilding(bx, by, kind, t, level, running=true, bank=null){
   level = level || 1;
   ctx.save();
   ctx.translate(bx, by);
@@ -8447,12 +8543,12 @@ function drawBuilding(bx, by, kind, t, level){
     // 锯台、旋转锯片与待加工原木
     R(-1,-3,13,3,'#5a3a24');R(0,-4,12,1,'#c29a62');R(1,0,2,4,'#3d2b20');R(9,0,2,4,'#3d2b20');
     log(1,-6,10);E(7,-4,3,3,'#aab0b8');E(7,-4,1,1,'#3f454d');
-    R(7,-7,1,2,Math.sin(t*10)>0?'#f4fbff':'#737b84');
+    R(7,-7,1,2,running && Math.sin(t*10)>0?'#f4fbff':'#737b84');
     // 木料堆、树桩、斧头和碎木屑
     log(-18,0,10);log(-17,-3,9);log(-16,-6,7);log(9,1,9);
     R(12,-3,5,5,'#6a4325');E(14,-3,3,1,'#c79a5e');R(15,-9,1,7,'#8a6a42');R(14,-10,3,2,'#c8d0d4');
     R(-8,4,1,1,'#d8b45a');R(-5,3,2,1,'#c79a5e');R(3,4,1,1,'#d8b45a');
-    smoke(-7,-19,0.12);
+    if(running) smoke(-7,-19,0.12);
   } else if(kind === 'quarry'){
     // 分层采矿坑与矿石台阶
     E(-6,1,13,6,'#555960');E(-6,0,11,5,'#8b8f96');E(-6,0,8,3,'#3f444b');
@@ -8469,7 +8565,7 @@ function drawBuilding(bx, by, kind, t, level){
     R(1,-1,8,5,'#4b5058');R(2,-2,6,1,'#9a9fa6');R(3,-3,3,2,'#c2c6cc');
     E(3,5,2,2,'#24282e');E(8,5,2,2,'#24282e');
     R(15,1,4,3,'#9a9fa6');R(16,0,3,1,'#d0d3d8');
-    if(Math.sin(t*3)>0.35){R(-7,-4,1,1,'#d5c6a8');R(-4,-2,2,1,'#c5b496')}
+    if(running && Math.sin(t*3)>0.35){R(-7,-4,1,1,'#d5c6a8');R(-4,-2,2,1,'#c5b496')}
   } else if(kind === 'fiberworks'){
     R(-18,2,36,3,'#6a5238');
     // 编织棚与 stepped 草顶
@@ -8479,7 +8575,7 @@ function drawBuilding(bx, by, kind, t, level){
     // 大型晾晒架，纤维束分色并随风摆动
     R(-2,-13,2,16,'#5a3a22');R(16,-13,2,16,'#5a3a22');R(-3,-14,22,2,'#7a5230');
     for(let i=0;i<7;i++){
-      const sway=Math.sin(t*2+i)>0.55?1:0;
+      const sway=running && Math.sin(t*2+i)>0.55?1:0;
       R(1+i*2,-11,1,7+(i%2),'#d8d098');R(1+i*2+sway,-5+(i%2),2,2,i%2?'#7fae54':'#b8c978');
       R(1+i*2,-12,2,1,'#eee4b0');
     }
@@ -8489,32 +8585,41 @@ function drawBuilding(bx, by, kind, t, level){
     E(12,1,5,3,'#8b5a2b');E(12,0,4,2,'#4fae52');R(10,-1,5,1,'#d8e8a0');
     barrel(-11,0,'#9a7040');
   } else if(kind === 'ranch'){
-    // 农场围栏
-    for(let x=-18;x<=18;x+=6){R(x,-1,2,8,'#7a5a38');R(x,-2,2,1,'#c29a62')}
-    R(-18,1,38,2,'#9a7048');R(-18,5,38,1,'#7a5230');
-    // 红谷仓、白门框与干草阁楼
-    R(-16,-13,17,15,'#8b2f2a');R(-15,-12,15,3,'#b24a3a');roof(-17,-17,19,'#4a2923');
-    R(-12,-7,9,9,'#f0e0d0');R(-11,-6,7,8,'#6d2b27');R(-8,-6,1,8,'#f0e0d0');
-    R(-11,-12,7,4,'#3c241e');R(-10,-11,5,2,'#d8b45a');
-    // 农田与三排麦穗
-    R(2,-8,16,9,'#6e4a2a');
-    for(let row=0;row<3;row++)for(let i=0;i<5;i++){
-      const sx=3+i*3, sy=row*3-6;
-      R(sx,sy-3,1,4,'#8ab342');R(sx-1,sy-4,2,2,'#f2cc67');
+    // 栈桥顺着水面伸出，遮阳棚、晾鱼架和木桶留在岸侧。
+    ctx.save(); ctx.rotate(bank ? Math.atan2(bank.y,bank.x) : 0);
+    R(-5,-5,23,11,'#553723');
+    for(let i=-4;i<18;i+=3){
+      R(i,-5,2.6,10,i%2?'#bc8756':'#d39b63');
+      R(i,-4,1,1,'#f5d294'); R(i,3,1,1,'#684127');
     }
+    for(const y of [-5,5]){ R(15,y-1,3,3,'#62442a'); R(15,y-1,3,1,'#f6cd80'); }
+    ctx.restore();
+    ctx.scale(bank?.x<0?-1:1,1);
+    R(-19,0,20,4,'#7f512d'); R(-18,0,18,1,'#e5ac6c');
+    R(-18,-12,2,14,'#704427'); R(-4,-12,2,14,'#704427'); R(-16,-10,12,1,'#d3b47d');
+    R(-19,-17,16,4,'#123d50'); R(-20,-14,19,4,'#236d84');
+    for(let i=0;i<5;i++) R(-20+4*i,-14,3,5,i%2?'#f1dfb0':'#41adbc');
+    for(let i=0;i<3;i++){
+      R(-15+4*i,-9,1,4,'#815632'); R(-16+4*i,-7,3,4,'#77acc5');
+      R(-15+4*i,-6,1,3,'#e6fbff');
+    }
+    barrel(-17,-1); R(-8,1,5,4,'#ab5732'); R(-8,2,5,2,'#fff0d2');
   } else if(kind === 'distillery'){
     // 砖石耐热地基
     R(-18,1,36,4,'#5a4a3c');for(let x=-16;x<17;x+=6)R(x,2,4,1,'#9a8270');
     // 铜制加热釜与炉火
     R(-14,-10,13,12,'#a86032');E(-7,-10,7,3,'#d08a4a');R(-13,-8,2,8,'#e0a060');
-    R(-12,-4,8,6,'#4a3026');R(-10,-3,5,4,'#ff8a3a');R(-9,-2,3,2,'#ffd94a');
-    R(-9,-17,3,7,'#6a4a3a');smoke(-7,-20,0.42);
+    R(-12,-4,8,6,'#4a3026');R(-9,-17,3,7,'#6a4a3a');
+    if(running){
+      R(-10,-3,5,4,'#ff8a3a');R(-9,-2,3,2,'#ffd94a');
+      smoke(-7,-18,0.42); smoke(-7,-23,0.31);
+    }
     // 冷凝罐、完整铜管、阀门与淡水滴
     R(4,-14,9,16,'#7f8b91');E(8,-14,5,2,'#c4d0d4');R(5,-12,2,11,'#aebdc2');
     R(-1,-12,6,2,'#c07a3a');R(-2,-12,2,6,'#c07a3a');R(0,-8,2,7,'#c07a3a');R(0,-3,7,2,'#c07a3a');
     E(1,-7,3,3,'#6a4a2a');E(1,-7,1,1,'#ffd94a');
     R(13,-8,2,8,'#aebdc2');R(13,-1,5,2,'#aebdc2');barrel(14,0,'#6a8aa8');
-    R(16,1,1,2,Math.sin(t*5)>0?'#7fd4f5':'#4aa8e0');
+    if(running) R(16,1,1,2,Math.sin(t*5)>0?'#7fd4f5':'#4aa8e0');
     R(6,-8,4,3,'#e8f0f0');R(7,-7,2,1,'#4aa8e0');
   } else if(kind === 'laboratory'){
     R(-18,2,36,4,'#455565');R(-16,-12,30,15,'#49677a');roof(-18,-17,34,'#263c50');
@@ -8682,6 +8787,152 @@ function drawDock(o, t){
   ctx.fillStyle='#fff0b0';ctx.fillRect(42,-22,2,1);
   ctx.restore();
 }
+// 岸边鱼群、撒网与收网。网在空中展开，落水后收拢，绳头跟随工人的手。
+function drawSilverFish(x,y,face){
+  ctx.save(); ctx.translate(Math.round(x),Math.round(y)); ctx.scale(face,1);
+  ctx.fillStyle='#174f71'; ctx.fillRect(-4,-2,2,4); ctx.fillRect(-2,-1,5,2);
+  ctx.fillStyle='#83d6e6'; ctx.fillRect(-2,-2,4,2);
+  ctx.fillStyle='#f4f9df'; ctx.fillRect(-1,0,4,1);
+  ctx.fillStyle='#173246'; ctx.fillRect(1,-1,1,1);
+  ctx.restore();
+}
+function drawFishShoal(x,y,t){
+  for(let i=0;i<3;i++){
+    const p=t*1.65+i*2.1;
+    drawSilverFish(x+Math.sin(p)*6,y+Math.cos(p)*4,Math.cos(p)>0?1:-1);
+  }
+  ctx.fillStyle='#aceaf7'; ctx.fillRect(x-10,y+2,4,1); ctx.fillRect(x+4,y-5,6,1);
+}
+function workLine(x,y,tx,ty,color,width=1){
+  ctx.strokeStyle=color; ctx.lineWidth=width;
+  ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(tx,ty); ctx.stroke();
+}
+function drawCastNet(p,tx,ty){
+  const toss=Math.min(1,Math.max(0,(p-0.16)/0.23));
+  const pull=Math.min(1,Math.max(0,(p-0.53)/0.36));
+  const distance=toss*(1-pull*pull);
+  const hx=3+2*Math.sin(toss*Math.PI),hy=-5-3*Math.sin(toss*Math.PI)-pull;
+  const x=hx+(tx-hx)*distance, y=hy+(ty-hy)*distance-8*4*toss*(1-toss);
+  const radius=1.6+8*distance*(1-pull), height=radius*(0.52+0.36*Math.sin(toss*Math.PI));
+  workLine(1,-5,hx,hy,'#ecb882',2.3);
+  workLine(hx,hy,x,y,'#fff1bd',0.75);
+  ctx.save(); ctx.translate(x,y);
+  ctx.fillStyle='rgba(206,246,235,0.22)'; ell(0,0,radius,height);
+  ctx.strokeStyle='#f9e6b6'; ctx.lineWidth=0.65;
+  for(const f of [0.55,1]){
+    ctx.beginPath();ctx.ellipse(0,0,radius*f,height*f,0,0,Math.PI*2);ctx.stroke();
+  }
+  for(let i=0;i<8;i++){
+    const a=i*Math.PI/4,dx=radius*Math.cos(a),dy=height*Math.sin(a);
+    workLine(0,0,dx,dy,'#f0e9c3',0.48);
+    ctx.fillStyle=i%2?'#6a5437':'#ffaf47';ctx.fillRect(dx-0.7,dy-0.7,1.4,1.4);
+  }
+  if(p>0.62 && p<0.91) drawSilverFish(0,-1,1);
+  ctx.restore();
+  if(p>=0.39 && p<0.63){
+    const q=(p-0.39)/0.24;
+    ctx.save();ctx.globalAlpha=1-q;ctx.strokeStyle='#d3fbff';ctx.lineWidth=1;
+    ctx.beginPath();ctx.ellipse(tx,ty,9+q*6,5+q*3,0,0,Math.PI*2);ctx.stroke();
+    for(const side of [-1,1]){
+      ctx.fillStyle='#d8ffff'; ctx.fillRect(tx+side*(8+6*q),ty-3-20*q*(1-q),1.5,2);
+    }
+    ctx.restore();
+  }
+}
+function drawWorkTool(p,axe){
+  // 蓄力、快速落下、短暂停顿，再抬起。落点与木屑/碎石的起点重合。
+  const lift=p<0.42 ? p/0.42 : p<0.62 ? 1-Math.pow((p-0.42)/0.2,2) : 0;
+  const angle=(axe?0.12:0.39)-lift*2.2;
+  const hx=2.5,hy=-5.2,dx=hx+7.4*Math.cos(angle),dy=hy+7.4*Math.sin(angle);
+  if(axe){
+    ctx.fillStyle='#573920';ctx.fillRect(9,-10,3,11);
+    ctx.fillStyle='#b1773c';ctx.fillRect(9,-9,1,9);
+    ctx.fillStyle='#1c603f';ctx.fillRect(5,-15,11,6);
+    ctx.fillStyle='#37964e';ctx.fillRect(6,-18,9,6);
+    ctx.fillStyle='#89c957';ctx.fillRect(7,-19,6,3);
+    ctx.fillStyle='#e5b46d';ctx.fillRect(9,-5,2,1);
+  }else{
+    ctx.fillStyle='#414b60';ctx.fillRect(5,-2,11,4);
+    ctx.fillStyle='#808b9c';ctx.fillRect(7,-4,7,5);
+    ctx.fillStyle='#cad5de';ctx.fillRect(8,-4,5,1);
+  }
+  workLine(hx,hy,dx,dy,'#452f20',2);
+  workLine(hx,hy,dx,dy,'#d39b5a',1);
+  ctx.save();ctx.translate(dx,dy);ctx.rotate(angle);
+  if(axe){
+    ctx.fillStyle='#51687a';ctx.fillRect(-1,-2,2,5);
+    ctx.fillStyle='#dee8ec';ctx.fillRect(-2,-1,3,4);ctx.fillRect(-2,2,4,1);
+  }else{
+    ctx.beginPath();ctx.moveTo(-1,-4);ctx.quadraticCurveTo(2,0,-1,4);
+    ctx.strokeStyle='#d1dfe7';ctx.lineWidth=1.6;ctx.stroke();
+  }
+  ctx.restore();
+  workLine(0,-5,hx+Math.cos(angle)*2,hy+Math.sin(angle)*2,'#f7bd86',1.9);
+  if(p>=0.62){
+    const q=(p-0.62)/0.38;
+    for(let i=0;i<4;i++){
+      ctx.fillStyle=axe?(i%2?'#ffce79':'#ac612f'):(i%2?'#ffe8aa':'#a4c3da');
+      ctx.fillRect(Math.round(dx+(i-1.7)*4*q),Math.round(dy-(17+i*4)*q*(1-q)+3*q),1.5,1);
+    }
+  }
+}
+function drawWorkBench(type,p,tx,ty){
+  const turn=p*2*Math.PI, motion=Math.sin(turn);
+  if(type==='distillery'){
+    ctx.beginPath();ctx.arc(tx,ty,2.8,0,Math.PI*2);
+    ctx.lineWidth=1.2;ctx.strokeStyle='#813623';ctx.stroke();
+    const a=motion*1.6, dx=Math.cos(a)*2.6,dy=Math.sin(a)*2.6;
+    workLine(tx-dx,ty-dy,tx+dx,ty+dy,'#ffb341',1.5);
+    workLine(1,-5,tx+dx,ty+dy,'#efb379',1.8);
+    ctx.fillStyle='#ffe39d';ctx.fillRect(tx-1,ty-1,2,2);
+  }else if(type==='fiberworks'){
+    ctx.fillStyle='#6c4428';ctx.fillRect(4,-7,1,8);ctx.fillRect(10,-7,1,8);
+    for(let i=0;i<4;i++)workLine(5,-6+i,10,-6+i,'#f7de96',0.65);
+    workLine(1,-4,7+motion*3,-4,'#f1b785',1.8);
+    ctx.fillStyle='#bd6e35';ctx.fillRect(6+motion*3,-5,3,2);
+  }else{
+    const cook=type==='kitchen';
+    ctx.fillStyle=cook?'#41342d':'#824a2a';ctx.fillRect(4,-3,7,5);
+    ctx.fillStyle=cook?'#df9862':'#88deec';ell(7.5,-3,3.5,1.2);
+    workLine(7,-3,6+motion*2,-8,'#dba457',1.2);
+    workLine(1,-5,6+motion*2,-7,'#efb379',1.9);
+    ctx.fillStyle=cook?'#f9f1d3':'#a5ecfa';ctx.fillRect(9,-4-4*(cook?p:1-p),1,2);
+  }
+}
+function drawProductionWorker(w,t){
+  const b=w.post,type=b.type,dir=w.fishingDir;
+  const x=Math.round(w.x-cam.x),y=Math.round(w.y-cam.y);
+  if(x < -52 || x>viewW()+52 || y < -52 || y>viewH()+52) return;
+  const face=(dir?dir.x:b.pos.x-w.x)<0?-1:1;
+  const tools=type==='lumber'||type==='quarry', fishing=type==='ranch';
+  const p=(t/(fishing?3.25:tools?1.22:2.1)+w.seed)%1;
+  const lean=tools?Math.max(0,1-Math.abs(p-0.63)*7):0.5+0.5*Math.sin(p*Math.PI*2);
+  const coat={ranch:'#277691',lumber:'#ac4827',quarry:'#476790',distillery:'#267567'}[type]||'#724073';
+  ctx.save();ctx.translate(x,y);ctx.scale(face*PERSON_SCALE,PERSON_SCALE);
+  ctx.fillStyle='rgba(20,25,24,0.36)';ell(0,1,4,1.4);
+  ctx.fillStyle='#282a3d';ctx.fillRect(-3,-3,2,4);ctx.fillRect(1,-3,2,4);
+  ctx.save();ctx.translate(lean,lean);ctx.rotate(lean*0.12);
+  ctx.fillStyle='#202d36';ctx.fillRect(-3,-8,6,6);
+  ctx.fillStyle=coat;ctx.fillRect(-2,-8,5,5);
+  ctx.fillStyle='#ffcf72';ctx.fillRect(-2,-4,4,1);
+  ctx.fillStyle='#f0bc85';ctx.fillRect(-2,-11,5,4);
+  ctx.fillStyle='#432e28';ctx.fillRect(-2,-11,2,3);ctx.fillRect(2,-10,1,1);
+  ctx.fillStyle='#483527';ctx.fillRect(-4,-12,9,2);
+  ctx.fillStyle=type==='quarry'?'#ffac32':fishing?'#58c7c5':'#e2b451';
+  ctx.fillRect(-3,-14,6,3);ctx.fillRect(-4,-12,9,1);
+  ctx.fillStyle='#fff3bb';ctx.fillRect(-2,-14,4,1);
+  if(type==='quarry')ctx.fillRect(2,-13,2,2);
+  ctx.restore();
+  if(tools) drawWorkTool(p,type==='lumber');
+  else if(fishing && dir){
+    drawCastNet(p,(b.pos.x+dir.x*NET_CAST_DISTANCE-w.x)*face/PERSON_SCALE,
+      (b.pos.y+dir.y*NET_CAST_DISTANCE-w.y)/PERSON_SCALE);
+  }else{
+    const scale=1+((b.level||1)-1)*0.12;
+    drawWorkBench(type,p,(b.pos.x+scale-w.x)*face/PERSON_SCALE,(b.pos.y-7*scale-w.y)/PERSON_SCALE);
+  }
+  ctx.restore();
+}
 function drawIsland(o, t){
   const x = Math.round(o.x - cam.x), y = Math.round(o.y - cam.y);
   if(x < -o.R-60 || y < -o.R-60 || x > viewW()+o.R+60 || y > viewH()+o.R+60) return;
@@ -8780,8 +9031,6 @@ function drawIsland(o, t){
       ctx.fillStyle = '#e05a4a'; ctx.fillRect(dx, dy-2, 1, 1); ctx.fillRect(dx+2, dy-1, 1, 1);
     }
   }
-  // 驻守小人：离岛后也持续在岛上走动劳作（位置分散到资源点/建筑/工坊）
-  if(o.garrisonCrew) for(const w of o.garrisonCrew) drawGWorker(w, t);
   if(o.guardian){
     const gx=Math.round(o.guardianGate.x-cam.x),gy=Math.round(o.guardianGate.y-cam.y);
     ctx.fillStyle='#516777';ell(gx,gy,13,10);
@@ -8805,14 +9054,17 @@ function drawIsland(o, t){
     ensureBuildingState(bd);
     const bx = Math.round(bd.pos.x - cam.x), by = Math.round(bd.pos.y-cam.y);
     if(bd.ruined) drawRuinedBuilding(bx,by,bd,t);
-    else drawBuilding(bx,by,bd.type,t,bd.level||1);
+    else {
+      const running=o.garrisonCrew?.some(w=>w.post===bd && atProductionPost(w));
+      drawBuilding(bx,by,bd.type,t,bd.level||1,!!running,bd.type==='ranch'?fishingDirection(o,bd.pos):null);
+    }
     if(bd.flashT > 0 && !bd.ruined){
       ctx.save();ctx.globalAlpha=Math.min(.55,bd.flashT*3);ctx.fillStyle='#ff493d';ell(bx,by-7,22,16);ctx.restore();
     }
     if(!bd.ruined && (bd.hp < bd.maxHp || raidThreat)) drawBuildingHealth(bx,by,bd);
     const blv = bd.level || 1;
     for(let li=0;li<blv;li++){ctx.fillStyle=bd.ruined?'#8b8174':'#ffd94a';ctx.fillRect(bx-7+li*4,by+12,3,2)}
-    if(!bd.ruined && blv >= 2){
+    if(!bd.ruined && blv >= 2 && !BUILDINGS[bd.type]?.interval){
       const sy = Math.round(Math.sin(t*2 + bd.pos.x)*1);
       ctx.fillStyle = 'rgba(220,220,230,0.55)';
       ctx.fillRect(bx+6,by-23-sy,2,2);ctx.fillRect(bx+8,by-28-sy,3,3);
@@ -8829,6 +9081,8 @@ function drawIsland(o, t){
   for(const b of o.beasts){ if(b.isRaider || b.isCampPirate) drawRaider(b,t); else drawBeast(b,t); }
   if(o.boss) drawBeast(o.boss, t);
   if(o.garrison > 0) drawGarrison(o, t);
+  // 建筑画完再画驻守者，避免屋顶和工作台挡住手上的动作。
+  for(const w of o.garrisonCrew||[]) drawGWorker(w,t);
   for(const pk of pickups){
     if(pk.isl !== o) continue;
     const px = Math.round(pk.x - cam.x), py = Math.round(pk.y - cam.y);
@@ -9024,7 +9278,7 @@ function drawBeast(b, t){
     ctx.fillText('!', x, barY - 3);
   }
 }
-function drawCaptainFigure(t){
+function drawCaptainFigure(t, swinging=false){
   const look = Math.sin(t*1.6) > 0.45;
   ctx.fillStyle = 'rgba(0,0,0,0.25)'; ell(0, 1, 4, 1.5);
   // 长靴与深蓝船长制服
@@ -9038,11 +9292,14 @@ function drawCaptainFigure(t){
   ctx.fillRect(-2, -4, 1, 1); ctx.fillRect(1, -4, 1, 1); ctx.fillRect(-2, -2, 1, 1);
   // 手臂与望远镜，偶尔举起眺望
   ctx.fillStyle = '#1c3d64'; ctx.fillRect(-5, -6, 2, 4); ctx.fillRect(3, -6, 2, 4);
-  ctx.fillStyle = '#e8b083'; ctx.fillRect(-5, -3, 2, 1); ctx.fillRect(3, look ? -8 : -3, 2, 1);
-  ctx.fillStyle = '#8b642e';
-  if(look){ ctx.fillRect(4, -10, 5, 1); ctx.fillRect(8, -11, 2, 2); }
-  else { ctx.fillRect(4, -5, 5, 1); ctx.fillRect(8, -6, 2, 2); }
-  ctx.fillStyle = '#ffd76a'; ctx.fillRect(5, look ? -10 : -5, 3, 1);
+  ctx.fillStyle = '#e8b083'; ctx.fillRect(-5, -3, 2, 1);
+  if(!swinging){
+    ctx.fillRect(3, look ? -8 : -3, 2, 1);
+    ctx.fillStyle = '#8b642e';
+    if(look){ ctx.fillRect(4, -10, 5, 1); ctx.fillRect(8, -11, 2, 2); }
+    else { ctx.fillRect(4, -5, 5, 1); ctx.fillRect(8, -6, 2, 2); }
+    ctx.fillStyle = '#ffd76a'; ctx.fillRect(5, look ? -10 : -5, 3, 1);
+  }
   // 面孔、白胡须与醒目的双角船长帽
   ctx.fillStyle = '#e8b083'; ctx.fillRect(-2, -11, 4, 4);
   ctx.fillStyle = '#2a1a12'; ctx.fillRect(-1, -10, 1, 1); ctx.fillRect(1, -10, 1, 1);
@@ -9542,6 +9799,7 @@ function drawMonster(m, t){
 }
 // 驻守小人：简化版劳作小人（走腿/俯身挥手）
 function drawGWorker(w, t){
+  if(atProductionPost(w)){ drawProductionWorker(w,t); return; }
   const x = Math.round((w._visX ?? w.x) - cam.x), y = Math.round((w._visY ?? w.y) - cam.y);
   if(x < -6 || x > viewW()+6 || y < -12 || y > viewH()+6) return;
   const f = Math.floor((w.working ? t*5 : t*8) + w.seed) % 2;
@@ -9577,16 +9835,43 @@ function drawGWorker(w, t){
   ctx.restore();
 }
 
+function drawCaptainSwing(s,x,y){
+  const p=s.age/CAPTAIN_SWING.duration, r=s.reach, half=CAPTAIN_SWING.halfAngle;
+  const u=Math.min(1,p/0.78), a=half*(2*u*u*(3-2*u)-1);
+  const tail=Math.max(-half,a-1.65+Math.max(0,p-0.78)*6);
+  const fade=Math.min(1,(1-p)*5);
+  ctx.save();
+  ctx.translate(x,y-2); ctx.rotate(s.ang); ctx.scale(1,s.direction);
+  // 从刀尖往后收细的弧形残影，颜色沿用武器品质。
+  ctx.fillStyle=s.color; ctx.globalAlpha=fade*0.48;
+  ctx.beginPath(); ctx.arc(0,0,r,tail,a);
+  for(let i=0;i<=12;i++){
+    const f=i/12, angle=a+(tail-a)*f, radius=r-7*(1-f);
+    ctx.lineTo(Math.cos(angle)*radius,Math.sin(angle)*radius);
+  }
+  ctx.closePath(); ctx.fill();
+  ctx.globalAlpha=fade; ctx.lineWidth=1.25; ctx.strokeStyle='#fff7ca';
+  ctx.beginPath(); ctx.arc(0,0,r,tail,a); ctx.stroke();
+  ctx.rotate(a);
+  ctx.fillStyle='#17314a'; ctx.fillRect(3,-2,r-5,4);
+  ctx.fillStyle='#e9aa75'; ctx.fillRect(3,-1.5,4,3);
+  ctx.fillStyle='#ffd064'; ctx.fillRect(7,-3.5,1.5,7);
+  ctx.fillStyle=s.color; ctx.fillRect(9,-1,r-10,2);
+  ctx.fillStyle='#ffffff'; ctx.fillRect(9,0,r-9,1);
+  ctx.restore();
+}
 function drawCaptainAshore(c, t){
   const x = Math.round(c.x - cam.x), y = Math.round(c.y - cam.y);
   const down = c.st === 'down' || c.st === 'injured';
   const moving = (c.walking || c.st === 'rally') && !down;
   const bob = moving ? -Math.abs(Math.sin(t*9 + (c.phase||0))) * 1.5 : 0;
-  const face = c.faceDir === -1 ? -1 : 1, cs = PERSON_SCALE * 0.95;
+  const swing = !down && c.st==='shore' && c.swing;
+  const face = swing ? swing.direction : (c.faceDir === -1 ? -1 : 1), cs = PERSON_SCALE * 0.95;
   ctx.save();
   if(down){ ctx.translate(x, y - 2); ctx.rotate(Math.PI/2); ctx.scale(1.05, 1.05); drawCaptainFigure(t); }
-  else { ctx.translate(x, Math.round(y + bob)); ctx.scale(face * cs, cs); drawCaptainFigure(t); }
+  else { ctx.translate(x, Math.round(y + bob)); ctx.scale(face * cs, cs); drawCaptainFigure(t,!!swing); }
   ctx.restore();
+  if(swing) drawCaptainSwing(swing,x,y);
   const maxHp = crewMaxHp(c), ratio = Math.max(0, c.hp)/Math.max(1, maxHp), barY = y - 28;
   ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(x-9, barY-1, 18, 4);
   ctx.fillStyle = '#4a1a1a'; ctx.fillRect(x-8, barY, 16, 2);
@@ -11407,7 +11692,7 @@ function renderLabGuideUI(){
   const localTarget = state.docked ? labGuideHouseTarget(state.docked) : null;
   const cost = g.step === 2 ? (localTarget ? localTarget.cost : (labGuideHouseTarget() || {}).cost) : null;
   const localHouses = state.docked ? state.docked.buildings.filter(b => b.type === 'house' && buildingIsActive(b)).length : 0;
-  const sig = [g.step, mobileMode, dockOpen, techOpen, modalBottom, window.innerHeight, Math.round(document.documentElement.clientWidth), state.res.wood, state.res.stone, state.res.fiber,
+  const sig = [g.step, crewCount(), mobileMode, dockOpen, techOpen, modalBottom, window.innerHeight, Math.round(document.documentElement.clientWidth), state.res.wood, state.res.stone, state.res.fiber,
     state.tech.active, Math.floor(state.tech.progress), !!state.docked, localTarget ? localTarget.idx : -1, localHouses,
     cost ? cost.wood+'/'+cost.stone+'/'+cost.fiber : 'none'].join('|');
   if(sig === labGuideUiSig) return;
@@ -11422,14 +11707,18 @@ function renderLabGuideUI(){
       : '「方舟实验室」（研究所）已解锁！停靠一座小岛（E），在「营地与生产建筑」里建造方舟实验室。';
     prog = '造价 木 '+state.res.wood+'/60 · 石 '+state.res.stone+'/50 · 纤维 '+state.res.fiber+'/30' + (state.docked ? '' : ' · 尚未停靠');
   }else if(g.step === 1){
-    if(techOpen && state.tech.active === 'carpentry') text = '正在研究「框架营造」……完成后自动进入下一步：升级一次居民房屋。';
-    else if(techOpen) text = '在下方高亮的「框架营造」卡片点「研究」（35木+25纤维），它是升级居民房屋的前提。';
-    else text = mobileMode
-      ? '实验室已建成！点右上「☰ 菜单」→「蓝图」，研究「框架营造」，解锁居民房屋升级。'
-      : '实验室已建成！按 T 打开「方舟蓝图」，研究「框架营造」，解锁居民房屋升级。';
-    if(state.tech.active === 'carpentry') prog = '研究进度 '+Math.floor(state.tech.progress)+'/'+TECHS.carpentry.time+' 秒';
-    else if(state.tech.active) prog = '另一研究进行中：'+TECHS[state.tech.active].name+'，完成后即可研究';
-    else prog = '研究消耗 木 '+state.res.wood+'/35 · 纤维 '+state.res.fiber+'/25' + (techOpen ? '' : ' · 需打开蓝图面板');
+    const why=researchBlockReason('carpentry');
+    if(state.tech.active==='carpentry'){
+      text='正在研究「框架营造」，完成后就能升级居民房屋。';
+      prog='研究进度 '+Math.floor(state.tech.progress)+'/'+TECHS.carpentry.time+' 秒';
+    }else{
+      if(why) text='「框架营造」暂不可研究。'+why+'。';
+      else if(techOpen) text='材料已齐，点「框架营造」卡片上的「研究」解锁房屋升级。';
+      else text=mobileMode
+        ? (dockOpen?'先关闭岛屿面板，':'')+'点「菜单 → 蓝图」，研究「框架营造」。'
+        : '按 T 打开「方舟蓝图」，研究「框架营造」，解锁房屋升级。';
+      prog='研究消耗 · '+tutorialCost(TECHS.carpentry.cost);
+    }
   }else{
     if(localTarget){
       text = mobileMode
@@ -11477,6 +11766,7 @@ function applyLabGuideFocus(){
     else if(state.docked) focus('lab-island-open', mobileMode ? $('mIsland') : $('btnIsland'), false);
     else if(mobileMode && nearIsl) focus('lab-dock-near', $('mDock'), false);
   }else if(g.step === 1){
+    if(crewCount()<TECHS.carpentry.pop || state.tech.active) return;
     if(techOpen){
       const btn = $('techPanel').querySelector('button[data-research="carpentry"]');
       if(btn) focus('lab-research-carp', btn, true);

@@ -96,8 +96,6 @@ function drawIsland(o, t){
       ctx.fillStyle = '#e05a4a'; ctx.fillRect(dx, dy-2, 1, 1); ctx.fillRect(dx+2, dy-1, 1, 1);
     }
   }
-  // 驻守小人：离岛后也持续在岛上走动劳作（位置分散到资源点/建筑/工坊）
-  if(o.garrisonCrew) for(const w of o.garrisonCrew) drawGWorker(w, t);
   if(o.guardian){
     const gx=Math.round(o.guardianGate.x-cam.x),gy=Math.round(o.guardianGate.y-cam.y);
     ctx.fillStyle='#516777';ell(gx,gy,13,10);
@@ -121,14 +119,17 @@ function drawIsland(o, t){
     ensureBuildingState(bd);
     const bx = Math.round(bd.pos.x - cam.x), by = Math.round(bd.pos.y-cam.y);
     if(bd.ruined) drawRuinedBuilding(bx,by,bd,t);
-    else drawBuilding(bx,by,bd.type,t,bd.level||1);
+    else {
+      const running=o.garrisonCrew?.some(w=>w.post===bd && atProductionPost(w));
+      drawBuilding(bx,by,bd.type,t,bd.level||1,!!running,bd.type==='ranch'?fishingDirection(o,bd.pos):null);
+    }
     if(bd.flashT > 0 && !bd.ruined){
       ctx.save();ctx.globalAlpha=Math.min(.55,bd.flashT*3);ctx.fillStyle='#ff493d';ell(bx,by-7,22,16);ctx.restore();
     }
     if(!bd.ruined && (bd.hp < bd.maxHp || raidThreat)) drawBuildingHealth(bx,by,bd);
     const blv = bd.level || 1;
     for(let li=0;li<blv;li++){ctx.fillStyle=bd.ruined?'#8b8174':'#ffd94a';ctx.fillRect(bx-7+li*4,by+12,3,2)}
-    if(!bd.ruined && blv >= 2){
+    if(!bd.ruined && blv >= 2 && !BUILDINGS[bd.type]?.interval){
       const sy = Math.round(Math.sin(t*2 + bd.pos.x)*1);
       ctx.fillStyle = 'rgba(220,220,230,0.55)';
       ctx.fillRect(bx+6,by-23-sy,2,2);ctx.fillRect(bx+8,by-28-sy,3,3);
@@ -145,6 +146,8 @@ function drawIsland(o, t){
   for(const b of o.beasts){ if(b.isRaider || b.isCampPirate) drawRaider(b,t); else drawBeast(b,t); }
   if(o.boss) drawBeast(o.boss, t);
   if(o.garrison > 0) drawGarrison(o, t);
+  // 建筑画完再画驻守者，避免屋顶和工作台挡住手上的动作。
+  for(const w of o.garrisonCrew||[]) drawGWorker(w,t);
   for(const pk of pickups){
     if(pk.isl !== o) continue;
     const px = Math.round(pk.x - cam.x), py = Math.round(pk.y - cam.y);

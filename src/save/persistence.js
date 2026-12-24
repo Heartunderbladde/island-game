@@ -98,6 +98,7 @@ function load(){
     boat.leak = !!d.leak;
     if(d.isl)
       d.isl.slice(0, islands.length).forEach((r,i) => {
+        islands[i].sitesReady = false;
         if(Array.isArray(r.sites) && r.sites.length) islands[i].buildSites = r.sites.map(s => ({type: s.type, x: Number(s.x), y: Number(s.y)}));
         if(r.res) islands[i].res = r.res;
         if(typeof r.garrison === 'number') islands[i].garrison = r.garrison;

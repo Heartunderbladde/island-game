@@ -101,7 +101,7 @@ function renderLabGuideUI(){
   const localTarget = state.docked ? labGuideHouseTarget(state.docked) : null;
   const cost = g.step === 2 ? (localTarget ? localTarget.cost : (labGuideHouseTarget() || {}).cost) : null;
   const localHouses = state.docked ? state.docked.buildings.filter(b => b.type === 'house' && buildingIsActive(b)).length : 0;
-  const sig = [g.step, mobileMode, dockOpen, techOpen, modalBottom, window.innerHeight, Math.round(document.documentElement.clientWidth), state.res.wood, state.res.stone, state.res.fiber,
+  const sig = [g.step, crewCount(), mobileMode, dockOpen, techOpen, modalBottom, window.innerHeight, Math.round(document.documentElement.clientWidth), state.res.wood, state.res.stone, state.res.fiber,
     state.tech.active, Math.floor(state.tech.progress), !!state.docked, localTarget ? localTarget.idx : -1, localHouses,
     cost ? cost.wood+'/'+cost.stone+'/'+cost.fiber : 'none'].join('|');
   if(sig === labGuideUiSig) return;
@@ -116,14 +116,18 @@ function renderLabGuideUI(){
       : '「方舟实验室」（研究所）已解锁！停靠一座小岛（E），在「营地与生产建筑」里建造方舟实验室。';
     prog = '造价 木 '+state.res.wood+'/60 · 石 '+state.res.stone+'/50 · 纤维 '+state.res.fiber+'/30' + (state.docked ? '' : ' · 尚未停靠');
   }else if(g.step === 1){
-    if(techOpen && state.tech.active === 'carpentry') text = '正在研究「框架营造」……完成后自动进入下一步：升级一次居民房屋。';
-    else if(techOpen) text = '在下方高亮的「框架营造」卡片点「研究」（35木+25纤维），它是升级居民房屋的前提。';
-    else text = mobileMode
-      ? '实验室已建成！点右上「☰ 菜单」→「蓝图」，研究「框架营造」，解锁居民房屋升级。'
-      : '实验室已建成！按 T 打开「方舟蓝图」，研究「框架营造」，解锁居民房屋升级。';
-    if(state.tech.active === 'carpentry') prog = '研究进度 '+Math.floor(state.tech.progress)+'/'+TECHS.carpentry.time+' 秒';
-    else if(state.tech.active) prog = '另一研究进行中：'+TECHS[state.tech.active].name+'，完成后即可研究';
-    else prog = '研究消耗 木 '+state.res.wood+'/35 · 纤维 '+state.res.fiber+'/25' + (techOpen ? '' : ' · 需打开蓝图面板');
+    const why=researchBlockReason('carpentry');
+    if(state.tech.active==='carpentry'){
+      text='正在研究「框架营造」，完成后就能升级居民房屋。';
+      prog='研究进度 '+Math.floor(state.tech.progress)+'/'+TECHS.carpentry.time+' 秒';
+    }else{
+      if(why) text='「框架营造」暂不可研究。'+why+'。';
+      else if(techOpen) text='材料已齐，点「框架营造」卡片上的「研究」解锁房屋升级。';
+      else text=mobileMode
+        ? (dockOpen?'先关闭岛屿面板，':'')+'点「菜单 → 蓝图」，研究「框架营造」。'
+        : '按 T 打开「方舟蓝图」，研究「框架营造」，解锁房屋升级。';
+      prog='研究消耗 · '+tutorialCost(TECHS.carpentry.cost);
+    }
   }else{
     if(localTarget){
       text = mobileMode
@@ -171,6 +175,7 @@ function applyLabGuideFocus(){
     else if(state.docked) focus('lab-island-open', mobileMode ? $('mIsland') : $('btnIsland'), false);
     else if(mobileMode && nearIsl) focus('lab-dock-near', $('mDock'), false);
   }else if(g.step === 1){
+    if(crewCount()<TECHS.carpentry.pop || state.tech.active) return;
     if(techOpen){
       const btn = $('techPanel').querySelector('button[data-research="carpentry"]');
       if(btn) focus('lab-research-carp', btn, true);

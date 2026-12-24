@@ -52,7 +52,8 @@ function captainTargets(o){
   for(const b of o.campBuildings || []) if(b.hp > 0) list.push(b);
   return list;
 }
-// 船长使用 0 号装备槽武器手动攻击：近战扇形斩、火枪沿瞄准线射击；无武器基础空手近战
+// 刀光与伤害共用出手方向、半径和半角。一次攻击只结算一次，动画不重复扣血。
+const CAPTAIN_SWING = {duration:0.26, halfAngle:1.2};
 function captainAttack(){
   if(!captainControllable()) return false;
   const c = captainUnit();
@@ -100,19 +101,24 @@ function captainAttack(){
     return true;
   }
   // 近战武器或空手近战
-  const bare = !w, reach = w ? Math.max(20, (w.range || 6) + 14) : 18, cd = w ? w.cd : 0.45;
+  const bare = !w, sword = w?.type==='sword';
+  const reach = sword ? (w.range || 6) + 17 : 18, cd = w ? w.cd : 0.45;
   c.atkT = cd;
   const raw = w ? crewAtk(c) : Math.max(2, crewDmg());
   const col = w ? RARITIES[w.rarity].color : '#f0e0b8';
-  const ex = c.x + Math.cos(ang)*reach*0.85, ey = (c.y - 2) + Math.sin(ang)*reach*0.85;
-  traces.push({x1:c.x + Math.cos(ang)*3, y1:(c.y - 3) + Math.sin(ang)*3, x2:ex, y2:ey, life:0.14, color:col});
+  if(sword){
+    c.swing = {age:0, ang, reach, color:col, direction:c.faceDir};
+  }else{
+    const ex = c.x + Math.cos(ang)*reach*0.85, ey = (c.y - 2) + Math.sin(ang)*reach*0.85;
+    traces.push({x1:c.x + Math.cos(ang)*3, y1:(c.y - 3) + Math.sin(ang)*3, x2:ex, y2:ey, life:0.14, color:col});
+  }
   if(bare && !c._bareTip){ c._bareTip = true; floatText(c.x, c.y - 18, '空手近战（装备长剑/火枪更强）', '#d8e4f0'); }
   let hitAny = false;
-  for(const b of targets.slice()){
-    const d = Math.hypot(b.x - c.x, b.y - c.y);
+  for(const b of targets){
+    const d = Math.hypot(b.x - c.x, b.y - (sword ? c.y-2 : c.y));
     if(d > reach) continue;
     const da = Math.abs(angDiff(ang, Math.atan2(b.y - (c.y - 2), b.x - c.x)));
-    if(d > 8 && da > 1.15) continue; // 扇形外但贴身 8 内仍可打到
+    if(sword ? da > CAPTAIN_SWING.halfAngle : (d > 8 && da > 1.15)) continue;
     hitAny = true;
     if(b.isCampBuilding){ damageCampBuilding(o, b, raw, c); continue; }
     const dmg = crewHitEnemy(b, raw, w, c);
@@ -143,6 +149,7 @@ function captainStep(o, c, nx, ny){
   }
 }
 function updateCaptainAshore(c, o, dt){
+  if(c.swing && ((c.swing.age+=dt)>=CAPTAIN_SWING.duration || !captainControllable() || crewWeapon(c)?.type!=='sword')) c.swing=null;
   c.carry = null; c.pick = null; c.pk = null; c.target = null; // 不采集也不自动追敌
   c.atkT = Math.max(0, (c.atkT || 0) - dt);
   if(c.hp <= 0){ killCrewInCombat(c, null); return; }

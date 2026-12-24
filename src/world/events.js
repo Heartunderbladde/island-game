@@ -566,7 +566,7 @@ function refreshEventPanel(force){
 
 // ---- 人口里程碑：开埠礼 + 船旗 ----
 const MILESTONES = [
-  {crew: 5,  name: '农场与蒸馏厂', types: ['ranch','distillery'], flag: '#55a6e8', events: '岛民商队、老水手'},
+  {crew: 5,  name: '捕鱼场与蒸馏厂', types: ['ranch','distillery'], flag: '#55a6e8', events: '岛民商队、老水手'},
   {crew: 10, name: '伐木场', type: 'lumber', flag: '#47c7b0', events: '漂流瓶海图'},
   {crew: 15, name: '石材厂', type: 'quarry', flag: '#61d463', events: '海怪踪迹'},
   {crew: 20, name: '纤维厂', type: 'fiberworks', flag: '#e9a63b', events: '远洋商船（v3.0）'},

@@ -1,4 +1,4 @@
-function drawCaptainFigure(t){
+function drawCaptainFigure(t, swinging=false){
   const look = Math.sin(t*1.6) > 0.45;
   ctx.fillStyle = 'rgba(0,0,0,0.25)'; ell(0, 1, 4, 1.5);
   // 长靴与深蓝船长制服
@@ -12,11 +12,14 @@ function drawCaptainFigure(t){
   ctx.fillRect(-2, -4, 1, 1); ctx.fillRect(1, -4, 1, 1); ctx.fillRect(-2, -2, 1, 1);
   // 手臂与望远镜，偶尔举起眺望
   ctx.fillStyle = '#1c3d64'; ctx.fillRect(-5, -6, 2, 4); ctx.fillRect(3, -6, 2, 4);
-  ctx.fillStyle = '#e8b083'; ctx.fillRect(-5, -3, 2, 1); ctx.fillRect(3, look ? -8 : -3, 2, 1);
-  ctx.fillStyle = '#8b642e';
-  if(look){ ctx.fillRect(4, -10, 5, 1); ctx.fillRect(8, -11, 2, 2); }
-  else { ctx.fillRect(4, -5, 5, 1); ctx.fillRect(8, -6, 2, 2); }
-  ctx.fillStyle = '#ffd76a'; ctx.fillRect(5, look ? -10 : -5, 3, 1);
+  ctx.fillStyle = '#e8b083'; ctx.fillRect(-5, -3, 2, 1);
+  if(!swinging){
+    ctx.fillRect(3, look ? -8 : -3, 2, 1);
+    ctx.fillStyle = '#8b642e';
+    if(look){ ctx.fillRect(4, -10, 5, 1); ctx.fillRect(8, -11, 2, 2); }
+    else { ctx.fillRect(4, -5, 5, 1); ctx.fillRect(8, -6, 2, 2); }
+    ctx.fillStyle = '#ffd76a'; ctx.fillRect(5, look ? -10 : -5, 3, 1);
+  }
   // 面孔、白胡须与醒目的双角船长帽
   ctx.fillStyle = '#e8b083'; ctx.fillRect(-2, -11, 4, 4);
   ctx.fillStyle = '#2a1a12'; ctx.fillRect(-1, -10, 1, 1); ctx.fillRect(1, -10, 1, 1);
