@@ -1,15 +1,16 @@
-// Opt-in design preview. Guardian gates are independent of one-shot exploration caves.
+// Prefer separate islands. On cave-heavy maps keep both entrances and their progress independent.
 function setupGuardianCaves(){
-  for(const [id,x,stars] of [['serpent',2800,'★'],['crab',13200,'★★★']]){
-    const distance=o=>Math.hypot(o.x-x,o.y-9500);
-    const o=islands.filter(i=>i!==startingIsland && !i.boss && !i.pirateBase && !i.guardian && !i.cave)
-      .sort((a,b)=>distance(a)-distance(b))[0];
-    o.guardian={...MONSTER_TYPES.find(m=>m.id===id),stars};
-    o.guardianGate=fixedCampPoint(o);
-    o.name=o.guardian.name+'洞 · '+o.name;
+  for(const guardian of MONSTER_TYPES){
+    if(!guardian.caveTarget) continue;
+    const [x,y]=guardian.caveTarget;
+    const distance=o=>Math.hypot(o.x-x,o.y-y);
+    const o=islands.filter(i=>i!==startingIsland && !i.boss && !i.pirateBase && !i.guardian)
+      .sort((a,b)=>Number(a.cave)-Number(b.cave) || distance(a)-distance(b))[0];
+    o.guardian=guardian;
+    const occupied=[o.cavePos,o.dockPos,o.smithyPos,o.armoryPos,...(o.buildSites||[]),...o.buildings.map(b=>b.pos)];
+    o.guardianGate=fixedCampPoint(o,occupied.filter(Boolean));
+    o.name=guardian.name+'洞 · '+o.name;
   }
-  $('mapCaption').textContent='蓝菱形 · 守卫洞穴';
-  $('mapLegend').firstElementChild.textContent='◆ 海域守卫 · 蓝 ◆ 洞穴';
 }
 function chooseGuardianParty(o){
   if(boarding || !o.guardian || state.trophies[o.guardian.id] || rally.active || state.docked!==o) return;
@@ -48,6 +49,7 @@ function chooseGuardianParty(o){
         cd:boss?1.3:1,atkT:.4,flash:0,lunge:0};
     });
     boarding={cave:o,ours:makeBattleTeam(team),enemies,orders:[],intro:.7,t:0,shots:[],texts:[],result:null,resultT:0};
+    $('wrap').inert=true;
     $('caveBackdrop').hidden=false;
     $('dockPanel').style.display='none';
     drawBoarding(0);
@@ -58,6 +60,7 @@ function chooseGuardianParty(o){
 function finishGuardianFight(win){
   const o=boarding.cave;
   boarding=null;
+  $('wrap').inert=false;
   $('caveBackdrop').hidden=true;
   if(win){
     const point=islandShorePoint(o,boat.x,boat.y,28);

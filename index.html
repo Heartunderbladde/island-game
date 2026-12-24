@@ -310,13 +310,14 @@ select:disabled{color:#93a6b4;background:#263442;}
 #banner{border:1px solid var(--ui-gold);border-left:4px solid var(--ui-gold);border-radius:2px;
   box-shadow:4px 4px 0 rgba(2,10,18,.42);}
 .floatTxt{border-radius:2px;box-shadow:2px 2px 0 rgba(2,10,18,.42);}
-#mapWrap{position:absolute;top:8px;right:8px;width:18%;z-index:10;pointer-events:none;}
-#mapWrap #minimap{position:static;width:100%;border:1px solid #7a97a9;border-radius:0;
+#mapWrap{position:absolute;top:8px;right:8px;width:18%;z-index:10;pointer-events:none;
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;}
+#mapWrap #minimap{grid-column:1/-1;position:static;z-index:auto;width:100%;border:1px solid #7a97a9;border-radius:0;
   image-rendering:auto;box-shadow:3px 3px 0 rgba(2,10,18,.4);}
-#mapNorth,#mapCaption{position:absolute;color:#ffe5a0;background:rgba(7,22,38,.88);
+#mapNorth,#mapCaption{grid-row:1;color:#ffe5a0;background:rgba(7,22,38,.88);
   font-size:clamp(11px,1.4vmin,15px);line-height:1.3;padding:2px 5px;letter-spacing:.08em;}
-#mapNorth{top:4px;left:4px;}
-#mapCaption{right:4px;top:4px;bottom:auto;color:#a9c6df;}
+#mapNorth{grid-column:1;justify-self:start;}
+#mapCaption{grid-column:1/-1;justify-self:end;color:#a9c6df;}
 #mapWrap #navInfo{display:block;width:max-content;max-width:100%;margin:4px 0 0 auto;background:rgba(7,22,38,.9);
   font-size:clamp(11px,1.35vmin,15px);white-space:normal;text-align:right;}
 ::-webkit-scrollbar{width:8px;height:8px;}
@@ -328,7 +329,8 @@ select:disabled{color:#93a6b4;background:#263442;}
   .panel{padding:10px 11px;}
 }
 
-#mapMode{pointer-events:auto;position:absolute;right:3px;bottom:3px;min-height:24px;padding:1px 7px;font-size:12px;background:rgba(7,22,38,.94);}
+#mapWrap #navInfo:empty{visibility:hidden;}
+#mapMode{pointer-events:auto;margin:4px 0 0 4px;min-height:24px;padding:1px 7px;font-size:12px;background:rgba(7,22,38,.94);}
 #mapWrap #minimap{pointer-events:auto;cursor:pointer;touch-action:none;}
 #mapNorth,#mapCaption,#mapLegend{pointer-events:none;}
 #autoNavChip{display:none;position:fixed;z-index:38;max-width:min(90vw,440px);padding:5px 12px;min-height:30px;
@@ -347,9 +349,12 @@ select:disabled{color:#93a6b4;background:#263442;}
 .mobile-ui #btnIntel{min-height:22px;padding:0 5px;font-size:11px;}
 
 .mobile-ui #autoNavChip{font-size:11.5px;padding:4px 8px;max-width:min(60vw,230px);z-index:58;}
-#mapLegend{display:flex;flex-wrap:wrap;gap:3px 7px;margin-top:4px;padding:5px 6px;background:rgba(7,22,38,.94);
+#mapLegend{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:3px 7px;margin-top:4px;padding:5px 6px;background:rgba(7,22,38,.94);
   border-left:2px solid var(--ui-gold);font-size:clamp(12px,1.2vmin,14px);line-height:1.45;color:var(--ui-text);}
-#mapLegend span{white-space:nowrap;}#mapLegend span:nth-child(1){color:#ffe5a0}#mapLegend span:nth-child(2){color:#ff8f8f}
+#mapLegend span{white-space:nowrap;}
+#mapLegend span:nth-child(1){color:#ffd94a}
+#mapLegend span:nth-child(2){color:var(--ui-info)}
+#mapLegend span:nth-child(3){color:var(--ui-good)}
 #eventPanel{top:32%;}
 #lorePanel{display:none;}
 #lorePanel,#prologuePanel{left:50%;top:50%;transform:translate(-50%,-50%);width:min(90%,680px);max-height:84%;overflow-y:auto;z-index:35;}
@@ -403,7 +408,7 @@ body.mobile-ui .panel{touch-action:pan-y;user-select:text;-webkit-user-select:te
 .mobile-ui #hud .actionRow,.mobile-ui #btnIsland{display:none!important;}
 .mobile-ui #hungerWarn{font-size:10px;display:block;width:100%;}
 .mobile-ui #mapWrap{position:fixed;top:max(4px,env(safe-area-inset-top));right:max(4px,env(safe-area-inset-right));width:86px;}
-.mobile-ui #mapNorth{font-size:10px;padding:1px 4px;}
+.mobile-ui #mapNorth{grid-row:auto;font-size:10px;padding:1px 4px;}
 .mobile-ui #mapCaption,.mobile-ui #navInfo,.mobile-ui #mapLegend{display:none!important;}
 .mobile-ui #mapMode{min-height:24px;padding:1px 5px;font-size:10px;}
 .mobile-ui #help,.mobile-ui #prompt{display:none!important;}
@@ -484,10 +489,10 @@ body.mobile-ui .panel{touch-action:pan-y;user-select:text;-webkit-user-select:te
 .mobile-ui #mobileContext button{display:none;min-width:88px;min-height:46px;padding:8px 14px;font-size:15px;font-weight:700;border-radius:9px;
   background:rgba(23,61,92,.95);border:1.5px solid #8fc3ea;color:#fff;box-shadow:0 4px 14px rgba(0,0,0,.35);}
 .mobile-ui #mobileContext #mDock{border-color:var(--ui-gold);background:rgba(122,71,29,.96);color:#ffe9a8;}
-.mobile-ui #mMenuBtn{position:fixed;top:calc(max(4px,env(safe-area-inset-top)) + 80px);right:max(5px,env(safe-area-inset-right));
+.mobile-ui #mMenuBtn{position:fixed;top:calc(max(4px,env(safe-area-inset-top)) + 96px);right:max(5px,env(safe-area-inset-right));
   min-height:32px;padding:3px 10px;font-size:12px;font-weight:700;border-radius:7px;pointer-events:auto;touch-action:manipulation;
   background:rgba(7,22,38,.92);border:1px solid var(--ui-gold);color:var(--ui-gold);box-shadow:0 2px 8px rgba(0,0,0,.3);}
-.mobile-ui #mMenuPanel{display:none;position:fixed;top:calc(max(4px,env(safe-area-inset-top)) + 117px);right:max(5px,env(safe-area-inset-right));
+.mobile-ui #mMenuPanel{display:none;position:fixed;top:calc(max(4px,env(safe-area-inset-top)) + 133px);right:max(5px,env(safe-area-inset-right));
   width:min(76vw,252px);padding:8px;background:rgba(7,22,38,.97);border:1px solid var(--ui-gold);border-radius:10px;
   box-shadow:0 8px 24px rgba(0,0,0,.5);z-index:60;pointer-events:auto;touch-action:pan-y;}
 .mobile-ui #mMenuPanel.open{display:block;}
@@ -501,8 +506,8 @@ body.mobile-ui .panel{touch-action:pan-y;user-select:text;-webkit-user-select:te
 @media (max-height:500px) and (orientation:landscape){
   .mobile-ui #hud{max-height:78px;width:min(56vw,400px);padding:3px 4px;}
   .mobile-ui #mapWrap{width:80px;}
-  .mobile-ui #mMenuBtn{top:calc(max(4px,env(safe-area-inset-top)) + 72px);}
-  .mobile-ui #mMenuPanel{top:calc(max(4px,env(safe-area-inset-top)) + 108px);max-height:calc(100dvh - 116px);overflow-y:auto;}
+  .mobile-ui #mMenuBtn{top:calc(max(4px,env(safe-area-inset-top)) + 92px);}
+  .mobile-ui #mMenuPanel{top:calc(max(4px,env(safe-area-inset-top)) + 128px);max-height:calc(100dvh - 136px);overflow-y:auto;}
   .mobile-ui #tutorialPanel{top:calc(max(4px,env(safe-area-inset-top)) + 84px);width:min(38vw,270px);max-height:84px;font-size:11px;}
   .mobile-ui #touchStick{width:90px;height:90px;left:max(8px,env(safe-area-inset-left));bottom:max(6px,env(safe-area-inset-bottom));}
   .mobile-ui #stickKnob{width:40%;height:40%;margin-left:-20%;margin-top:-20%;}
@@ -533,7 +538,7 @@ body.mobile-ui .panel{touch-action:pan-y;user-select:text;-webkit-user-select:te
 #partyDialog::backdrop,#caveBackdrop{background:rgba(7,22,38,.72)}
 #caveBackdrop{position:fixed;inset:0;z-index:1700}
 #caveBackdrop:not([hidden])+#battleView{z-index:1701}
-#partyList{max-height:43dvh;overflow-y:auto}
+#partyList{max-height:43dvh;overflow-y:auto;touch-action:pan-y}
 #partyList label{display:flex;align-items:center;gap:10px;padding:8px 4px;border-bottom:1px solid #5482a5;min-height:44px;font-size:14px;cursor:pointer}
 #partyList input{accent-color:#e8c979;width:18px;height:18px;flex-shrink:0}
 #partyDialog h3{margin:0;color:#ffe5a0}
@@ -611,7 +616,7 @@ body.mobile-ui .panel{touch-action:pan-y;user-select:text;-webkit-user-select:te
       <span id="mapNorth">N ↑</span><span id="mapCaption">点岛前往</span>
       <span class="chip" id="navInfo"></span>
       <button id="mapMode" title="切换全图 / 跟随">跟随</button>
-      <div id="mapLegend"><span>◆ 霸主·潮汐守卫</span><span>✓ 已封印</span><span>♛ 深渊·方舟之心</span><span>▲ 你</span><span>● 海盗</span><span>□ 宝箱</span></div>
+      <div id="mapLegend"><span>◆ 海域守卫</span><span>◆ 守卫洞穴</span><span>✓ 已封印</span><span>♛ 方舟之心</span><span>▲ 你</span><span>● 海盗</span><span>□ 宝箱</span></div>
     </div>
     <div id="prompt"></div>
     <div id="dockPanel" class="panel"></div>
@@ -662,7 +667,8 @@ body.mobile-ui .panel{touch-action:pan-y;user-select:text;-webkit-user-select:te
 </div>
 <dialog id="partyDialog" aria-labelledby="partyHeading">
   <h3 id="partyHeading"></h3>
-  <p class="tip">从随船队伍选 1–5 人。击败全部敌人可取得密钥。失败后队伍短暂减速，可重新挑战。</p>
+  <p class="tip">选 1–5 名随船人员，在 45 秒内击败守卫和两名随从，夺取密钥和两个高级秘宝箱。</p>
+  <p class="tip">全队倒下或超时会撤回。船员行动减速 10 秒，不减员、不损失物资或船体耐久，可立即重试。</p>
   <div id="partyList"></div>
   <div class="battleOrders"><button id="partyCancel">返回</button><button id="partyFight">进入洞穴</button></div>
 </dialog>
@@ -1351,6 +1357,7 @@ addEventListener('touchstart', () => SFX.init(), {passive: true});
 document.addEventListener('visibilitychange', () => SFX.updateBgm());
 
 // ================= 地图种子（让岛屿布局跨刷新保持稳定） =================
+// Legacy preview links keep their own seed and save. Gameplay is shared.
 const BOSS_PREVIEW = new URLSearchParams(location.search).get('bossPreview')==='1' ||
   document.documentElement.hasAttribute('data-boss-preview');
 const MAP_SEED_KEY = BOSS_PREVIEW ? 'island-boss-preview-map' : 'island-boat-map-seed-v1';
@@ -1554,13 +1561,16 @@ function moveOnLand(o, e, nx, ny){
   if(!insideIsland(o,e.x,e.y)){const p=sampleOn(o,8);e.x=p.x;e.y=p.y;e.tx=p.x;e.ty=p.y}
   return false;
 }
-function fixedCampPoint(o){
+function fixedCampPoint(o, obstacles=[]){
+  let fallback;
   for(let i=0;i<COAST_K;i++){
     const th=i/COAST_K*Math.PI*2,c=coastAt(o,th),d=c.rIn+4.1+Math.max(0,c.rOut-c.rIn-8.2)*0.35;
     const p={x:o.x+Math.cos(th)*d,y:o.y+Math.sin(th)*d};
-    if(insideIsland(o,p.x,p.y))return p;
+    if(!insideIsland(o,p.x,p.y)) continue;
+    if(!fallback) fallback=p;
+    if(obstacles.every(q=>Math.hypot(q.x-p.x,q.y-p.y)>=30)) return p;
   }
-  return sampleOn(o,8);
+  return fallback || sampleOn(o,8);
 }
 function crewLanding(o){
   if(o.landingPos&&insideIsland(o,o.landingPos.x,o.landingPos.y))return o.landingPos;
@@ -2035,7 +2045,7 @@ function load(){
     if(state.finalWon||(d.isl||[]).some(r=>r.bossFinal))state.tech.researched.arkAnalysis=true;
     // 旧存档如果已经集齐四件战利品，补唤醒最终 Boss
     const bo0 = islands.find(o => o.boss);
-    if(bo0 && bo0.boss && !bo0.boss.isFinal && Object.keys(state.trophies).length >= 4 && hasTech('arkAnalysis')){
+    if(bo0 && bo0.boss && !bo0.boss.isFinal && trophyCount() >= 4 && hasTech('arkAnalysis')){
       bo0.boss.isFinal = true;
       bo0.boss.maxHp = FINAL_BOSS_HP;
       bo0.boss.hp = FINAL_BOSS_HP;
@@ -5724,7 +5734,7 @@ function updateBoarding(dt){
   if(!b.cave && ourAlive.length <= Math.max(1, Math.floor(b.ours.length*0.25)) && enAlive.length > ourAlive.length){
     queueBoardingEnd(false); return;
   }
-  if(b.t > 45){
+  if(b.t >= 45){
     const ourSum = ourAlive.reduce((s, o) => s + o.hp, 0);
     const enSum = enAlive.reduce((s, o) => s + o.hp, 0);
     queueBoardingEnd(!b.cave && ourSum >= enSum);
@@ -5937,9 +5947,15 @@ function drawBoarding(t){
     ctx.fillStyle='#ffd94a';ctx.font=canvasFont(10,700);ctx.fillText(b.cave?'守卫苏醒，准备迎战！':'搭接跳板，海盗登船！',px+W/2,py+81);
   }
   if(b.result){
-    ctx.fillStyle='rgba(5,16,29,0.78)';ctx.fillRect(px+55,py+62,W-110,32);
+    ctx.fillStyle='rgba(5,16,29,0.88)';ctx.fillRect(px+55,py+62,W-110,b.cave?44:32);
     ctx.fillStyle=b.result==='win'?'#8fe08a':'#ff8f8f';ctx.font=canvasFont(14,700);
     ctx.fillText((b.cave?'洞穴':'接舷')+(b.result==='win'?'胜利':'失利'),px+W/2,py+83);
+    if(b.cave){
+      ctx.font=canvasFont(8,700);
+      const result=b.result==='win' ? TROPHY_KEYS[b.cave.guardian.id]+' · 岸边出现两个高级秘宝箱' :
+        (ao?'超时':'全队倒下')+' · 减速 10 秒，可立即重试';
+      ctx.fillText(result,px+W/2,py+98);
+    }
   }
 }
 
@@ -6062,21 +6078,21 @@ function breach(){
   setTimeout(() => location.reload(), 3000);
 }
 
-// ---- 海怪：普通随机遇袭与四片固定海域的战利品 Boss 分开 ----
+// 四枚潮汐密钥沿用原存档 ID。洞穴守卫不参与海上遭遇。
 const MONSTER_TYPES = [
   {id: 'kraken',    name: '深海巨章', trophy: '巨章吸盘',   hp: 96,  dmg: 12, speed: 36, color: '#2a6a4a'},
   {id: 'leviathan', name: '利维坦',   trophy: '利维坦之牙', hp: 108, dmg: 13, speed: 38, color: '#3a5a8a'},
-  {id: 'serpent',   name: '幽灵海蛇', trophy: '海蛇毒牙',   hp: 92,  dmg: 11, speed: 46, color: '#6a4a9a'},
-  {id: 'crab',      name: '远古巨蟹', trophy: '巨蟹巨螯',   hp: 116, dmg: 13, speed: 32, color: '#a05a3a'}
+  {id: 'serpent',   name: '幽灵海蛇', trophy: '海蛇毒牙',   hp: 92,  stars: '★',   caveTarget: [2800, 9500]},
+  {id: 'crab',      name: '远古巨蟹', trophy: '巨蟹巨螯',   hp: 116, stars: '★★★', caveTarget: [13200, 9500]}
 ];
 const NORMAL_MONSTERS = [
   {id: 'shark', name: '礁鲨', hp: 10, dmg: 3, speed: 24, color: '#52798a'},
   {id: 'eel',   name: '盲鳗', hp: 12, dmg: 2, speed: 27, color: '#7a8a52'}
 ];
 const BOSS_LEASH_RADIUS = 620;
-const seaGuardians = MONSTER_TYPES.filter(t=>!BOSS_PREVIEW || !['crab','serpent'].includes(t.id));
+const seaGuardians = MONSTER_TYPES.filter(t=>!t.caveTarget);
 const bossLairs = seaGuardians.map((type, i) => ({
-  type, x: i % 2 ? 13200 : 2800, y: i < 2 ? 2500 : 9500, respawnT: 0
+  type, x: i ? 13200 : 2800, y: 2500, respawnT: 0
 }));
 let roamingBossReadyDay = 4;
 // 巢穴位置固定；若某张旧地图恰好在这里生成了岛，只沿最近岸线向外推，不消耗随机数
@@ -6490,10 +6506,10 @@ function grantGuardianTrophy(m,x,y){
   if(lair)lair.sealed=true;
   if(first){
     state.trophies[m.type.id] = true;
-    addJournalEvent('trophy-'+m.type.id,'trophy','击败'+m.type.name+'，取得'+TROPHY_KEYS[m.type.id],'击败'+m.type.name+'，取得'+m.trophy+'（'+TROPHY_KEYS[m.type.id]+'）。巢穴永久封印，不再刷新。');
+    addJournalEvent('trophy-'+m.type.id,'trophy','击败'+m.type.name+'，取得'+TROPHY_KEYS[m.type.id],'击败'+m.type.name+'，取得'+m.type.trophy+'（'+TROPHY_KEYS[m.type.id]+'）。巢穴永久封印，不再刷新。');
     spawnCrate(x,y,2);spawnCrate(x+14,y+8,2);
     const n = trophyCount();
-    banner('🏆 潮汐守卫【'+m.type.name+'】已封印！获得'+m.trophy+'（'+n+'/4），巢穴不再刷新');
+    banner('🏆 潮汐守卫【'+m.type.name+'】已封印！获得'+m.type.trophy+' · '+TROPHY_KEYS[m.type.id]+'（'+n+'/4），掉落两个高级秘宝箱');
     if(n >= 4) awakenFinalBoss();
   }else banner('🏆 '+m.type.name+'已被永久封印，不会重复掉落潮汐密钥或高级箱');
   save();
@@ -6501,7 +6517,7 @@ function grantGuardianTrophy(m,x,y){
 function awakenFinalBoss(){
   const bo = islands.find(o => o.boss);
   if(!bo || bo.boss.isFinal) return;
-  if(!hasTech('arkAnalysis')){banner('🗝 四枚潮汐密钥已齐聚！人口80建造实验室并完成「方舟解析」，才能解除方舟之心的防护');save();return}
+  if(!hasTech('arkAnalysis')){banner('🗝 四枚潮汐密钥已齐聚！人口达到 80 后，在实验室完成「方舟解析」即可解除方舟之心的防护');save();return}
   bo.boss.isFinal = true;
   bo.boss.maxHp = FINAL_BOSS_HP;
   bo.boss.hp = FINAL_BOSS_HP;
@@ -7562,18 +7578,19 @@ function finishExplore(c, o){
   updateDockPanel();
 }
 
-// Opt-in design preview. Guardian gates are independent of one-shot exploration caves.
+// Prefer separate islands. On cave-heavy maps keep both entrances and their progress independent.
 function setupGuardianCaves(){
-  for(const [id,x,stars] of [['serpent',2800,'★'],['crab',13200,'★★★']]){
-    const distance=o=>Math.hypot(o.x-x,o.y-9500);
-    const o=islands.filter(i=>i!==startingIsland && !i.boss && !i.pirateBase && !i.guardian && !i.cave)
-      .sort((a,b)=>distance(a)-distance(b))[0];
-    o.guardian={...MONSTER_TYPES.find(m=>m.id===id),stars};
-    o.guardianGate=fixedCampPoint(o);
-    o.name=o.guardian.name+'洞 · '+o.name;
+  for(const guardian of MONSTER_TYPES){
+    if(!guardian.caveTarget) continue;
+    const [x,y]=guardian.caveTarget;
+    const distance=o=>Math.hypot(o.x-x,o.y-y);
+    const o=islands.filter(i=>i!==startingIsland && !i.boss && !i.pirateBase && !i.guardian)
+      .sort((a,b)=>Number(a.cave)-Number(b.cave) || distance(a)-distance(b))[0];
+    o.guardian=guardian;
+    const occupied=[o.cavePos,o.dockPos,o.smithyPos,o.armoryPos,...(o.buildSites||[]),...o.buildings.map(b=>b.pos)];
+    o.guardianGate=fixedCampPoint(o,occupied.filter(Boolean));
+    o.name=guardian.name+'洞 · '+o.name;
   }
-  $('mapCaption').textContent='蓝菱形 · 守卫洞穴';
-  $('mapLegend').firstElementChild.textContent='◆ 海域守卫 · 蓝 ◆ 洞穴';
 }
 function chooseGuardianParty(o){
   if(boarding || !o.guardian || state.trophies[o.guardian.id] || rally.active || state.docked!==o) return;
@@ -7612,6 +7629,7 @@ function chooseGuardianParty(o){
         cd:boss?1.3:1,atkT:.4,flash:0,lunge:0};
     });
     boarding={cave:o,ours:makeBattleTeam(team),enemies,orders:[],intro:.7,t:0,shots:[],texts:[],result:null,resultT:0};
+    $('wrap').inert=true;
     $('caveBackdrop').hidden=false;
     $('dockPanel').style.display='none';
     drawBoarding(0);
@@ -7622,6 +7640,7 @@ function chooseGuardianParty(o){
 function finishGuardianFight(win){
   const o=boarding.cave;
   boarding=null;
+  $('wrap').inert=false;
   $('caveBackdrop').hidden=true;
   if(win){
     const point=islandShorePoint(o,boat.x,boat.y,28);
@@ -9981,7 +10000,7 @@ function updateDockPanel(force){
   if(!force && $('dockPanel')._uiPointerDown) return;
   const o = state.docked;
   // 签名：内容没变就不重建 DOM（下拉选择/按钮操作不再被周期性重绘打断）
-  const sigNow = JSON.stringify([o.res,prio,o.garrison,o.campBuildings?.map(b=>b.hp),o.beasts.filter(b=>b.hp>0).length,aliveRaiders(o).length,caveStatus(o),
+  const sigNow = JSON.stringify([o.name,o.guardian && state.trophies[o.guardian.id],o.res,prio,o.garrison,o.campBuildings?.map(b=>b.hp),o.beasts.filter(b=>b.hp>0).length,aliveRaiders(o).length,caveStatus(o),
     o.buildings.map(b => [b.type,b.level||1,Math.ceil(b.hp||0),!!b.ruined,b.pos]), o.dock, o.smithy, o.armory,
     ships.map(x => [x.name, x.state, Math.ceil(x.hp || 0), !!x.leak, x.cargo, x.leg]),
     state.res, state.up.cannon, state.up.crew, Math.floor(state.housing.growthT), goal, Math.ceil(cannonT*2)]);
@@ -10122,7 +10141,7 @@ function blueprintList(){
   return rows.sort((a,b)=>a.pop-b.pop||((a.kind==='building'?0:1)-(b.kind==='building'?0:1)));
 }
 function renderTechPanel(force){
-  const sig=crewCount()+'|'+JSON.stringify(state.tech)+'|'+JSON.stringify(state.res)+'|'+labPower();
+  const sig=crewCount()+'|'+JSON.stringify(state.tech)+'|'+JSON.stringify(state.res)+'|'+labPower()+'|'+trophyCount();
   if(!force && $('techPanel')._uiPointerDown) return;
   if(!force&&sig===techSig)return;techSig=sig;
   const active=state.tech.active?TECHS[state.tech.active]:null,power=labPower();
@@ -10145,7 +10164,8 @@ function renderTechPanel(force){
       '<div class="techMeta">'+r.desc+'<br>研究时间 '+r.time+' 秒</div><div class="chips">'+reqChips(r.cost)+'</div>'+
       '<div class="techActions">'+btnHtml+'</div></div>';
   }).join('')+'</div>';
-  if(hasTech('cartography'))html+='<div class="secTitle">🗺 四海守卫航路</div><div class="tip">'+MONSTER_TYPES.map(m=>m.name+'·'+TROPHY_KEYS[m.id]+' '+(state.trophies[m.id]?'✓ 已封印':'◇ 未封印')).join('　')+'</div>';
+  if(hasTech('cartography'))html+='<div class="secTitle">🗺 潮汐守卫航路</div><div class="tip">'+MONSTER_TYPES.map(m=>
+    (m.caveTarget?'守卫洞穴 · ':'海域 · ')+m.name+' · '+TROPHY_KEYS[m.id]+' '+(state.trophies[m.id]?'✓ 已封印':'◇ 未封印')).join('<br>')+'</div>';
   const prevTechScroll=$('techPanel').scrollTop;
   $('techPanel').innerHTML=html;
   $('techPanel').scrollTop=prevTechScroll;
@@ -10186,7 +10206,7 @@ function islandIntelInfo(o, idx){
     bossAggro, fighting, alert, stock, byType, stockText: Object.keys(stock).map(k => RES_CN[k] + '+' + stock[k]).join(' ') || '无',
     sig: [raiders,guards,beasts,garWork,garFight,shoreFight,activeB,ruinsList.length,bHpSum,stockTextKey(stock),
       o.buildings.map(b=>b.type+(b.level||1)+(b.ruined?'r':'')).join(','),
-      state.docked === o, o.dock, o.garrison, !!o.cave, o.cave ? caveStatus(o) : '', fighting, alert, o.shipT ? Math.ceil(o.shipT) : 0].join('|')
+      state.docked === o, o.dock, o.garrison, !!o.cave, o.cave ? caveStatus(o) : '', o.guardian && state.trophies[o.guardian.id], fighting, alert, o.shipT ? Math.ceil(o.shipT) : 0].join('|')
   };
 }
 function stockTextKey(st){ return Object.keys(st).map(k => k + st[k]).join(','); }
@@ -10227,7 +10247,8 @@ function renderIntelPanel(force){
     }).join('、') + (Object.keys(i.byType).length > 5 ? ' 等' : '') || '无建筑';
     const ruinLine = i.ruins > 0 ? '<div class="cardSub" style="color:#ffc857">🔧 废墟 ' + i.ruins + ' 座（' + i.ruinsTypes.slice(0, 4).join('、') + '）· ' + (i.raiders > 0 ? '<span style="color:#ff8f8f">有海盗，需先清敌再修复</span>' : '可远程查看，靠岛/清敌后修复') + '</div>' : '';
     const bossLine = i.bossAlive ? ' · 👑 Boss 存活（HP ' + i.bossHp + '/' + i.bossMax + (i.bossAggro ? '，活跃' : '') + '）' : '';
-    const caveLine = o.cave ? ' · 🕳 洞穴' + caveStatus(o) : '';
+    const caveLine = (o.cave ? ' · 🕳 洞穴' + caveStatus(o) : '') +
+      (o.guardian ? ' · 守卫洞穴 ' + (state.trophies[o.guardian.id] ? '✓ 已封印' : o.guardian.stars+' 停靠后可挑战') : '');
     return '<div class="card intelCard' + cls + '">' +
       '<div class="cardHead"><span class="cardTitle">' + o.name + '</span><span class="cardActions">' + statusTag + metaTags + '</span></div>' +
       '<div class="cardSub">驻守 <b>' + o.garrison + '</b> 人 · 在岗 ' + i.garWork + ' · 战斗 ' + (i.garFight + i.shoreFight) + ' 人 · ' + stockLine + '</div>' +
@@ -10622,7 +10643,7 @@ function renderGearPanel(force){
     (cards || '<div class="tip">暂无装备。探索洞穴、打开海盗/海怪宝箱，或建造铁匠铺/武器铺打造。</div>') +
     '<div class="tip dim">已沉货船 ' + (state.stats.shipsLost || 0) +
     ' · 损失船员 ' + (state.stats.crewLost || 0) +
-    ' · 海怪战利品 ' + trophyCount() + '/4</div>';
+    ' · 潮汐密钥 ' + trophyCount() + '/4</div>';
   $('crewRoster').scrollTop=rosterScroll;
   $('gearPanel').querySelectorAll('[data-discard]').forEach(b=>b.onclick=()=>{
     const k=b.dataset.discard;
@@ -10819,18 +10840,25 @@ function drawMini(){
   const v=miniView(),mw=v.mw,mh=v.mh,left=v.left,top=v.top,sx=v.sx,sy=v.sy;
   mctx.setTransform(MAP_SCALE,0,0,MAP_SCALE,0,0);
   const P=(x,y,edge)=>{let px=(x-left)*sx,py=(y-top)*sy,inside=px>=0&&px<=mw&&py>=0&&py<=mh;if(edge){px=Math.max(4,Math.min(mw-4,px));py=Math.max(4,Math.min(mh-4,py))}return[px,py,inside]};
-  const diamond=(x,y,col)=>{mctx.fillStyle=col;mctx.beginPath();mctx.moveTo(x,y-4);mctx.lineTo(x+4,y);mctx.lineTo(x,y+4);mctx.lineTo(x-4,y);mctx.closePath();mctx.fill();mctx.fillStyle='#3a2430';mctx.fillRect(x-1,y-1,2,2)};
+  const diamond=(x,y,col,sealed)=>{
+    mctx.fillStyle=sealed?'#9fe08a':col;
+    mctx.beginPath();mctx.moveTo(x,y-4);mctx.lineTo(x+4,y);mctx.lineTo(x,y+4);mctx.lineTo(x-4,y);mctx.closePath();mctx.fill();
+    mctx.fillStyle='#071626';
+    if(sealed){
+      mctx.font='bold 7px sans-serif';mctx.textAlign='center';mctx.fillText('✓',x,y+2);
+    }else mctx.fillRect(x-1,y-1,2,2);
+  };
   const crown=(x,y)=>{mctx.fillStyle='#fff';mctx.fillRect(x-4,y-4,8,8);mctx.fillStyle='#d83949';mctx.fillRect(x-3,y-2,6,5);mctx.fillRect(x-3,y-4,1,2);mctx.fillRect(x-1,y-4,1,2);mctx.fillRect(x+2,y-4,1,2);mctx.fillStyle='#fff';mctx.fillRect(x-2,y,1,1);mctx.fillRect(x+1,y,1,1)};
   mctx.fillStyle='#123c5e';mctx.fillRect(0,0,mw,mh);
   for(const o of islands){
     const [x,y,inside]=P(o.x,o.y,!!o.boss);if(!inside&&!o.boss)continue;
-    if(o.guardian){diamond(x,y,state.trophies[o.guardian.id]?'#9fe08a':'#8fd3ff');continue}
+    if(o.guardian){diamond(x,y,'#8fd3ff',state.trophies[o.guardian.id]);continue}
     if(o.boss){crown(x,y);continue}
     if(o.pirateBase&&!o.campChestDone){mctx.fillStyle='#ff8f8f';mctx.fillRect(x-2,y-3,4,3);mctx.fillRect(x-2,y,1,3);continue}
     mctx.fillStyle=o.garrison>0?'#ffd94a':'#4fae52';mctx.fillRect(x-1.5,y-1.5,3,3);
     if(o.dock){mctx.fillStyle='#8fd3ff';mctx.fillRect(x-1,y-3,2,1)}
   }
-  for(const l of bossLairs){const[x,y]=P(l.x,l.y,true),sealed=l.sealed||state.trophies[l.type.id];diamond(x,y,sealed?'#9fe08a':'#ffd94a');if(sealed){mctx.fillStyle='#071626';mctx.font='bold 7px sans-serif';mctx.textAlign='center';mctx.fillText('✓',x,y+2)}}
+  for(const l of bossLairs){const[x,y]=P(l.x,l.y,true);diamond(x,y,'#ffd94a',l.sealed||state.trophies[l.type.id])}
   mctx.fillStyle='#e0b84a';for(const c of crates){const[x,y,inside]=P(c.x,c.y);if(inside)mctx.fillRect(x-1.5,y-1.5,3,3)}
   for(const p of pirates){const[x,y,inside]=P(p.x,p.y);if(!inside)continue;mctx.fillStyle='#e04040';mctx.beginPath();mctx.arc(x,y,2,0,Math.PI*2);mctx.fill()}
   mctx.fillStyle='#5ee0c0';for(const s of ships){const[x,y,inside]=P(s.x,s.y);if(inside)mctx.fillRect(x-1,y-1,2,2)}
@@ -10857,7 +10885,7 @@ function drawMini(){
     mctx.strokeStyle=miniHover.isl?'#ffe57a':'rgba(255,229,122,.8)';mctx.lineWidth=1.6*cssToMap;
     mctx.beginPath();mctx.arc(hx,hy,ringR,0,Math.PI*2);mctx.stroke();
     if(miniHover.isl){
-      const label=miniHover.isl.name.replace(/^[^\s]+\s/,'');
+      const label=miniHover.isl.guardian ? miniHover.isl.guardian.name+'洞' : miniHover.isl.name.replace(/^[^\s]+\s/,'');
       mctx.font=canvasFont(11*cssToMap,700);mctx.textAlign='center';
       const lx=Math.max(mctx.measureText(label).width/2+4*cssToMap,Math.min(mw-mctx.measureText(label).width/2-4*cssToMap,hx));
       const ly=hy-ringR-4*cssToMap>18*cssToMap?hy-ringR-4*cssToMap:hy+ringR+11*cssToMap;
@@ -10868,19 +10896,27 @@ function drawMini(){
   }
 }
 
+// The closest suitable island can be outside the target quadrant. Read it after map setup.
+function guardianCaveHint(id){
+  const o=islands.find(i=>i.guardian?.id===id);
+  const direction=(o.x<WORLD_W/2?'西':'东')+(o.y<WORLD_H/2?'北':'南');
+  return '点海图'+direction+'部的蓝菱形「'+o.name+'」，停靠后选择队伍，在洞中击败'+o.guardian.name+' '+o.guardian.stars+'。';
+}
+
 // Only the number of paid quests is persisted. Journal trimming cannot repeat rewards.
 const voyageQuests = [
   ['初具规模', '建造居民房屋，保持食物和水充足。', {wood:15,food:10}, 10, crewCount],
   ['方舟研究所', '建造或修复一座方舟实验室。建造需要 60 木、50 石、30 纤维。', {stone:15,fiber:10}, 1, hasActiveLab],
   ['聚落成长', '建房或升级房屋，储备新居民的口粮和淡水。', {food:15,water:15}, 20, crewCount],
-  ['暗潮之钥', BOSS_PREVIEW?'前往西南蓝菱形岛屿，在洞中击败幽灵海蛇 ★。':'击败幽灵海蛇 ★，夺取海蛇毒牙。', {wood:20,stone:10}, 1, ()=>state.trophies.serpent],
+  ['暗潮之钥', ()=>guardianCaveHint('serpent'), {wood:20,stone:10}, 1, ()=>state.trophies.serpent],
   ['涡潮之钥', '前往深海巨章 ★★ 的领地，避开涡流。', {wood:20,fiber:10}, 1, ()=>state.trophies.kraken],
-  ['甲潮之钥', BOSS_PREVIEW?'前往东南蓝菱形岛屿，在洞中击败远古巨蟹 ★★★。':'击败远古巨蟹 ★★★，提前准备破甲火力与补给。', {stone:20,food:10}, 1, ()=>state.trophies.crab],
+  ['甲潮之钥', ()=>guardianCaveHint('crab'), {stone:20,food:10}, 1, ()=>state.trophies.crab],
   ['冰潮之钥', '挑战利维坦 ★★★★。升级船体与船炮，带足修理工具。', {water:20,wood:20}, 1, ()=>state.trophies.leviathan],
   ['清剿海盗岛', '寻找海图上标红旗的黑帆寨，击败一名驻岛守卫。', {stone:15,fiber:15}, 1, ()=>state.stats.guardKills],
   ['岛屿之主', '在王冠标记的岛上击败巨兽或深渊之主。', {wood:25,stone:25}, 1, ()=>state.stats.islandBossKills]
 ].map(([name,hint,reward,need,read])=>({
-  name,hint,reward,need,
+  name,reward,need,
+  get hint(){ return typeof hint==='function' ? hint() : hint; },
   progress:()=>Math.min(need,need===1 ? Number(!!read()) : read()),
   prize:Object.entries(reward).map(([k,n])=>RES_CN[k]+' +'+n).join(' · ')
 }));
@@ -10939,7 +10975,7 @@ function questPanelHtml(){
   return '<div class="secTitle">🧭 航海任务</div>'+current+'<div class="tip">'+route+'</div>';
 }
 function renderLore(){
- const entries=[['大融冰','21世纪后期，气候变暖越过临界点。格陵兰与南极冰盖崩解，海平面上升七十余米。'],['岛与船','城市、平原与海岸沉入海中，旧山脊成为岛。幸存者住在聚落、打捞船和漂流筏上。你的旧汽船叫「拾潮号」。'],['黑帆','失去港口的幸存者、旧海岸警卫和难民组成劫掠者。他们与你冲突，也在寻找同一条方舟航路。'],['四海潮汐守卫','深海巨章、利维坦、幽灵海蛇、远古巨蟹因暖海苏醒，守着方舟主灯塔的四枚潮汐密钥。'],['潮汐密钥与方舟','巨章吸盘=涡潮之钥；利维坦之牙=冰潮之钥；海蛇毒牙=暗潮之钥；巨蟹巨螯=甲潮之钥。方舟保存种子、淡水、资料与潮汐灯塔网络。'],['深渊之主与方舟之心','四枚密钥齐聚时，旧灯塔看门者深渊之主在方舟之心苏醒。击败它，才能点亮灯塔。'],['最后的干地','灯塔指向云顶高原托住的「新岸」。你的目标不只是活下去，还要把航路分享给仍在漂流的人。']];
+ const entries=[['大融冰','21世纪后期，气候变暖越过临界点。格陵兰与南极冰盖崩解，海平面上升七十余米。'],['岛与船','城市、平原与海岸沉入海中，旧山脊成为岛。幸存者住在聚落、打捞船和漂流筏上。你的旧汽船叫「拾潮号」。'],['黑帆','失去港口的幸存者、旧海岸警卫和难民组成劫掠者。他们与你冲突，也在寻找同一条方舟航路。'],['潮汐守卫','深海巨章和利维坦在海上出没，海图以金色菱形标记它们的巢穴。幽灵海蛇和远古巨蟹藏身岛上洞穴，点蓝色菱形前往，停靠后选择队伍挑战。'],['潮汐密钥与方舟','巨章吸盘=涡潮之钥；利维坦之牙=冰潮之钥；海蛇毒牙=暗潮之钥；巨蟹巨螯=甲潮之钥。方舟保存种子、淡水、资料与潮汐灯塔网络。'],['深渊之主与方舟之心','集齐四枚密钥并完成「方舟解析」后，旧灯塔看门者深渊之主在方舟之心苏醒。击败它，才能点亮灯塔。'],['最后的干地','灯塔指向云顶高原托住的「新岸」。你的目标不只是活下去，还要把航路分享给仍在漂流的人。']];
  const sorted=state.journal.entries.slice().sort((a,b)=>b.day-a.day||b.seq-a.seq);
  const logs=sorted.map((e,i)=>'<div class="loreEntry journalItem'+(i===0?' latest':'')+'" data-journal-key="'+e.key+'"><div class="journalDate">第'+e.day+'天 · '+(JOURNAL_TYPES[e.type]||'航海记录')+'</div><b>'+e.title+'</b><p>'+e.text+'</p></div>').join('');
  $('lorePanel').innerHTML='<button class="closeX" id="loreClose">×</button><h3>航海日志 · 大融冰</h3><div class="tip">最新记录在最上方；同日按发生先后倒序。世界设定与序章附在末尾。</div>'+questPanelHtml()+'<div class="secTitle">航海记录</div><div id="journalList">'+(logs||'<div class="tip dim">序章结束后开始记录。</div>')+'</div>'+
@@ -11364,7 +11400,7 @@ function updateLabGuide(){
 // Milestones may save the game, so grant them only after a complete restore.
 load();
 setupTutorialBeastDelay();
-if(BOSS_PREVIEW) setupGuardianCaves();
+setupGuardianCaves();
 initAllBuildSites();
 initializeJournal();
 if(HAS_SAVE_AT_BOOT) backfillMilestones();
@@ -11546,7 +11582,7 @@ function loop(ts){
     return;
   }
 
-  // Preview expeditions use their own clock. The crew cannot fight on shore simultaneously.
+  // Pause the outside world during selection and run only the cave combat clock in battle.
   if($('partyDialog').open){ requestAnimationFrame(loop); return; }
   if(boarding?.cave){
     SFX.updateBgm(dt);

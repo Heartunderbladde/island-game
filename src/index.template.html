@@ -69,7 +69,7 @@
       <span id="mapNorth">N ↑</span><span id="mapCaption">点岛前往</span>
       <span class="chip" id="navInfo"></span>
       <button id="mapMode" title="切换全图 / 跟随">跟随</button>
-      <div id="mapLegend"><span>◆ 霸主·潮汐守卫</span><span>✓ 已封印</span><span>♛ 深渊·方舟之心</span><span>▲ 你</span><span>● 海盗</span><span>□ 宝箱</span></div>
+      <div id="mapLegend"><span>◆ 海域守卫</span><span>◆ 守卫洞穴</span><span>✓ 已封印</span><span>♛ 方舟之心</span><span>▲ 你</span><span>● 海盗</span><span>□ 宝箱</span></div>
     </div>
     <div id="prompt"></div>
     <div id="dockPanel" class="panel"></div>
@@ -120,7 +120,8 @@
 </div>
 <dialog id="partyDialog" aria-labelledby="partyHeading">
   <h3 id="partyHeading"></h3>
-  <p class="tip">从随船队伍选 1–5 人。击败全部敌人可取得密钥。失败后队伍短暂减速，可重新挑战。</p>
+  <p class="tip">选 1–5 名随船人员，在 45 秒内击败守卫和两名随从，夺取密钥和两个高级秘宝箱。</p>
+  <p class="tip">全队倒下或超时会撤回。船员行动减速 10 秒，不减员、不损失物资或船体耐久，可立即重试。</p>
   <div id="partyList"></div>
   <div class="battleOrders"><button id="partyCancel">返回</button><button id="partyFight">进入洞穴</button></div>
 </dialog>

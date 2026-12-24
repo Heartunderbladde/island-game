@@ -1,5 +1,5 @@
 function renderTechPanel(force){
-  const sig=crewCount()+'|'+JSON.stringify(state.tech)+'|'+JSON.stringify(state.res)+'|'+labPower();
+  const sig=crewCount()+'|'+JSON.stringify(state.tech)+'|'+JSON.stringify(state.res)+'|'+labPower()+'|'+trophyCount();
   if(!force && $('techPanel')._uiPointerDown) return;
   if(!force&&sig===techSig)return;techSig=sig;
   const active=state.tech.active?TECHS[state.tech.active]:null,power=labPower();
@@ -22,7 +22,8 @@ function renderTechPanel(force){
       '<div class="techMeta">'+r.desc+'<br>研究时间 '+r.time+' 秒</div><div class="chips">'+reqChips(r.cost)+'</div>'+
       '<div class="techActions">'+btnHtml+'</div></div>';
   }).join('')+'</div>';
-  if(hasTech('cartography'))html+='<div class="secTitle">🗺 四海守卫航路</div><div class="tip">'+MONSTER_TYPES.map(m=>m.name+'·'+TROPHY_KEYS[m.id]+' '+(state.trophies[m.id]?'✓ 已封印':'◇ 未封印')).join('　')+'</div>';
+  if(hasTech('cartography'))html+='<div class="secTitle">🗺 潮汐守卫航路</div><div class="tip">'+MONSTER_TYPES.map(m=>
+    (m.caveTarget?'守卫洞穴 · ':'海域 · ')+m.name+' · '+TROPHY_KEYS[m.id]+' '+(state.trophies[m.id]?'✓ 已封印':'◇ 未封印')).join('<br>')+'</div>';
   const prevTechScroll=$('techPanel').scrollTop;
   $('techPanel').innerHTML=html;
   $('techPanel').scrollTop=prevTechScroll;

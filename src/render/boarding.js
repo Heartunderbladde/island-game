@@ -105,9 +105,15 @@ function drawBoarding(t){
     ctx.fillStyle='#ffd94a';ctx.font=canvasFont(10,700);ctx.fillText(b.cave?'守卫苏醒，准备迎战！':'搭接跳板，海盗登船！',px+W/2,py+81);
   }
   if(b.result){
-    ctx.fillStyle='rgba(5,16,29,0.78)';ctx.fillRect(px+55,py+62,W-110,32);
+    ctx.fillStyle='rgba(5,16,29,0.88)';ctx.fillRect(px+55,py+62,W-110,b.cave?44:32);
     ctx.fillStyle=b.result==='win'?'#8fe08a':'#ff8f8f';ctx.font=canvasFont(14,700);
     ctx.fillText((b.cave?'洞穴':'接舷')+(b.result==='win'?'胜利':'失利'),px+W/2,py+83);
+    if(b.cave){
+      ctx.font=canvasFont(8,700);
+      const result=b.result==='win' ? TROPHY_KEYS[b.cave.guardian.id]+' · 岸边出现两个高级秘宝箱' :
+        (ao?'超时':'全队倒下')+' · 减速 10 秒，可立即重试';
+      ctx.fillText(result,px+W/2,py+98);
+    }
   }
 }
 

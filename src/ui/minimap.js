@@ -54,18 +54,25 @@ function drawMini(){
   const v=miniView(),mw=v.mw,mh=v.mh,left=v.left,top=v.top,sx=v.sx,sy=v.sy;
   mctx.setTransform(MAP_SCALE,0,0,MAP_SCALE,0,0);
   const P=(x,y,edge)=>{let px=(x-left)*sx,py=(y-top)*sy,inside=px>=0&&px<=mw&&py>=0&&py<=mh;if(edge){px=Math.max(4,Math.min(mw-4,px));py=Math.max(4,Math.min(mh-4,py))}return[px,py,inside]};
-  const diamond=(x,y,col)=>{mctx.fillStyle=col;mctx.beginPath();mctx.moveTo(x,y-4);mctx.lineTo(x+4,y);mctx.lineTo(x,y+4);mctx.lineTo(x-4,y);mctx.closePath();mctx.fill();mctx.fillStyle='#3a2430';mctx.fillRect(x-1,y-1,2,2)};
+  const diamond=(x,y,col,sealed)=>{
+    mctx.fillStyle=sealed?'#9fe08a':col;
+    mctx.beginPath();mctx.moveTo(x,y-4);mctx.lineTo(x+4,y);mctx.lineTo(x,y+4);mctx.lineTo(x-4,y);mctx.closePath();mctx.fill();
+    mctx.fillStyle='#071626';
+    if(sealed){
+      mctx.font='bold 7px sans-serif';mctx.textAlign='center';mctx.fillText('✓',x,y+2);
+    }else mctx.fillRect(x-1,y-1,2,2);
+  };
   const crown=(x,y)=>{mctx.fillStyle='#fff';mctx.fillRect(x-4,y-4,8,8);mctx.fillStyle='#d83949';mctx.fillRect(x-3,y-2,6,5);mctx.fillRect(x-3,y-4,1,2);mctx.fillRect(x-1,y-4,1,2);mctx.fillRect(x+2,y-4,1,2);mctx.fillStyle='#fff';mctx.fillRect(x-2,y,1,1);mctx.fillRect(x+1,y,1,1)};
   mctx.fillStyle='#123c5e';mctx.fillRect(0,0,mw,mh);
   for(const o of islands){
     const [x,y,inside]=P(o.x,o.y,!!o.boss);if(!inside&&!o.boss)continue;
-    if(o.guardian){diamond(x,y,state.trophies[o.guardian.id]?'#9fe08a':'#8fd3ff');continue}
+    if(o.guardian){diamond(x,y,'#8fd3ff',state.trophies[o.guardian.id]);continue}
     if(o.boss){crown(x,y);continue}
     if(o.pirateBase&&!o.campChestDone){mctx.fillStyle='#ff8f8f';mctx.fillRect(x-2,y-3,4,3);mctx.fillRect(x-2,y,1,3);continue}
     mctx.fillStyle=o.garrison>0?'#ffd94a':'#4fae52';mctx.fillRect(x-1.5,y-1.5,3,3);
     if(o.dock){mctx.fillStyle='#8fd3ff';mctx.fillRect(x-1,y-3,2,1)}
   }
-  for(const l of bossLairs){const[x,y]=P(l.x,l.y,true),sealed=l.sealed||state.trophies[l.type.id];diamond(x,y,sealed?'#9fe08a':'#ffd94a');if(sealed){mctx.fillStyle='#071626';mctx.font='bold 7px sans-serif';mctx.textAlign='center';mctx.fillText('✓',x,y+2)}}
+  for(const l of bossLairs){const[x,y]=P(l.x,l.y,true);diamond(x,y,'#ffd94a',l.sealed||state.trophies[l.type.id])}
   mctx.fillStyle='#e0b84a';for(const c of crates){const[x,y,inside]=P(c.x,c.y);if(inside)mctx.fillRect(x-1.5,y-1.5,3,3)}
   for(const p of pirates){const[x,y,inside]=P(p.x,p.y);if(!inside)continue;mctx.fillStyle='#e04040';mctx.beginPath();mctx.arc(x,y,2,0,Math.PI*2);mctx.fill()}
   mctx.fillStyle='#5ee0c0';for(const s of ships){const[x,y,inside]=P(s.x,s.y);if(inside)mctx.fillRect(x-1,y-1,2,2)}
@@ -92,7 +99,7 @@ function drawMini(){
     mctx.strokeStyle=miniHover.isl?'#ffe57a':'rgba(255,229,122,.8)';mctx.lineWidth=1.6*cssToMap;
     mctx.beginPath();mctx.arc(hx,hy,ringR,0,Math.PI*2);mctx.stroke();
     if(miniHover.isl){
-      const label=miniHover.isl.name.replace(/^[^\s]+\s/,'');
+      const label=miniHover.isl.guardian ? miniHover.isl.guardian.name+'洞' : miniHover.isl.name.replace(/^[^\s]+\s/,'');
       mctx.font=canvasFont(11*cssToMap,700);mctx.textAlign='center';
       const lx=Math.max(mctx.measureText(label).width/2+4*cssToMap,Math.min(mw-mctx.measureText(label).width/2-4*cssToMap,hx));
       const ly=hy-ringR-4*cssToMap>18*cssToMap?hy-ringR-4*cssToMap:hy+ringR+11*cssToMap;

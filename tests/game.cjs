@@ -16,6 +16,8 @@ const tests = [
   "journal",
   "roster",
   "orders",
+  "guardians",
+  "guardian-legacy",
   "preview",
   "controls",
   "migration",
@@ -45,9 +47,11 @@ const tests = [
         p.on("console", (c) => {
           if (c.type() === "error") errors.push(c.text());
         });
-        await p.addInitScript(() => {
+        await p.addInitScript((seed) => {
           if (!localStorage.getItem("island-boat-map-seed-v1"))
-            localStorage.setItem("island-boat-map-seed-v1", "123456");
+            localStorage.setItem("island-boat-map-seed-v1", seed);
+          if (!localStorage.getItem("island-boss-preview-map"))
+            localStorage.setItem("island-boss-preview-map", "123456");
           localStorage.setItem(
             "island-boat-audio",
             JSON.stringify({ music: false, sfx: false }),
@@ -55,7 +59,7 @@ const tests = [
           window.check = (x, m) => {
             if (!x) throw new Error(m || "check failed");
           };
-        });
+        }, test === "guardian-legacy" ? "75" : "123456");
         if (process.env.GAME_FILE) {
           await p.context().setOffline(true);
           p.on("request", (req) => {
@@ -65,6 +69,17 @@ const tests = [
         }
         await p.goto(file);
         const run = (fn) => p.evaluate(fn);
+        const pointAtEnemy = async (i) => {
+          const { x, y } = await p.evaluate((i) => {
+            const r = $("battleCanvas").getBoundingClientRect(), e = boarding.enemies[i];
+            return {
+              x: r.left + ((15 + e.x) * r.width) / 270,
+              y: r.top + ((43 + e.y - 8) * r.height) / 142,
+            };
+          }, i);
+          if (width === 390) await p.touchscreen.tap(x, y);
+          else await p.mouse.click(x, y);
+        };
         const shot = async (n) => {
           if (process.env.CAPTURE) {
             await p.screenshot({
@@ -147,7 +162,7 @@ const tests = [
         }
         if (test === "controls") {
           await run(() => {
-            check(bossLairs.length === 4, "default bosses");
+            check(bossLairs.length === 2, "default sea guardians");
             check(BOSS_LEASH_RADIUS === 620, "leash");
             state.up.cannon = 12;
             updateHUD();
@@ -798,21 +813,9 @@ const tests = [
             boarding.intro = 0;
             drawBoarding(0);
           });
-          const point = async (i) => {
-            const { x, y } = await p.evaluate((i) => {
-              const r = $("battleCanvas").getBoundingClientRect(),
-                e = boarding.enemies[i];
-              return {
-                x: r.left + ((15 + e.x) * r.width) / 270,
-                y: r.top + ((43 + e.y - 7) * r.height) / 142,
-              };
-            }, i);
-            if (width === 390) await p.touchscreen.tap(x, y);
-            else await p.mouse.click(x, y);
-          };
-          await point(1);
-          await point(2);
-          await point(0);
+          await pointAtEnemy(1);
+          await pointAtEnemy(2);
+          await pointAtEnemy(0);
           await run(() => {
             const b = boarding;
             check(
@@ -823,7 +826,7 @@ const tests = [
             drawBoarding(0);
           });
           await shot("orders");
-          await point(2);
+          await pointAtEnemy(2);
           await run(() => {
             const b = boarding;
             check(b.orders.length === 2, "cancel");
@@ -849,40 +852,135 @@ const tests = [
             check($("battleView").hidden, "close");
           });
         }
-        if (test === "preview") {
-          if (!(await run(() => BOSS_PREVIEW)))
-            await p.goto(file + "?bossPreview=1");
-          await run(() => {
+        if (test === "guardian-legacy") {
+          // Seed 75 has only one eligible island without an exploration cave.
+          const index = await run(() => {
+            const o = islands.find((i) => i.guardian?.id === "crab");
+            check(mapSeed === 75 && o.cave, "ordinary cave retained");
+            state.up.crew = 15;
+            state.questsDone = 5;
+            state.tech.researched.arkAnalysis = true;
+            state.trophies = { serpent: true, kraken: true, leviathan: true, crab: false };
+            o.caveExplored = true;
+            o.buildings.push({ type: "house", level: 1, pos: o.guardianGate });
+            save();
+            return islands.indexOf(o);
+          });
+          await p.reload();
+          await p.evaluate((index) => {
+            const o = islands[index];
+            const g = o.guardianGate;
             check(
-              BOSS_PREVIEW &&
-                SAVE_KEY === "island-boss-preview" &&
-                bossLairs.length === 2,
-              "isolated",
+              o.guardian.id === "crab" && o.caveExplored && o.buildings.length === 1 &&
+                [o.cavePos, o.buildings[0].pos].every((p) => Math.hypot(g.x-p.x, g.y-p.y) >= 30),
+              "old island and distinct entrances",
             );
-            check(!spawnSeaBoss("crab") && !spawnSeaBoss("serpent"), "no sea");
             check(
-              islands.filter((i) => i.guardian && !i.cave).length === 2,
+              trophyCount() === 3 && !islands.some((i) => i.boss?.isFinal) &&
+                state.questsDone === 5 && !spawnRoamingBoss(true) && !EVENTS.monsterTracks.avail(),
+              "missing cave key cannot be obtained at sea or counted toward final",
+            );
+            nearIsl = islands.find((i) => i.guardian?.id === "serpent");
+            toggleDock();
+            check($("btnGuardian").disabled, "old sea victory seals cave");
+            chooseGuardianParty(state.docked);
+            check(!$("partyDialog").open && !crates.length, "no replay or backpay");
+            undock();
+            startingIsland.garrison = 2;
+            ships.push({ a: startingIsland, crew: 1, name: "星河", hp: 60 });
+            state.equip[11] = { weapon: makeGear("musket", 4) };
+            nearIsl = o;
+            toggleDock();
+            check($("btnCave").disabled && !$("btnGuardian").disabled, "independent progress");
+            crew[1].st = "injured";
+            crew[2].st = "down";
+            crew[3].st = "explore";
+            crew[4].hidden = true;
+            $("btnGuardian").click();
+            const eligible = Array.from($("partyList").querySelectorAll("input"), (i) => +i.value);
+            check(eligible.join() === "11,0,5,6,7,8,9,10", "rank available crew only");
+            $("partyCancel").click();
+            check(!boarding && !$("partyDialog").open, "cancel");
+            $("btnGuardian").click();
+            $("partyFight").click();
+            endBoarding(true);
+            ships.length = 0;
+            check(
+              o.caveExplored && $("btnCave").disabled && $("btnGuardian").disabled &&
+                trophyCount() === 4 && state.questsDone === 7 &&
+                islands.some((i) => i.boss?.isFinal) && crates.length === 2,
+              "last cave key completes old voyage",
+            );
+          }, index);
+        }
+        if (test === "guardians" || test === "preview") {
+          if (test === "preview" && !(await run(() => BOSS_PREVIEW)))
+            await p.goto(file + "?bossPreview=1");
+          await p.evaluate((preview) => {
+            check(
+              BOSS_PREVIEW === preview &&
+                SAVE_KEY === (preview ? "island-boss-preview" : "island-boat-save-v5") &&
+                MAP_SEED_KEY === (preview ? "island-boss-preview-map" : "island-boat-map-seed-v1"),
+              "save and seed isolation",
+            );
+            check(bossLairs.map((l) => l.type.id).join() === "kraken,leviathan", "sea roster");
+            check(!spawnSeaBoss("crab") && !spawnSeaBoss("serpent"), "no sea");
+            for (const t of MONSTER_TYPES.filter((t) => t.caveTarget)) spawnMonster(boat, t);
+            check(!monster, "no forced cave guardian at sea");
+            const gates = islands.filter((i) => i.guardian);
+            check(
+              gates.length === 2 && gates.every((o) =>
+                !o.cave && !o.boss && !o.pirateBase && o !== startingIsland &&
+                insideIsland(o, o.guardianGate.x, o.guardianGate.y) &&
+                voyageQuests[o.guardian.id === "crab" ? 5 : 3].hint.includes(o.name)),
               "gates",
             );
             closePrologue();
             tutorial.active = false;
             tutorial.done = true;
+            updateTutorialUI();
             state.up.crew = 8;
+          }, test === "preview");
+          const click = (sel) => width === 390 ? p.locator(sel).tap() : p.locator(sel).click();
+          for (const id of ["crab", "serpent"]) {
+            const { x, y } = await p.evaluate((id) => {
+              const o = islands.find((i) => i.guardian?.id === id);
+              const r = mini.getBoundingClientRect();
+              return { x: r.x + r.width * o.x / WORLD_W, y: r.y + r.height * o.y / WORLD_H };
+            }, id);
+            if (width === 390) await p.touchscreen.tap(x, y);
+            else await p.mouse.click(x, y);
+            await p.evaluate((id) => {
+              check(islands[autoNav?.islIdx]?.guardian?.id === id, "navigate to " + id);
+              cancelAutoNav(true);
+            }, id);
+          }
+          await run(() => {
             const o = islands.find((i) => i.guardian?.id === "serpent");
             o.beasts = [];
-            nearIsl = o;
-            boat.x = o.x + o.R + 30;
-            boat.y = o.y;
-            toggleDock();
-            $("btnGuardian").click();
+            const shore = islandShorePoint(o, o.x + o.R + 30, o.y, 18);
+            boat.x = shore.x;
+            boat.y = shore.y;
+            boat.vx = boat.vy = 0;
+            findNear();
+            check(nearIsl === o, "guardian shore");
+            updateMobileHud();
+          });
+          if (width === 390) await click("#mDock");
+          else await p.keyboard.press("e");
+          await click("#btnGuardian");
+          await run(() => {
             check($("partyDialog").open, "select");
+            window.pauseTime = state.stats.time;
             const boxes = $("partyList").querySelectorAll("input");
             check(boxes.length === 8 && boxes[5].disabled, "limit");
             boxes[2].click();
             boxes[6].click();
             check(boxes[6].checked, "swap");
           });
+          await p.waitForTimeout(100);
           await run(() => {
+            check(pauseTime === state.stats.time, "selection pauses world");
             const r = $("partyDialog").getBoundingClientRect();
             check(
               r.top > 0 &&
@@ -892,14 +990,19 @@ const tests = [
             );
           });
           await shot("cave-party");
+          await click("#partyFight");
           await run(() => {
-            $("partyFight").click();
             check(
-              boarding.ours.length === 5 && boarding.ours[2].c.idx === 3,
+              boarding.ours.length === 5 && boarding.ours[2].c.idx === 3 &&
+                boarding.enemies.length === 3 && $("wrap").inert,
               "five",
             );
             boarding.intro = 0;
-            issueOrder(boarding, boarding.enemies[1]);
+          });
+          await pointAtEnemy(1);
+          await p.keyboard.press("e");
+          await run(() => {
+            check(pauseTime === state.stats.time && !rally.active, "battle pauses world");
             updateBoarding(0.05);
             check(
               boarding.ours.every((x) => x.target.guardian),
@@ -914,9 +1017,19 @@ const tests = [
               for (let i = 0; i < 1100 && boarding; i++) updateBoarding(0.05);
               check(!boarding, "finish");
             };
+            const assets = () => JSON.stringify([
+              state.res, state.equip, state.items, state.stats.crewLost, crewCount(),
+              crew.map((c) => c.hp), boat.hp, boat.leak, state.trophies, crates.length,
+            ]);
+            const before = assets();
             boarding.ours.forEach((f) => (f.hp = 0));
             drive();
-            check(!state.trophies.serpent && crewSlowT > 0, "lose");
+            check(
+              assets() === before && crewSlowT === 10 && !o.caveCd &&
+                !o.caveExplored && !$("btnGuardian").disabled && !$("wrap").inert &&
+                state.docked === o && $("dockPanel").style.display === "block",
+              "defeat costs only a temporary slowdown",
+            );
             for (let i = 0; i < 5; i++)
               state.equip[i] = {
                 weapon: makeGear("musket", 4),
@@ -926,9 +1039,15 @@ const tests = [
             $("btnGuardian").click();
             $("partyFight").click();
             drive();
-            check(state.trophies.serpent && $("btnGuardian").disabled, "win");
+            check(
+              state.trophies.serpent && $("btnGuardian").disabled &&
+                crates.length === 2 && crates.every((c) => c.tier === 2) &&
+                state.journal.entries.some((e) => e.key === "trophy-serpent" && e.text.includes("海蛇毒牙")),
+              "serpent win",
+            );
             chooseGuardianParty(o);
-            check(!$("partyDialog").open, "seal");
+            grantGuardianTrophy({ type: o.guardian }, boat.x, boat.y);
+            check(!$("partyDialog").open && crates.length === 2, "seal");
             undock();
             const crab = islands.find((i) => i.guardian?.id === "crab");
             nearIsl = crab;
@@ -937,16 +1056,32 @@ const tests = [
             toggleDock();
             $("btnGuardian").click();
             const boxes = $("partyList").querySelectorAll("input");
-            for (let i = 1; i < 5; i++) boxes[i].click();
+            for (let i = 0; i < 5; i++) boxes[i].click();
+            check($("partyFight").disabled, "empty team");
+            // Equipment rolls change the power ranking, so choose by crew ID.
+            Array.from(boxes).find((box) => box.value !== "0").click();
             $("partyFight").click();
-            check(boarding.ours.length === 1, "solo");
-            endBoarding(false);
+            check(boarding.ours.length === 1 && boarding.ours[0].c.idx !== 0, "solo without captain");
+            const preTimeout = assets();
+            crewSlowT = 0;
+            boarding.intro = 0;
+            boarding.t = 44.99;
+            boarding.enemies.forEach((e) => (e.hp = 1));
+            drive();
+            check(assets() === preTimeout && crewSlowT === 10, "timeout even when ahead");
             $("btnGuardian").click();
             $("partyFight").click();
             drive();
-            check(trophyCount() === 2, "crab");
-            state.tech.researched.arkAnalysis = true;
-            for (const l of bossLairs) grantGuardianTrophy(l, boat.x, boat.y);
+            check(trophyCount() === 2 && crates.length === 4, "crab");
+            for (const l of bossLairs) {
+              check(spawnSeaBoss(l.type.id), "challenge at sea");
+              killMonster();
+              check(!spawnSeaBoss(l.type.id), "sea lair sealed");
+            }
+            check(trophyCount() === 4 && !islands.some((i) => i.boss?.isFinal), "need research");
+            state.tech.active = "arkAnalysis";
+            startingIsland.buildings.push(ensureBuildingState({ type: "laboratory", level: 1, pos: fixedCampPoint(startingIsland) }));
+            updateResearch(TECHS.arkAnalysis.time);
             check(
               trophyCount() === 4 && islands.some((i) => i.boss?.isFinal),
               "final",
@@ -956,7 +1091,8 @@ const tests = [
           await p.reload();
           await run(() =>
             check(
-              trophyCount() === 4 && islands.some((i) => i.boss?.isFinal),
+              trophyCount() === 4 && islands.some((i) => i.boss?.isFinal) &&
+                state.journal.entries.filter((e) => e.type === "trophy").length === 4,
               "persist",
             ),
           );

@@ -1,18 +1,18 @@
-// ---- 海怪：普通随机遇袭与四片固定海域的战利品 Boss 分开 ----
+// 四枚潮汐密钥沿用原存档 ID。洞穴守卫不参与海上遭遇。
 const MONSTER_TYPES = [
   {id: 'kraken',    name: '深海巨章', trophy: '巨章吸盘',   hp: 96,  dmg: 12, speed: 36, color: '#2a6a4a'},
   {id: 'leviathan', name: '利维坦',   trophy: '利维坦之牙', hp: 108, dmg: 13, speed: 38, color: '#3a5a8a'},
-  {id: 'serpent',   name: '幽灵海蛇', trophy: '海蛇毒牙',   hp: 92,  dmg: 11, speed: 46, color: '#6a4a9a'},
-  {id: 'crab',      name: '远古巨蟹', trophy: '巨蟹巨螯',   hp: 116, dmg: 13, speed: 32, color: '#a05a3a'}
+  {id: 'serpent',   name: '幽灵海蛇', trophy: '海蛇毒牙',   hp: 92,  stars: '★',   caveTarget: [2800, 9500]},
+  {id: 'crab',      name: '远古巨蟹', trophy: '巨蟹巨螯',   hp: 116, stars: '★★★', caveTarget: [13200, 9500]}
 ];
 const NORMAL_MONSTERS = [
   {id: 'shark', name: '礁鲨', hp: 10, dmg: 3, speed: 24, color: '#52798a'},
   {id: 'eel',   name: '盲鳗', hp: 12, dmg: 2, speed: 27, color: '#7a8a52'}
 ];
 const BOSS_LEASH_RADIUS = 620;
-const seaGuardians = MONSTER_TYPES.filter(t=>!BOSS_PREVIEW || !['crab','serpent'].includes(t.id));
+const seaGuardians = MONSTER_TYPES.filter(t=>!t.caveTarget);
 const bossLairs = seaGuardians.map((type, i) => ({
-  type, x: i % 2 ? 13200 : 2800, y: i < 2 ? 2500 : 9500, respawnT: 0
+  type, x: i ? 13200 : 2800, y: 2500, respawnT: 0
 }));
 let roamingBossReadyDay = 4;
 // 巢穴位置固定；若某张旧地图恰好在这里生成了岛，只沿最近岸线向外推，不消耗随机数
@@ -426,10 +426,10 @@ function grantGuardianTrophy(m,x,y){
   if(lair)lair.sealed=true;
   if(first){
     state.trophies[m.type.id] = true;
-    addJournalEvent('trophy-'+m.type.id,'trophy','击败'+m.type.name+'，取得'+TROPHY_KEYS[m.type.id],'击败'+m.type.name+'，取得'+m.trophy+'（'+TROPHY_KEYS[m.type.id]+'）。巢穴永久封印，不再刷新。');
+    addJournalEvent('trophy-'+m.type.id,'trophy','击败'+m.type.name+'，取得'+TROPHY_KEYS[m.type.id],'击败'+m.type.name+'，取得'+m.type.trophy+'（'+TROPHY_KEYS[m.type.id]+'）。巢穴永久封印，不再刷新。');
     spawnCrate(x,y,2);spawnCrate(x+14,y+8,2);
     const n = trophyCount();
-    banner('🏆 潮汐守卫【'+m.type.name+'】已封印！获得'+m.trophy+'（'+n+'/4），巢穴不再刷新');
+    banner('🏆 潮汐守卫【'+m.type.name+'】已封印！获得'+m.type.trophy+' · '+TROPHY_KEYS[m.type.id]+'（'+n+'/4），掉落两个高级秘宝箱');
     if(n >= 4) awakenFinalBoss();
   }else banner('🏆 '+m.type.name+'已被永久封印，不会重复掉落潮汐密钥或高级箱');
   save();
@@ -437,7 +437,7 @@ function grantGuardianTrophy(m,x,y){
 function awakenFinalBoss(){
   const bo = islands.find(o => o.boss);
   if(!bo || bo.boss.isFinal) return;
-  if(!hasTech('arkAnalysis')){banner('🗝 四枚潮汐密钥已齐聚！人口80建造实验室并完成「方舟解析」，才能解除方舟之心的防护');save();return}
+  if(!hasTech('arkAnalysis')){banner('🗝 四枚潮汐密钥已齐聚！人口达到 80 后，在实验室完成「方舟解析」即可解除方舟之心的防护');save();return}
   bo.boss.isFinal = true;
   bo.boss.maxHp = FINAL_BOSS_HP;
   bo.boss.hp = FINAL_BOSS_HP;

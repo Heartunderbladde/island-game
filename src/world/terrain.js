@@ -1,4 +1,5 @@
 // ================= 地图种子（让岛屿布局跨刷新保持稳定） =================
+// Legacy preview links keep their own seed and save. Gameplay is shared.
 const BOSS_PREVIEW = new URLSearchParams(location.search).get('bossPreview')==='1' ||
   document.documentElement.hasAttribute('data-boss-preview');
 const MAP_SEED_KEY = BOSS_PREVIEW ? 'island-boss-preview-map' : 'island-boat-map-seed-v1';
@@ -202,13 +203,16 @@ function moveOnLand(o, e, nx, ny){
   if(!insideIsland(o,e.x,e.y)){const p=sampleOn(o,8);e.x=p.x;e.y=p.y;e.tx=p.x;e.ty=p.y}
   return false;
 }
-function fixedCampPoint(o){
+function fixedCampPoint(o, obstacles=[]){
+  let fallback;
   for(let i=0;i<COAST_K;i++){
     const th=i/COAST_K*Math.PI*2,c=coastAt(o,th),d=c.rIn+4.1+Math.max(0,c.rOut-c.rIn-8.2)*0.35;
     const p={x:o.x+Math.cos(th)*d,y:o.y+Math.sin(th)*d};
-    if(insideIsland(o,p.x,p.y))return p;
+    if(!insideIsland(o,p.x,p.y)) continue;
+    if(!fallback) fallback=p;
+    if(obstacles.every(q=>Math.hypot(q.x-p.x,q.y-p.y)>=30)) return p;
   }
-  return sampleOn(o,8);
+  return fallback || sampleOn(o,8);
 }
 function crewLanding(o){
   if(o.landingPos&&insideIsland(o,o.landingPos.x,o.landingPos.y))return o.landingPos;

@@ -27,7 +27,7 @@ function islandIntelInfo(o, idx){
     bossAggro, fighting, alert, stock, byType, stockText: Object.keys(stock).map(k => RES_CN[k] + '+' + stock[k]).join(' ') || '无',
     sig: [raiders,guards,beasts,garWork,garFight,shoreFight,activeB,ruinsList.length,bHpSum,stockTextKey(stock),
       o.buildings.map(b=>b.type+(b.level||1)+(b.ruined?'r':'')).join(','),
-      state.docked === o, o.dock, o.garrison, !!o.cave, o.cave ? caveStatus(o) : '', fighting, alert, o.shipT ? Math.ceil(o.shipT) : 0].join('|')
+      state.docked === o, o.dock, o.garrison, !!o.cave, o.cave ? caveStatus(o) : '', o.guardian && state.trophies[o.guardian.id], fighting, alert, o.shipT ? Math.ceil(o.shipT) : 0].join('|')
   };
 }
 function stockTextKey(st){ return Object.keys(st).map(k => k + st[k]).join(','); }
@@ -68,7 +68,8 @@ function renderIntelPanel(force){
     }).join('、') + (Object.keys(i.byType).length > 5 ? ' 等' : '') || '无建筑';
     const ruinLine = i.ruins > 0 ? '<div class="cardSub" style="color:#ffc857">🔧 废墟 ' + i.ruins + ' 座（' + i.ruinsTypes.slice(0, 4).join('、') + '）· ' + (i.raiders > 0 ? '<span style="color:#ff8f8f">有海盗，需先清敌再修复</span>' : '可远程查看，靠岛/清敌后修复') + '</div>' : '';
     const bossLine = i.bossAlive ? ' · 👑 Boss 存活（HP ' + i.bossHp + '/' + i.bossMax + (i.bossAggro ? '，活跃' : '') + '）' : '';
-    const caveLine = o.cave ? ' · 🕳 洞穴' + caveStatus(o) : '';
+    const caveLine = (o.cave ? ' · 🕳 洞穴' + caveStatus(o) : '') +
+      (o.guardian ? ' · 守卫洞穴 ' + (state.trophies[o.guardian.id] ? '✓ 已封印' : o.guardian.stars+' 停靠后可挑战') : '');
     return '<div class="card intelCard' + cls + '">' +
       '<div class="cardHead"><span class="cardTitle">' + o.name + '</span><span class="cardActions">' + statusTag + metaTags + '</span></div>' +
       '<div class="cardSub">驻守 <b>' + o.garrison + '</b> 人 · 在岗 ' + i.garWork + ' · 战斗 ' + (i.garFight + i.shoreFight) + ' 人 · ' + stockLine + '</div>' +

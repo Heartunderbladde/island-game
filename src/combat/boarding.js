@@ -73,7 +73,7 @@ function updateBoarding(dt){
   if(!b.cave && ourAlive.length <= Math.max(1, Math.floor(b.ours.length*0.25)) && enAlive.length > ourAlive.length){
     queueBoardingEnd(false); return;
   }
-  if(b.t > 45){
+  if(b.t >= 45){
     const ourSum = ourAlive.reduce((s, o) => s + o.hp, 0);
     const enSum = enAlive.reduce((s, o) => s + o.hp, 0);
     queueBoardingEnd(!b.cave && ourSum >= enSum);

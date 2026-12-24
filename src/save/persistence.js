@@ -177,7 +177,7 @@ function load(){
     if(state.finalWon||(d.isl||[]).some(r=>r.bossFinal))state.tech.researched.arkAnalysis=true;
     // 旧存档如果已经集齐四件战利品，补唤醒最终 Boss
     const bo0 = islands.find(o => o.boss);
-    if(bo0 && bo0.boss && !bo0.boss.isFinal && Object.keys(state.trophies).length >= 4 && hasTech('arkAnalysis')){
+    if(bo0 && bo0.boss && !bo0.boss.isFinal && trophyCount() >= 4 && hasTech('arkAnalysis')){
       bo0.boss.isFinal = true;
       bo0.boss.maxHp = FINAL_BOSS_HP;
       bo0.boss.hp = FINAL_BOSS_HP;

@@ -13,7 +13,7 @@ function loop(ts){
     return;
   }
 
-  // Preview expeditions use their own clock. The crew cannot fight on shore simultaneously.
+  // Pause the outside world during selection and run only the cave combat clock in battle.
   if($('partyDialog').open){ requestAnimationFrame(loop); return; }
   if(boarding?.cave){
     SFX.updateBgm(dt);

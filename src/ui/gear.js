@@ -83,7 +83,7 @@ function renderGearPanel(force){
     (cards || '<div class="tip">暂无装备。探索洞穴、打开海盗/海怪宝箱，或建造铁匠铺/武器铺打造。</div>') +
     '<div class="tip dim">已沉货船 ' + (state.stats.shipsLost || 0) +
     ' · 损失船员 ' + (state.stats.crewLost || 0) +
-    ' · 海怪战利品 ' + trophyCount() + '/4</div>';
+    ' · 潮汐密钥 ' + trophyCount() + '/4</div>';
   $('crewRoster').scrollTop=rosterScroll;
   $('gearPanel').querySelectorAll('[data-discard]').forEach(b=>b.onclick=()=>{
     const k=b.dataset.discard;
