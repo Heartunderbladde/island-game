@@ -176,6 +176,11 @@ function drawCaveMerchant(c,t){
   c.restore();
 }
 function drawCaveSailor(c,f,x,y,t,i,battle){
+  if(battle && paintArenaSailor(c,f,x,y,t))return;
+  if(!battle && f.c.idx!==0){
+    const key=caveRun.phase==='walk'?'walk':'idle';
+    if(paintSailor(c,f.c.idx,key,sailorFrame(key,t,i),x,y,1,1,f.ranged))return;
+  }
   const walking=caveRun.phase==='walk'||battle && f.target && Math.hypot(f.x-f.target.x,f.y-f.target.y)>f.range;
   const step=walking?Math.round(Math.sin(t*12+i)*1.6):0;
   const captain=f.c.idx===0,shirt=['#4790c7','#cf6247','#479c85','#966da5','#ad6a39'][i%5];

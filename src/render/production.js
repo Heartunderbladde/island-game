@@ -34,6 +34,10 @@ function drawBuilder(job){
   ctx.save();ctx.translate(Math.round(job.x-cam.x),Math.round(job.y-cam.y));
   ctx.scale(PERSON_SCALE*face,PERSON_SCALE);
   ctx.fillStyle='rgba(7,22,38,.36)';ell(0,1,4.5,1.5);
+  if(paintSailor(ctx,job.worker?.idx??1,walking?'run':'hamering',
+    walking?sailorFrame('run',age):builderFrame(age),0,0,1,1/PERSON_SCALE)){
+    ctx.restore();return;
+  }
   ctx.fillStyle='#263349';
   ctx.fillRect(-3,-3,2,4+Math.round(stride));ctx.fillRect(1,-3,2,4-Math.round(stride));
   ctx.translate(swing,Math.round(swing-Math.abs(stride)));
@@ -192,20 +196,24 @@ function drawProductionWorker(w,t){
   const coat={ranch:'#277691',lumber:'#ac4827',quarry:'#476790',distillery:'#267567',kitchen:'#b56a3c',collector:'#347a92'}[type]||'#724073';
   ctx.save();ctx.translate(x,y);ctx.scale(face*PERSON_SCALE,PERSON_SCALE);
   ctx.fillStyle='rgba(20,25,24,0.36)';ell(0,1,4,1.4);
-  ctx.fillStyle='#282a3d';ctx.fillRect(-3,-3,2,4);ctx.fillRect(1,-3,2,4);
-  ctx.save();ctx.translate(lean,lean);ctx.rotate(lean*0.12);
-  ctx.fillStyle='#202d36';ctx.fillRect(-3,-8,6,6);
-  ctx.fillStyle=coat;ctx.fillRect(-2,-8,5,5);
-  ctx.fillStyle='#ffcf72';ctx.fillRect(-2,-4,4,1);
-  ctx.fillStyle='#f0bc85';ctx.fillRect(-2,-11,5,4);
-  ctx.fillStyle='#432e28';ctx.fillRect(-2,-11,2,3);ctx.fillRect(2,-10,1,1);
-  ctx.fillStyle='#483527';ctx.fillRect(-4,-12,9,2);
-  ctx.fillStyle=type==='quarry'?'#ffac32':fishing?'#58c7c5':'#e2b451';
-  ctx.fillRect(-3,-14,6,3);ctx.fillRect(-4,-12,9,1);
-  ctx.fillStyle='#fff3bb';ctx.fillRect(-2,-14,4,1);
-  if(type==='quarry')ctx.fillRect(2,-13,2,2);
-  ctx.restore();
-  if(tools) drawWorkTool(p,type==='lumber');
+  const key=tools?(type==='lumber'?'axe':'mining'):fishing?'idle':'doing';
+  const animated=paintSailor(ctx,w.idx,key,sailorFrame(key,t,w.seed),0,0,1,1/PERSON_SCALE);
+  if(!animated){
+    ctx.fillStyle='#282a3d';ctx.fillRect(-3,-3,2,4);ctx.fillRect(1,-3,2,4);
+    ctx.save();ctx.translate(lean,lean);ctx.rotate(lean*0.12);
+    ctx.fillStyle='#202d36';ctx.fillRect(-3,-8,6,6);
+    ctx.fillStyle=coat;ctx.fillRect(-2,-8,5,5);
+    ctx.fillStyle='#ffcf72';ctx.fillRect(-2,-4,4,1);
+    ctx.fillStyle='#f0bc85';ctx.fillRect(-2,-11,5,4);
+    ctx.fillStyle='#432e28';ctx.fillRect(-2,-11,2,3);ctx.fillRect(2,-10,1,1);
+    ctx.fillStyle='#483527';ctx.fillRect(-4,-12,9,2);
+    ctx.fillStyle=type==='quarry'?'#ffac32':fishing?'#58c7c5':'#e2b451';
+    ctx.fillRect(-3,-14,6,3);ctx.fillRect(-4,-12,9,1);
+    ctx.fillStyle='#fff3bb';ctx.fillRect(-2,-14,4,1);
+    if(type==='quarry')ctx.fillRect(2,-13,2,2);
+    ctx.restore();
+  }
+  if(tools){if(!animated)drawWorkTool(p,type==='lumber')}
   else if(fishing && dir){
     drawCastNet(p,(b.pos.x+dir.x*NET_CAST_DISTANCE-w.x)*face/PERSON_SCALE,
       (b.pos.y+dir.y*NET_CAST_DISTANCE-w.y)/PERSON_SCALE);

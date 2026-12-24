@@ -58,6 +58,7 @@ function drawBoarding(t){
       else drawCaveSailor(ctx,f,x,y,t,i,true);
       return;
     }
+    if(!f.side && paintArenaSailor(ctx,f,x,y,t))return;
     if(f.guardian){
       ctx.save();ctx.translate(x,y);
       const rect=(x,y,w,h,color)=>{ctx.fillStyle=f.flash>0?'#ffffff':color;ctx.fillRect(x,y,w,h)};

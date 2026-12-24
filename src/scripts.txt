@@ -61,6 +61,8 @@ render/islands.js
 render/defenders.js
 render/ship.js
 render/enemies.js
+render/sailor-strips.js
+render/sailors.js
 render/crew.js
 render/pickups.js
 render/scene.js

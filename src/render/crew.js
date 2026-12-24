@@ -33,31 +33,43 @@ function drawGWorker(w, t){
   const f = w.repair?.phase==='fix'||w.st==='rest'?0:Math.floor(t*8+w.seed)%2;
   ctx.save();ctx.translate(x,y);ctx.scale(PERSON_SCALE,PERSON_SCALE);ctx.translate(-x,-y);
   ctx.fillStyle = 'rgba(0,0,0,0.22)'; ell(x, y+1, 3, 1);
-  // 腿
-  ctx.fillStyle = '#2a3a5a';
-  if(w.working || f === 0){ ctx.fillRect(x-2, y-2, 2, 2); ctx.fillRect(x+1, y-2, 2, 2); }
-  else { ctx.fillRect(x-2, y-3, 2, 3); ctx.fillRect(x+1, y-1, 2, 1); }
-  // 工作服
-  ctx.fillStyle = guard?'#264f83':'#7a5a3a'; ctx.fillRect(x-2, y-6, 5, 4);
-  ctx.fillStyle = 'rgba(255,255,255,0.14)'; ctx.fillRect(x-2, y-6, 5, 1);
-  ctx.fillStyle='#d8b45a';ctx.fillRect(x-2,y-3,5,.5);
-  ctx.fillStyle = '#f0c090';
-  ctx.fillRect(x-3, y-5+f, 1, 2); ctx.fillRect(x+2, y-5-f, 1, 2);
-  // 头与草帽
-  ctx.fillStyle = '#f0c090'; ctx.fillRect(x-2, y-9, 4, 3);
-  ctx.fillStyle='#ffd6ac';ctx.fillRect(x-1.5,y-9,3,.5);
-  ctx.fillStyle = '#6a4a2a'; ctx.fillRect(x-1, y-8, 1, 1); ctx.fillRect(x+1, y-8, 1, 1);
-  ctx.fillStyle='#a0614e';ctx.fillRect(x-.5,y-6.5,1,.5);
-  if(guard){
-    // 蓝盔和金边小盾标记巡逻编制，交战时仍能认出驻守者。
-    ctx.fillStyle='#244461';ctx.fillRect(x-3,y-10,6,1);ctx.fillRect(x-2,y-12,4,2);
-    ctx.fillStyle='#91d6f4';ctx.fillRect(x-2,y-11,4,1);ctx.fillRect(x-1,y-12,1,3);
-    ctx.fillStyle='#ffdc82';ctx.fillRect(x-6,y-7,5,5);ctx.fillRect(x-5,y-2,3,1);
-    ctx.fillStyle='#2c689a';ctx.fillRect(x-5,y-6,3,4);
-    ctx.fillStyle='#d6f3ff';ctx.fillRect(x-4,y-6,1,3);
+  if(paintWorldSailor(w,t,x,y)){
+    if(guard){
+      ctx.fillStyle='#ffdc82';ctx.fillRect(x-6,y-7,5,5);ctx.fillRect(x-5,y-2,3,1);
+      ctx.fillStyle='#2c689a';ctx.fillRect(x-5,y-6,3,4);
+      ctx.fillStyle='#d6f3ff';ctx.fillRect(x-4,y-6,1,3);
+    }
+    if(w.repair?.phase==='fix'){
+      ctx.fillStyle='#152535';ctx.fillRect(x-7,y-25,14,3);
+      ctx.fillStyle='#ffd86c';ctx.fillRect(x-6,y-24,Math.ceil(12*(1-w.repair.remaining/REPAIR_SECONDS)),1);
+    }
   }else{
-    ctx.fillStyle = '#d8b45a'; ctx.fillRect(x-3, y-10, 6, 1); ctx.fillRect(x-2, y-11, 4, 1);
-    if(w.repair) drawRepairTools(w,t,x,y);
+    // 腿
+    ctx.fillStyle = '#2a3a5a';
+    if(w.working || f === 0){ ctx.fillRect(x-2, y-2, 2, 2); ctx.fillRect(x+1, y-2, 2, 2); }
+    else { ctx.fillRect(x-2, y-3, 2, 3); ctx.fillRect(x+1, y-1, 2, 1); }
+    // 工作服
+    ctx.fillStyle = guard?'#264f83':'#7a5a3a'; ctx.fillRect(x-2, y-6, 5, 4);
+    ctx.fillStyle = 'rgba(255,255,255,0.14)'; ctx.fillRect(x-2, y-6, 5, 1);
+    ctx.fillStyle='#d8b45a';ctx.fillRect(x-2,y-3,5,.5);
+    ctx.fillStyle = '#f0c090';
+    ctx.fillRect(x-3, y-5+f, 1, 2); ctx.fillRect(x+2, y-5-f, 1, 2);
+    // 头与草帽
+    ctx.fillStyle = '#f0c090'; ctx.fillRect(x-2, y-9, 4, 3);
+    ctx.fillStyle='#ffd6ac';ctx.fillRect(x-1.5,y-9,3,.5);
+    ctx.fillStyle = '#6a4a2a'; ctx.fillRect(x-1, y-8, 1, 1); ctx.fillRect(x+1, y-8, 1, 1);
+    ctx.fillStyle='#a0614e';ctx.fillRect(x-.5,y-6.5,1,.5);
+    if(guard){
+      // 蓝盔和金边小盾标记巡逻编制，交战时仍能认出驻守者。
+      ctx.fillStyle='#244461';ctx.fillRect(x-3,y-10,6,1);ctx.fillRect(x-2,y-12,4,2);
+      ctx.fillStyle='#91d6f4';ctx.fillRect(x-2,y-11,4,1);ctx.fillRect(x-1,y-12,1,3);
+      ctx.fillStyle='#ffdc82';ctx.fillRect(x-6,y-7,5,5);ctx.fillRect(x-5,y-2,3,1);
+      ctx.fillStyle='#2c689a';ctx.fillRect(x-5,y-6,3,4);
+      ctx.fillStyle='#d6f3ff';ctx.fillRect(x-4,y-6,1,3);
+    }else{
+      ctx.fillStyle = '#d8b45a'; ctx.fillRect(x-3, y-10, 6, 1); ctx.fillRect(x-2, y-11, 4, 1);
+      if(w.repair) drawRepairTools(w,t,x,y);
+    }
   }
   if(w.st==='fight'){
     ctx.fillStyle='#e8f0ff';ctx.fillRect(x+3,y-10,1,7);ctx.fillStyle='#d8b45a';ctx.fillRect(x+2,y-4,3,1);
@@ -143,6 +155,10 @@ function drawCrew(c, t){
     ctx.fillStyle = base; ctx.fillRect(x-2, y-2, 4, 2);
     ctx.fillStyle = '#2a3a5a'; ctx.fillRect(x+2, y-1, 3, 1);
     if(a){ ctx.fillStyle = glowDef.color; ctx.fillRect(x-2, y-3, 4, 1); }
+  } else if(paintWorldSailor(c,t,x,y)){
+    if(c.carry){
+      ctx.fillStyle=RES_COLOR[c.carry.k];ctx.fillRect(x-2,y-20,5,3);
+    }
   } else {
     // 腿
     ctx.fillStyle = '#2a3a5a';
@@ -232,7 +248,7 @@ function drawCrew(c, t){
   }
   // 血条（一直显示，濒死时闪烁）
   const maxHpCrew = crewMaxHp(c);
-  const barY = y - 17;
+  const barY = y - (c.carry?25:c.st==='fight'||c.st==='gather'?21:17);
   const ratio = Math.max(0, c.hp) / Math.max(1, maxHpCrew);
   ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(x-6, barY-1, 13, 3);
   ctx.fillStyle = '#4a1a1a'; ctx.fillRect(x-5, barY, 11, 1);
