@@ -31,6 +31,7 @@ input/touch.js
 combat/cannon.js
 combat/raids.js
 combat/pirate-skills.js
+combat/targeting.js
 combat/boarding.js
 render/boarding.js
 combat/pirates.js

@@ -514,3 +514,9 @@ body.mobile-ui .panel{touch-action:pan-y;user-select:text;-webkit-user-select:te
 #crewRoster{max-height:min(38vh,370px);overflow:auto;scrollbar-gutter:stable}
 #crewRoster:focus-visible{outline:1px solid #e8c979}
 #gearPanel .gearAssign select{min-width:0;max-width:min(240px,50vw)}
+
+#battleView{position:fixed;left:50%;top:54%;transform:translate(-50%,-50%);z-index:84;
+  width:min(720px,94vw,135dvh);background:#071626;color:#bdd2e2}
+#battleCanvas{width:100%;height:auto;display:block;touch-action:none;cursor:pointer}
+.battleOrders{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:4px 8px;font-size:14px}
+#clearOrders{min-height:36px;touch-action:manipulation}

@@ -18,7 +18,6 @@ function render(t){
   if(monster) drawMonster(monster, t);
   drawBoat(t);
   drawAutoNavWorld(t);
-  drawBoarding(t);
   if(nearIsl && !state.docked){
     ctx.strokeStyle = 'rgba(255,255,255,' + (0.35 + 0.25*Math.sin(t*3)).toFixed(2) + ')';
     ctx.setLineDash([3, 3]);
@@ -105,5 +104,6 @@ function render(t){
     ctx.fillRect(0, 0, VW, VH);
   }
   ctx.restore();
+  drawBoarding(t);
 }
 

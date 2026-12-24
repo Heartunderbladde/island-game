@@ -16,6 +16,7 @@ const tests = [
   "cave",
   "journal",
   "roster",
+  "orders",
 ];
 (async () => {
   const browser = await chromium.launch({
@@ -655,6 +656,66 @@ const tests = [
           await p.reload();
           await run(() => {
             check(crewWeapon({ idx: 8 }), "equipment saved");
+          });
+        }
+        if (test === "orders") {
+          await run(() => {
+            state.up.crew = 6;
+            viewScale = 1.8;
+            spawnPirate();
+            startBoarding(pirates.at(-1));
+            boarding.intro = 0;
+            drawBoarding(0);
+          });
+          const point = async (i) => {
+            const { x, y } = await p.evaluate((i) => {
+              const r = $("battleCanvas").getBoundingClientRect(),
+                e = boarding.enemies[i];
+              return {
+                x: r.left + ((15 + e.x) * r.width) / 270,
+                y: r.top + ((43 + e.y - 7) * r.height) / 142,
+              };
+            }, i);
+            if (width === 390) await p.touchscreen.tap(x, y);
+            else await p.mouse.click(x, y);
+          };
+          await point(1);
+          await point(2);
+          await point(0);
+          await run(() => {
+            const b = boarding;
+            check(
+              b.orders.length === 3 &&
+                b.ours.every((f) => f.target === b.enemies[1]),
+              "priority",
+            );
+            drawBoarding(0);
+          });
+          await shot("orders");
+          await point(2);
+          await run(() => {
+            const b = boarding;
+            check(b.orders.length === 2, "cancel");
+            b.enemies[1].hp = 0;
+            updateBoarding(0.01);
+            check(
+              b.orders.length === 1 &&
+                b.ours.every((f) => f.target === b.enemies[0]),
+              "next",
+            );
+            drawBoarding(0);
+          });
+          await p.locator("#clearOrders").click({ timeout: 2500 });
+          await run(() => {
+            check(!boarding.orders.length, "clear");
+            updateBoarding(0.01);
+            check(
+              boarding.ours.every((f) => f.target?.hp > 0),
+              "auto",
+            );
+            endBoarding(true);
+            drawBoarding(0);
+            check($("battleView").hidden, "close");
           });
         }
         await p.waitForTimeout(120);

@@ -29,7 +29,7 @@ function startBoarding(p){
   const enemyHp = Math.round((p.event ? 30 : (kindN === 5 ? 26 : 20))*(0.75+0.5*boardG));
   const enemyAtk = (kindN >= 5 ? 5 : 4)*(0.25+0.95*boardG);
   boarding = {
-    p, ours, kindN,
+    p, ours, kindN, orders:[],
     enemies: Array.from({length: kindN}, (_, i) => ({
       side: 1, hp: enemyHp, maxHp: enemyHp, atk: enemyAtk, growth: boardG,
       atkT: rnd(0.25, 0.75), cd: i%3 === 2 ? 1.15 : (p.event ? 0.78 : 0.86),
@@ -82,10 +82,14 @@ function updateBoarding(dt){
     const fighters = side === 0 ? ourAlive : enAlive;
     const foes = side === 0 ? enAlive : ourAlive;
     for(const f of fighters){
-      let tgt = f.target && f.target.hp > 0 ? f.target : null;
+      if(f.hp<=0) continue;
+      const priority=side===0 && liveOrders(b)[0];
+      let tgt = priority || (f.target && f.target.hp>0 && foes.includes(f.target) ? f.target : null);
+      if(priority) f.target=priority;
       if(!tgt){
         let bd = Infinity;
         for(const e of foes){
+          if(e.hp<=0) continue;
           const d = Math.hypot(e.x-f.x, e.y-f.y);
           if(d < bd){ bd = d; tgt = e; }
         }

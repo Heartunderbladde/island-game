@@ -1,8 +1,13 @@
 function drawBoarding(t){
+  const panel=$('battleView');
+  if(panel.hidden===!!boarding) panel.hidden=!boarding;
   if(!boarding) return;
-  const b = boarding, W = 270, H = 142;
-  const px = Math.round((VW-W)/2), py = Math.round(VH-H-18);
-  const ox = px+15, oy = py+43;
+  const b=boarding,W=270,H=142,px=0,py=0;
+  const ctx=$('battleCanvas').getContext('2d');
+  ctx.setTransform(3,0,0,3,0,0);ctx.clearRect(0,0,W,H);
+  const ox=battleOrigin.x,oy=battleOrigin.y;
+  const order=liveOrders(b);
+  $('clearOrders').disabled=!order.length || !!b.result;
   ctx.fillStyle = 'rgba(5,16,29,0.94)'; ctx.fillRect(px, py, W, H);
   ctx.strokeStyle = '#d8b45a'; ctx.lineWidth = 2; ctx.strokeRect(px+1, py+1, W-2, H-2); ctx.lineWidth = 1;
   const ao = b.ours.filter(o=>o.hp>0).length, ae = b.enemies.filter(e=>e.hp>0).length;
@@ -55,6 +60,14 @@ function drawBoarding(t){
   b.ours.forEach(drawFighter);b.enemies.forEach(drawFighter);
   ctx.font = canvasFont(7);ctx.textAlign = 'center';
   for(const ft of b.texts){ctx.fillStyle=ft.color;ctx.fillText(ft.text,ox+ft.x,oy+ft.y-8)}
+  ctx.font=canvasFont(8,700);ctx.fillStyle='#ffe5a0';ctx.textAlign='center';
+  for(const [i,e] of order.entries()){
+    const x=ox+e.x,y=oy+e.y-8;
+    ctx.strokeStyle=i===0?'#ffe5a0':'#8fd3ff';ctx.lineWidth=1;
+    ctx.strokeRect(x-7,y-9,14,20);
+    ctx.fillText('①②③④⑤'[i]||i+1,x+11,y-4);
+  }
+  ctx.fillText(order.length?'集火顺序  '+order.map(e=>'敌 '+(b.enemies.indexOf(e)+1)).join(' → '):'自动选敌',W/2,133);
   if(b.intro > 0){
     ctx.fillStyle='rgba(5,16,29,0.75)';ctx.fillRect(px+50,py+66,W-100,24);
     ctx.fillStyle='#ffd94a';ctx.font=canvasFont(10,700);ctx.fillText('搭接跳板，海盗登船！',px+W/2,py+81);
