@@ -81,6 +81,10 @@ button:not(:disabled):hover{background:#3a86c8;border-color:var(--ui-gold);}
 .btnRow button{font-size:.85em;}
 .btnMini{min-height:24px;padding:1px 8px;font-size:.78em;}
 .btnIcon{min-height:30px;min-width:34px;padding:2px 6px;}
+.goalBtn{min-height:30px;padding:2px 7px;white-space:nowrap;}
+.goalBtn[aria-pressed="true"],.goalSummary,.goalHint{color:var(--ui-gold);border-color:var(--ui-gold);}
+.goalSummary,.goalHint{margin-top:6px;}
+.goalHint{font-size:.92em;line-height:1.45;}
 .closeX{position:absolute;top:8px;right:10px;min-width:30px;min-height:28px;
   padding:0 8px;background:transparent;border-color:var(--ui-line-soft);color:var(--ui-dim);}
 .closeX:hover{color:#fff;border-color:var(--ui-gold);}
@@ -448,7 +452,7 @@ body.mobile-ui .panel{touch-action:pan-y;user-select:text;-webkit-user-select:te
 .mobile-ui .lvTag{font-size:11px;margin-left:2px;}
 .mobile-ui .cardActions{flex-wrap:wrap;gap:4px;}
 .mobile-ui .upBtns{margin-left:auto;gap:4px;flex:none;display:flex;align-items:center;}
-.mobile-ui .upBtns .btnIcon{min-width:30px;width:30px;padding:2px;}
+.mobile-ui .panel .goalBtn{padding:3px 6px;}
 .mobile-ui .cardSub{font-size:11px;line-height:1.28;margin-top:2px;}
 .mobile-ui .chips{gap:3px;margin-top:3px;}
 .mobile-ui .chip{font-size:10.5px;padding:0 5px;line-height:1.4;}
@@ -1859,7 +1863,9 @@ if(DEV_MODE && /[?&]cleardata=1/.test(location.search)){
   try{ localStorage.removeItem(SAVE_KEY); }catch(e){}
 }
 const HAS_SAVE_AT_BOOT = (() => { try{return !!localStorage.getItem(SAVE_KEY)}catch(e){return false} })();
-const tutorial = {active: !HAS_SAVE_AT_BOOT, step: 0, done: HAS_SAVE_AT_BOOT, skipped: false, target: null, panTried: false};
+const TUTORIAL_GATHER = 3;
+const tutorial = {active: !HAS_SAVE_AT_BOOT, step: 0, done: HAS_SAVE_AT_BOOT, skipped: false,
+  target: null, panTried: false, gathered: {wood:0, stone:0}};
 const story = {seen: HAS_SAVE_AT_BOOT};
 let loreOpen = false, prologuePage = 0, lastStoryAct = 0;
 let tutorialBuoy = null, tutorialFadeT = 0, tutorialUiSig = '';
@@ -1888,7 +1894,8 @@ function save(){
         res1: s.res1, res2: s.res2, x: s.x, y: s.y, cargo: s.cargo, leg: s.leg,
         state: s.state, name: s.name, crew: s.crew, hp: s.hp, maxHp: s.maxHp, leak: !!s.leak})),
       prio: prio, goal: goal, won: state.won, ev: ev, finalWon: state.finalWon,
-      tutorial: {version: 3, step: tutorial.step, done: tutorial.done, skipped: tutorial.skipped, target: tutorial.target}, storySeen: story.seen,
+      tutorial: {version: 4, step: tutorial.step, done: tutorial.done, skipped: tutorial.skipped,
+        target: tutorial.target, gathered: tutorial.gathered}, storySeen: story.seen,
       labGuide: {unlocked: state.labGuide.unlocked, active: state.labGuide.active, done: state.labGuide.done,
         skipped: state.labGuide.skipped, step: state.labGuide.step, houseUpgraded: state.labGuide.houseUpgraded},
       housing: {legacy: state.housing.legacy, growthT: state.housing.growthT},
@@ -1909,6 +1916,14 @@ function load(){
       let step = Math.max(0,Math.floor(d.tutorial.step || 0));
       if(version < 2 && tutorial.active && step >= 2) step++;
       if(version < 3) step = [0,1,4,5,5,6][Math.min(5,step)];
+      // v3 先木、石再建房。保留已经过关的采集项，建房后跳过它们。
+      for(const k of ['wood','stone']){
+        const n = d.tutorial.gathered?.[k];
+        tutorial.gathered[k] = version >= 4
+          ? (Number.isFinite(n) ? Math.max(0,Math.min(TUTORIAL_GATHER,Math.floor(n))) : 0)
+          : (step > (k==='wood'?2:3) ? TUTORIAL_GATHER : 0);
+      }
+      if(version < 4 && step >= 2 && step <= 4) step = 2;
       tutorial.step = Math.max(0,Math.min(6,step));
       tutorial.target = d.tutorial.target && Number.isFinite(d.tutorial.target.x) && Number.isFinite(d.tutorial.target.y)
         ? {x:d.tutorial.target.x,y:d.tutorial.target.y} : null;
@@ -2028,7 +2043,7 @@ function load(){
       delete s.legacy;
     }
     if(d.prio) Object.keys(prio).forEach(k => { if(d.prio[k]) prio[k] = d.prio[k]; });
-    if(d.goal) goal = d.goal;
+    goal = goalInfo(d.goal) ? d.goal : null;
     if(typeof d.day === 'number') day = d.day;
     if(typeof d.dayTime === 'number') dayTime = d.dayTime;
     if(d.stats) Object.assign(state.stats, d.stats);
@@ -2493,9 +2508,10 @@ function upCost(k){
   return c;
 }
 function canAfford(c){ return Object.keys(c).every(k => state.res[k] >= c[k]); }
-function pay(c){
+function pay(c,goalKey){
   if(!canAfford(c)) return false;
   Object.keys(c).forEach(k => state.res[k] -= c[k]);
+  if(goalKey && goal === goalKey) goal = null;
   return true;
 }
 
@@ -2589,6 +2605,7 @@ $('dockPanel').addEventListener('click', e => {
       prio[k] = 'top';
     } else if(prio[k] === 'top') prio[k] = 'ban';
     else prio[k] = 'normal';
+    refreshGatherers();
     save();
     updateDockPanel(true);
     return;
@@ -2599,6 +2616,7 @@ $('dockPanel').addEventListener('click', e => {
   const o = state.docked;
   if(!o) return;
   const d = btn.dataset;
+  if(d.g) return toggleGoal(d.g);
   if(d.repair !== undefined) return repairBuilding(o,o.buildings[+d.repair]);
   if(d.b) return build(o, d.b);
   if(d.up !== undefined) return upgradeBuilding(o, +d.up);
@@ -2721,7 +2739,7 @@ function initRallyCrew(c, o){
 }
 function boardRallyCrew(c){
   if(c.rallyBoarded) return;
-  if(c.carry){ gainRes(c.carry.k, c.carry.n); c.carry = null; }
+  deliverGathered(c);
   c.rallyBoarded = true; c.aboard = true; c.st = 'aboard'; c.target = null; c.pk = null; c.hidden = false;
   c.route = null; c.crossing = false;
   if(c.hp <= 0) c.hp = 1;
@@ -2901,25 +2919,6 @@ function useFixkit(){
     return;
   }
   save(); updateHUD();
-}
-
-// ================= 目标升级 =================
-function goalPick(){
-  if(!goal || state.up[goal] >= MAX_UP[goal]) return null;
-  const cost = upCost(goal);
-  for(const k of ['wood','stone','fiber','food','water']){
-    if(cost[k] && state.res[k] < cost[k]) return k;
-  }
-  return 'done';
-}
-function checkGoal(){
-  if(goal && goalPick() === 'done'){
-    banner('✅ ' + UP_INFO[goal].name + ' 材料已足够，可以升级了！');
-    SFX.play('goal');
-    goal = null;
-    save();
-    if(upOpen) renderUpPanel(true);
-  }
 }
 
 // ================= 建筑 =================
@@ -3131,7 +3130,7 @@ function upgradeBuilding(o, idx){
   if(buildingMaxed(b)){if(b.type==='house')banner('⚗ 先研究「框架营造」再升级房屋');return}
   const cost = upgradeCostFor(def, b.level||1);
   if(!canAfford(cost)) return;
-  pay(cost);
+  pay(cost,'upgrade:'+b.type+':'+b.level);
   const oldMax = b.maxHp;
   b.level = (b.level||1) + 1;
   if(b.type === 'house' && state.labGuide && state.labGuide.active) state.labGuide.houseUpgraded = true;
@@ -3404,7 +3403,7 @@ function build(o, type, slotOpt){
     if(isSlotBuildType(type)) banner('🪵 材料不足，暂不能建造' + def.name);
     return false;
   }
-  pay(def.cost);
+  pay(def.cost,'build:'+type);
   const nb = ensureBuildingState({type: type, t: 0, pos: pos || buildingPlot(o)});
   o.buildings.push(nb);
   SFX.play('build');
@@ -3415,7 +3414,7 @@ function build(o, type, slotOpt){
 function buildDock(o){
   if(crewCount() < 35){ banner('⚓ 需要 35 人口解锁船坞'); return; }
   if(o.dock || !canAfford(DOCK_COST)) return;
-  pay(DOCK_COST);
+  pay(DOCK_COST,'build:dock');
   o.dock = true;
   const dp = islandShorePoint(o, boat.x, boat.y, -5);
   o.dockPos = {x:dp.x,y:dp.y};
@@ -3501,7 +3500,7 @@ function buildWorkshop(o, kind){
   if(!o || o[kind]) return;
   const cost = kind === 'smithy' ? SMITHY_COST : ARMORY_COST;
   if(!canAfford(cost)) return;
-  pay(cost);
+  pay(cost,'build:'+kind);
   o[kind] = true;
   o[kind + 'Pos'] = buildingPlot(o);
   SFX.play('build');
@@ -3537,6 +3536,77 @@ function forgeGear(o, station, type, q){
   if(gearOpen) renderGearPanel(true);
 }
 
+// 只存材料清单的键。同类同级建筑共用清单，换岛、重排或拆除都不会指向另一笔造价。
+const buildingGoals = new Map();
+for(const [type,def] of Object.entries(BUILDINGS)){
+  buildingGoals.set('build:'+type, {name:'建造'+def.name, cost:def.cost});
+  for(let lv=1;lv<BUILD_MAX_LEVEL;lv++){
+    buildingGoals.set('upgrade:'+type+':'+lv, {
+      name:def.name+'升至 Lv.'+(lv+1), cost:upgradeCostFor(def,lv)
+    });
+  }
+}
+buildingGoals.set('build:smithy',{name:'建造铁匠铺',cost:SMITHY_COST});
+buildingGoals.set('build:armory',{name:'建造武器铺',cost:ARMORY_COST});
+buildingGoals.set('build:dock',{name:'建造船坞',cost:DOCK_COST});
+
+function goalInfo(key){
+  if(buildingGoals.has(key)) return buildingGoals.get(key);
+  // 保留旧档中 hull、sail、tools、cannon 的原始键。
+  if(typeof key !== 'string' || !Object.hasOwn(UP_INFO,key) || state.up[key]>=MAX_UP[key]) return null;
+  return {name:UP_INFO[key].name+' Lv.'+(state.up[key]+1),cost:upCost(key)};
+}
+function goalPick(available,worker){
+  if(!goal) return null;
+  const info = goalInfo(goal);
+  if(!info) return null;
+  // 按尚缺的材料分工，先分派没人采的种类，再按缺口分配余下船员。
+  const needed = available.filter(k=>info.cost[k]>state.res[k]);
+  if(needed.length<2 || !worker) return needed[0];
+  const assigned = {};
+  for(const c of crew){
+    if(c===worker || c.aboard || c.hidden) continue;
+    const k = c.carry?.k || (['shore','gather'].includes(c.st) && c.pick);
+    if(k) assigned[k]=(assigned[k]||0)+(c.carry?.n || carryAmt());
+  }
+  const coverage = k=>(assigned[k]||0)/(info.cost[k]-state.res[k]);
+  return needed.reduce((a,b)=>coverage(a)<=coverage(b)?a:b);
+}
+function goalBlockHint(cost){
+  if(!state.docked) return '停靠小岛后，船员会自动采集缺少的材料。';
+  const missing = Object.keys(cost).filter(k=>cost[k]>state.res[k]);
+  const banned = missing.filter(k=>prio[k]==='ban');
+  if(banned.length) return '点岛屿面板的「'+banned.map(k=>RES_CN[k]).join('、')+'」解除禁采。';
+  const absent = missing.filter(k=>!state.docked.res[k]);
+  if(absent.length) return '本岛缺少'+absent.map(k=>RES_CN[k]).join('、')+'，可保留目标前往其他岛。';
+  return '';
+}
+function checkGoal(){
+  if(!goal) return;
+  const info = goalInfo(goal);
+  if(info && !canAfford(info.cost)) return;
+  if(info){
+    banner('✅ '+info.name+'所需材料已集齐！');
+    SFX.play('goal');
+  }
+  goal = null;
+  save();
+  if(upOpen) renderUpPanel(true);
+  if(state.docked) updateDockPanel(true);
+}
+function toggleGoal(key){
+  const info = goalInfo(key);
+  if(!info) return;
+  if(goal!==key && canAfford(info.cost)){
+    banner('✅ '+info.name+'所需材料已集齐！');
+    return;
+  }
+  goal = goal===key ? null : key;
+  refreshGatherers();
+  save();
+  if(upOpen) renderUpPanel(true);
+  if(state.docked) updateDockPanel(true);
+}
 // ================= 货船航线 =================
 function buildShip(o){
   if(!o.dock || ships.length >= totalDocks() || !canAfford(SHIP_COST)) return;
@@ -3938,6 +4008,16 @@ function islandSpreadSpot(o, x, y, slot, base){
   }
   return {x:x, y:y};
 }
+// 只在采回的货物交到船上时计入教程，开局库存、奖励和返还都不计入。
+function deliverGathered(c){
+  if(!c.carry) return;
+  const {k,n} = c.carry;
+  c.carry = null;
+  gainRes(k,n);
+  if(tutorial.active && k === tutorialGatherKey()){
+    tutorial.gathered[k] = Math.min(TUTORIAL_GATHER,tutorial.gathered[k]+n);
+  }
+}
 function newShoreTarget(c){
   if(c && c.isCaptain){ c.target = null; c.pk = null; c.pick = null; c.carry = null; if(c.st !== 'fight') c.st = 'shore'; return; }
   c.reachedLanding=false;c.afterBoat=null;c.crossing=false;c.route=null;
@@ -3948,7 +4028,7 @@ function newShoreTarget(c){
     c.tx = spot.x; c.ty = spot.y; c.st = 'toPickup'; c.pk = pk; return;
   }
   if(!o)return;
-  const pick=pickRes(o);if(!pick){c.st='wait';c.t=3;return}
+  const pick=pickRes(o,c);if(!pick){c.st='wait';c.t=3;return}
   c.pick=pick;
   const nodes=o.nodes.filter(n=>n.kind===pick&&o.res[pick]>0);
   if(pick==='wood' && o.res.wood>0){
@@ -3970,7 +4050,13 @@ function nearestPickup(c, maxD){
   }
   return best;
 }
-function pickRes(o){
+function refreshGatherers(){
+  if(!state.docked || rally.active) return;
+  for(const c of crew){
+    if(!c.isCaptain && !c.aboard && !c.hidden && !c.carry && ['shore','wait'].includes(c.st)) newShoreTarget(c);
+  }
+}
+function pickRes(o,worker){
   let avail = Object.keys(o.res).filter(k => o.res[k] > 0 && prio[k] !== 'ban');
   if(!avail.length) return null;
   // 生存意识：食物/水不足时优先自救
@@ -3980,9 +4066,11 @@ function pickRes(o){
     need.sort((a,b) => state.res[a] - state.res[b]);
     return need[0];
   }
-  const g = goalPick();
-  if(g && g !== 'done' && avail.indexOf(g) >= 0) return g;
   const top = avail.find(k => prio[k] === 'top');
+  // 教程中只临时优先玩家点选的练习资源，不清除已经设置的目标。
+  if(tutorial.active && top && top===tutorialGatherKey()) return top;
+  const g = goalPick(avail,worker);
+  if(g) return g;
   if(top) return top;
   avail.sort((a,b) => o.res[b] - o.res[a]);
   return Math.random() < 0.7 ? avail[0] : avail[ri(0, avail.length-1)];
@@ -4135,10 +4223,7 @@ function updateCrew(dt){
       }
     } else if(c.st === 'boat'){
       if(moveCrewHome(c,o,dt,crewSpd())){
-        if(c.carry){
-          gainRes(c.carry.k, c.carry.n);
-          c.carry = null;
-        }
+        deliverGathered(c);
         c.st = 'shore'; newShoreTarget(c);
       }
     } else if(c.st === 'wait'){
@@ -9911,7 +9996,7 @@ function workshopHtml(o){
       h += '<div class="card' + (locked ? ' locked' : '') + '">' +
         '<div class="cardHead"><span class="cardTitle">' + label + '</span>' +
         (locked ? '<span class="tag lock">🔒 需 ' + need + ' 人口</span>' : '<span class="tag ok">可建造</span>') +
-        '<button data-ws="' + kind + '" ' + (locked || !canAfford(cost) ? 'disabled' : '') + '>建造</button></div>' +
+        '<span class="cardActions">'+goalButton('build:'+kind)+'<button data-ws="' + kind + '" ' + (locked || !canAfford(cost) ? 'disabled' : '') + '>建造</button></span></div>' +
         '<div class="cardSub">' + desc + '</div>' +
         '<div class="chips">' + popChip(need) + ' ' + reqChips(cost) + '</div></div>';
       return;
@@ -9948,7 +10033,7 @@ function shipDockHtml(o){
     h += '<div class="card' + (locked ? ' locked' : '') + '">' +
       '<div class="cardHead"><span class="cardTitle">船坞</span>' +
       (locked ? '<span class="tag lock">🔒 需 35 人口</span>' : '<span class="tag ok">可建造</span>') +
-      '<button id="btnDock" ' + (locked || !canAfford(DOCK_COST) ? 'disabled' : '') + '>建船坞</button></div>' +
+      '<span class="cardActions">'+goalButton('build:dock')+'<button id="btnDock" ' + (locked || !canAfford(DOCK_COST) ? 'disabled' : '') + '>建船坞</button></span></div>' +
       '<div class="cardSub">解锁货船航线，岛间互通物资</div>' +
       '<div class="chips">' + popChip(35) + ' ' + reqChips(DOCK_COST) + '</div></div>';
     return h;
@@ -9995,6 +10080,12 @@ function shipDockHtml(o){
   return h;
 }
 let dockSig = '';
+function goalButton(key){
+  const selected = goal===key;
+  const label = (selected?'取消采集目标，':'设为采集目标，')+goalInfo(key).name;
+  return '<button class="goalBtn" data-g="'+key+'" aria-pressed="'+selected+'" aria-label="'+label+
+    '" title="'+label+'">'+(selected?'🎯 已选':'◎ 目标')+'</button>';
+}
 function updateDockPanel(force){
   if(!state.docked) return;
   if(!force && $('dockPanel')._uiPointerDown) return;
@@ -10024,11 +10115,14 @@ function updateDockPanel(force){
     html += '<div class="tip">'+(guards?'⚔ 黑帆守卫 '+guards+' 人 · 登岛即迎战':'✓ 守卫已清剿')+
       ' · 剩余设施 '+o.campBuildings.filter(b=>b.hp>0).length+' 座。船长攻击或炮击可拆毁设施，缴获库存和海上宝箱。</div>';
   }
+  const target = goalInfo(goal);
   html += '<div class="dim" style="font-size:.78em;margin-bottom:2px">点资源行设优先级：· 普通 → ★ 优先 → ✕ 禁采</div>';
   html += Object.keys(RES_CN).map(k => {
     const pct = o.max[k] ? o.res[k]/o.max[k]*100 : 0;
-    return '<div class="row pick" data-k="' + k + '" role="button" tabindex="0" aria-label="调整' + RES_CN[k] + '采集优先级">' +
+    const needed = target && target.cost[k]>state.res[k];
+    return '<div class="row pick'+(needed?' goalRow':'')+'" data-k="' + k + '" role="button" tabindex="0" aria-label="调整' + RES_CN[k] + '采集优先级">' +
       '<span class="resName">' + RES_CN[k] + '</span>' +
+      (target?'<span class="mark" title="目标所需材料">'+(needed?'🎯':'')+'</span>':'')+
       '<span class="mark ' + prio[k] + '">' + MARK[prio[k]] + '</span>' +
       '<div class="bar"><i style="width:' + pct.toFixed(0) + '%"></i></div>' +
       '<span class="num">' + o.res[k] + '</span></div>';
@@ -10040,9 +10134,11 @@ function updateDockPanel(force){
     (raidersAlive ? ' · <span style="color:#ff8f8f">☠ 登岛海盗 ' + raidersAlive + '</span>' : '') +
     (bossAlive ? ' · <span style="color:#ff6a6a">'+((o.boss.isFinal?'👑深渊':'👑巨兽'))+' ' + o.boss.hp + '/' + o.boss.maxHp + '</span>' : '') +
     ' · 船炮 ' + cannonInfo + '</div>';
-  if(goal){
-    html += '<div class="tip">🎯 目标：' + UP_INFO[goal].name + '</div>' +
-      '<div class="chips">' + reqChips(upCost(goal)) + '</div>';
+  if(target){
+    html += '<div class="cardHead goalSummary"><b>🎯 '+target.name+'</b><button class="btnMini" data-g="'+goal+'">取消目标</button></div>' +
+      '<div class="chips">' + reqChips(target.cost) + '</div>';
+    const hint = goalBlockHint(target.cost);
+    if(hint) html += '<div class="cardSub">'+hint+'</div>';
   }
   const pop=populationStatus(),food30=(crewCount()*30/EAT_INTERVAL).toFixed(1),water30=(crewCount()*30/DRINK_INTERVAL).toFixed(1);
   html+='<div class="secTitle">🏠 人口与住房</div><div class="card"><div class="cardHead"><span class="cardTitle">人口 '+crewCount()+' / '+pop.cap+'</span>'+
@@ -10088,11 +10184,13 @@ function updateDockPanel(force){
         '<div class="chips">'+reqChips(cost)+'</div>'+
         '<div class="cardSub" style="color:'+(problem?'#ff8f8f':'#9fe08a')+'">'+(problem||'材料齐备，可以修复')+'</div></div>';
     }
-    const maxed=buildingMaxed(b),uc=maxed?null:upgradeCostFor(def,lv);
-    return '<div class="card"><div class="cardHead">'+
+    const maxed=lv>=BUILD_MAX_LEVEL,locked=!maxed&&buildingMaxed(b);
+    const key='upgrade:'+b.type+':'+lv;
+    const uc=maxed?null:goalInfo(key).cost;
+    return '<div class="card'+(goal===key?' goalRow':'')+'"><div class="cardHead">'+
       '<span class="cardTitle">'+def.name+(b.type==='house'?' · '+houseStageName(lv):'')+' <span class="lvTag">Lv.'+(maxed?'MAX':lv)+'</span></span>'+
-      '<span class="cardActions">'+(maxed?'<span class="tag gold">'+((b.type==='house'&&!hasTech('carpentry'))?'需研究':'已满级')+'</span>':
-        '<button data-up="'+bi+'" '+(canAfford(uc)?'':'disabled')+'>升级</button>')+
+      '<span class="cardActions">'+(maxed?'<span class="tag gold">已满级</span>':
+        goalButton(key)+'<button data-up="'+bi+'" '+(locked||!canAfford(uc)?'disabled':'')+'>'+(locked?'需研究':'升级')+'</button>')+
       '<button class="btnMini" data-dem="'+bi+'" title="拆除只返还基础造价的一半（升级投入不返还）">拆除</button>'+
       '</span></div>'+hpHtml+
       '<div class="cardSub">'+buildingDesc(b.type,lv)+(b.type==='house'?' · 当前容量+'+houseCapacity(b):'')+'</div>'+
@@ -10107,10 +10205,11 @@ function updateDockPanel(force){
     const dis=needTech||slotFull||!canAfford(def.cost);
     const bTitle=needTech?(' title="需先研究：'+TECHS[def.tech].name+'"'):(slotFull?(' title="本岛'+def.name+'资源点已用完，可去其它岛寻找橙色光点"'):(dis?' title="建造材料不足"':''));
     const tagHtml=needTech?'需研究':(slotFull?'槽位已满':'可建造');
-    return '<div class="card">' +
+    const key='build:'+k;
+    return '<div class="card'+(goal===key?' goalRow':'')+'">' +
       '<div class="cardHead"><span class="cardTitle">'+def.icon+' '+def.name+'</span>' +
       '<span class="tag '+(needTech||slotFull?'lock':'ok')+'">'+tagHtml+'</span>'+
-      '<button data-b="'+k+'" '+(dis?'disabled':'')+bTitle+'>建造</button></div>'+
+      '<span class="cardActions">'+goalButton(key)+'<button data-b="'+k+'" '+(dis?'disabled':'')+bTitle+'>建造</button></span></div>'+
       '<div class="cardSub">'+(needTech?'<span class="techReason">需先研究「'+TECHS[def.tech].name+'」</span><br>':'')+buildingDesc(k)+(slotInfo?('<br><span style="color:'+(slotInfo.free[k]>0?'#ffb347':'#ff8f8f')+'">本岛资源点：'+(slotInfo.free[k])+' / '+(slotInfo.total[k])+' 空闲'+(slotInfo.free[k]>0?'（橙色光点处可建）':'（已用完，去其它岛找橙色光点）')+'</span>'):'')+'</div>'+
       '<div class="chips">'+reqChips(def.cost)+'</div></div>';
   }).join('');
@@ -10674,7 +10773,8 @@ function renderGearPanel(force){
 }
 
 function renderUpPanel(force){
-  const sig = JSON.stringify(state.res) + JSON.stringify(state.up) + JSON.stringify(state.items) + JSON.stringify(state.relics) + JSON.stringify(state.tech.researched) + goal + housingCap() + Math.floor(state.housing.growthT);
+  const cannonHint = tutorial.active && tutorial.step===5 && !state.up.cannon ? tutorialCannonHint(true) : '';
+  const sig = JSON.stringify(state.res) + JSON.stringify(state.up) + JSON.stringify(state.items) + JSON.stringify(state.relics) + JSON.stringify(state.tech.researched) + goal + housingCap() + Math.floor(state.housing.growthT) + cannonHint;
   if(!force && $('upPanel')._uiPointerDown) return;
   if(!force && sig === upSig) return;
   upSig = sig;
@@ -10708,13 +10808,13 @@ function renderUpPanel(force){
         '<div class="cardHead"><span class="cardTitle">' + UP_INFO[k].name +
           '<span class="lvTag">Lv.' + l + (max ? ' MAX' : ' / ' + MAX_UP[k]) + '</span></span>' +
           '<span class="upBtns">' +
-          (max ? '' : '<button class="btnIcon" data-g="' + k + '" title="设为采集目标">' +
-            (goal === k ? '🎯' : '◎') + '</button>' +
-           '<button data-k="' + k + '"' + (!highLocked&&canAfford(upCost(k)) ? '' : ' disabled') + '>'+(highLocked?'需研究':'升级')+'</button>') +
+          (max ? '' : goalButton(k) +
+           '<button data-k="' + k + '"' + (!highLocked&&canAfford(upCost(k)) ? '' : ' disabled') + '>'+(highLocked?'需研究':k==='cannon'&&!l?'安装':'升级')+'</button>') +
           '</span></div>' +
         (stageText?'<div class="cardSub" style="color:#ffe5a0">外观：'+stageText+(max?'':' → 下一形态 '+nextText)+'</div>':'')+
         '<div class="cardSub">' + (max ? '已满级' : UP_INFO[k].desc(l)) + (highLocked?'<div class="techReason">'+highLocked+'</div>':'') + '</div>' +
         (max ? '' : '<div class="chips">' + reqChips(upCost(k)) + '</div>') +
+        (k==='cannon' && cannonHint ? '<div class="goalHint">新手教程 · '+cannonHint+'</div>' : '') +
         '</div>';
     }).join('') + '</div>';
   $('upPanel').innerHTML =
@@ -10729,11 +10829,7 @@ function renderUpPanel(force){
   $('upPanel').querySelectorAll('button[data-k]').forEach(b =>
     b.onclick = () => buy(b.dataset.k));
   $('upPanel').querySelectorAll('button[data-g]').forEach(b =>
-    b.onclick = () => {
-      goal = goal === b.dataset.g ? null : b.dataset.g;
-      save();
-      renderUpPanel(true);
-    });
+    b.onclick = () => toggleGoal(b.dataset.g));
   $('upClose').onclick = () => toggleUpPanel();
   $('btnTechUp').onclick=()=>toggleTechPanel();
   $('btnReset').onclick = () => {
@@ -10753,15 +10849,15 @@ function buy(k){
   if(upgradeLock(k)){banner('⚙ '+upgradeLock(k));return}
   const c = upCost(k);
   if(!canAfford(c)) return;
-  pay(c);
+  pay(c,k);
   state.up[k]++;
   dayUpgrades++;
   SFX.play('upgrade');
   buildBurst(boat.x, boat.y); // 合成动画
-  if(goal === k && state.up[k] >= MAX_UP[k]) goal = null;
   if(k === 'hull') boat.hp = Math.min(boat.hp + 10, maxHp());
   save();
-  renderUpPanel(true);
+  if(k==='cannon' && tutorial.active && tutorial.step===5 && upOpen) toggleUpPanel();
+  else renderUpPanel(true);
   updateHUD();
   checkWin();
 }
@@ -11031,15 +11127,21 @@ $('captainNameInput').addEventListener('keydown', e => {
   else if(e.key === 'Escape' || e.code === 'Escape'){ e.preventDefault(); closeCaptainNameModal(false); }
 });
 
-const TUTORIAL_TEXT = [
-  '用 WASD / 方向键把船开到最近的小岛；按住鼠标右键或中键拖动可临时平移屏幕，松手后缓回船位',
-  '按 E 停靠小岛，船员会自动下船采集',
-  '点岛屿资源行的「木材」设为优先，船舱存够 38 木材',
-  '改点「石料」设为优先，船舱存够 31 石料',
-  '在建造区建一间居民房屋，提高人口上限',
-  '按 U 打开升级面板，安装船炮（20木+25石）',
-  '按 E 起航，瞄准教练浮标，按空格或左键开炮'
-];
+function tutorialGatherKey(){
+  return tutorial.step===3 ? 'wood' : tutorial.step===4 ? 'stone' : null;
+}
+function tutorialCannonHint(inPanel){
+  const cost=upCost('cannon');
+  const open=inPanel?'':mobileMode
+    ? ($('dockPanel').style.display==='block'?'关闭岛屿面板，':'')+'点「菜单 → 升级」，'
+    : '按 U 打开升级面板，';
+  if(canAfford(cost)) return '船炮材料已齐，'+open+'点「安装」。';
+  if(goal==='cannon') return goalBlockHint(cost) || '船员正在自动采集材料。'+(inPanel?'集齐后点「安装」。':'集齐后再打开升级面板。');
+  return open+'点船炮旁的「◎ 目标」，船员会自动采齐缺少的材料。';
+}
+function tutorialCost(cost){
+  return Object.keys(cost).map(k=>RES_CN[k]+' '+state.res[k]+'/'+cost[k]).join(' · ');
+}
 let tutorialFocusKey = '';
 function tutorialHasHouse(){
   return islands.some(o=>o.buildings.some(b=>b.type==='house'&&!b.ruined));
@@ -11081,9 +11183,11 @@ function hitTutorialBuoy(x,y){
 function applyTutorialFocus(){
   document.querySelectorAll('.tutorialFocus').forEach(el=>el.classList.remove('tutorialFocus'));
   if(!tutorial.active){tutorialFocusKey='';return}
-  const focus=(key,el,scroll=true)=>{
+  const focus=(key,el,scroll=true,button=false)=>{
     if(!el)return;
-    const target=el.closest('.card')||el;target.classList.add('tutorialFocus');
+    const target=el.closest('.card')||el;
+    (button ? el : target).classList.add('tutorialFocus');
+    if(!scroll) tutorialFocusKey=key;
     if(scroll&&tutorialFocusKey!==key){
       tutorialFocusKey=key;
       const scroller=target.closest('.panel');
@@ -11095,17 +11199,27 @@ function applyTutorialFocus(){
   };
   if((tutorial.step>=2&&tutorial.step<=4)&&state.docked){
     if($('dockPanel').style.display!=='block'){focus('panel',mobileMode?$('mIsland'):$('btnIsland'),false);return}
-    if(tutorial.step===4)focus('house',$('dockPanel').querySelector('[data-b="house"]'));
+    if(tutorial.step===2){
+      const ready=canAfford(BUILDINGS.house.cost);
+      const selector=ready?'[data-b="house"]':'.goalBtn[data-g="build:house"]';
+      focus('house', $('dockPanel').querySelector(selector),true,ready || goal!=='build:house');
+    }
     else{
-      const k=tutorial.step===2?'wood':'stone';
+      const k=tutorialGatherKey();
       focus('gather-'+k,$('dockPanel').querySelector('.row.pick[data-k="'+k+'"]'));
     }
   }else if(tutorial.step===5){
-    if(upOpen)focus('cannon',$('upPanel').querySelector('[data-upitem="cannon"]'));
-    else if(mobileMode){
-      if($('mMenuPanel').classList.contains('open'))focus('menuup',$('mMenuPanel').querySelector('[data-mmenu="up"]'),false);
+    if(upOpen){
+      const ready=canAfford(upCost('cannon'));
+      const selector=ready?'[data-k="cannon"]':'[data-g="cannon"]';
+      focus(ready?'install':'cannon',$('upPanel').querySelector(selector),true,ready || goal!=='cannon');
+    }else if(goal==='cannon' && !canAfford(upCost('cannon'))){
+      tutorialFocusKey='';
+    }else if(mobileMode){
+      if($('dockPanel').style.display==='block')focus('close-dock',$('dockClose'),false);
+      else if($('mMenuPanel').classList.contains('open'))focus('menuup',$('mMenuPanel').querySelector('[data-mmenu="up"]'),false);
       else focus('mmenu',$('mMenuBtn'),false);
-    }
+    }else focus('open-up',$('btnUp'),false);
   }
 }
 function updateTutorialUI(){
@@ -11115,39 +11229,52 @@ function updateTutorialUI(){
   document.body.classList.toggle('dock-tutorial',!!dockHint);
   if(upOpen || gearOpen || loreOpen || techOpen || intelOpen){ panel.style.display='none'; return; }
   if(!tutorial.active && tutorialFadeT <= 0){ panel.style.display='none'; return; }
-  const house=tutorialHasHouse(),dockClosed=!!state.docked&&$('dockPanel').style.display!=='block';
-  const sig=tutorial.step+'|'+tutorial.active+'|'+tutorial.panTried+'|'+state.res.stone+'|'+state.res.wood+'|'+state.res.fiber+'|'+house+'|'+!!state.docked+'|'+dockClosed+'|'+mobileMode+'|'+tutorialFadeT.toFixed(1);
+  const k=tutorialGatherKey(),dockClosed=!!state.docked&&$('dockPanel').style.display!=='block';
+  const sig=[tutorial.step,tutorial.active,tutorial.panTried,state.res.stone,state.res.wood,state.res.fiber,
+    !!state.docked,dockClosed,mobileMode,tutorialFadeT.toFixed(1),tutorial.gathered[k],prio.wood,prio.stone,
+    goal,prio.fiber,state.docked?.res.wood>0,state.docked?.res.stone>0,state.docked?.res.fiber>0].join('|');
   panel.style.display='block';panel.classList.toggle('done',!tutorial.active);
   if(sig===tutorialUiSig)return;tutorialUiSig=sig;
   $('tutorialStep').textContent=(tutorial.step+1)+'/7';
-  const mobileTips=[
-    '用左下摇杆把船开到最近的小岛（电脑上可按住右键或中键拖动平移屏幕）',
-    '靠近沙滩后，点右下角冒出的「停靠」',
-    '点岛屿资源行的「木材」设为优先，船舱存够 38 木材',
-    '改点「石料」设为优先，船舱存够 31 石料',
-    '在建造区建一间居民房屋，提高人口上限',
-    '关掉岛屿面板，点「☰ 菜单」→「升级」安装船炮',
-    state.docked?'关闭岛屿面板，点右下「起航」':'点海面的教练浮标开炮'
-  ];
-  let text=mobileMode?mobileTips[tutorial.step]:TUTORIAL_TEXT[tutorial.step];
+  let text='',progress='';
+  if(tutorial.step===0){
+    text=mobileMode?'用左下摇杆把船开到最近的小岛':'用 WASD / 方向键把船开到最近的小岛';
+    progress=mobileMode?'双指缩放地图':tutorial.panTried?'✓ 已体验拖拽平移':'按住鼠标右键或中键拖动可平移屏幕';
+  }else if(tutorial.step===1){
+    text=mobileMode?'靠近沙滩后，点右下角的「停靠」':'按 E 停靠小岛，船员会自动下船采集';
+  }else if(tutorial.step===2){
+    const {cost,capacity}=BUILDINGS.house;
+    if(canAfford(cost)) text='点居民房屋旁的「建造」。人口上限增加 '+capacity+'，补给充足时每 '+GROWTH_PERIOD+' 秒加入 1 人。';
+    else if(goal==='build:house') text=goalBlockHint(cost) || '船员正在备料，集齐后点「建造」。';
+    else text='点居民房屋旁的「◎ 目标」自动备料，集齐后点「建造」。';
+    progress=tutorialCost(cost);
+  }else if(k){
+    const name=RES_CN[k];
+    text=prio[k]==='top'?'已优先采集'+name+'，等船员把材料送回船上。':
+      '点「'+name+'」设为 ★ 优先，采回 '+TUTORIAL_GATHER+' 个即可。';
+    if(state.docked && !state.docked.res[k]) text='本岛没有'+name+'，请到其他小岛采集。';
+    progress='已采回'+name+' '+tutorial.gathered[k]+'/'+TUTORIAL_GATHER;
+  }else if(tutorial.step===5){
+    text=tutorialCannonHint(false);
+    progress='船炮 · '+tutorialCost(upCost('cannon'));
+  }else{
+    text=mobileMode?(state.docked?(dockClosed?'':'关闭岛屿面板，')+'点右下「起航」':'点海面的教练浮标开炮'):
+      (state.docked?'按 E 起航，准备试射船炮':'瞄准教练浮标，按空格或左键开炮');
+    progress=state.docked?'等待起航':'教练靶命中 0/1';
+  }
   if((tutorial.step>=2&&tutorial.step<=4)&&dockClosed)text=mobileMode?'点右下「岛屿」重开面板，再继续教程':'按 Tab 或点「岛屿」重开面板，再继续教程';
   else if(tutorial.step>=2&&tutorial.step<=4&&!state.docked)text=mobileMode?'靠近沙滩后点「停靠」，继续采集和建造':'按 E 停靠小岛，继续采集和建造';
   $('tutorialText').textContent=text;
-  $('tutorialProgress').textContent=tutorial.step===0?(mobileMode?'双指缩放地图 · 右键/中键拖拽为电脑端操作':(tutorial.panTried?'✓ 已体验右键/中键拖拽平移（松手后缓回船位）':'可按住右键或中键试拖屏幕 · 开船靠近小岛继续')):
-    tutorial.step===2?'木材 '+state.res.wood+'/38':
-    tutorial.step===3?'石料 '+state.res.stone+'/31':
-    tutorial.step===4?'居民房屋 '+(house?1:0)+'/1 · 木 '+state.res.wood+'/18 · 石 '+state.res.stone+'/6 · 纤维 '+state.res.fiber+'/8':
-    tutorial.step===5?'船炮 '+(state.up.cannon>=1?1:0)+'/1 · 20木 + 25石':
-    tutorial.step===6?(state.docked?'等待起航':'教练靶命中 0/1'):'';
+  $('tutorialProgress').textContent=progress;
 }
 function updateTutorial(dt){
   if(tutorialFadeT>0)tutorialFadeT=Math.max(0,tutorialFadeT-dt);
   if(tutorial.active){
     if(tutorial.step===0&&nearIsl)setTutorialStep(1);
     if(tutorial.step===1&&state.docked)setTutorialStep(2);
-    if(tutorial.step===2&&(state.res.wood>=38||tutorialHasHouse()))setTutorialStep(3);
-    if(tutorial.step===3&&(state.res.stone>=31||tutorialHasHouse()))setTutorialStep(4);
-    if(tutorial.step===4&&tutorialHasHouse())setTutorialStep(5);
+    if(tutorial.step===2&&tutorialHasHouse())setTutorialStep(3);
+    if(tutorial.step===3&&tutorial.gathered.wood>=TUTORIAL_GATHER)setTutorialStep(4);
+    if(tutorial.step===4&&tutorial.gathered.stone>=TUTORIAL_GATHER)setTutorialStep(5);
     if(tutorial.step===5&&state.up.cannon>=1)setTutorialStep(6);
     if(tutorial.step===6&&!state.docked)spawnTutorialBuoy();
     pirateT=Math.max(pirateT,60);monsterT=Math.max(monsterT,60);ev.nextT=Math.max(ev.nextT,15);

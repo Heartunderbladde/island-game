@@ -88,6 +88,7 @@ $('dockPanel').addEventListener('click', e => {
       prio[k] = 'top';
     } else if(prio[k] === 'top') prio[k] = 'ban';
     else prio[k] = 'normal';
+    refreshGatherers();
     save();
     updateDockPanel(true);
     return;
@@ -98,6 +99,7 @@ $('dockPanel').addEventListener('click', e => {
   const o = state.docked;
   if(!o) return;
   const d = btn.dataset;
+  if(d.g) return toggleGoal(d.g);
   if(d.repair !== undefined) return repairBuilding(o,o.buildings[+d.repair]);
   if(d.b) return build(o, d.b);
   if(d.up !== undefined) return upgradeBuilding(o, +d.up);

@@ -50,22 +50,3 @@ function useFixkit(){
   save(); updateHUD();
 }
 
-// ================= 目标升级 =================
-function goalPick(){
-  if(!goal || state.up[goal] >= MAX_UP[goal]) return null;
-  const cost = upCost(goal);
-  for(const k of ['wood','stone','fiber','food','water']){
-    if(cost[k] && state.res[k] < cost[k]) return k;
-  }
-  return 'done';
-}
-function checkGoal(){
-  if(goal && goalPick() === 'done'){
-    banner('✅ ' + UP_INFO[goal].name + ' 材料已足够，可以升级了！');
-    SFX.play('goal');
-    goal = null;
-    save();
-    if(upOpen) renderUpPanel(true);
-  }
-}
-

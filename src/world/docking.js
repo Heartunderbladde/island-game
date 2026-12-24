@@ -72,7 +72,7 @@ function initRallyCrew(c, o){
 }
 function boardRallyCrew(c){
   if(c.rallyBoarded) return;
-  if(c.carry){ gainRes(c.carry.k, c.carry.n); c.carry = null; }
+  deliverGathered(c);
   c.rallyBoarded = true; c.aboard = true; c.st = 'aboard'; c.target = null; c.pk = null; c.hidden = false;
   c.route = null; c.crossing = false;
   if(c.hp <= 0) c.hp = 1;

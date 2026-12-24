@@ -1,5 +1,6 @@
 function renderUpPanel(force){
-  const sig = JSON.stringify(state.res) + JSON.stringify(state.up) + JSON.stringify(state.items) + JSON.stringify(state.relics) + JSON.stringify(state.tech.researched) + goal + housingCap() + Math.floor(state.housing.growthT);
+  const cannonHint = tutorial.active && tutorial.step===5 && !state.up.cannon ? tutorialCannonHint(true) : '';
+  const sig = JSON.stringify(state.res) + JSON.stringify(state.up) + JSON.stringify(state.items) + JSON.stringify(state.relics) + JSON.stringify(state.tech.researched) + goal + housingCap() + Math.floor(state.housing.growthT) + cannonHint;
   if(!force && $('upPanel')._uiPointerDown) return;
   if(!force && sig === upSig) return;
   upSig = sig;
@@ -33,13 +34,13 @@ function renderUpPanel(force){
         '<div class="cardHead"><span class="cardTitle">' + UP_INFO[k].name +
           '<span class="lvTag">Lv.' + l + (max ? ' MAX' : ' / ' + MAX_UP[k]) + '</span></span>' +
           '<span class="upBtns">' +
-          (max ? '' : '<button class="btnIcon" data-g="' + k + '" title="设为采集目标">' +
-            (goal === k ? '🎯' : '◎') + '</button>' +
-           '<button data-k="' + k + '"' + (!highLocked&&canAfford(upCost(k)) ? '' : ' disabled') + '>'+(highLocked?'需研究':'升级')+'</button>') +
+          (max ? '' : goalButton(k) +
+           '<button data-k="' + k + '"' + (!highLocked&&canAfford(upCost(k)) ? '' : ' disabled') + '>'+(highLocked?'需研究':k==='cannon'&&!l?'安装':'升级')+'</button>') +
           '</span></div>' +
         (stageText?'<div class="cardSub" style="color:#ffe5a0">外观：'+stageText+(max?'':' → 下一形态 '+nextText)+'</div>':'')+
         '<div class="cardSub">' + (max ? '已满级' : UP_INFO[k].desc(l)) + (highLocked?'<div class="techReason">'+highLocked+'</div>':'') + '</div>' +
         (max ? '' : '<div class="chips">' + reqChips(upCost(k)) + '</div>') +
+        (k==='cannon' && cannonHint ? '<div class="goalHint">新手教程 · '+cannonHint+'</div>' : '') +
         '</div>';
     }).join('') + '</div>';
   $('upPanel').innerHTML =
@@ -54,11 +55,7 @@ function renderUpPanel(force){
   $('upPanel').querySelectorAll('button[data-k]').forEach(b =>
     b.onclick = () => buy(b.dataset.k));
   $('upPanel').querySelectorAll('button[data-g]').forEach(b =>
-    b.onclick = () => {
-      goal = goal === b.dataset.g ? null : b.dataset.g;
-      save();
-      renderUpPanel(true);
-    });
+    b.onclick = () => toggleGoal(b.dataset.g));
   $('upClose').onclick = () => toggleUpPanel();
   $('btnTechUp').onclick=()=>toggleTechPanel();
   $('btnReset').onclick = () => {
@@ -78,15 +75,15 @@ function buy(k){
   if(upgradeLock(k)){banner('⚙ '+upgradeLock(k));return}
   const c = upCost(k);
   if(!canAfford(c)) return;
-  pay(c);
+  pay(c,k);
   state.up[k]++;
   dayUpgrades++;
   SFX.play('upgrade');
   buildBurst(boat.x, boat.y); // 合成动画
-  if(goal === k && state.up[k] >= MAX_UP[k]) goal = null;
   if(k === 'hull') boat.hp = Math.min(boat.hp + 10, maxHp());
   save();
-  renderUpPanel(true);
+  if(k==='cannon' && tutorial.active && tutorial.step===5 && upOpen) toggleUpPanel();
+  else renderUpPanel(true);
   updateHUD();
   checkWin();
 }

@@ -73,6 +73,10 @@ button:not(:disabled):hover{background:#3a86c8;border-color:var(--ui-gold);}
 .btnRow button{font-size:.85em;}
 .btnMini{min-height:24px;padding:1px 8px;font-size:.78em;}
 .btnIcon{min-height:30px;min-width:34px;padding:2px 6px;}
+.goalBtn{min-height:30px;padding:2px 7px;white-space:nowrap;}
+.goalBtn[aria-pressed="true"],.goalSummary,.goalHint{color:var(--ui-gold);border-color:var(--ui-gold);}
+.goalSummary,.goalHint{margin-top:6px;}
+.goalHint{font-size:.92em;line-height:1.45;}
 .closeX{position:absolute;top:8px;right:10px;min-width:30px;min-height:28px;
   padding:0 8px;background:transparent;border-color:var(--ui-line-soft);color:var(--ui-dim);}
 .closeX:hover{color:#fff;border-color:var(--ui-gold);}
@@ -440,7 +444,7 @@ body.mobile-ui .panel{touch-action:pan-y;user-select:text;-webkit-user-select:te
 .mobile-ui .lvTag{font-size:11px;margin-left:2px;}
 .mobile-ui .cardActions{flex-wrap:wrap;gap:4px;}
 .mobile-ui .upBtns{margin-left:auto;gap:4px;flex:none;display:flex;align-items:center;}
-.mobile-ui .upBtns .btnIcon{min-width:30px;width:30px;padding:2px;}
+.mobile-ui .panel .goalBtn{padding:3px 6px;}
 .mobile-ui .cardSub{font-size:11px;line-height:1.28;margin-top:2px;}
 .mobile-ui .chips{gap:3px;margin-top:3px;}
 .mobile-ui .chip{font-size:10.5px;padding:0 5px;line-height:1.4;}

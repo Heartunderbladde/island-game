@@ -10,6 +10,7 @@ const tests = [
   "bgm",
   "cannon12",
   "tutorial-gather",
+  "gather-goals",
   "startres",
   "buildingsort",
   "cave",
@@ -445,18 +446,15 @@ const tests = [
             nearIsl = state.docked;
             updateTutorial(0.01);
             check(
-              tutorial.step === 2 && $("tutorialStep").textContent === "3/7",
-              "wood",
+              tutorial.step === 2 && $("tutorialStep").textContent === "3/7" &&
+                document.querySelector("[data-b=house].tutorialFocus:enabled"),
+              "build a house with initial inventory",
             );
-            state.res.wood = 37;
+            const stone = state.res.stone;
             state.res.stone = 25;
             buy("cannon");
             check(!state.up.cannon, "premature");
-            updateTutorial(0.01);
-            check(
-              document.querySelector(".row.pick[data-k=wood].tutorialFocus"),
-              "wood focus",
-            );
+            state.res.stone = stone;
           });
           await p.waitForTimeout(60);
           await run(() => {
@@ -469,35 +467,73 @@ const tests = [
               );
             }
           });
-          await shot("gather-wood");
+          await shot("gather-house");
+          await p.locator("[data-b=house]").click();
           await run(() => {
-            state.res.wood = 38;
             updateTutorial(0.01);
             check(
               tutorial.step === 3 &&
-                document.querySelector(".row.pick[data-k=stone].tutorialFocus"),
-              "stone",
+                housingCap() === 6 && state.res.wood === 2 && state.res.stone === 4 &&
+                document.querySelector(".row.pick[data-k=wood].tutorialFocus"),
+              "house first, wood second",
             );
+            gainRes("wood", 3);
+            updateTutorial(0.01);
+            check($("tutorialProgress").textContent.includes("0/3"), "ignore rewards");
+            pay({ wood: 3 });
+            // Run the real gathering and delivery loop without waiting for wall time.
+            window.gatherUntil = (ready) => {
+              for (let i = 0; i < 6000 && !ready(); i++) {
+                updateCrew(0.05);
+                updateTutorial(0.05);
+                updatePopulation(0.05);
+                checkGoal();
+              }
+              check(ready(), "crew did not deliver: " + JSON.stringify(state.res));
+            };
+          });
+          await shot("gather-wood");
+          await p.locator(".row.pick[data-k=wood]").click();
+          await run(() => {
+            gatherUntil(() => tutorial.step === 4);
+            check(tutorial.gathered.wood === 3 && tutorial.gathered.stone === 0 &&
+              document.querySelector(".row.pick[data-k=stone].tutorialFocus"), "stone");
           });
           await shot("gather-stone");
+          await p.locator(".row.pick[data-k=stone]").click();
           await run(() => {
-            state.res.stone = 31;
-            updateTutorial(0.01);
-            check(tutorial.step === 4, "house");
+            gatherUntil(() => tutorial.step === 5);
+            check(tutorial.gathered.stone === 3 && $("tutorialText").textContent.includes("目标"), "goal lesson");
           });
-          await shot("gather-house");
+          if (width === 390) {
+            await p.locator("#dockClose").tap();
+            await p.locator("#mMenuBtn").tap();
+            await p.locator('[data-mmenu="up"]').tap();
+          } else await p.keyboard.press("u");
+          await p.waitForSelector('#upPanel [data-g=cannon].tutorialFocus');
+          await shot("cannon-target");
+          await p.locator("#upPanel [data-g=cannon]").click();
           await run(() => {
-            build(state.docked, "house");
+            check(goal === "cannon" && !state.up.cannon &&
+              document.querySelector("#upPanel .goalHint").textContent.includes("自动采集"), "auto gather hint");
+            check(document.querySelectorAll(".pick.goalRow").length === 2, "wood and stone selected");
+            gatherUntil(() => !goal);
+            check(canAfford(upCost("cannon")) && !state.up.cannon, "gather without spending");
             updateTutorial(0.01);
-            check(tutorial.step === 5, "install");
-            buy("cannon");
+            check(document.querySelector("#upPanel [data-k=cannon].tutorialFocus:enabled"), "install focus");
+          });
+          await shot("cannon-ready");
+          const install = p.locator("#upPanel [data-k=cannon]");
+          await install.click({ trial: true });
+          // Measure in a single tick so a concurrent crew delivery can't mask the cost.
+          await install.evaluate((button) => {
+            const { wood, stone } = state.res;
+            button.click();
+            check(wood - state.res.wood === 20 && stone - state.res.stone === 25, "wrong cannon cost");
+          });
+          await run(() => {
             updateTutorial(0.01);
-            check(
-              tutorial.step === 6 &&
-                state.res.wood === 0 &&
-                state.res.stone === 0,
-              "spent",
-            );
+            check(tutorial.step === 6 && !upOpen && state.up.cannon === 1, "installed");
             undock();
             updateTutorial(0.01);
             check(
@@ -514,8 +550,68 @@ const tests = [
           await p.reload();
           await run(() => {
             check(tutorial.step === 5, "v2");
+            const d = JSON.parse(localStorage.getItem(SAVE_KEY));
+            d.tutorial = { version: 3, step: 3 };
+            localStorage.setItem(SAVE_KEY, JSON.stringify(d));
+            load();
+            updateTutorial(0);
+            check(tutorial.step === 4, "v3 keep completed wood after building");
+            deliverGathered({carry:{k:"stone",n:2}});
+            save();
+          });
+          await p.reload();
+          await run(() => {
+            check(tutorial.step === 4 && tutorial.gathered.stone === 2, "restore partial collection");
+            boardRallyCrew({carry:{k:"stone",n:1},hp:1});
+            updateTutorial(0);
+            check(tutorial.step === 5, "last load delivered on rally");
             finishTutorial(true);
             check(tutorial.skipped, "skip");
+          });
+        }
+        if (test === "gather-goals") {
+          await dock();
+          await run(() => {
+            const o = state.docked;
+            build(o, "house");
+            updatePopulation(30);
+            check(crewCount() === 3, "new resident");
+            const house = () => document.querySelector('.goalBtn[data-g="build:house"]');
+            house().click();
+            check(goal === "build:house" && house().getAttribute("aria-pressed") === "true", "house goal");
+            check(document.querySelectorAll(".pick.goalRow").length === 3, "three house materials");
+            check(crew[1].pick !== crew[2].pick, "split work");
+            const wood = o.res.wood;
+            o.res.wood = 0;
+            check(pickRes(o) === "stone", "skip unavailable wood");
+            prio.stone = "ban";
+            check(pickRes(o) === "fiber", "respect ban");
+            o.res.wood = wood;
+            house().click();
+            check(!goal && prio.stone === "ban", "cancel retains manual settings");
+            prio.stone = "normal";
+            updateDockPanel(true);
+            check(document.querySelector('[data-up="0"]').disabled, "research required");
+            document.querySelector('.goalBtn[data-g="upgrade:house:1"]').click();
+            check(goalInfo(goal).cost.wood === 36, "use upgrade price");
+          });
+          await p.reload();
+          await dock();
+          await run(() => {
+            check(goal === "upgrade:house:1", "restore building goal");
+            Object.assign(state.res, {wood:36,stone:12,fiber:16});
+            checkGoal();
+            check(!goal && state.docked.buildings[0].level === 1, "wait for manual upgrade");
+            check(document.querySelector('[data-up="0"]').disabled, "materials cannot bypass research");
+            state.tech.researched.carpentry = true;
+            updateDockPanel(true);
+            document.querySelector('[data-up="0"]').click();
+            check(state.docked.buildings[0].level === 2 && !state.res.wood, "pay exactly once");
+            toggleGoal("build:house");
+            toggleGoal("cannon");
+            check(goal === "cannon" && document.querySelectorAll(".pick.goalRow").length === 2, "switch goal");
+            document.querySelector(".goalSummary button").click();
+            check(!goal, "cancel from island summary");
           });
         }
         if (test === "startres") {

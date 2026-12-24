@@ -104,7 +104,7 @@ function workshopHtml(o){
       h += '<div class="card' + (locked ? ' locked' : '') + '">' +
         '<div class="cardHead"><span class="cardTitle">' + label + '</span>' +
         (locked ? '<span class="tag lock">🔒 需 ' + need + ' 人口</span>' : '<span class="tag ok">可建造</span>') +
-        '<button data-ws="' + kind + '" ' + (locked || !canAfford(cost) ? 'disabled' : '') + '>建造</button></div>' +
+        '<span class="cardActions">'+goalButton('build:'+kind)+'<button data-ws="' + kind + '" ' + (locked || !canAfford(cost) ? 'disabled' : '') + '>建造</button></span></div>' +
         '<div class="cardSub">' + desc + '</div>' +
         '<div class="chips">' + popChip(need) + ' ' + reqChips(cost) + '</div></div>';
       return;
@@ -141,7 +141,7 @@ function shipDockHtml(o){
     h += '<div class="card' + (locked ? ' locked' : '') + '">' +
       '<div class="cardHead"><span class="cardTitle">船坞</span>' +
       (locked ? '<span class="tag lock">🔒 需 35 人口</span>' : '<span class="tag ok">可建造</span>') +
-      '<button id="btnDock" ' + (locked || !canAfford(DOCK_COST) ? 'disabled' : '') + '>建船坞</button></div>' +
+      '<span class="cardActions">'+goalButton('build:dock')+'<button id="btnDock" ' + (locked || !canAfford(DOCK_COST) ? 'disabled' : '') + '>建船坞</button></span></div>' +
       '<div class="cardSub">解锁货船航线，岛间互通物资</div>' +
       '<div class="chips">' + popChip(35) + ' ' + reqChips(DOCK_COST) + '</div></div>';
     return h;

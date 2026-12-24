@@ -1,3 +1,9 @@
+function goalButton(key){
+  const selected = goal===key;
+  const label = (selected?'取消采集目标，':'设为采集目标，')+goalInfo(key).name;
+  return '<button class="goalBtn" data-g="'+key+'" aria-pressed="'+selected+'" aria-label="'+label+
+    '" title="'+label+'">'+(selected?'🎯 已选':'◎ 目标')+'</button>';
+}
 function updateDockPanel(force){
   if(!state.docked) return;
   if(!force && $('dockPanel')._uiPointerDown) return;
@@ -27,11 +33,14 @@ function updateDockPanel(force){
     html += '<div class="tip">'+(guards?'⚔ 黑帆守卫 '+guards+' 人 · 登岛即迎战':'✓ 守卫已清剿')+
       ' · 剩余设施 '+o.campBuildings.filter(b=>b.hp>0).length+' 座。船长攻击或炮击可拆毁设施，缴获库存和海上宝箱。</div>';
   }
+  const target = goalInfo(goal);
   html += '<div class="dim" style="font-size:.78em;margin-bottom:2px">点资源行设优先级：· 普通 → ★ 优先 → ✕ 禁采</div>';
   html += Object.keys(RES_CN).map(k => {
     const pct = o.max[k] ? o.res[k]/o.max[k]*100 : 0;
-    return '<div class="row pick" data-k="' + k + '" role="button" tabindex="0" aria-label="调整' + RES_CN[k] + '采集优先级">' +
+    const needed = target && target.cost[k]>state.res[k];
+    return '<div class="row pick'+(needed?' goalRow':'')+'" data-k="' + k + '" role="button" tabindex="0" aria-label="调整' + RES_CN[k] + '采集优先级">' +
       '<span class="resName">' + RES_CN[k] + '</span>' +
+      (target?'<span class="mark" title="目标所需材料">'+(needed?'🎯':'')+'</span>':'')+
       '<span class="mark ' + prio[k] + '">' + MARK[prio[k]] + '</span>' +
       '<div class="bar"><i style="width:' + pct.toFixed(0) + '%"></i></div>' +
       '<span class="num">' + o.res[k] + '</span></div>';
@@ -43,9 +52,11 @@ function updateDockPanel(force){
     (raidersAlive ? ' · <span style="color:#ff8f8f">☠ 登岛海盗 ' + raidersAlive + '</span>' : '') +
     (bossAlive ? ' · <span style="color:#ff6a6a">'+((o.boss.isFinal?'👑深渊':'👑巨兽'))+' ' + o.boss.hp + '/' + o.boss.maxHp + '</span>' : '') +
     ' · 船炮 ' + cannonInfo + '</div>';
-  if(goal){
-    html += '<div class="tip">🎯 目标：' + UP_INFO[goal].name + '</div>' +
-      '<div class="chips">' + reqChips(upCost(goal)) + '</div>';
+  if(target){
+    html += '<div class="cardHead goalSummary"><b>🎯 '+target.name+'</b><button class="btnMini" data-g="'+goal+'">取消目标</button></div>' +
+      '<div class="chips">' + reqChips(target.cost) + '</div>';
+    const hint = goalBlockHint(target.cost);
+    if(hint) html += '<div class="cardSub">'+hint+'</div>';
   }
   const pop=populationStatus(),food30=(crewCount()*30/EAT_INTERVAL).toFixed(1),water30=(crewCount()*30/DRINK_INTERVAL).toFixed(1);
   html+='<div class="secTitle">🏠 人口与住房</div><div class="card"><div class="cardHead"><span class="cardTitle">人口 '+crewCount()+' / '+pop.cap+'</span>'+
@@ -91,11 +102,13 @@ function updateDockPanel(force){
         '<div class="chips">'+reqChips(cost)+'</div>'+
         '<div class="cardSub" style="color:'+(problem?'#ff8f8f':'#9fe08a')+'">'+(problem||'材料齐备，可以修复')+'</div></div>';
     }
-    const maxed=buildingMaxed(b),uc=maxed?null:upgradeCostFor(def,lv);
-    return '<div class="card"><div class="cardHead">'+
+    const maxed=lv>=BUILD_MAX_LEVEL,locked=!maxed&&buildingMaxed(b);
+    const key='upgrade:'+b.type+':'+lv;
+    const uc=maxed?null:goalInfo(key).cost;
+    return '<div class="card'+(goal===key?' goalRow':'')+'"><div class="cardHead">'+
       '<span class="cardTitle">'+def.name+(b.type==='house'?' · '+houseStageName(lv):'')+' <span class="lvTag">Lv.'+(maxed?'MAX':lv)+'</span></span>'+
-      '<span class="cardActions">'+(maxed?'<span class="tag gold">'+((b.type==='house'&&!hasTech('carpentry'))?'需研究':'已满级')+'</span>':
-        '<button data-up="'+bi+'" '+(canAfford(uc)?'':'disabled')+'>升级</button>')+
+      '<span class="cardActions">'+(maxed?'<span class="tag gold">已满级</span>':
+        goalButton(key)+'<button data-up="'+bi+'" '+(locked||!canAfford(uc)?'disabled':'')+'>'+(locked?'需研究':'升级')+'</button>')+
       '<button class="btnMini" data-dem="'+bi+'" title="拆除只返还基础造价的一半（升级投入不返还）">拆除</button>'+
       '</span></div>'+hpHtml+
       '<div class="cardSub">'+buildingDesc(b.type,lv)+(b.type==='house'?' · 当前容量+'+houseCapacity(b):'')+'</div>'+
@@ -110,10 +123,11 @@ function updateDockPanel(force){
     const dis=needTech||slotFull||!canAfford(def.cost);
     const bTitle=needTech?(' title="需先研究：'+TECHS[def.tech].name+'"'):(slotFull?(' title="本岛'+def.name+'资源点已用完，可去其它岛寻找橙色光点"'):(dis?' title="建造材料不足"':''));
     const tagHtml=needTech?'需研究':(slotFull?'槽位已满':'可建造');
-    return '<div class="card">' +
+    const key='build:'+k;
+    return '<div class="card'+(goal===key?' goalRow':'')+'">' +
       '<div class="cardHead"><span class="cardTitle">'+def.icon+' '+def.name+'</span>' +
       '<span class="tag '+(needTech||slotFull?'lock':'ok')+'">'+tagHtml+'</span>'+
-      '<button data-b="'+k+'" '+(dis?'disabled':'')+bTitle+'>建造</button></div>'+
+      '<span class="cardActions">'+goalButton(key)+'<button data-b="'+k+'" '+(dis?'disabled':'')+bTitle+'>建造</button></span></div>'+
       '<div class="cardSub">'+(needTech?'<span class="techReason">需先研究「'+TECHS[def.tech].name+'」</span><br>':'')+buildingDesc(k)+(slotInfo?('<br><span style="color:'+(slotInfo.free[k]>0?'#ffb347':'#ff8f8f')+'">本岛资源点：'+(slotInfo.free[k])+' / '+(slotInfo.total[k])+' 空闲'+(slotInfo.free[k]>0?'（橙色光点处可建）':'（已用完，去其它岛找橙色光点）')+'</span>'):'')+'</div>'+
       '<div class="chips">'+reqChips(def.cost)+'</div></div>';
   }).join('');
