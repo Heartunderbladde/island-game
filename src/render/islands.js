@@ -119,10 +119,11 @@ function drawIsland(o, t){
     ensureBuildingState(bd);
     const bx = Math.round(bd.pos.x - cam.x), by = Math.round(bd.pos.y-cam.y);
     if(bd.ruined) drawRuinedBuilding(bx,by,bd,t);
+    else if(bd.construction) drawWorksite(o,bd,bx,by,t);
     else {
       const def=BUILDINGS[bd.type];
       const staffed=o.garrisonCrew?.some(w=>w.post===bd && atProductionPost(w));
-      const running=staffed && (!def?.inputs || recipeReady(def));
+      const running=staffed && (!def?.inputs || !recipeMissing(def,o).length);
       drawBuilding(bx,by,bd.type,t,bd.level||1,!!running,bd.type==='ranch'?fishingDirection(o,bd.pos):null);
     }
     if(bd.flashT > 0 && !bd.ruined){
@@ -152,6 +153,7 @@ function drawIsland(o, t){
   for(const w of o.garrisonCrew||[]){
     if(insideIsland(o,w._visX??w.x,w._visY??w.y)) drawGWorker(w,t);
   }
+  for(const job of constructionJobs) if(job.o===o) drawBuilder(job);
   for(const pk of pickups){
     if(pk.isl !== o) continue;
     const px = Math.round(pk.x - cam.x), py = Math.round(pk.y - cam.y);

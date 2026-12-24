@@ -7,7 +7,7 @@ function goalButton(key){
 function converterStatusHtml(b){
   const def=BUILDINGS[b.type];
   if(!def?.inputs || !buildingIsActive(b))return '';
-  const missing=recipeMissing(def);
+  const missing=recipeMissing(def,state.docked);
   if(missing.length){
     const txt=missing.map(m=>RES_CN[m.key]+' '+m.lack).join('、');
     return '<div class="cardSub" style="color:#ffc857">缺料（船队库存）：'+txt+'</div>';
@@ -16,15 +16,15 @@ function converterStatusHtml(b){
 }
 function updateDockPanel(force){
   if(!state.docked) return;
-  if(!force && $('dockPanel')._uiPointerDown) return;
+  if(!force && ($('dockPanel')._uiPointerDown || cargoEditing($('dockPanel')))) return;
   const o = state.docked;
   const duties=garrisonSummary(o);
   // 签名：内容没变就不重建 DOM（下拉选择/按钮操作不再被周期性重绘打断）
   const sigNow = JSON.stringify([o.name,o.guardian && state.trophies[o.guardian.id],o.res,prio,o.garrison,o.campBuildings?.map(b=>b.hp),o.beasts.filter(b=>b.hp>0).length,aliveRaiders(o).length,caveStatus(o),
     duties.text,duties.job?.phase,o.buildings.indexOf(duties.job?.building),o.stock,
     o.buildings.map(b => [b.type,b.level||1,Math.ceil(b.hp||0),!!b.ruined,b.pos]), o.dock, o.smithy, o.armory,
-    ships.map(x => [x.name, x.state, Math.ceil(x.hp || 0), !!x.leak, x.cargo, x.leg]),
-    state.res, state.up.cannon, state.up.crew, Math.floor(state.housing.growthT), goal, Math.ceil(cannonT*2)]);
+    cargoSignature(),
+    state.res, state.tech.researched, state.up.cannon, state.up.crew, Math.floor(state.housing.growthT), goal, Math.ceil(cannonT*2)]);
   if(!force && sigNow === dockSig) return;
   dockSig = sigNow;
   const busy = crew.filter(c => !c.hidden && c.st !== 'wait' && c.st !== 'rest' && c.st !== 'injured' && c.st !== 'down').length;
@@ -82,7 +82,7 @@ function updateDockPanel(force){
     (o.cave ? '<button id="btnCave" ' + (o.caveExplored || o.caveCd>0 || exploringCave(o) ? 'disabled>'+caveStatus(o) : '>探索洞穴') + '</button>' : '') +
     '</div>';
   if(o.garrison) html += '<div class="tip">驻守 '+o.garrison+' 人 · '+duties.text+'</div>'+
-    '<div class="cardSub">每座生产建筑安排 1 人，多余人手巡逻清敌。采集与基础生产每 20 秒运回物资；配给厨房与集雨水站直接消耗船队库存，成品立即入账。自动维修按受损比例耗材，完工先用岛上库存，缺额由主船补足。</div>';
+    '<div class="cardSub">每座生产建筑需 1 人到岗，多余人手巡逻。停靠时采集与生产直接入账，离岛后存入本岛，返回停靠时全部收取，也可派货船运输。维修优先用本岛库存，停靠时主船可补足缺额。</div>';
   html += '<div class="secTitle">🏠 已建建筑（' + o.buildings.length + ' 座' +
     (o.buildings.length && o.garrison <= 0 ? ' · 生产建筑需驻守；房屋除外' : '') + '）</div>';
   // 展示顺序与原数组解耦，所有操作仍按原索引寻址。
@@ -138,34 +138,24 @@ function updateDockPanel(force){
   }
   html += '<div class="secTitle">🛠 营地与生产建筑</div>';
   html += Object.keys(BUILDINGS).map(k => {
-    const def = BUILDINGS[k],locked=crewCount()<def.unlock;
+    const def = BUILDINGS[k],locked=crewCount()<def.unlock&&!productionBlueprintKnown(def);
     if(locked)return '<div class="blueprintCard unknown">🔒 人口 '+def.unlock+' 解锁</div>';
     const needTech=def.tech&&!hasTech(def.tech),slotInfo=isSlotBuildType(k)?slotTypeCounts(o):null,slotFull=!!(slotInfo&&slotInfo.free[k]<=0);
     const dis=needTech||slotFull||!canAfford(def.cost);
     const bTitle=needTech?(' title="需先研究：'+TECHS[def.tech].name+'"'):(slotFull?(' title="本岛'+def.name+'资源点已用完，可去其它岛寻找橙色光点"'):(dis?' title="建造材料不足"':''));
-    const tagHtml=needTech?'需研究':(slotFull?'槽位已满':'可建造');
+    const tagHtml=needTech?'需研究':slotFull?'槽位已满':dis?(def.tech?'已解锁 · 缺材料':'缺材料'):'可建造';
     const key='build:'+k;
     return '<div class="card'+(goal===key?' goalRow':'')+'">' +
       '<div class="cardHead"><span class="cardTitle">'+def.icon+' '+def.name+'</span>' +
-      '<span class="tag '+(needTech||slotFull?'lock':'ok')+'">'+tagHtml+'</span>'+
+      '<span class="tag '+(dis?'lock':'ok')+'">'+tagHtml+'</span>'+
       '<span class="cardActions">'+goalButton(key)+'<button data-b="'+k+'" '+(dis?'disabled':'')+bTitle+'>建造</button></span></div>'+
       '<div class="cardSub">'+(needTech?'<span class="techReason">需先研究「'+TECHS[def.tech].name+'」</span><br>':'')+buildingDesc(k)+(slotInfo?('<br><span style="color:'+(slotInfo.free[k]>0?'#ffb347':'#ff8f8f')+'">本岛资源点：'+(slotInfo.free[k])+' / '+(slotInfo.total[k])+' 空闲'+(slotInfo.free[k]>0?'（橙色光点处可建）':'（已用完，去其它岛找橙色光点）')+'</span>'):'')+'</div>'+
       '<div class="chips">'+reqChips(def.cost)+'</div></div>';
   }).join('');
   html += workshopHtml(o);
   html += shipDockHtml(o);
-  // 快照并恢复下拉选择值，避免重建期间重置
-  const selState = {};
-  $('dockPanel').querySelectorAll('select').forEach(sel => {
-    const key = sel.id || sel.dataset.shipdest || sel.dataset.shipr1 || sel.dataset.shipr2 || '';
-    if(key) selState[key] = sel.value;
-  });
   const prevDockScroll = $('dockPanel').scrollTop;
   $('dockPanel').innerHTML = html;
-  $('dockPanel').querySelectorAll('select').forEach(sel => {
-    const key = sel.id || sel.dataset.shipdest || sel.dataset.shipr1 || sel.dataset.shipr2 || '';
-    if(key && selState[key] !== undefined) sel.value = selState[key];
-  });
   $('dockPanel').scrollTop = prevDockScroll;
 }
 
@@ -173,7 +163,7 @@ let techOpen=false,techSig='';
 function blueprintList(){
   const rows=Object.keys(BUILDINGS).map(id=>({id,kind:'building',pop:BUILDINGS[id].unlock,icon:BUILDINGS[id].icon,name:BUILDINGS[id].name,cost:BUILDINGS[id].cost,desc:buildingDesc(id)}));
   rows.push({id:'smithy',kind:'building',pop:30,icon:'⚒',name:'铁匠铺',cost:SMITHY_COST,desc:'锻造长剑与护甲，建立抗伤基础。'},
-    {id:'dock',kind:'building',pop:35,icon:'⚓',name:'船坞',cost:DOCK_COST,desc:'建造货船并设置岛间运输航线。'},
+    {id:'dock',kind:'building',pop:35,icon:'⚓',name:'船坞',cost:DOCK_COST,desc:'建造货船，开设双向航线或向船长送货。'},
     {id:'armory',kind:'building',pop:40,icon:'🗡',name:'武器铺',cost:ARMORY_COST,desc:'锻造火枪，组建远程输出船员。'});
   for(const[id,t]of Object.entries(TECHS))rows.push({id,kind:'tech',pop:t.pop,icon:t.icon,name:t.name,cost:t.cost,desc:t.desc,time:t.time});
   return rows.sort((a,b)=>a.pop-b.pop||((a.kind==='building'?0:1)-(b.kind==='building'?0:1)));

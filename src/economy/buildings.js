@@ -2,22 +2,22 @@
 const BUILDINGS = {
   house:      {name: '居民房屋', icon:'🏠', cost: {wood: 18, stone: 6, fiber: 8}, color: '#d8b45a', unlock: 2, capacity: 4},
   // 沿用原存档中的 ranch 键，保留升级、修复、目标与食物产量。
-  ranch:      {name: '捕鱼场', icon:'🐟', cost: {wood: 60, stone:30, fiber: 30}, res: 'food',  interval: 10, color: '#59b9de', unlock: 5},
-  distillery: {name: '蒸馏厂', icon:'💧', cost: {wood: 70, stone: 50, fiber:30}, res: 'water', interval: 8,  color: '#4aa8e0', unlock: 5},
-  lumber:     {name: '伐木场', icon:'🪵', cost: {wood: 30, stone: 15}, res: 'wood',  interval: 8,  color: '#8b5a2b', unlock: 10},
-  quarry:     {name: '石材厂', icon:'🪨', cost: {wood: 45, stone: 25}, res: 'stone', interval: 10, color: '#9a9a9a', unlock: 15},
+  ranch:      {name: '捕鱼场', icon:'🐟', cost: {wood: 60, stone:30, fiber: 30}, res: 'food',  out: 2, interval: 10, color: '#59b9de', unlock: 5},
+  distillery: {name: '蒸馏厂', icon:'💧', cost: {wood: 70, stone: 50, fiber:30}, res: 'water', out: 2, interval: 8,  color: '#4aa8e0', unlock: 5},
+  lumber:     {name: '伐木场', icon:'🪵', cost: {wood: 30, stone: 15}, res: 'wood',  out: 2, interval: 8,  color: '#8b5a2b', unlock: 10},
+  quarry:     {name: '石材厂', icon:'🪨', cost: {wood: 45, stone: 25}, res: 'stone', out: 2, interval: 10, color: '#9a9a9a', unlock: 15},
   laboratory: {name: '方舟实验室', icon:'⚗', cost:{wood:60,stone:50,fiber:30}, color:'#8fd3ff', unlock:10},
-  fiberworks: {name: '纤维厂', icon:'🌿', cost: {wood: 50, stone: 35, fiber:20}, res: 'fiber', interval: 8,  color: '#6fce62', unlock: 20},
-  // 科技高级生产建筑：按配方消耗船队库存，成品立即入账，不再只是基础建筑的提速版。
-  kitchen:    {name: '配给厨房', icon:'🍲', cost:{wood:45,stone:20,fiber:20},res:'food',out:4,inputs:{food:2,wood:1},interval:7,color:'#e8c979',unlock:20,tech:'fieldKitchen'},
-  collector:  {name: '集雨水站', icon:'☔', cost:{wood:50,stone:35,fiber:25},res:'water',out:3,inputs:{wood:1,fiber:1},interval:8,color:'#8fd3ff',unlock:20,tech:'rainCapture'},
+  fiberworks: {name: '纤维厂', icon:'🌿', cost: {wood: 50, stone: 35, fiber:20}, res: 'fiber', out: 2, interval: 8,  color: '#6fce62', unlock: 20},
+  // 复合工坊和基础生产共用所在岛的库存规则。
+  kitchen:    {name: '配给厨房', icon:'🍲', cost:{wood:45,stone:20,fiber:20},res:'food',out:8,inputs:{food:2,wood:1},interval:7,color:'#e8c979',unlock:20,tech:'fieldKitchen'},
+  collector:  {name: '集雨水站', icon:'☔', cost:{wood:50,stone:35,fiber:25},res:'water',out:6,inputs:{wood:1,fiber:1},interval:8,color:'#8fd3ff',unlock:20,tech:'rainCapture'},
   clinic:     {name: '潮汐诊所', icon:'⚕', cost:{wood:70,stone:45,fiber:45},color:'#9fe08a',unlock:30,tech:'medicine'},
   beacon:     {name: '潮汐灯塔', icon:'🗼', cost:{wood:160,stone:180,fiber:120},color:'#ffe5a0',unlock:100,tech:'lighthouse'}
 };
 const TECHS={
   carpentry:{icon:'🪚',name:'框架营造',pop:BUILDINGS.laboratory.unlock,cost:{wood:35,fiber:25},time:20,desc:'解锁居民房屋升级，每级额外增加2容量。'},
-  fieldKitchen:{icon:'🍲',name:'远航配给',pop:20,cost:{wood:45,food:30,fiber:20},time:25,desc:'解锁配给厨房：消耗2食物+1木材，烧制4食物；原料从船队库存扣除。'},
-  rainCapture:{icon:'☔',name:'凝水集雨',pop:20,cost:{stone:45,fiber:30,water:25},time:28,desc:'解锁集雨水站：以木材为燃料、纤维为滤芯，每轮产出3水；原料从船队库存扣除。'},
+  fieldKitchen:{icon:'🍲',name:'远航配给',pop:20,cost:{wood:45,food:30,fiber:20},time:25,desc:'解锁配给厨房。每轮用 2 食物和 1 木材烧制 8 食物。'},
+  rainCapture:{icon:'☔',name:'凝水集雨',pop:20,cost:{stone:45,fiber:30,water:25},time:28,desc:'解锁集雨水站。每轮用 1 木材和 1 纤维制取 6 水。'},
   telescope:{icon:'🔭',name:'潮汐望远镜',pop:28,cost:{wood:50,stone:40,fiber:30},time:30,desc:'解锁「岛屿情报」：远程实时查看各岛驻守、待运库存、建筑废墟与敌情，并可一键设为自动航行目标。'},
   medicine:{icon:'⚕',name:'航海医学',pop:30,cost:{wood:55,fiber:50,food:35},time:32,desc:'解锁潮汐诊所与停靠救治，恢复船员生命。'},
   engineering:{icon:'⚙',name:'旧世工程',pop:35,cost:{wood:80,stone:75,fiber:45},time:36,desc:'解锁船体与船帆的5–8级、工具的5–12级高阶改造。解锁船炮3–4级。'},
@@ -28,6 +28,8 @@ const TECHS={
   lighthouse:{icon:'🗼',name:'新岸灯塔网络',pop:100,cost:{wood:220,stone:240,fiber:180,food:120,water:120},time:80,desc:'解锁潮汐灯塔，把各岛建设与最终的新岸航路连成网络。'}
 };
 function hasTech(id){return !!state.tech.researched[id]}
+// 研究开始时已检查人口，完成的生产蓝图不会因减员再次隐藏。
+function productionBlueprintKnown(def){return !!(def?.interval && def.tech && hasTech(def.tech))}
 function labPower(){let n=0;for(const o of islands)for(const b of o.buildings)if(b.type==='laboratory'&&buildingIsActive(b))n+=1+((b.level||1)-1)*.35;return n}
 function researchBlockReason(id){
   const t=TECHS[id];if(!t)return '未知科技';
@@ -60,42 +62,43 @@ function updateResearch(dt){
   if(state.tech.progress>=t.time){state.tech.progress=t.time;state.tech.researched[id]=true;state.tech.active=null;
     addJournalEvent('research-'+id,'research','研究完成：'+t.name,t.desc);
     banner('⚗ 研究完成：'+t.icon+t.name+' · '+t.desc);SFX.play('goal');save();updateHUD();if(state.docked)updateDockPanel(true);
+    if(techOpen)renderTechPanel(true);
     if(id==='arkAnalysis'&&trophyCount()>=4)awakenFinalBoss()}
 }
 function buildingMaxed(b){return (b.level||1)>=BUILD_MAX_LEVEL||(b.type==='house'&&!hasTech('carpentry'))}
 function buildingRecipeOut(type){
   const d=BUILDINGS[type];
-  return d ? Math.max(1, Math.floor(d.out || 1)) : 1;
+  return d?.out ?? 1;
 }
 function buildingRecipeLine(type, level=1){
   const d=BUILDINGS[type];
   if(!d) return '';
   const iv = (d.interval / (level || 1)).toFixed(1);
-  if(!d.inputs) return '产出：'+RES_CN[d.res]+' / '+iv+'s';
+  if(!d.inputs) return '产出：'+buildingRecipeOut(type)+' '+RES_CN[d.res]+' / '+iv+'s';
   const inputs = Object.keys(d.inputs).map(k => d.inputs[k]+' '+RES_CN[k]).join(' + ');
   return '配方：'+inputs+' → '+buildingRecipeOut(type)+' '+RES_CN[d.res]+' / '+iv+'s';
 }
-function recipeMissing(def){
-  if(!def || !def.inputs) return [];
-  const out = [];
+function productionInventory(o){return state.docked===o ? state.res : o.stock}
+function creditIsland(o,k,n){
+  if(state.docked===o) gainRes(k,n);
+  else o.stock[k]=(o.stock[k]||0)+n;
+}
+function recipeMissing(def,o){
+  const out = [], stock=productionInventory(o);
   for(const k of Object.keys(def.inputs)){
-    const lack = def.inputs[k] - (state.res[k] || 0);
+    const lack = def.inputs[k] - (stock[k] || 0);
     if(lack > 0) out.push({key: k, lack: lack});
   }
   return out;
 }
-function recipeReady(def){ return !recipeMissing(def).length; }
-function consumeRecipeInputs(def){
-  if(!def || !def.inputs) return true;
-  if(!recipeReady(def)) return false;
-  for(const k of Object.keys(def.inputs)) state.res[k] -= def.inputs[k];
-  return true;
-}
-function produceBuildingRecipe(type){
-  const d = BUILDINGS[type];
-  if(!d || !d.inputs) return false;
-  if(!consumeRecipeInputs(d)) return false;
-  gainRes(d.res, buildingRecipeOut(type));
+function produceBuilding(o,type){
+  const d=BUILDINGS[type];
+  if(d.inputs){
+    if(recipeMissing(d,o).length) return false;
+    const stock=productionInventory(o);
+    for(const k in d.inputs) stock[k]-=d.inputs[k];
+  }
+  creditIsland(o,d.res,buildingRecipeOut(type));
   return true;
 }
 function buildingDesc(type,level=1){
@@ -104,7 +107,7 @@ function buildingDesc(type,level=1){
   if(type==='laboratory')return '选择科技进行研究；多座实验室与升级提高研究速度';
   if(type==='clinic')return '消耗食物6、水4，救治本岛船员与驻守伤员';
   if(type==='beacon')return '点亮新岸航路，记录四海封印与漂流者共享网络';
-  if(d.inputs) return buildingRecipeLine(type,level)+' · 原料从船队库存扣除，成品立即入账';
+  if(d.inputs) return buildingRecipeLine(type,level)+' · 停靠时用船上物资，离岛后用本岛库存';
   return (type==='ranch'?'仅限水边的鱼群资源点 · ':'')+buildingRecipeLine(type,level);
 }
 const BUILD_MAX_LEVEL = 4;
@@ -260,7 +263,7 @@ function upgradeBuilding(o, idx){
   b.maxHp = buildingMaxHp(b.level);
   b.hp = Math.min(b.maxHp,b.hp+b.maxHp-oldMax);
   SFX.play('upgrade');
-  buildBurst(b.pos.x, b.pos.y);
+  startConstruction(o,b);
   save(); updateDockPanel(); updateHUD();
 }
 // ---- 拆除/回收：只返还基础造价的一半；升级投入不返还 ----
@@ -328,7 +331,7 @@ function demolishDock(o){
 }
 function scrapShip(shipIndex){
   const s = ships[shipIndex];
-  if(!s || s.state !== 'idle') return;
+  if(!s || s.state !== 'idle' || (s.home||s.a)!==state.docked) return;
   const refund = halfRefund(SHIP_COST);
   const rt = plainCost(refund);
   if(!confirm('拆解「' + s.name + '」？\n只返还造船基础造价的一半：' + (rt || '无') + '\n船上 1 名船员会回到空闲船员中。')) return;

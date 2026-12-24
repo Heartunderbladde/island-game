@@ -1,0 +1,40 @@
+module.exports=async({dock,run,p})=>{
+  await dock();
+  await run(()=>{
+    const a=state.docked;
+    a.beasts=[];a.boss=null;
+    weather='sunny';
+    state.up.crew=25;
+    for(const k in state.res)state.res[k]=1000;
+    state.tech.researched.fieldKitchen=true;
+    state.tech.researched.rainCapture=true;
+    for(const k of ['lumber','kitchen','collector'])check(build(a,k),'build '+k);
+    updateConstruction(3);
+    a.garrison=3;syncGarrisonRoster();
+    for(let i=0;i<1600&&!a.garrisonCrew.every(atProductionPost);i++)updateGWorkers(a,.05);
+    check(a.garrisonCrew.every(atProductionPost),'three staffed buildings');
+    undock();
+    const before=JSON.stringify(state.res),stats=state.stats.gathered;
+    updateBuildings(8);
+    check(a.stock.wood===2 && !a.stock.water && !a.stock.food,'no borrowing from captain');
+    a.stock.food=2;a.stock.fiber=1;
+    updateBuildings(.05);
+    check(a.stock.wood===0 && a.stock.food===8 && a.stock.water===6 && !a.stock.fiber,'convert locally');
+    for(const k in a.res)a.res[k]=k==='stone'?80:0;
+    for(let i=0;i<1000;i++)updateGarrison(.05);
+    check(a.stock.stone>0 && JSON.stringify(state.res)===before && state.stats.gathered===stats,'no timed shipment');
+    nearIsl=islands.find(o=>o!==a);
+    toggleDock();check(JSON.stringify(state.res)===before && a.stock.food===8,'wrong island');
+    undock();a.garrison=0;syncGarrisonRoster();save();
+  });
+  await p.reload();
+  await run(()=>{
+    const a=islands.find(o=>o.stock.food===8);
+    check(a && a.stock.water===6 && a.stock.stone>0,'stored through reload');
+    const before=state.res.food,stone=state.res.stone,stored=a.stock.stone;
+    nearIsl=a;toggleDock();
+    check(state.res.food===before+8 && state.res.stone===stone+stored && !Object.values(a.stock).some(Boolean),'collect all');
+    reclaimStock(a);check(state.res.food===before+8,'no duplication');
+    check(+$('rFood').textContent===before+8,'HUD updates');
+  });
+};

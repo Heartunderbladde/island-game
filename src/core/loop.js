@@ -48,6 +48,7 @@ function loop(ts){
   SFX.updateBgm(dt);
   updateAutoNav(dt);
   updateBoat(dt);
+  updateConstruction(dt);
   updateCrew(dt);
   updateRally(dt);
   updateBeasts(dt);

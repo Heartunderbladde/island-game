@@ -145,6 +145,11 @@ button:not(:disabled):hover{background:#3a86c8;border-color:var(--ui-gold);}
 .wsNote{color:var(--ui-muted);font-size:.8em;}
 .forgeRow{display:flex;align-items:center;gap:6px;margin:3px 0;flex-wrap:wrap;}
 .forgeRow button{flex:none;}
+.cargoForm{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;gap:6px 10px;margin-top:6px}
+.cargoForm label{display:grid;gap:3px;color:#bdd2e2;font-size:13px;min-width:0}
+.cargoForm select,.cargoForm button{width:100%;min-width:0;min-height:36px}
+.cargoForm select:hover{border-color:#e8c979}
+.cargoForm button{border-left:3px solid #e8c979}
 .sectionTitle{color:var(--ui-gold);font-weight:700;margin-top:12px;padding-top:8px;
   border-top:1px solid var(--ui-line-soft);font-size:.95em;}
 .crewGearLine{margin:4px 0;line-height:1.5;}
@@ -437,6 +442,8 @@ body.mobile-ui .panel{touch-action:pan-y;user-select:text;-webkit-user-select:te
   width:min(90vw,480px)!important;max-height:min(68dvh,520px)!important;transform:translate(-50%,-50%)!important;
   margin:0;padding:8px 10px 10px;z-index:50;overflow-y:auto;-webkit-overflow-scrolling:touch;}
 .mobile-ui #lorePanel{max-height:min(76dvh,560px)!important;}
+.mobile-ui #dockPanel.showConstruction{visibility:hidden}
+.mobile-ui:has(#dockPanel.showConstruction) #mBackdrop{background:transparent}
 .mobile-ui #eventPanel{position:fixed;left:50%!important;right:auto!important;top:50%!important;bottom:auto!important;
   transform:translate(-50%,-50%)!important;width:min(88vw,420px)!important;max-height:44dvh!important;z-index:32;padding:9px 10px;}
 .mobile-ui #prologuePanel{left:50%!important;right:auto!important;top:50%!important;bottom:auto!important;width:min(88vw,480px)!important;
@@ -1899,6 +1906,7 @@ function save(){
         campB: i.pirateBase && i.campBuildings ? i.campBuildings.map(b => [Math.round(b.hp), b.ruined ? 1 : 0, b.stock || 0, +(b.prodT || 0).toFixed(2)]) : null,
         campG: i.pirateBase ? i.beasts.filter(b => b.isCampPirate && b.hp > 0).map(b => Math.ceil(b.hp)) : null})),
       ships: ships.map(s => ({a: islands.indexOf(s.a), b: s.b ? islands.indexOf(s.b) : -1,
+        home:islands.indexOf(s.home||s.a), captain:!!s.captain, waitT:s.waitT||0,
         res1: s.res1, res2: s.res2, x: s.x, y: s.y, cargo: s.cargo, leg: s.leg,
         state: s.state, name: s.name, crew: s.crew, hp: s.hp, maxHp: s.maxHp, leak: !!s.leak})),
       prio: prio, goal: goal, won: state.won, ev: ev, finalWon: state.finalWon,
@@ -1984,7 +1992,7 @@ function load(){
         if(Array.isArray(r.sites) && r.sites.length) islands[i].buildSites = r.sites.map(s => ({type: s.type, x: Number(s.x), y: Number(s.y)}));
         if(r.res) islands[i].res = r.res;
         if(typeof r.garrison === 'number') islands[i].garrison = r.garrison;
-        if(r.stock) islands[i].stock = r.stock;
+        for(const k in RES_CN) islands[i].stock[k]=Math.max(0,Math.floor(Number(r.stock?.[k])||0));
         islands[i].caveExplored = !!r.caveExplored;
         if(Number.isFinite(r.caveCd)) islands[i].caveCd = r.caveExplored ? 0 : Math.max(0,r.caveCd);
         if(r.dock){ islands[i].dock = true; islands[i].dockPos = r.dockPos || null; }
@@ -2035,10 +2043,11 @@ function load(){
       if(s.a < 0 || !islands[s.a]) return;
       if(s.b !== undefined && s.b !== -1 && s.b !== null && !islands[s.b]) return;
       const maxHp = typeof s.maxHp === 'number' ? s.maxHp : 60 + 5*state.up.hull + 5*Math.min(5,state.up.cannon);
-      const hasRoute = s.b !== undefined && s.b !== -1 && s.b !== null;
-      ships.push({x: s.x, y: s.y, angle: 0, a: islands[s.a], b: hasRoute ? islands[s.b] : null,
+      const hasRoute = !!s.captain || (s.b !== undefined && s.b !== -1 && s.b !== null);
+      ships.push({x: s.x, y: s.y, angle: 0, a: islands[s.a], b: islands[s.b] || null,
+        home:islands[s.home]||islands[s.a], captain:!!s.captain,
         res1: s.res1, res2: s.res2, cargo: s.cargo || {}, leg: s.leg || 'toB',
-        state: s.state || (hasRoute ? 'sail' : 'idle'), waitT: 0, seed: Math.random()*10,
+        state: s.state || (hasRoute ? 'sail' : 'idle'), waitT: Math.max(0,Number(s.waitT)||0), seed: Math.random()*10,
         name: s.name || ('货船' + (ships.length + 1)),
         crew: typeof s.crew === 'number' ? s.crew : 0,
         legacy: typeof s.crew !== 'number',
@@ -2635,7 +2644,6 @@ $('dockPanel').addEventListener('click', e => {
   if(d.b) return build(o, d.b);
   if(d.up !== undefined) return upgradeBuilding(o, +d.up);
   if(d.dem !== undefined) return demolishBuilding(o, +d.dem);
-  if(d.rmship !== undefined) return clearRoute(ships[+d.rmship]);
   if(d.scrap !== undefined) return scrapShip(+d.scrap);
   if(d.dockDem !== undefined) return demolishDock(o);
   if(d.ws) return buildWorkshop(o, d.ws);
@@ -2653,16 +2661,6 @@ $('dockPanel').addEventListener('click', e => {
   if(btn.id === 'btnShip') return buildShip(o);
   if(btn.id === 'btnGearDock') return toggleGearPanel();
   if(btn.id === 'btnTechDock') return toggleTechPanel();
-  if(d.route !== undefined){
-    const ship = ships[+d.route];
-    if(!ship) return;
-    const panel = $('dockPanel');
-    const destSel = panel.querySelector('select[data-shipdest="' + d.route + '"]');
-    const r1Sel = panel.querySelector('select[data-shipr1="' + d.route + '"]');
-    const r2Sel = panel.querySelector('select[data-shipr2="' + d.route + '"]');
-    if(!destSel || !r1Sel || !r2Sel) return;
-    setRoute(ship, +destSel.value, r1Sel.value, r2Sel.value);
-  }
 });
 $('dockPanel').addEventListener('keydown', e => {
   if((e.code === 'Enter' || e.code === 'Space') && e.target.classList.contains('row')){
@@ -2871,16 +2869,14 @@ function drawRallyFlag(t){
     ctx.restore();
   }
 }
-function reclaimStock(o, shipped){
+function reclaimStock(o){
+  if(state.docked!==o) return;
   const got = Object.keys(o.stock).filter(k => o.stock[k] > 0);
   if(!got.length) return;
   const parts = got.map(k => RES_CN[k] + '+' + o.stock[k]);
-  const total = got.reduce((n,k) => n + o.stock[k], 0);
   got.forEach(k => { gainRes(k, o.stock[k]); o.stock[k] = 0; });
-  if(shipped){
-    toast('⛵ ' + o.name + ' 驻守运输送回：' + parts.join(' '));
-    floatText(boat.x, boat.y - 12, '⛵ 驻守物资 +' + total, '#9fe08a');
-  } else banner('⛺ 收回物资：' + parts.join(' '));
+  updateHUD();
+  banner('⛺ 收回物资：' + parts.join(' '));
 }
 
 // ================= 道具 =================
@@ -2956,22 +2952,22 @@ function useFixkit(){
 const BUILDINGS = {
   house:      {name: '居民房屋', icon:'🏠', cost: {wood: 18, stone: 6, fiber: 8}, color: '#d8b45a', unlock: 2, capacity: 4},
   // 沿用原存档中的 ranch 键，保留升级、修复、目标与食物产量。
-  ranch:      {name: '捕鱼场', icon:'🐟', cost: {wood: 60, stone:30, fiber: 30}, res: 'food',  interval: 10, color: '#59b9de', unlock: 5},
-  distillery: {name: '蒸馏厂', icon:'💧', cost: {wood: 70, stone: 50, fiber:30}, res: 'water', interval: 8,  color: '#4aa8e0', unlock: 5},
-  lumber:     {name: '伐木场', icon:'🪵', cost: {wood: 30, stone: 15}, res: 'wood',  interval: 8,  color: '#8b5a2b', unlock: 10},
-  quarry:     {name: '石材厂', icon:'🪨', cost: {wood: 45, stone: 25}, res: 'stone', interval: 10, color: '#9a9a9a', unlock: 15},
+  ranch:      {name: '捕鱼场', icon:'🐟', cost: {wood: 60, stone:30, fiber: 30}, res: 'food',  out: 2, interval: 10, color: '#59b9de', unlock: 5},
+  distillery: {name: '蒸馏厂', icon:'💧', cost: {wood: 70, stone: 50, fiber:30}, res: 'water', out: 2, interval: 8,  color: '#4aa8e0', unlock: 5},
+  lumber:     {name: '伐木场', icon:'🪵', cost: {wood: 30, stone: 15}, res: 'wood',  out: 2, interval: 8,  color: '#8b5a2b', unlock: 10},
+  quarry:     {name: '石材厂', icon:'🪨', cost: {wood: 45, stone: 25}, res: 'stone', out: 2, interval: 10, color: '#9a9a9a', unlock: 15},
   laboratory: {name: '方舟实验室', icon:'⚗', cost:{wood:60,stone:50,fiber:30}, color:'#8fd3ff', unlock:10},
-  fiberworks: {name: '纤维厂', icon:'🌿', cost: {wood: 50, stone: 35, fiber:20}, res: 'fiber', interval: 8,  color: '#6fce62', unlock: 20},
-  // 科技高级生产建筑：按配方消耗船队库存，成品立即入账，不再只是基础建筑的提速版。
-  kitchen:    {name: '配给厨房', icon:'🍲', cost:{wood:45,stone:20,fiber:20},res:'food',out:4,inputs:{food:2,wood:1},interval:7,color:'#e8c979',unlock:20,tech:'fieldKitchen'},
-  collector:  {name: '集雨水站', icon:'☔', cost:{wood:50,stone:35,fiber:25},res:'water',out:3,inputs:{wood:1,fiber:1},interval:8,color:'#8fd3ff',unlock:20,tech:'rainCapture'},
+  fiberworks: {name: '纤维厂', icon:'🌿', cost: {wood: 50, stone: 35, fiber:20}, res: 'fiber', out: 2, interval: 8,  color: '#6fce62', unlock: 20},
+  // 复合工坊和基础生产共用所在岛的库存规则。
+  kitchen:    {name: '配给厨房', icon:'🍲', cost:{wood:45,stone:20,fiber:20},res:'food',out:8,inputs:{food:2,wood:1},interval:7,color:'#e8c979',unlock:20,tech:'fieldKitchen'},
+  collector:  {name: '集雨水站', icon:'☔', cost:{wood:50,stone:35,fiber:25},res:'water',out:6,inputs:{wood:1,fiber:1},interval:8,color:'#8fd3ff',unlock:20,tech:'rainCapture'},
   clinic:     {name: '潮汐诊所', icon:'⚕', cost:{wood:70,stone:45,fiber:45},color:'#9fe08a',unlock:30,tech:'medicine'},
   beacon:     {name: '潮汐灯塔', icon:'🗼', cost:{wood:160,stone:180,fiber:120},color:'#ffe5a0',unlock:100,tech:'lighthouse'}
 };
 const TECHS={
   carpentry:{icon:'🪚',name:'框架营造',pop:BUILDINGS.laboratory.unlock,cost:{wood:35,fiber:25},time:20,desc:'解锁居民房屋升级，每级额外增加2容量。'},
-  fieldKitchen:{icon:'🍲',name:'远航配给',pop:20,cost:{wood:45,food:30,fiber:20},time:25,desc:'解锁配给厨房：消耗2食物+1木材，烧制4食物；原料从船队库存扣除。'},
-  rainCapture:{icon:'☔',name:'凝水集雨',pop:20,cost:{stone:45,fiber:30,water:25},time:28,desc:'解锁集雨水站：以木材为燃料、纤维为滤芯，每轮产出3水；原料从船队库存扣除。'},
+  fieldKitchen:{icon:'🍲',name:'远航配给',pop:20,cost:{wood:45,food:30,fiber:20},time:25,desc:'解锁配给厨房。每轮用 2 食物和 1 木材烧制 8 食物。'},
+  rainCapture:{icon:'☔',name:'凝水集雨',pop:20,cost:{stone:45,fiber:30,water:25},time:28,desc:'解锁集雨水站。每轮用 1 木材和 1 纤维制取 6 水。'},
   telescope:{icon:'🔭',name:'潮汐望远镜',pop:28,cost:{wood:50,stone:40,fiber:30},time:30,desc:'解锁「岛屿情报」：远程实时查看各岛驻守、待运库存、建筑废墟与敌情，并可一键设为自动航行目标。'},
   medicine:{icon:'⚕',name:'航海医学',pop:30,cost:{wood:55,fiber:50,food:35},time:32,desc:'解锁潮汐诊所与停靠救治，恢复船员生命。'},
   engineering:{icon:'⚙',name:'旧世工程',pop:35,cost:{wood:80,stone:75,fiber:45},time:36,desc:'解锁船体与船帆的5–8级、工具的5–12级高阶改造。解锁船炮3–4级。'},
@@ -2982,6 +2978,8 @@ const TECHS={
   lighthouse:{icon:'🗼',name:'新岸灯塔网络',pop:100,cost:{wood:220,stone:240,fiber:180,food:120,water:120},time:80,desc:'解锁潮汐灯塔，把各岛建设与最终的新岸航路连成网络。'}
 };
 function hasTech(id){return !!state.tech.researched[id]}
+// 研究开始时已检查人口，完成的生产蓝图不会因减员再次隐藏。
+function productionBlueprintKnown(def){return !!(def?.interval && def.tech && hasTech(def.tech))}
 function labPower(){let n=0;for(const o of islands)for(const b of o.buildings)if(b.type==='laboratory'&&buildingIsActive(b))n+=1+((b.level||1)-1)*.35;return n}
 function researchBlockReason(id){
   const t=TECHS[id];if(!t)return '未知科技';
@@ -3014,42 +3012,43 @@ function updateResearch(dt){
   if(state.tech.progress>=t.time){state.tech.progress=t.time;state.tech.researched[id]=true;state.tech.active=null;
     addJournalEvent('research-'+id,'research','研究完成：'+t.name,t.desc);
     banner('⚗ 研究完成：'+t.icon+t.name+' · '+t.desc);SFX.play('goal');save();updateHUD();if(state.docked)updateDockPanel(true);
+    if(techOpen)renderTechPanel(true);
     if(id==='arkAnalysis'&&trophyCount()>=4)awakenFinalBoss()}
 }
 function buildingMaxed(b){return (b.level||1)>=BUILD_MAX_LEVEL||(b.type==='house'&&!hasTech('carpentry'))}
 function buildingRecipeOut(type){
   const d=BUILDINGS[type];
-  return d ? Math.max(1, Math.floor(d.out || 1)) : 1;
+  return d?.out ?? 1;
 }
 function buildingRecipeLine(type, level=1){
   const d=BUILDINGS[type];
   if(!d) return '';
   const iv = (d.interval / (level || 1)).toFixed(1);
-  if(!d.inputs) return '产出：'+RES_CN[d.res]+' / '+iv+'s';
+  if(!d.inputs) return '产出：'+buildingRecipeOut(type)+' '+RES_CN[d.res]+' / '+iv+'s';
   const inputs = Object.keys(d.inputs).map(k => d.inputs[k]+' '+RES_CN[k]).join(' + ');
   return '配方：'+inputs+' → '+buildingRecipeOut(type)+' '+RES_CN[d.res]+' / '+iv+'s';
 }
-function recipeMissing(def){
-  if(!def || !def.inputs) return [];
-  const out = [];
+function productionInventory(o){return state.docked===o ? state.res : o.stock}
+function creditIsland(o,k,n){
+  if(state.docked===o) gainRes(k,n);
+  else o.stock[k]=(o.stock[k]||0)+n;
+}
+function recipeMissing(def,o){
+  const out = [], stock=productionInventory(o);
   for(const k of Object.keys(def.inputs)){
-    const lack = def.inputs[k] - (state.res[k] || 0);
+    const lack = def.inputs[k] - (stock[k] || 0);
     if(lack > 0) out.push({key: k, lack: lack});
   }
   return out;
 }
-function recipeReady(def){ return !recipeMissing(def).length; }
-function consumeRecipeInputs(def){
-  if(!def || !def.inputs) return true;
-  if(!recipeReady(def)) return false;
-  for(const k of Object.keys(def.inputs)) state.res[k] -= def.inputs[k];
-  return true;
-}
-function produceBuildingRecipe(type){
-  const d = BUILDINGS[type];
-  if(!d || !d.inputs) return false;
-  if(!consumeRecipeInputs(d)) return false;
-  gainRes(d.res, buildingRecipeOut(type));
+function produceBuilding(o,type){
+  const d=BUILDINGS[type];
+  if(d.inputs){
+    if(recipeMissing(d,o).length) return false;
+    const stock=productionInventory(o);
+    for(const k in d.inputs) stock[k]-=d.inputs[k];
+  }
+  creditIsland(o,d.res,buildingRecipeOut(type));
   return true;
 }
 function buildingDesc(type,level=1){
@@ -3058,7 +3057,7 @@ function buildingDesc(type,level=1){
   if(type==='laboratory')return '选择科技进行研究；多座实验室与升级提高研究速度';
   if(type==='clinic')return '消耗食物6、水4，救治本岛船员与驻守伤员';
   if(type==='beacon')return '点亮新岸航路，记录四海封印与漂流者共享网络';
-  if(d.inputs) return buildingRecipeLine(type,level)+' · 原料从船队库存扣除，成品立即入账';
+  if(d.inputs) return buildingRecipeLine(type,level)+' · 停靠时用船上物资，离岛后用本岛库存';
   return (type==='ranch'?'仅限水边的鱼群资源点 · ':'')+buildingRecipeLine(type,level);
 }
 const BUILD_MAX_LEVEL = 4;
@@ -3214,7 +3213,7 @@ function upgradeBuilding(o, idx){
   b.maxHp = buildingMaxHp(b.level);
   b.hp = Math.min(b.maxHp,b.hp+b.maxHp-oldMax);
   SFX.play('upgrade');
-  buildBurst(b.pos.x, b.pos.y);
+  startConstruction(o,b);
   save(); updateDockPanel(); updateHUD();
 }
 // ---- 拆除/回收：只返还基础造价的一半；升级投入不返还 ----
@@ -3282,7 +3281,7 @@ function demolishDock(o){
 }
 function scrapShip(shipIndex){
   const s = ships[shipIndex];
-  if(!s || s.state !== 'idle') return;
+  if(!s || s.state !== 'idle' || (s.home||s.a)!==state.docked) return;
   const refund = halfRefund(SHIP_COST);
   const rt = plainCost(refund);
   if(!confirm('拆解「' + s.name + '」？\n只返还造船基础造价的一半：' + (rt || '无') + '\n船上 1 名船员会回到空闲船员中。')) return;
@@ -3516,7 +3515,7 @@ function drawBuildSite(o, s, t){
 function build(o, type, slotOpt){
   const def = BUILDINGS[type];
   if(!def) return false;
-  if(crewCount() < def.unlock){ banner('🏠 需要 ' + def.unlock + ' 人口解锁' + def.name); return false; }
+  if(crewCount() < def.unlock && !productionBlueprintKnown(def)){ banner('🏠 需要 ' + def.unlock + ' 人口解锁' + def.name); return false; }
   if(def.tech&&!hasTech(def.tech)){banner('⚗ 需要先研究：'+TECHS[def.tech].name);return false}
   let pos = null;
   if(isSlotBuildType(type)){
@@ -3538,7 +3537,7 @@ function build(o, type, slotOpt){
   const nb = ensureBuildingState({type: type, t: 0, pos: pos || buildingPlot(o)});
   o.buildings.push(nb);
   SFX.play('build');
-  buildBurst(nb.pos.x, nb.pos.y);
+  startConstruction(o,nb);
   save(); updateDockPanel(); updateHUD();
   return true;
 }
@@ -3560,23 +3559,15 @@ function updateBuildings(dt){
       ensureBuildingState(b);
       b.flashT = Math.max(0,b.flashT-dt);
     }
-    if(!o.buildings.length || availableGarrisonWorkers(o).length<=0) continue;
+    if(!o.buildings.length || !o.garrison) continue;
     const beastsAlive = o.beasts.some(b => b.hp > 0) || (o.boss && o.boss.hp > 0);
     const slow = (beastsAlive ? 2 : 1) * weatherWorkMul();
-    for(const b of o.buildings){
-      const def = BUILDINGS[b.type];
-      if(!buildingIsActive(b) || !def || !def.interval)continue;
-      b.t += dt;
-      const iv = def.interval * slow / (b.level || 1);
-      if(b.t < iv) continue;
-      if(def.inputs){
-        // 配方建筑从船队库存取料，成品立即入账；缺料时保留进度，补料后继续。
-        if(!produceBuildingRecipe(b.type)) continue;
-        b.t = 0;
-      }else{
-        b.t = 0;
-        o.stock[def.res] = (o.stock[def.res] || 0) + 1;
-      }
+    // 每人只操作已走到的工位。轮岗或缺料保留进度，不预扣原料。
+    for(const w of o.garrisonCrew||[]){
+      if(!atProductionPost(w) || !o.buildings.includes(w.post)) continue;
+      const b=w.post, iv=BUILDINGS[b.type].interval * slow / b.level;
+      b.t+=dt;
+      if(b.t>=iv) b.t=produceBuilding(o,b.type) ? 0 : iv;
     }
   }
 }
@@ -3756,7 +3747,7 @@ function buildShip(o){
   const hp = shipMaxHp();
   const nm = SHIP_NAMES[ships.length % SHIP_NAMES.length];
   ships.push({x: sp.x, y: sp.y,
-    angle: Math.atan2(sp.y-sp.cy, sp.x-sp.cx), a: o, b: null, res1: null, res2: null, cargo: {},
+    angle: Math.atan2(sp.y-sp.cy, sp.x-sp.cx), home:o, a: o, b: null, res1: null, res2: null, cargo: {},
     leg: 'toB', state: 'idle', waitT: 0, seed: Math.random()*10,
     name: nm, crew: 1, hp: hp, maxHp: hp, leak: false, fireT: rnd(0.5, 1.5),
     repairT: 0, alertT: 0});
@@ -3766,25 +3757,145 @@ function buildShip(o){
   banner('⚓ 货船「' + nm + '」下水：配备船炮与 1 名船员，可自动迎击海盗和海怪');
   save(); updateDockPanel(); updateHUD();
 }
-function setRoute(ship, bi, res1, res2){
-  ship.b = islands[bi];
-  ship.res1 = res1;
-  ship.res2 = res2 === 'none' ? null : res2;
-  ship.leg = 'toB';
-  ship.state = 'sail';
-  save(); updateDockPanel();
+// home 是撤航后返回的船坞，a 是取货岛，b 是卸货岛。送给船长时 b 为空。
+const CARGO_LIMIT=20;
+function setRoute(s,bi,res1,res2,ai){
+  if(!s || s.state!=='idle' || !ships.includes(s) || !totalDocks()) return false;
+  const a=ai===undefined?s.a:islands[ai], captain=bi==='captain', b=captain?null:islands[bi];
+  if(!a || (!captain && (!b || a===b))){banner('请选择不同的取货岛和送达岛');return false}
+  if(!Object.hasOwn(RES_CN,res1) && !(captain && res1==='all')) return false;
+  if(captain || res2==='none') res2=null;
+  if(res2 && (!Object.hasOwn(RES_CN,res2) || res2===res1)){banner('返程请选另一种物资或空载');return false}
+  s.home=s.home||s.a;
+  Object.assign(s,{a,b,captain,res1,res2,leg:'toA',state:'sail',waitT:0,voyage:null});
+  save();refreshCargoPanels();
+  return true;
 }
-function clearRoute(ship){
-  const o = state.docked;
-  ship.state = 'idle';
-  ship.b = null; ship.res1 = null; ship.res2 = null; ship.cargo = {};
-  if(o){
-    ship.a = o;
-    const sp = islandShorePoint(o, ship.x, ship.y, 20);
-    ship.x = sp.x; ship.y = sp.y;
-    ship.angle = Math.atan2(sp.y-sp.cy, sp.x-sp.cx);
+function clearRoute(s){
+  if(!s || s.state!=='sail') return;
+  // 带货返港，抵达前物资仍在海上。
+  s.state='return';s.waitT=0;s.voyage=null;
+  save();refreshCargoPanels();
+}
+function loadCargo(s,o,res){
+  if(!res || o===state.docked) return 0;
+  const keys=res==='all'?Object.keys(RES_CN):[res];
+  let loaded=0;
+  // 混装轮流取货，避免大宗木材挤掉食物和水。
+  while(loaded<CARGO_LIMIT){
+    const before=loaded;
+    for(const k of keys){
+      if(!(o.stock[k]>0)) continue;
+      o.stock[k]--;s.cargo[k]=(s.cargo[k]||0)+1;
+      if(++loaded===CARGO_LIMIT) break;
+    }
+    if(before===loaded) break;
   }
-  save(); updateDockPanel();
+  return loaded;
+}
+function unloadCargo(s,o){
+  const parts=[];
+  for(const k in RES_CN){
+    const n=s.cargo[k];
+    if(!(n>0)) continue;
+    if(o) creditIsland(o,k,n);
+    else gainRes(k,n);
+    parts.push(RES_CN[k]+'+'+n);
+  }
+  s.cargo={};
+  if(parts.length && (!o || state.docked===o)){
+    toast('⛵ '+s.name+'交货 · '+parts.join(' '));
+    floatText(s.x,s.y-32,'交接完成','#9fe08a');
+    updateHUD();
+  }
+}
+function cargoArrival(s,port){
+  const outbound=s.leg==='toB', returning=s.state==='return';
+  unloadCargo(s,port);
+  s.voyage=null;
+  s.waitT=1.5;
+  if(returning){
+    Object.assign(s,{a:s.home,b:null,captain:false,state:'idle',res1:null,res2:null,leg:'toA'});
+  }else if(outbound){
+    if(!s.captain) loadCargo(s,port,s.res2);
+    s.leg='toA';
+  }else{
+    // 仅当对岸有返程货时才空船出发。否则在取货岛等下一批。
+    const loaded=loadCargo(s,port,s.res1);
+    if(loaded || (s.res2 && s.b?.stock[s.res2]>0)) s.leg='toB';
+  }
+}
+// 沿用自动航行的远洋航点。在港湾等粗网格切过岸线的地方，补上局部水道。
+function cargoChannel(from,to){
+  const queue=[from],seen=new Set(['0,0']),step=32;
+  for(let i=0;i<queue.length && i<4500;i++){
+    const p=queue[i];
+    if(lineBoatClear(p.x,p.y,to.x,to.y,8)){
+      const points=[to];
+      for(let q=p;q!==from;q=q.prev) points.push({x:q.x,y:q.y});
+      return points.reverse();
+    }
+    for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){
+      const gx=(p.gx||0)+dx,gy=(p.gy||0)+dy,key=gx+','+gy;
+      if(seen.has(key))continue;
+      const x=from.x+gx*step,y=from.y+gy*step;
+      if(!lineBoatClear(p.x,p.y,x,y,8))continue;
+      seen.add(key);queue.push({x,y,gx,gy,prev:p});
+    }
+  }
+  return null;
+}
+function cargoJourney(s,target){
+  const port=target===boat ? {x:Math.max(16,Math.min(WORLD_W-16,boat.x)),y:Math.max(16,Math.min(WORLD_H-16,boat.y))} :
+    islandShorePoint(target,s.x,s.y,20);
+  const path=[];
+  const raw=lineBoatClear(s.x,s.y,port.x,port.y,10)?[port]:computeNavWaypoints(s.x,s.y,port.x,port.y);
+  if(raw.at(-1).x!==port.x || raw.at(-1).y!==port.y) raw.push(port);
+  let prev=s;
+  for(const q of raw){
+    if(lineBoatClear(prev.x,prev.y,q.x,q.y,10)) path.push(q);
+    else{
+      const channel=cargoChannel(prev,q);
+      if(!channel) return null;
+      path.push(...channel);
+    }
+    prev=q;
+  }
+  return {target,port,path};
+}
+function updateCargoRoute(s,dt){
+  if(s.state==='idle' || !s.crew) return;
+  if(s.waitT>0){s.waitT-=dt;return}
+  const delivery=s.state==='sail' && s.leg==='toB' && s.captain;
+  const target=s.state==='return'?s.home:s.leg==='toA'?s.a:delivery?(state.docked||boat):s.b;
+  if(!target) return;
+  const atSea=target===boat;
+  const range=Math.hypot(s.x-target.x,s.y-target.y);
+  if(atSea && range<=28 && !islands.some(o=>insideIsland(o,(s.x+boat.x)/2,(s.y+boat.y)/2))){
+    cargoArrival(s,null);return;
+  }
+  // 移动目标分段重算；进入视野后提高跟踪频率，不让小船驶向旧坐标。
+  const v=s.voyage;
+  if(!v || v.target!==target || (atSea &&
+    Math.hypot(boat.x-v.port.x,boat.y-v.port.y)>Math.min(300,Math.max(10,range*.12)))){
+    s.voyage=cargoJourney(s,target);
+  }
+  if(!s.voyage){s.waitT=1;return}
+  const {path}=s.voyage, p=path[0];
+  const dx=p.x-s.x,dy=p.y-s.y,d=Math.hypot(dx,dy);
+  if(d<=1.5){
+    path.shift();
+    if(!path.length){
+      if(atSea) s.voyage=null;
+      else cargoArrival(s,target);
+    }
+    return;
+  }
+  const speed=atSea?Math.max(90,maxSpeed()*1.35):90;
+  const step=Math.min(d,speed*windSpeedMul(dx,dy)*dt);
+  s.angle=Math.atan2(dy,dx);
+  s.x+=dx/d*step;s.y+=dy/d*step;
+  collideIslands(s,8);
 }
 const shipballs = [];
 function nearestShipTarget(s){
@@ -3892,36 +4003,9 @@ function updateShips(dt){
       const tgt = nearestShipTarget(s);
       if(tgt) fireShipShell(s, tgt);
     }
-    if(s.state !== 'sail' || !s.b) continue;
-    if(s.waitT > 0){ s.waitT -= dt; continue; }
-    const target = s.leg === 'toB' ? s.b : s.a;
-    const port = islandShorePoint(target, s.x, s.y, 18);
-    const dx = port.x - s.x, dy = port.y - s.y, d = Math.hypot(dx, dy);
-    if(d > 1.5){
-      const sp = Math.min(d, 45*windSpeedMul(dx,dy)*dt);
-      s.x += dx/d*sp; s.y += dy/d*sp;
-      s.angle = Math.atan2(dy, dx);
-      collideIslands(s, 12); // 货船也不能上岸
-    } else {
-      // 到达：卸下本程货物，再装上下一程要运的货
-      const port = s.leg === 'toB' ? s.b : s.a;
-      const res = s.leg === 'toB' ? s.res2 : s.res1;
-      Object.keys(s.cargo).forEach(k => {
-        port.stock[k] += s.cargo[k];
-        s.cargo[k] = 0;
-      });
-      let loaded = 0;
-      if(res && port.stock[res] > 0){
-        loaded = Math.min(20, port.stock[res]);
-        port.stock[res] -= loaded;
-        s.cargo[res] = loaded;
-      }
-      s.leg = s.leg === 'toB' ? 'toA' : 'toB';
-      if(!loaded) s.waitT = 3;
-    }
+    updateCargoRoute(s,dt);
   }
 }
-
 // ================= 船员 =================
 const crew = [];
 // ================= 船长上岸：玩家 WASD/摇杆控制移动、左键/触摸武器攻击、不采集、E 集结回船 =================
@@ -4231,23 +4315,41 @@ function pickRes(o,worker){
   avail.sort((a,b) => o.res[b] - o.res[a]);
   return Math.random() < 0.7 ? avail[0] : avail[ri(0, avail.length-1)];
 }
-function landRoute(o,e,tx,ty){
-  const S=14,key=(x,y)=>x+','+y,sx=Math.floor(e.x/S),sy=Math.floor(e.y/S),gx=Math.floor(tx/S),gy=Math.floor(ty/S);
-  if(sx===gx&&sy===gy)return[{x:tx,y:ty}];
+function landRoute(o,e,tx,ty,workStep=0){
+  const S=workStep||14,key=(x,y)=>x+','+y,sx=Math.floor(e.x/S),sy=Math.floor(e.y/S);
+  // 近岸工位的网格从角色脚下起算，最后一段在陆地上即可，不要求目标落在格点。
+  const ox=workStep?e.x-sx*S:0,oy=workStep?e.y-sy*S:0;
+  let gx=Math.floor(tx/S),gy=Math.floor(ty/S);
+  if(!workStep && sx===gx&&sy===gy)return[{x:tx,y:ty}];
   const queue=[[sx,sy]],seen=new Set([key(sx,sy)]),prev=new Map(),dirs=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
   let found=false;
-  for(let qi=0;qi<queue.length&&qi<7000&&!found;qi++){
+  for(let qi=0;qi<queue.length&&qi<(workStep?30000:7000)&&!found;qi++){
     const [x,y]=queue[qi];
+    if(workStep && Math.hypot(x*S+ox-tx,y*S+oy-ty)<=S*1.6 && workSegmentClear(o,x*S+ox,y*S+oy,tx,ty)){
+      gx=x;gy=y;found=true;break;
+    }
     for(const[dX,dY]of dirs){const nx=x+dX,ny=y+dY,k=key(nx,ny);if(seen.has(k))continue;
-      const px=nx*S,py=ny*S;if(!insideIsland(o,px,py))continue;
-      if(!insideIsland(o,(x+nx)/2*S,(y+ny)/2*S))continue;
-      seen.add(k);prev.set(k,key(x,y));queue.push([nx,ny]);if(nx===gx&&ny===gy){found=true;break}
+      const px=nx*S+ox,py=ny*S+oy;if(!insideIsland(o,px,py))continue;
+      const clear=workStep ? workSegmentClear(o,x*S+ox,y*S+oy,px,py) : insideIsland(o,(x+nx)/2*S,(y+ny)/2*S);
+      if(!clear)continue;
+      seen.add(k);prev.set(k,key(x,y));queue.push([nx,ny]);if(!workStep&&nx===gx&&ny===gy){found=true;break}
     }
   }
   if(!found)return null;
   const cells=[],goalKey=key(gx,gy);let cur=goalKey;
-  while(cur){const[x,y]=cur.split(',').map(Number);cells.push({x:x*S,y:y*S});cur=prev.get(cur)}
+  while(cur){const[x,y]=cur.split(',').map(Number);cells.push({x:x*S+ox,y:y*S+oy});cur=prev.get(cur)}
   cells.reverse();cells.shift();cells.push({x:tx,y:ty});return cells;
+}
+function workSegmentClear(o,x,y,tx,ty){
+  const steps=Math.ceil(Math.hypot(tx-x,ty-y)/2);
+  for(let i=1;i<=steps;i++){
+    if(!insideIsland(o,x+(tx-x)*i/steps,y+(ty-y)*i/steps))return false;
+  }
+  return true;
+}
+function workLandRoute(o,start,end){
+  if(workSegmentClear(o,start.x,start.y,end.x,end.y)) return [end];
+  return landRoute(o,start,end.x,end.y,14) || landRoute(o,start,end.x,end.y,5);
 }
 function moveTo(c, tx, ty, sp, dt, land){
   const d=Math.hypot(tx-c.x,ty-c.y);if(d<1.5)return true;
@@ -4326,6 +4428,7 @@ function updateCrew(dt){
     }
     if(c.aboard){ c.x = boat.x; c.y = boat.y; continue; }
     if(c.st === 'rally') continue;
+    if(c.buildJob && c.hp>0 && !['fight','down','injured','explore'].includes(c.st) && !aliveRaiders(o).length) continue;
     if(c.delay > 0){ c.delay -= dt; continue; }
     const x0=c.x,y0=c.y;
     const canRespond=c.hp>0&&!c.hidden&&!['explore','down','injured','flee'].includes(c.st)&&(c.st!=='rest'||c.hp>=crewMaxHp(c)*.62);
@@ -4437,6 +4540,83 @@ function updateCrew(dt){
   }
 }
 
+// 建造与升级仍在付款时落档。以下两秒的演出不会重扣材料或生成新编制。
+const constructionJobs=new Set();
+const BUILD_WALK=.9, BUILD_HITS=[1.24,1.76], BUILD_FINISH=2.05;
+function finishConstruction(job,done){
+  constructionJobs.delete(job);
+  const {worker,b}=job;
+  if(worker?.buildJob===job){
+    delete worker.buildJob;
+    worker.route=null;
+    worker.crossing=false;
+    if(crew.includes(worker) && !rally.active && ['shore','gather','wait'].includes(worker.st)){
+      newShoreTarget(worker);
+    }
+  }
+  delete b.construction;
+  if(done) buildBurst(b.pos.x,b.pos.y);
+  if(!constructionJobs.size) $('dockPanel').classList.remove('showConstruction');
+}
+function startConstruction(o,b){
+  if(!BUILDINGS[b.type].interval || state.docked!==o){buildBurst(b.pos.x,b.pos.y);return}
+  if(b.construction) finishConstruction(b.construction,false);
+  const p=b.pos,spot=islandSpreadSpot(o,p.x,p.y,0,19+(b.level-1)*2);
+  const distance=c=>Math.hypot(c.x-spot.x,c.y-spot.y);
+  const eligible=crew.filter(c=>!c.isCaptain && !c.hidden && !c.aboard && c.hp>0 && !c.carry &&
+    !c.buildJob && ['shore','gather','wait'].includes(c.st) && insideIsland(o,c.x,c.y));
+  const worker=eligible.sort((a,b)=>distance(a)-distance(b))[0];
+  // 没有空闲船员时，只绘制从营地赶来的工匠，不占用战斗或探索中的人员。
+  const start=worker || o.campPos || crewLanding(o);
+  let route=workLandRoute(o,start,spot);
+  const job={b,o,worker,x:start.x,y:start.y,age:0,hits:0};
+  if(!route){
+    job.worker=null;
+    const nearby=islandSpreadSpot(o,spot.x,spot.y,0,28);
+    job.x=nearby.x;job.y=nearby.y;
+    route=workLandRoute(o,nearby,spot)||[spot];
+  }
+  job.route=route;
+  job.speed=route.reduce((sum,q,i)=>{
+    const last=route[i-1]||job;
+    return sum+Math.hypot(q.x-last.x,q.y-last.y);
+  },0)/BUILD_WALK;
+  if(job.worker) job.worker.buildJob=job;
+  b.construction=job;
+  constructionJobs.add(job);
+  // 让工地避开左侧面板，手机居中面板暂时让位。沿用已有拖动回弹。
+  const focus=camFocus(),panel=$('dockPanel');
+  const side=panel.style.display==='block'&&!mobileMode;
+  if(mobileMode) panel.classList.add('showConstruction');
+  pan.x=p.x-focus.x-(side ? .16 : 0)*viewW();
+  pan.y=p.y-focus.y-.08*viewH();
+  pan.zoomHoldT=BUILD_FINISH+.2;
+}
+function updateConstruction(dt){
+  for(const job of constructionJobs){
+    const {o,b,worker}=job;
+    if(state.docked!==o || rally.active || b.ruined || !o.buildings.includes(b)){
+      finishConstruction(job,false);continue;
+    }
+    job.age+=dt;
+    let step=job.speed*dt;
+    while(job.route.length){
+      const p=job.route[0],dx=p.x-job.x,dy=p.y-job.y,d=Math.hypot(dx,dy);
+      if(d>step){job.x+=dx*step/d;job.y+=dy*step/d;break}
+      job.x=p.x;job.y=p.y;step-=d;job.route.shift();
+    }
+    if(worker){
+      if(!crew.includes(worker) || worker.hp<=0 || !['shore','gather','wait'].includes(worker.st) || aliveRaiders(o).length){
+        delete worker.buildJob;job.worker=null;
+      }else{worker.x=job.x;worker.y=job.y}
+    }
+    while(job.hits<BUILD_HITS.length && job.age>=BUILD_HITS[job.hits]){
+      job.hits++;
+      sparkBurst(job.x+Math.sign(b.pos.x-job.x)*12,job.y-6,'#ffe5a0',6);
+    }
+    if(job.age>=BUILD_FINISH) finishConstruction(job,true);
+  }
+}
 // ================= 掉落物 =================
 const pickups = [];
 function dropPickup(isl, x, y, kind, amount, gear){
@@ -7627,7 +7807,7 @@ const REPAIR_SECONDS=2;
 function repairShortfall(o,cost){
   const missing={};
   for(const k in cost){
-    const n=cost[k]-(o.stock[k]||0)-(state.res[k]||0);
+    const n=cost[k]-(o.stock[k]||0)-(state.docked===o ? state.res[k]||0 : 0);
     if(n>0) missing[k]=n;
   }
   return missing;
@@ -7668,7 +7848,6 @@ function updateGarrisonRepairs(o,dt){
     const spot=islandSpreadSpot(o,b.pos.x,b.pos.y,2,14);
     worker.repair={building:b,spot,phase:'fetch',remaining:REPAIR_SECONDS};
     worker.working=false;
-    worker.newArrival=false;
     worker.patrolPoint=null;
   }
   const job=worker.repair, b=job.building;
@@ -7696,8 +7875,6 @@ function updateGarrisonRepairs(o,dt){
   toast('🔧 '+o.name+'的'+BUILDINGS[b.type].name+'已修满 · '+materials);
 }
 // ================= 驻守分工 =================
-// 分配实际驻守人员到工位，不另造人物，产出仍按原来的全岛驻守规则计算。
-const GARRISON_SHIP_INTERVAL = 20;
 function syncGarrisonRoster(){
   for(const o of islands){
     if(!o.garrisonCrew)o.garrisonCrew=[];
@@ -7707,7 +7884,7 @@ function syncGarrisonRoster(){
       const localIdx=o.garrisonCrew.length;
       const homeSpot=islandSpreadSpot(o, camp.x, camp.y, localIdx, 7.0);
       o.garrisonCrew.push({x:homeSpot.x,y:homeSpot.y,tx:px,ty:py,t:rnd(0,3),seed:rnd(0,10),working:false,
-        st:'work',hp:20,atkT:0,target:null,idx:0,delay:0,hidden:false,aboard:false,newArrival:true});
+        st:'work',hp:20,atkT:0,target:null,idx:0,delay:0,hidden:false,aboard:false});
     }
     if(o.garrisonCrew.length>o.garrison)o.garrisonCrew.length=o.garrison;
     if(!o.garrisonCrew.length) continue;
@@ -7720,7 +7897,6 @@ function syncGarrisonRoster(){
       g.patrolPoint=null;
       g.patrolAngle=i*2.4;
       g.working=false; g.post=null;
-      if(patrol) g.newArrival=false;
     }
   }
   let slot=activeCrew();for(const o of islands)for(const g of o.garrisonCrew){g.idx=slot++;const mh=crewMaxHp(g);g.hp=Math.min(mh,g.hp||mh)}
@@ -7732,10 +7908,11 @@ function garrisonDuty(g){
   if(g.st==='fight') return '战斗';
   if(g.st==='rest') return '休整';
   if(g.repair) return '维修';
+  if(!g.patrol && !g.working) return '赴岗';
   return g.patrol?'巡逻':'生产';
 }
 function garrisonSummary(o){
-  const counts={生产:0,巡逻:0,维修:0,战斗:0,休整:0};
+  const counts={生产:0,赴岗:0,巡逻:0,维修:0,战斗:0,休整:0};
   let job=null;
   for(const g of o.garrisonCrew||[]){
     if(g.hp<=0) continue;
@@ -7746,7 +7923,7 @@ function garrisonSummary(o){
   return {counts,text,job};
 }
 function atProductionPost(w){
-  return isGarrisonWorker(w) && w.working && w.post && buildingIsActive(w.post);
+  return isGarrisonWorker(w) && w.working && w.post && !w.post.construction && buildingIsActive(w.post);
 }
 function assignProductionPost(o,w,b){
   const dir=b.type==='ranch' ? fishingDirection(o,b.pos) : null;
@@ -7760,7 +7937,8 @@ function assignProductionPost(o,w,b){
   for(const [mx,my] of [[1,1],[-1,1],[1,-1],[-1,-1]]){
     if(insideIsland(o,x+dx*mx,y+dy*my)){ w.tx=x+dx*mx; w.ty=y+dy*my; break; }
   }
-  if(w.newArrival){ w.x=w.tx; w.y=w.ty; }
+  w.route=workLandRoute(o,w,{x:w.tx,y:w.ty});
+  w.routeTargetX=w.tx;w.routeTargetY=w.ty;
 }
 function walkGarrison(o,g,p,speed,dt){
   const x=g.x,y=g.y;
@@ -7812,7 +7990,6 @@ function updateGWorkers(o, dt){
         break;
       }
     }
-    w.newArrival=false;
     if(w.working){ w.t-=dt; continue; }
     if(w.post && walkGarrison(o,w,{x:w.tx,y:w.ty},26,dt)){w.working=true; w.t=12}
   }
@@ -7861,7 +8038,7 @@ function updateGarrison(dt){
     updateGarrisonRepairs(o,dt);
     updateGWorkers(o,dt);
     // 平安巡逻时保留原有的驻岛采集收益，维修、战斗与休整期间暂停。
-    const workers=o.garrisonCrew.filter(g=>g.hp>0 && g.st==='work' && !g.repair);
+    const workers=o.garrisonCrew.filter(g=>g.hp>0 && g.st==='work' && !g.repair && (g.patrol||atProductionPost(g)));
     const beastsAlive = o.beasts.some(b => b.hp > 0) || (o.boss && o.boss.hp > 0);
     const interval = (beastsAlive ? 14 : 7) * weatherWorkMul();
     if(workers.length)o.prodT += dt;
@@ -7870,13 +8047,8 @@ function updateGarrison(dt){
       const amount=Math.max(1,Math.floor(carryAmt()/3));
       for(const g of workers){
         const pick = pickRes(o);
-        if(pick){ const n=Math.min(amount,o.res[pick]);o.res[pick]-=n;o.stock[pick]+=n; }
+        if(pick){ const n=Math.min(amount,o.res[pick]);o.res[pick]-=n;creditIsland(o,pick,n); }
       }
-    }
-    o.shipT = (o.shipT || 0) + dt;
-    if(o.shipT >= GARRISON_SHIP_INTERVAL){
-      o.shipT = 0;
-      reclaimStock(o, true);
     }
   }
 }
@@ -7926,8 +8098,19 @@ function leaveGarrison(){
   const o = state.docked;
   if(!o) return;
   if(activeCrew() < 2){ banner('⛺ 至少保留 1 名船员在船上'); return; }
+  // 从离队船员所在位置出发，换岗时交接携带的物资。
+  syncMainCrewRoster();
+  const eligible=c=>!c.isCaptain && !c.aboard && !c.hidden && !['explore','injured','down'].includes(c.st) && c.hp>0;
+  const member=crew.findLast(c=>eligible(c)&&!c.buildJob) || crew.findLast(eligible);
+  if(!member){ banner('暂无可调派的船员'); return; }
+  deliverGathered(member);
+  crew.splice(crew.indexOf(member),1);
   o.garrison++;
   syncGarrisonRoster();syncMainCrewRoster();
+  const g=o.garrisonCrew.at(-1);
+  const start=insideIsland(o,member.x,member.y) ? member : crewLanding(o);
+  g.x=start.x; g.y=start.y;
+  g.hp=Math.min(member.hp,crewMaxHp(g));
   save(); updateDockPanel(); updateHUD();
 }
 function withdrawGarrison(){
@@ -9071,6 +9254,62 @@ function drawDock(o, t){
   ctx.fillStyle='#fff0b0';ctx.fillRect(42,-22,2,1);
   ctx.restore();
 }
+// 两次落锤分别立起墙身和屋顶。升级时先保留原来的设施。
+function drawWorksite(o,b,x,y,t){
+  const {hits,age}=b.construction,lv=b.level,bank=b.type==='ranch'?fishingDirection(o,b.pos):null;
+  if(lv>1 && hits<2)drawBuilding(x,y,b.type,t,lv-1,false,bank);
+  ctx.save();ctx.beginPath();
+  ctx.rect(x-46,y-[0,11,42][hits],92,65);ctx.clip();
+  drawBuilding(x,y,b.type,t,lv,false,bank);
+  ctx.restore();
+  if(hits<2){
+    ctx.save();ctx.translate(x,y);
+    const h=hits?21:12;
+    for(const dx of [-15,13]){
+      ctx.fillStyle='#503625';ctx.fillRect(dx,-h,3,h+5);
+      ctx.fillStyle='#c48a4b';ctx.fillRect(dx,-h,2,h+3);
+      ctx.fillStyle='#ffe19a';ctx.fillRect(dx,-h,2,1);
+    }
+    workLine(-14,-h+3,14,3,'#573822',3);
+    workLine(-14,-h+3,14,3,'#dbad6a',1.5);
+    ctx.fillStyle='#8b5731';ctx.fillRect(-18,1-h,36,3);
+    ctx.fillStyle='#f5c879';ctx.fillRect(-18,1-h,36,1);
+    for(const dx of [-15,13]){ctx.fillStyle='#e9e3ca';ctx.fillRect(dx,2-h,2,1)}
+    ctx.restore();
+  }
+  worldLabel(lv===1?'建造中':'升级中',x,y-34,'#ffe5a0',7);
+  ctx.fillStyle='#112636';ctx.fillRect(x-16,y-32,32,3);
+  ctx.fillStyle='#e8c979';ctx.fillRect(x-15,y-31,Math.round(30*age/BUILD_FINISH),1);
+}
+function drawBuilder(job){
+  const {age,b}=job,walking=age<BUILD_WALK;
+  const face=(walking && job.route.length?job.route[0].x:b.pos.x)<job.x?-1:1;
+  const stride=walking?Math.sin(age*29):0;
+  const hit=Math.max(0,...BUILD_HITS.map(t=>1-Math.abs(age-t)/(age<t ? .16 : .21)));
+  const swing=hit*hit;
+  ctx.save();ctx.translate(Math.round(job.x-cam.x),Math.round(job.y-cam.y));
+  ctx.scale(PERSON_SCALE*face,PERSON_SCALE);
+  ctx.fillStyle='rgba(7,22,38,.36)';ell(0,1,4.5,1.5);
+  ctx.fillStyle='#263349';
+  ctx.fillRect(-3,-3,2,4+Math.round(stride));ctx.fillRect(1,-3,2,4-Math.round(stride));
+  ctx.translate(swing,Math.round(swing-Math.abs(stride)));
+  ctx.fillStyle='#513c2b';ctx.fillRect(-3,-8,6,6);
+  ctx.fillStyle='#ba5532';ctx.fillRect(-2,-8,5,4);
+  ctx.fillStyle='#ffcc78';ctx.fillRect(-2,-4,5,1);
+  ctx.fillStyle='#ffc48d';ctx.fillRect(-2,-11,5,4);
+  ctx.fillStyle='#372919';ctx.fillRect(2,-10,1,1);ctx.fillRect(-3,-12,2,4);
+  ctx.fillStyle='#d68f27';ctx.fillRect(-3,-14,6,3);ctx.fillRect(-4,-12,9,1);
+  ctx.fillStyle='#fff0ac';ctx.fillRect(-2,-14,4,1);
+  ctx.translate(3,-5);
+  ctx.rotate(walking ? .55+stride*.25 : -.64+2.35*swing);
+  ctx.fillStyle='#6e3b1e';ctx.fillRect(-1,-7,2,10);
+  ctx.fillStyle='#b8d0dc';ctx.fillRect(-3,-8,6,3);
+  ctx.fillStyle='#526681';ctx.fillRect(-3,-6,6,1);
+  ctx.fillStyle='#fff6cf';ctx.fillRect(2,-8,1,3);
+  ctx.fillStyle='#ffd6a4';ctx.fillRect(-1,-2,2,3);
+  ctx.restore();
+}
+
 // 岸边鱼群、撒网与收网。网在空中展开，落水后收拢，绳头跟随工人的手。
 function drawSilverFish(x,y,face){
   ctx.save(); ctx.translate(Math.round(x),Math.round(y)); ctx.scale(face,1);
@@ -9353,10 +9592,11 @@ function drawIsland(o, t){
     ensureBuildingState(bd);
     const bx = Math.round(bd.pos.x - cam.x), by = Math.round(bd.pos.y-cam.y);
     if(bd.ruined) drawRuinedBuilding(bx,by,bd,t);
+    else if(bd.construction) drawWorksite(o,bd,bx,by,t);
     else {
       const def=BUILDINGS[bd.type];
       const staffed=o.garrisonCrew?.some(w=>w.post===bd && atProductionPost(w));
-      const running=staffed && (!def?.inputs || recipeReady(def));
+      const running=staffed && (!def?.inputs || !recipeMissing(def,o).length);
       drawBuilding(bx,by,bd.type,t,bd.level||1,!!running,bd.type==='ranch'?fishingDirection(o,bd.pos):null);
     }
     if(bd.flashT > 0 && !bd.ruined){
@@ -9386,6 +9626,7 @@ function drawIsland(o, t){
   for(const w of o.garrisonCrew||[]){
     if(insideIsland(o,w._visX??w.x,w._visY??w.y)) drawGWorker(w,t);
   }
+  for(const job of constructionJobs) if(job.o===o) drawBuilder(job);
   for(const pk of pickups){
     if(pk.isl !== o) continue;
     const px = Math.round(pk.x - cam.x), py = Math.round(pk.y - cam.y);
@@ -9881,6 +10122,14 @@ function drawShip(s, t){
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(s.angle);
+  if(s.state!=='idle' && !(s.waitT>0)){
+    const wave=Math.round(t*20)%5;
+    ctx.fillStyle='rgba(185,237,247,.76)';
+    for(const side of [-1,1]){
+      ctx.fillRect(-14-wave,side*4,5,1);
+      ctx.fillRect(-20-wave,side*6,3,1);
+    }
+  }
   // 船体描边与船壳
   ctx.fillStyle = '#1c1718'; ctx.fillRect(-9, -3, 18, 7); ctx.fillRect(9, -2, 3, 5);
   ctx.fillStyle = '#4a3a2a'; ctx.fillRect(-8, -2, 16, 5);
@@ -9929,7 +10178,8 @@ function drawShip(s, t){
   // 血条与船名
   if(typeof s.hp === 'number'){
     const w = 24, by = Math.round(y - 22);
-    worldLabel(s.name || '货船',x,by-3,'#dbe8f4',6);
+    const delivery=s.state==='sail' && s.captain && s.leg==='toB';
+    worldLabel((s.name || '货船')+(delivery?' · 送往船长':''),x,by-3,delivery?'#ffe5a0':'#dbe8f4',6);
     ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(x - w/2 - 1, by - 1, w + 2, 4);
     ctx.fillStyle = '#5a1a1a'; ctx.fillRect(x - w/2, by, w, 2);
     ctx.fillStyle = s.leak ? '#ffb04a' : '#5ee05a';
@@ -10215,7 +10465,7 @@ function drawCaptainAshore(c, t){
   worldLabel(typeof captainDisplayName === 'function' ? captainDisplayName() : '船长', x, barY - 4, '#ffe08a', 6);
 }
 function drawCrew(c, t){
-  if(c.hidden || c.aboard) return;
+  if(c.hidden || c.aboard || c.buildJob) return;
   const o = state.docked;
   if(o){
     const vx = c._visX ?? c.x, vy = c._visY ?? c.y;
@@ -10514,6 +10764,84 @@ function render(t){
   drawBoarding(t);
 }
 
+// 船坞与海上调度共用一套航线表单。按船保留未提交的选项，面板刷新不重置选择。
+const cargoDrafts=new WeakMap();
+function cargoEditing(panel){
+  return panel.contains(document.activeElement) && document.activeElement.matches('.cargoForm select');
+}
+function cargoSignature(){
+  return JSON.stringify(ships.map(s=>[s.name,s.state,Math.ceil(s.hp||0),s.leak,s.cargo,s.leg,s.captain,
+    s.a?.name,s.b?.name,s.res1,s.res2,s.waitT>0]));
+}
+function refreshCargoPanels(){
+  if(state.docked)updateDockPanel(true);
+  if(intelOpen)renderIntelPanel(true);
+}
+function cargoPanelHtml(dock){
+  if(!ships.length) return '';
+  const intro='<div class="secTitle">⛵ 货船航线</div>'+
+    '<div class="tip">每航次最多 '+CARGO_LIMIT+' 件，只从岛上库存装货。船长在岛时产出直接入账，离岛后才有新货。送往船长的货船会循环取货，跟随主船或到停靠岛交接。</div>';
+  const goods=Object.entries(RES_CN), ports=islands.map((o,i)=>[i,o.name]);
+  const select=(label,key,i,list,value)=>'<label>'+label+'<select data-ship'+key+'="'+i+'">'+
+    list.map(([id,name])=>'<option value="'+id+'"'+(id===value?' selected':'')+'>'+name+'</option>').join('')+
+    '</select></label>';
+  return intro+ships.map((s,i)=>{
+    const home=s.home||s.a;
+    const health='❤ '+Math.ceil(s.hp||0)+' / '+(s.maxHp||0)+(s.leak?' · ⚠ 漏水':'')+' · 母港 '+home.name;
+    const head='<div class="card"><div class="cardHead"><span class="cardTitle">'+s.name+'</span>';
+    if(s.state==='idle'){
+      const d=cargoDrafts.get(s)||{a:islands.indexOf(home),b:'captain',r1:'all',r2:'none'};
+      const captain=d.b==='captain';
+      const back=[['none','空载'],...goods.filter(([k])=>k!==d.r1)];
+      const out=captain?[['all','混装'],...goods]:goods;
+      return head+'<span class="tag ok">在港</span>'+
+        (home===dock?'<button class="btnMini" data-scrap="'+i+'">拆船</button>':'')+
+        '</div><div class="cardSub">'+health+'</div><div class="cargoForm" data-freight="'+i+'">'+
+        select('取货岛','src',i,ports,d.a)+
+        select('送达','dest',i,[['captain','船长本人'],...ports.filter(([id])=>id!==d.a)],d.b)+
+        select('去程物资','r1',i,out,d.r1)+
+        (captain?'':select('返程物资','r2',i,back,d.r2))+
+        '<button data-route="'+i+'">开航</button></div></div>';
+    }
+    const returning=s.state==='return',loading=s.leg==='toA';
+    const label=returning?'返港中':loading?'前往取货':s.captain?'送往船长':'送货中';
+    const cargo=goods.filter(([k])=>s.cargo?.[k]>0).map(([k,name])=>name+' '+s.cargo[k]).join(' · ');
+    const route=returning?'返回 '+home.name:s.a.name+' → '+(s.captain?'船长本人':s.b.name)+
+      ' · 去程'+(RES_CN[s.res1]||'混装')+(s.captain?'':' / 返程'+(RES_CN[s.res2]||'空载'));
+    const waiting=loading && s.waitT>0 && !cargo && !returning;
+    return head+'<span class="tag gold">'+(waiting?'等待装货':label)+'</span>'+
+      (returning?'':'<button data-rmship="'+i+'">撤航返港</button>')+
+      '</div><div class="cardSub">'+route+'<br>货舱 · '+(cargo||'空载')+'<br>'+health+'</div></div>';
+  }).join('');
+}
+function readCargoForm(form){
+  const value=key=>form.querySelector('[data-ship'+key+']')?.value;
+  const a=Number(value('src')),dest=value('dest');
+  const b=dest==='captain'||+dest===a?'captain':Number(dest);
+  const r1=b!=='captain' && value('r1')==='all'?'wood':value('r1');
+  const r2=b==='captain'||value('r2')===r1?'none':value('r2')||'none';
+  return {a,b,r1,r2};
+}
+for(const panel of [$('dockPanel'),$('intelPanel')]){
+  panel.addEventListener('change',e=>{
+    const form=e.target.closest('.cargoForm');
+    if(!form)return;
+    const s=ships[+form.dataset.freight];
+    if(!s || s.state!=='idle')return;
+    const selector='[data-'+Object.keys(e.target.dataset)[0]+'="'+form.dataset.freight+'"]';
+    cargoDrafts.set(s,readCargoForm(form));
+    refreshCargoPanels();
+    panel.querySelector(selector)?.focus({preventScroll:true});
+  });
+  panel.addEventListener('click',e=>{
+    const btn=e.target.closest('button');
+    if(!btn)return;
+    if(btn.dataset.rmship!==undefined)clearRoute(ships[+btn.dataset.rmship]);
+    if(btn.dataset.route===undefined)return;
+    const d=readCargoForm(btn.closest('.cargoForm'));
+    setRoute(ships[+btn.dataset.route],d.b,d.r1,d.r2,d.a);
+  });
+}
 // ================= UI =================
 function updateHUD(){
   $('rWood').textContent  = state.res.wood;
@@ -10574,7 +10902,11 @@ function updateHUD(){
   $('btnTorch').textContent = '🌙出工:' + (state.torchMode ? '开' : '关');
   const islandOpen = !!state.docked && $('dockPanel').style.display === 'block';
   $('btnIsland').style.display = state.docked ? 'inline-block' : 'none';
-  const intelReady = hasTech('telescope');
+  const intelReady = hasTech('telescope') || ships.length>0;
+  const cargoLabel=ships.length?(hasTech('telescope')?'⛵ 货运/岛情':'⛵ 货运'):'';
+  setTxt($('btnIntel'),cargoLabel||'🔭 情报');
+  setTxt($('mIntelMenu'),cargoLabel||'🔭 岛情');
+  $('btnIntel').title=ships.length?'调度货船和查看航线':'望远镜岛屿情报：远程查看各岛状态';
   $('btnIntel').style.display = intelReady ? 'inline-block' : 'none';
   $('btnIntel').setAttribute('aria-pressed', intelOpen ? 'true' : 'false');
   if($('mIntelMenu')) $('mIntelMenu').style.display = intelReady ? 'block' : 'none';
@@ -10708,32 +11040,7 @@ function shipDockHtml(o){
       '<div class="chips">' + reqChips(SHIP_COST) +
       '<span class="chip ' + (activeCrew() >= 2 ? 'ok' : 'bad') + '">空闲船员 <b class="num">' + activeCrew() + '</b> / <b class="num">2</b></span></div></div>';
   }
-  ships.forEach((s, i) => {
-    const shipState = '❤' + Math.ceil(s.hp || 0) + '/' + (s.maxHp || 0) +
-      (s.leak ? ' ⚠漏水' : '') + (s.crew ? ' 👤×' + s.crew : '');
-    if(s.state === 'idle' && s.a === o){
-      h += '<div class="card"><div class="cardHead"><span class="cardTitle">' + s.name + '</span>' +
-        '<span class="cardActions"><span class="tag ok">在港</span>' +
-        '<button class="btnMini" data-scrap="' + i + '" title="拆解只返还造船基础造价的一半；船员会回到空闲">拆船</button>' +
-        '</span></div>' +
-        '<div class="cardSub">' + shipState + '</div>' +
-        '<div class="forgeRow"><span class="dim">航线</span>' +
-        '<select data-shipdest="' + i + '">' + islands.map((d, di) =>
-          di === islands.indexOf(o) ? '' : '<option value="' + di + '">' + d.name + '</option>').join('') +
-        '</select>' +
-        '<select data-shipr1="' + i + '">' + Object.keys(RES_CN).map(k => '<option value="' + k + '">' + RES_CN[k] + '</option>').join('') + '</select><span>⇄</span>' +
-        '<select data-shipr2="' + i + '"><option value="none">空</option>' + Object.keys(RES_CN).map(k => '<option value="' + k + '">' + RES_CN[k] + '</option>').join('') + '</select>' +
-        '<button data-route="' + i + '">开航</button></div></div>';
-    } else if(s.b){
-      const cargoTxt = Object.keys(s.cargo).filter(k => s.cargo[k] > 0)
-        .map(k => RES_CN[k] + s.cargo[k]).join(' ') || '空载';
-      h += '<div class="card"><div class="cardHead"><span class="cardTitle">' + s.name + '</span>' +
-        '<span class="tag ok">运输中</span>' +
-        (state.docked === s.a || state.docked === s.b ? '<button data-rmship="' + i + '">撤航</button>' : '') + '</div>' +
-        '<div class="cardSub">' + s.a.name + ' ⇄ ' + s.b.name + ' · ' + cargoTxt + ' · ' + shipState + '</div></div>';
-    }
-  });
-  return h;
+  return h+cargoPanelHtml(o);
 }
 let dockSig = '';
 function goalButton(key){
@@ -10745,7 +11052,7 @@ function goalButton(key){
 function converterStatusHtml(b){
   const def=BUILDINGS[b.type];
   if(!def?.inputs || !buildingIsActive(b))return '';
-  const missing=recipeMissing(def);
+  const missing=recipeMissing(def,state.docked);
   if(missing.length){
     const txt=missing.map(m=>RES_CN[m.key]+' '+m.lack).join('、');
     return '<div class="cardSub" style="color:#ffc857">缺料（船队库存）：'+txt+'</div>';
@@ -10754,15 +11061,15 @@ function converterStatusHtml(b){
 }
 function updateDockPanel(force){
   if(!state.docked) return;
-  if(!force && $('dockPanel')._uiPointerDown) return;
+  if(!force && ($('dockPanel')._uiPointerDown || cargoEditing($('dockPanel')))) return;
   const o = state.docked;
   const duties=garrisonSummary(o);
   // 签名：内容没变就不重建 DOM（下拉选择/按钮操作不再被周期性重绘打断）
   const sigNow = JSON.stringify([o.name,o.guardian && state.trophies[o.guardian.id],o.res,prio,o.garrison,o.campBuildings?.map(b=>b.hp),o.beasts.filter(b=>b.hp>0).length,aliveRaiders(o).length,caveStatus(o),
     duties.text,duties.job?.phase,o.buildings.indexOf(duties.job?.building),o.stock,
     o.buildings.map(b => [b.type,b.level||1,Math.ceil(b.hp||0),!!b.ruined,b.pos]), o.dock, o.smithy, o.armory,
-    ships.map(x => [x.name, x.state, Math.ceil(x.hp || 0), !!x.leak, x.cargo, x.leg]),
-    state.res, state.up.cannon, state.up.crew, Math.floor(state.housing.growthT), goal, Math.ceil(cannonT*2)]);
+    cargoSignature(),
+    state.res, state.tech.researched, state.up.cannon, state.up.crew, Math.floor(state.housing.growthT), goal, Math.ceil(cannonT*2)]);
   if(!force && sigNow === dockSig) return;
   dockSig = sigNow;
   const busy = crew.filter(c => !c.hidden && c.st !== 'wait' && c.st !== 'rest' && c.st !== 'injured' && c.st !== 'down').length;
@@ -10820,7 +11127,7 @@ function updateDockPanel(force){
     (o.cave ? '<button id="btnCave" ' + (o.caveExplored || o.caveCd>0 || exploringCave(o) ? 'disabled>'+caveStatus(o) : '>探索洞穴') + '</button>' : '') +
     '</div>';
   if(o.garrison) html += '<div class="tip">驻守 '+o.garrison+' 人 · '+duties.text+'</div>'+
-    '<div class="cardSub">每座生产建筑安排 1 人，多余人手巡逻清敌。采集与基础生产每 20 秒运回物资；配给厨房与集雨水站直接消耗船队库存，成品立即入账。自动维修按受损比例耗材，完工先用岛上库存，缺额由主船补足。</div>';
+    '<div class="cardSub">每座生产建筑需 1 人到岗，多余人手巡逻。停靠时采集与生产直接入账，离岛后存入本岛，返回停靠时全部收取，也可派货船运输。维修优先用本岛库存，停靠时主船可补足缺额。</div>';
   html += '<div class="secTitle">🏠 已建建筑（' + o.buildings.length + ' 座' +
     (o.buildings.length && o.garrison <= 0 ? ' · 生产建筑需驻守；房屋除外' : '') + '）</div>';
   // 展示顺序与原数组解耦，所有操作仍按原索引寻址。
@@ -10876,34 +11183,24 @@ function updateDockPanel(force){
   }
   html += '<div class="secTitle">🛠 营地与生产建筑</div>';
   html += Object.keys(BUILDINGS).map(k => {
-    const def = BUILDINGS[k],locked=crewCount()<def.unlock;
+    const def = BUILDINGS[k],locked=crewCount()<def.unlock&&!productionBlueprintKnown(def);
     if(locked)return '<div class="blueprintCard unknown">🔒 人口 '+def.unlock+' 解锁</div>';
     const needTech=def.tech&&!hasTech(def.tech),slotInfo=isSlotBuildType(k)?slotTypeCounts(o):null,slotFull=!!(slotInfo&&slotInfo.free[k]<=0);
     const dis=needTech||slotFull||!canAfford(def.cost);
     const bTitle=needTech?(' title="需先研究：'+TECHS[def.tech].name+'"'):(slotFull?(' title="本岛'+def.name+'资源点已用完，可去其它岛寻找橙色光点"'):(dis?' title="建造材料不足"':''));
-    const tagHtml=needTech?'需研究':(slotFull?'槽位已满':'可建造');
+    const tagHtml=needTech?'需研究':slotFull?'槽位已满':dis?(def.tech?'已解锁 · 缺材料':'缺材料'):'可建造';
     const key='build:'+k;
     return '<div class="card'+(goal===key?' goalRow':'')+'">' +
       '<div class="cardHead"><span class="cardTitle">'+def.icon+' '+def.name+'</span>' +
-      '<span class="tag '+(needTech||slotFull?'lock':'ok')+'">'+tagHtml+'</span>'+
+      '<span class="tag '+(dis?'lock':'ok')+'">'+tagHtml+'</span>'+
       '<span class="cardActions">'+goalButton(key)+'<button data-b="'+k+'" '+(dis?'disabled':'')+bTitle+'>建造</button></span></div>'+
       '<div class="cardSub">'+(needTech?'<span class="techReason">需先研究「'+TECHS[def.tech].name+'」</span><br>':'')+buildingDesc(k)+(slotInfo?('<br><span style="color:'+(slotInfo.free[k]>0?'#ffb347':'#ff8f8f')+'">本岛资源点：'+(slotInfo.free[k])+' / '+(slotInfo.total[k])+' 空闲'+(slotInfo.free[k]>0?'（橙色光点处可建）':'（已用完，去其它岛找橙色光点）')+'</span>'):'')+'</div>'+
       '<div class="chips">'+reqChips(def.cost)+'</div></div>';
   }).join('');
   html += workshopHtml(o);
   html += shipDockHtml(o);
-  // 快照并恢复下拉选择值，避免重建期间重置
-  const selState = {};
-  $('dockPanel').querySelectorAll('select').forEach(sel => {
-    const key = sel.id || sel.dataset.shipdest || sel.dataset.shipr1 || sel.dataset.shipr2 || '';
-    if(key) selState[key] = sel.value;
-  });
   const prevDockScroll = $('dockPanel').scrollTop;
   $('dockPanel').innerHTML = html;
-  $('dockPanel').querySelectorAll('select').forEach(sel => {
-    const key = sel.id || sel.dataset.shipdest || sel.dataset.shipr1 || sel.dataset.shipr2 || '';
-    if(key && selState[key] !== undefined) sel.value = selState[key];
-  });
   $('dockPanel').scrollTop = prevDockScroll;
 }
 
@@ -10911,13 +11208,13 @@ let techOpen=false,techSig='';
 function blueprintList(){
   const rows=Object.keys(BUILDINGS).map(id=>({id,kind:'building',pop:BUILDINGS[id].unlock,icon:BUILDINGS[id].icon,name:BUILDINGS[id].name,cost:BUILDINGS[id].cost,desc:buildingDesc(id)}));
   rows.push({id:'smithy',kind:'building',pop:30,icon:'⚒',name:'铁匠铺',cost:SMITHY_COST,desc:'锻造长剑与护甲，建立抗伤基础。'},
-    {id:'dock',kind:'building',pop:35,icon:'⚓',name:'船坞',cost:DOCK_COST,desc:'建造货船并设置岛间运输航线。'},
+    {id:'dock',kind:'building',pop:35,icon:'⚓',name:'船坞',cost:DOCK_COST,desc:'建造货船，开设双向航线或向船长送货。'},
     {id:'armory',kind:'building',pop:40,icon:'🗡',name:'武器铺',cost:ARMORY_COST,desc:'锻造火枪，组建远程输出船员。'});
   for(const[id,t]of Object.entries(TECHS))rows.push({id,kind:'tech',pop:t.pop,icon:t.icon,name:t.name,cost:t.cost,desc:t.desc,time:t.time});
   return rows.sort((a,b)=>a.pop-b.pop||((a.kind==='building'?0:1)-(b.kind==='building'?0:1)));
 }
 function renderTechPanel(force){
-  const sig=crewCount()+'|'+JSON.stringify(state.tech)+'|'+JSON.stringify(state.res)+'|'+labPower()+'|'+trophyCount();
+  const sig=(state.docked?.name||'')+'|'+crewCount()+'|'+JSON.stringify(state.tech)+'|'+JSON.stringify(state.res)+'|'+labPower()+'|'+trophyCount();
   if(!force && $('techPanel')._uiPointerDown) return;
   if(!force&&sig===techSig)return;techSig=sig;
   const active=state.tech.active?TECHS[state.tech.active]:null,power=labPower();
@@ -10925,13 +11222,14 @@ function renderTechPanel(force){
     '<div class="tip">人口揭示未知蓝图；建造研究设施后，消耗材料与时间逐项研究。设施效率 '+power.toFixed(1)+' 倍。</div>'+
     (active?'<div class="milestoneBar">'+active.icon+' 研究中：'+active.name+' · '+Math.floor(state.tech.progress)+'/'+active.time+' 秒'+(power?'':' · 无实验室，已暂停')+'<div class="bar"><i style="width:'+Math.min(100,state.tech.progress/active.time*100).toFixed(0)+'%"></i></div></div>':'<div class="tip dim">当前没有研究项目。达到人口门槛后，选择一项已揭示科技。</div>');
   html+='<div class="blueprintGrid">'+blueprintList().map(r=>{
-    if(crewCount()<r.pop)return '<div class="blueprintCard unknown">🔒 人口 '+r.pop+' 解锁</div>';
+    if(crewCount()<r.pop && !(r.kind==='tech'?hasTech(r.id)||state.tech.active===r.id:productionBlueprintKnown(BUILDINGS[r.id])))return '<div class="blueprintCard unknown">🔒 人口 '+r.pop+' 解锁</div>';
     if(r.kind==='building'){
       let built=0;if(BUILDINGS[r.id])for(const o of islands)built+=o.buildings.filter(b=>b.type===r.id).length;
       else if(r.id==='dock')built=islands.filter(o=>o.dock).length;else built=islands.filter(o=>o[r.id]).length;
       const bd=BUILDINGS[r.id],reqTech=bd&&bd.tech?TECHS[bd.tech]:null;
+      const known=productionBlueprintKnown(bd);
       const techNote=reqTech?(hasTech(bd.tech)?'已研究「'+reqTech.name+'」':'<span class="techReason">需先研究科技「'+reqTech.name+'」</span>'):'';
-      return '<div class="blueprintCard'+(built?' done':'')+'"><b>'+r.icon+' '+r.name+'</b><div class="techMeta">'+r.desc+'<br>'+(techNote?techNote+'<br>':'')+'建筑卡片 · 已建 '+built+' · '+(bd&&bd.tech&&!hasTech(bd.tech)?'研究解锁后':'')+'停靠岛屿建造</div><div class="chips">'+reqChips(r.cost)+'</div></div>';
+      return '<div class="blueprintCard'+(built||known?' done':'')+'"><b>'+r.icon+' '+r.name+'</b>'+(known?'<span class="tag ok">已解锁</span>':'')+'<div class="techMeta">'+r.desc+'<br>'+(techNote?techNote+'<br>':'')+'建筑卡片 · 已建 '+built+' · '+(bd&&bd.tech&&!hasTech(bd.tech)?'研究解锁后':'')+'停靠岛屿建造</div><div class="chips">'+reqChips(r.cost)+'</div>'+(known&&state.docked?'<button data-blueprint="'+r.id+'">前往建造</button>':'')+'</div>';
     }
     const done=hasTech(r.id),working=state.tech.active===r.id,why=done||working?'':researchBlockReason(r.id),dis=done||working||!!why;
     const btnHtml=done?'<span class="tag ok">✓ 已研究</span>':working?'<span class="tag ok">研究中</span>':
@@ -10945,6 +11243,15 @@ function renderTechPanel(force){
   const prevTechScroll=$('techPanel').scrollTop;
   $('techPanel').innerHTML=html;
   $('techPanel').scrollTop=prevTechScroll;
+  $('techPanel').querySelectorAll('[data-blueprint]').forEach(btn=>btn.onclick=()=>{
+    if(!state.docked) return;
+    toggleTechPanel();
+    $('dockPanel').style.display='block';
+    updateDockPanel(true);
+    const target=$('dockPanel').querySelector('[data-b="'+btn.dataset.blueprint+'"]');
+    target?.closest('.card').scrollIntoView({block:'center'});
+    target?.focus({preventScroll:true});
+  });
   $('techClose').onclick=toggleTechPanel;
   $('techPanel').querySelectorAll('button[data-research]').forEach(b=>b.onclick=()=>startResearch(b.dataset.research));
 }
@@ -10985,17 +11292,27 @@ function islandIntelInfo(o, idx){
     bossAggro, fighting, alert, stock, byType, stockText: Object.keys(stock).map(k => RES_CN[k] + '+' + stock[k]).join(' ') || '无',
     sig: [raiders,guards,beasts,duties.text,repairState,shoreFight,activeB,ruinsList.length,bHpSum,stockTextKey(stock),
       o.buildings.map(b=>b.type+(b.level||1)+(b.ruined?'r':'')).join(','),
-      state.docked === o, o.dock, o.garrison, !!o.cave, o.cave ? caveStatus(o) : '', o.guardian && state.trophies[o.guardian.id], fighting, alert, o.shipT ? Math.ceil(o.shipT) : 0].join('|')
+      state.docked === o, o.dock, o.garrison, !!o.cave, o.cave ? caveStatus(o) : '', o.guardian && state.trophies[o.guardian.id], fighting, alert].join('|')
   };
 }
 function stockTextKey(st){ return Object.keys(st).map(k => k + st[k]).join(','); }
 function renderIntelPanel(force){
   const panel = $('intelPanel');
-  if(!hasTech('telescope')){ intelOpen = false; panel.style.display = 'none'; return; }
+  if(!force && (panel._uiPointerDown || cargoEditing(panel))) return;
+  if(!hasTech('telescope')){
+    if(!ships.length){closeIntelPanel();return}
+    const sig=cargoSignature();
+    if(!force && sig===intelSig)return;
+    intelSig=sig;
+    const scroll=panel.scrollTop;
+    panel.innerHTML='<button class="closeX" id="intelClose" title="关闭 (Esc)">×</button><h3>⛵ 货船调度</h3>'+cargoPanelHtml();
+    panel.scrollTop=scroll;
+    return;
+  }
   const infos = islands.map((o, idx) => islandIntelInfo(o, idx));
   const gCount = infos.filter(i => i.o.garrison > 0 || (i.o.garrisonCrew || []).length > 0).length;
   const aCount = infos.filter(i => i.alert).length;
-  const sig = intelFilter + '|' + infos.map(i => i.sig).join(';');
+  const sig = cargoSignature() + intelFilter + '|' + infos.map(i => i.sig).join(';');
   if(!force && sig === intelSig) return;
   intelSig = sig;
   const filtered = infos.filter(i => intelFilter === 'garrison' ? (i.o.garrison > 0 || (i.o.garrisonCrew || []).length > 0) : intelFilter === 'alert' ? i.alert : true);
@@ -11005,7 +11322,7 @@ function renderIntelPanel(force){
     return sb - sa || a.idx - b.idx;
   });
   let html = '<button class="closeX" id="intelClose" title="关闭 (Esc)">×</button><h3>🔭 潮汐望远镜 · 岛屿情报<span class="panelHint">实时远程观测 · Esc 关闭</span></h3>' +
-    '<div class="tip">无需开船回岛：共观测 ' + infos.length + ' 座岛，驻守 <b>' + gCount + '</b> 座、警报 <b style="color:#ff8f8f">' + aCount + '</b> 座 · 面板每 0.5 秒自动刷新真实状态</div>' +
+    cargoPanelHtml() + '<div class="tip">无需开船回岛：共观测 ' + infos.length + ' 座岛，驻守 <b>' + gCount + '</b> 座、警报 <b style="color:#ff8f8f">' + aCount + '</b> 座 · 面板每 0.5 秒自动刷新真实状态</div>' +
     '<div class="intelBar">' +
       '<button data-intelfilter="all" class="' + (intelFilter === 'all' ? 'on' : '') + '">全部 (' + infos.length + ')</button>' +
       '<button data-intelfilter="garrison" class="' + (intelFilter === 'garrison' ? 'on' : '') + '">驻守岛 (' + gCount + ')</button>' +
@@ -11018,8 +11335,7 @@ function renderIntelPanel(force){
       i.raiders > 0 ? '<span class="tag lock" style="color:#ff8f8f">☠ 海盗袭扰</span>' :
       i.repairState ? '<span class="tag" style="color:#ffc857;border-color:#ffc857">建筑受损</span>' : '<span class="tag ok">✓ 平安</span>';
     const metaTags = (state.docked === o ? '<span class="tag gold">📍 当前停靠</span>' : '') + (o.dock ? '<span class="tag ok">⚓ 码头</span>' : '');
-    const shipIn = Math.max(1, Math.ceil(GARRISON_SHIP_INTERVAL - (o.shipT || 0)));
-    const stockLine = '待运库存：<b>' + i.stockText + '</b>' + (i.stockText !== '无' ? '（约 ' + shipIn + 's 后定期运回）' : '');
+    const stockLine = '待运库存：<b>' + i.stockText + '</b>' + (i.stockText !== '无' ? '（停靠收取或派货船运输）' : '');
     const bNames = Object.keys(i.byType).slice(0, 5).map(t => {
       const it = i.byType[t], def = BUILDINGS[t];
       return (def ? def.name : t) + ' Lv' + it.maxLv + (it.n > 1 ? '×' + it.n : '');
@@ -11046,7 +11362,7 @@ function closeIntelPanel(){
   refreshEventPanel(true); updateMobileHud();
 }
 function toggleIntelPanel(){
-  if(!hasTech('telescope')){ banner('🔭 需先研究「潮汐望远镜」（人口 28 解锁）'); return false; }
+  if(!hasTech('telescope')&&!ships.length){ banner('🔭 需先研究「潮汐望远镜」（人口 28 解锁）'); return false; }
   if(intelOpen){ closeIntelPanel(); return false; }
   upOpen=false; gearOpen=false; techOpen=false; loreOpen=false;
   $('upPanel').style.display='none'; $('gearPanel').style.display='none'; $('techPanel').style.display='none'; $('lorePanel').style.display='none';
@@ -12483,6 +12799,7 @@ function loop(ts){
   SFX.updateBgm(dt);
   updateAutoNav(dt);
   updateBoat(dt);
+  updateConstruction(dt);
   updateCrew(dt);
   updateRally(dt);
   updateBeasts(dt);

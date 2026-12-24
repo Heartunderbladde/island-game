@@ -112,7 +112,7 @@ function drawCaptainAshore(c, t){
   worldLabel(typeof captainDisplayName === 'function' ? captainDisplayName() : '船长', x, barY - 4, '#ffe08a', 6);
 }
 function drawCrew(c, t){
-  if(c.hidden || c.aboard) return;
+  if(c.hidden || c.aboard || c.buildJob) return;
   const o = state.docked;
   if(o){
     const vx = c._visX ?? c.x, vy = c._visY ?? c.y;

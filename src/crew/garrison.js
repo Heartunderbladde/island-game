@@ -1,6 +1,4 @@
 // ================= 驻守分工 =================
-// 分配实际驻守人员到工位，不另造人物，产出仍按原来的全岛驻守规则计算。
-const GARRISON_SHIP_INTERVAL = 20;
 function syncGarrisonRoster(){
   for(const o of islands){
     if(!o.garrisonCrew)o.garrisonCrew=[];
@@ -10,7 +8,7 @@ function syncGarrisonRoster(){
       const localIdx=o.garrisonCrew.length;
       const homeSpot=islandSpreadSpot(o, camp.x, camp.y, localIdx, 7.0);
       o.garrisonCrew.push({x:homeSpot.x,y:homeSpot.y,tx:px,ty:py,t:rnd(0,3),seed:rnd(0,10),working:false,
-        st:'work',hp:20,atkT:0,target:null,idx:0,delay:0,hidden:false,aboard:false,newArrival:true});
+        st:'work',hp:20,atkT:0,target:null,idx:0,delay:0,hidden:false,aboard:false});
     }
     if(o.garrisonCrew.length>o.garrison)o.garrisonCrew.length=o.garrison;
     if(!o.garrisonCrew.length) continue;
@@ -23,7 +21,6 @@ function syncGarrisonRoster(){
       g.patrolPoint=null;
       g.patrolAngle=i*2.4;
       g.working=false; g.post=null;
-      if(patrol) g.newArrival=false;
     }
   }
   let slot=activeCrew();for(const o of islands)for(const g of o.garrisonCrew){g.idx=slot++;const mh=crewMaxHp(g);g.hp=Math.min(mh,g.hp||mh)}
@@ -35,10 +32,11 @@ function garrisonDuty(g){
   if(g.st==='fight') return '战斗';
   if(g.st==='rest') return '休整';
   if(g.repair) return '维修';
+  if(!g.patrol && !g.working) return '赴岗';
   return g.patrol?'巡逻':'生产';
 }
 function garrisonSummary(o){
-  const counts={生产:0,巡逻:0,维修:0,战斗:0,休整:0};
+  const counts={生产:0,赴岗:0,巡逻:0,维修:0,战斗:0,休整:0};
   let job=null;
   for(const g of o.garrisonCrew||[]){
     if(g.hp<=0) continue;
@@ -49,7 +47,7 @@ function garrisonSummary(o){
   return {counts,text,job};
 }
 function atProductionPost(w){
-  return isGarrisonWorker(w) && w.working && w.post && buildingIsActive(w.post);
+  return isGarrisonWorker(w) && w.working && w.post && !w.post.construction && buildingIsActive(w.post);
 }
 function assignProductionPost(o,w,b){
   const dir=b.type==='ranch' ? fishingDirection(o,b.pos) : null;
@@ -63,7 +61,8 @@ function assignProductionPost(o,w,b){
   for(const [mx,my] of [[1,1],[-1,1],[1,-1],[-1,-1]]){
     if(insideIsland(o,x+dx*mx,y+dy*my)){ w.tx=x+dx*mx; w.ty=y+dy*my; break; }
   }
-  if(w.newArrival){ w.x=w.tx; w.y=w.ty; }
+  w.route=workLandRoute(o,w,{x:w.tx,y:w.ty});
+  w.routeTargetX=w.tx;w.routeTargetY=w.ty;
 }
 function walkGarrison(o,g,p,speed,dt){
   const x=g.x,y=g.y;
@@ -115,7 +114,6 @@ function updateGWorkers(o, dt){
         break;
       }
     }
-    w.newArrival=false;
     if(w.working){ w.t-=dt; continue; }
     if(w.post && walkGarrison(o,w,{x:w.tx,y:w.ty},26,dt)){w.working=true; w.t=12}
   }
@@ -164,7 +162,7 @@ function updateGarrison(dt){
     updateGarrisonRepairs(o,dt);
     updateGWorkers(o,dt);
     // 平安巡逻时保留原有的驻岛采集收益，维修、战斗与休整期间暂停。
-    const workers=o.garrisonCrew.filter(g=>g.hp>0 && g.st==='work' && !g.repair);
+    const workers=o.garrisonCrew.filter(g=>g.hp>0 && g.st==='work' && !g.repair && (g.patrol||atProductionPost(g)));
     const beastsAlive = o.beasts.some(b => b.hp > 0) || (o.boss && o.boss.hp > 0);
     const interval = (beastsAlive ? 14 : 7) * weatherWorkMul();
     if(workers.length)o.prodT += dt;
@@ -173,13 +171,8 @@ function updateGarrison(dt){
       const amount=Math.max(1,Math.floor(carryAmt()/3));
       for(const g of workers){
         const pick = pickRes(o);
-        if(pick){ const n=Math.min(amount,o.res[pick]);o.res[pick]-=n;o.stock[pick]+=n; }
+        if(pick){ const n=Math.min(amount,o.res[pick]);o.res[pick]-=n;creditIsland(o,pick,n); }
       }
-    }
-    o.shipT = (o.shipT || 0) + dt;
-    if(o.shipT >= GARRISON_SHIP_INTERVAL){
-      o.shipT = 0;
-      reclaimStock(o, true);
     }
   }
 }
@@ -229,8 +222,19 @@ function leaveGarrison(){
   const o = state.docked;
   if(!o) return;
   if(activeCrew() < 2){ banner('⛺ 至少保留 1 名船员在船上'); return; }
+  // 从离队船员所在位置出发，换岗时交接携带的物资。
+  syncMainCrewRoster();
+  const eligible=c=>!c.isCaptain && !c.aboard && !c.hidden && !['explore','injured','down'].includes(c.st) && c.hp>0;
+  const member=crew.findLast(c=>eligible(c)&&!c.buildJob) || crew.findLast(eligible);
+  if(!member){ banner('暂无可调派的船员'); return; }
+  deliverGathered(member);
+  crew.splice(crew.indexOf(member),1);
   o.garrison++;
   syncGarrisonRoster();syncMainCrewRoster();
+  const g=o.garrisonCrew.at(-1);
+  const start=insideIsland(o,member.x,member.y) ? member : crewLanding(o);
+  g.x=start.x; g.y=start.y;
+  g.hp=Math.min(member.hp,crewMaxHp(g));
   save(); updateDockPanel(); updateHUD();
 }
 function withdrawGarrison(){

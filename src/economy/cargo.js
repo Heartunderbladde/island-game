@@ -7,7 +7,7 @@ function buildShip(o){
   const hp = shipMaxHp();
   const nm = SHIP_NAMES[ships.length % SHIP_NAMES.length];
   ships.push({x: sp.x, y: sp.y,
-    angle: Math.atan2(sp.y-sp.cy, sp.x-sp.cx), a: o, b: null, res1: null, res2: null, cargo: {},
+    angle: Math.atan2(sp.y-sp.cy, sp.x-sp.cx), home:o, a: o, b: null, res1: null, res2: null, cargo: {},
     leg: 'toB', state: 'idle', waitT: 0, seed: Math.random()*10,
     name: nm, crew: 1, hp: hp, maxHp: hp, leak: false, fireT: rnd(0.5, 1.5),
     repairT: 0, alertT: 0});
@@ -17,25 +17,145 @@ function buildShip(o){
   banner('⚓ 货船「' + nm + '」下水：配备船炮与 1 名船员，可自动迎击海盗和海怪');
   save(); updateDockPanel(); updateHUD();
 }
-function setRoute(ship, bi, res1, res2){
-  ship.b = islands[bi];
-  ship.res1 = res1;
-  ship.res2 = res2 === 'none' ? null : res2;
-  ship.leg = 'toB';
-  ship.state = 'sail';
-  save(); updateDockPanel();
+// home 是撤航后返回的船坞，a 是取货岛，b 是卸货岛。送给船长时 b 为空。
+const CARGO_LIMIT=20;
+function setRoute(s,bi,res1,res2,ai){
+  if(!s || s.state!=='idle' || !ships.includes(s) || !totalDocks()) return false;
+  const a=ai===undefined?s.a:islands[ai], captain=bi==='captain', b=captain?null:islands[bi];
+  if(!a || (!captain && (!b || a===b))){banner('请选择不同的取货岛和送达岛');return false}
+  if(!Object.hasOwn(RES_CN,res1) && !(captain && res1==='all')) return false;
+  if(captain || res2==='none') res2=null;
+  if(res2 && (!Object.hasOwn(RES_CN,res2) || res2===res1)){banner('返程请选另一种物资或空载');return false}
+  s.home=s.home||s.a;
+  Object.assign(s,{a,b,captain,res1,res2,leg:'toA',state:'sail',waitT:0,voyage:null});
+  save();refreshCargoPanels();
+  return true;
 }
-function clearRoute(ship){
-  const o = state.docked;
-  ship.state = 'idle';
-  ship.b = null; ship.res1 = null; ship.res2 = null; ship.cargo = {};
-  if(o){
-    ship.a = o;
-    const sp = islandShorePoint(o, ship.x, ship.y, 20);
-    ship.x = sp.x; ship.y = sp.y;
-    ship.angle = Math.atan2(sp.y-sp.cy, sp.x-sp.cx);
+function clearRoute(s){
+  if(!s || s.state!=='sail') return;
+  // 带货返港，抵达前物资仍在海上。
+  s.state='return';s.waitT=0;s.voyage=null;
+  save();refreshCargoPanels();
+}
+function loadCargo(s,o,res){
+  if(!res || o===state.docked) return 0;
+  const keys=res==='all'?Object.keys(RES_CN):[res];
+  let loaded=0;
+  // 混装轮流取货，避免大宗木材挤掉食物和水。
+  while(loaded<CARGO_LIMIT){
+    const before=loaded;
+    for(const k of keys){
+      if(!(o.stock[k]>0)) continue;
+      o.stock[k]--;s.cargo[k]=(s.cargo[k]||0)+1;
+      if(++loaded===CARGO_LIMIT) break;
+    }
+    if(before===loaded) break;
   }
-  save(); updateDockPanel();
+  return loaded;
+}
+function unloadCargo(s,o){
+  const parts=[];
+  for(const k in RES_CN){
+    const n=s.cargo[k];
+    if(!(n>0)) continue;
+    if(o) creditIsland(o,k,n);
+    else gainRes(k,n);
+    parts.push(RES_CN[k]+'+'+n);
+  }
+  s.cargo={};
+  if(parts.length && (!o || state.docked===o)){
+    toast('⛵ '+s.name+'交货 · '+parts.join(' '));
+    floatText(s.x,s.y-32,'交接完成','#9fe08a');
+    updateHUD();
+  }
+}
+function cargoArrival(s,port){
+  const outbound=s.leg==='toB', returning=s.state==='return';
+  unloadCargo(s,port);
+  s.voyage=null;
+  s.waitT=1.5;
+  if(returning){
+    Object.assign(s,{a:s.home,b:null,captain:false,state:'idle',res1:null,res2:null,leg:'toA'});
+  }else if(outbound){
+    if(!s.captain) loadCargo(s,port,s.res2);
+    s.leg='toA';
+  }else{
+    // 仅当对岸有返程货时才空船出发。否则在取货岛等下一批。
+    const loaded=loadCargo(s,port,s.res1);
+    if(loaded || (s.res2 && s.b?.stock[s.res2]>0)) s.leg='toB';
+  }
+}
+// 沿用自动航行的远洋航点。在港湾等粗网格切过岸线的地方，补上局部水道。
+function cargoChannel(from,to){
+  const queue=[from],seen=new Set(['0,0']),step=32;
+  for(let i=0;i<queue.length && i<4500;i++){
+    const p=queue[i];
+    if(lineBoatClear(p.x,p.y,to.x,to.y,8)){
+      const points=[to];
+      for(let q=p;q!==from;q=q.prev) points.push({x:q.x,y:q.y});
+      return points.reverse();
+    }
+    for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){
+      const gx=(p.gx||0)+dx,gy=(p.gy||0)+dy,key=gx+','+gy;
+      if(seen.has(key))continue;
+      const x=from.x+gx*step,y=from.y+gy*step;
+      if(!lineBoatClear(p.x,p.y,x,y,8))continue;
+      seen.add(key);queue.push({x,y,gx,gy,prev:p});
+    }
+  }
+  return null;
+}
+function cargoJourney(s,target){
+  const port=target===boat ? {x:Math.max(16,Math.min(WORLD_W-16,boat.x)),y:Math.max(16,Math.min(WORLD_H-16,boat.y))} :
+    islandShorePoint(target,s.x,s.y,20);
+  const path=[];
+  const raw=lineBoatClear(s.x,s.y,port.x,port.y,10)?[port]:computeNavWaypoints(s.x,s.y,port.x,port.y);
+  if(raw.at(-1).x!==port.x || raw.at(-1).y!==port.y) raw.push(port);
+  let prev=s;
+  for(const q of raw){
+    if(lineBoatClear(prev.x,prev.y,q.x,q.y,10)) path.push(q);
+    else{
+      const channel=cargoChannel(prev,q);
+      if(!channel) return null;
+      path.push(...channel);
+    }
+    prev=q;
+  }
+  return {target,port,path};
+}
+function updateCargoRoute(s,dt){
+  if(s.state==='idle' || !s.crew) return;
+  if(s.waitT>0){s.waitT-=dt;return}
+  const delivery=s.state==='sail' && s.leg==='toB' && s.captain;
+  const target=s.state==='return'?s.home:s.leg==='toA'?s.a:delivery?(state.docked||boat):s.b;
+  if(!target) return;
+  const atSea=target===boat;
+  const range=Math.hypot(s.x-target.x,s.y-target.y);
+  if(atSea && range<=28 && !islands.some(o=>insideIsland(o,(s.x+boat.x)/2,(s.y+boat.y)/2))){
+    cargoArrival(s,null);return;
+  }
+  // 移动目标分段重算；进入视野后提高跟踪频率，不让小船驶向旧坐标。
+  const v=s.voyage;
+  if(!v || v.target!==target || (atSea &&
+    Math.hypot(boat.x-v.port.x,boat.y-v.port.y)>Math.min(300,Math.max(10,range*.12)))){
+    s.voyage=cargoJourney(s,target);
+  }
+  if(!s.voyage){s.waitT=1;return}
+  const {path}=s.voyage, p=path[0];
+  const dx=p.x-s.x,dy=p.y-s.y,d=Math.hypot(dx,dy);
+  if(d<=1.5){
+    path.shift();
+    if(!path.length){
+      if(atSea) s.voyage=null;
+      else cargoArrival(s,target);
+    }
+    return;
+  }
+  const speed=atSea?Math.max(90,maxSpeed()*1.35):90;
+  const step=Math.min(d,speed*windSpeedMul(dx,dy)*dt);
+  s.angle=Math.atan2(dy,dx);
+  s.x+=dx/d*step;s.y+=dy/d*step;
+  collideIslands(s,8);
 }
 const shipballs = [];
 function nearestShipTarget(s){
@@ -143,33 +263,6 @@ function updateShips(dt){
       const tgt = nearestShipTarget(s);
       if(tgt) fireShipShell(s, tgt);
     }
-    if(s.state !== 'sail' || !s.b) continue;
-    if(s.waitT > 0){ s.waitT -= dt; continue; }
-    const target = s.leg === 'toB' ? s.b : s.a;
-    const port = islandShorePoint(target, s.x, s.y, 18);
-    const dx = port.x - s.x, dy = port.y - s.y, d = Math.hypot(dx, dy);
-    if(d > 1.5){
-      const sp = Math.min(d, 45*windSpeedMul(dx,dy)*dt);
-      s.x += dx/d*sp; s.y += dy/d*sp;
-      s.angle = Math.atan2(dy, dx);
-      collideIslands(s, 12); // 货船也不能上岸
-    } else {
-      // 到达：卸下本程货物，再装上下一程要运的货
-      const port = s.leg === 'toB' ? s.b : s.a;
-      const res = s.leg === 'toB' ? s.res2 : s.res1;
-      Object.keys(s.cargo).forEach(k => {
-        port.stock[k] += s.cargo[k];
-        s.cargo[k] = 0;
-      });
-      let loaded = 0;
-      if(res && port.stock[res] > 0){
-        loaded = Math.min(20, port.stock[res]);
-        port.stock[res] -= loaded;
-        s.cargo[res] = loaded;
-      }
-      s.leg = s.leg === 'toB' ? 'toA' : 'toB';
-      if(!loaded) s.waitT = 3;
-    }
+    updateCargoRoute(s,dt);
   }
 }
-

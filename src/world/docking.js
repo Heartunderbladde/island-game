@@ -190,15 +190,13 @@ function drawRallyFlag(t){
     ctx.restore();
   }
 }
-function reclaimStock(o, shipped){
+function reclaimStock(o){
+  if(state.docked!==o) return;
   const got = Object.keys(o.stock).filter(k => o.stock[k] > 0);
   if(!got.length) return;
   const parts = got.map(k => RES_CN[k] + '+' + o.stock[k]);
-  const total = got.reduce((n,k) => n + o.stock[k], 0);
   got.forEach(k => { gainRes(k, o.stock[k]); o.stock[k] = 0; });
-  if(shipped){
-    toast('⛵ ' + o.name + ' 驻守运输送回：' + parts.join(' '));
-    floatText(boat.x, boat.y - 12, '⛵ 驻守物资 +' + total, '#9fe08a');
-  } else banner('⛺ 收回物资：' + parts.join(' '));
+  updateHUD();
+  banner('⛺ 收回物资：' + parts.join(' '));
 }
 

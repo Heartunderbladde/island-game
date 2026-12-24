@@ -298,6 +298,14 @@ function drawShip(s, t){
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(s.angle);
+  if(s.state!=='idle' && !(s.waitT>0)){
+    const wave=Math.round(t*20)%5;
+    ctx.fillStyle='rgba(185,237,247,.76)';
+    for(const side of [-1,1]){
+      ctx.fillRect(-14-wave,side*4,5,1);
+      ctx.fillRect(-20-wave,side*6,3,1);
+    }
+  }
   // 船体描边与船壳
   ctx.fillStyle = '#1c1718'; ctx.fillRect(-9, -3, 18, 7); ctx.fillRect(9, -2, 3, 5);
   ctx.fillStyle = '#4a3a2a'; ctx.fillRect(-8, -2, 16, 5);
@@ -346,7 +354,8 @@ function drawShip(s, t){
   // 血条与船名
   if(typeof s.hp === 'number'){
     const w = 24, by = Math.round(y - 22);
-    worldLabel(s.name || '货船',x,by-3,'#dbe8f4',6);
+    const delivery=s.state==='sail' && s.captain && s.leg==='toB';
+    worldLabel((s.name || '货船')+(delivery?' · 送往船长':''),x,by-3,delivery?'#ffe5a0':'#dbe8f4',6);
     ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(x - w/2 - 1, by - 1, w + 2, 4);
     ctx.fillStyle = '#5a1a1a'; ctx.fillRect(x - w/2, by, w, 2);
     ctx.fillStyle = s.leak ? '#ffb04a' : '#5ee05a';

@@ -104,7 +104,6 @@ $('dockPanel').addEventListener('click', e => {
   if(d.b) return build(o, d.b);
   if(d.up !== undefined) return upgradeBuilding(o, +d.up);
   if(d.dem !== undefined) return demolishBuilding(o, +d.dem);
-  if(d.rmship !== undefined) return clearRoute(ships[+d.rmship]);
   if(d.scrap !== undefined) return scrapShip(+d.scrap);
   if(d.dockDem !== undefined) return demolishDock(o);
   if(d.ws) return buildWorkshop(o, d.ws);
@@ -122,16 +121,6 @@ $('dockPanel').addEventListener('click', e => {
   if(btn.id === 'btnShip') return buildShip(o);
   if(btn.id === 'btnGearDock') return toggleGearPanel();
   if(btn.id === 'btnTechDock') return toggleTechPanel();
-  if(d.route !== undefined){
-    const ship = ships[+d.route];
-    if(!ship) return;
-    const panel = $('dockPanel');
-    const destSel = panel.querySelector('select[data-shipdest="' + d.route + '"]');
-    const r1Sel = panel.querySelector('select[data-shipr1="' + d.route + '"]');
-    const r2Sel = panel.querySelector('select[data-shipr2="' + d.route + '"]');
-    if(!destSel || !r1Sel || !r2Sel) return;
-    setRoute(ship, +destSel.value, r1Sel.value, r2Sel.value);
-  }
 });
 $('dockPanel').addEventListener('keydown', e => {
   if((e.code === 'Enter' || e.code === 'Space') && e.target.classList.contains('row')){

@@ -3,7 +3,7 @@ const REPAIR_SECONDS=2;
 function repairShortfall(o,cost){
   const missing={};
   for(const k in cost){
-    const n=cost[k]-(o.stock[k]||0)-(state.res[k]||0);
+    const n=cost[k]-(o.stock[k]||0)-(state.docked===o ? state.res[k]||0 : 0);
     if(n>0) missing[k]=n;
   }
   return missing;
@@ -44,7 +44,6 @@ function updateGarrisonRepairs(o,dt){
     const spot=islandSpreadSpot(o,b.pos.x,b.pos.y,2,14);
     worker.repair={building:b,spot,phase:'fetch',remaining:REPAIR_SECONDS};
     worker.working=false;
-    worker.newArrival=false;
     worker.patrolPoint=null;
   }
   const job=worker.repair, b=job.building;

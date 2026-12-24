@@ -19,6 +19,12 @@ module.exports = async (ctx) => {
     }
     const j = islands.findIndex((o) => o.pirateBase);
     d.isl[j].garrison = 1;
+    d.isl[j].dock = true;
+    d.isl[j].stock = { stone: 17 };
+    d.ships = [{
+      a: j, b: (j+1)%islands.length, x: 510, y: 530, cargo: { stone: 9 },
+      res1: 'stone', res2: 'wood', leg: 'toB', state: 'sail',
+    }];
     d.isl[j].buildings = [
       { type: "ranch", level: 3, pos: fixedCampPoint(islands[j]) },
     ];
@@ -29,6 +35,10 @@ module.exports = async (ctx) => {
   await p.reload();
   await p.evaluate((j) => {
     const o = islands[j];
+    check(o.stock.stone===17 && o.stock.water===0 && !o.stock.wood,'legacy partial island stock');
+    const s=ships[0];
+    check(s.home===o && s.a===o && s.b===islands[(j+1)%islands.length] && !s.captain &&
+      s.cargo.stone===9 && s.crew===1 && s.leg==='toB','legacy route with cargo');
     check(
       !o.pirateBase &&
         !o.beasts.some((g) => g.isCampPirate) &&

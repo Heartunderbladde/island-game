@@ -124,23 +124,41 @@ function pickRes(o,worker){
   avail.sort((a,b) => o.res[b] - o.res[a]);
   return Math.random() < 0.7 ? avail[0] : avail[ri(0, avail.length-1)];
 }
-function landRoute(o,e,tx,ty){
-  const S=14,key=(x,y)=>x+','+y,sx=Math.floor(e.x/S),sy=Math.floor(e.y/S),gx=Math.floor(tx/S),gy=Math.floor(ty/S);
-  if(sx===gx&&sy===gy)return[{x:tx,y:ty}];
+function landRoute(o,e,tx,ty,workStep=0){
+  const S=workStep||14,key=(x,y)=>x+','+y,sx=Math.floor(e.x/S),sy=Math.floor(e.y/S);
+  // 近岸工位的网格从角色脚下起算，最后一段在陆地上即可，不要求目标落在格点。
+  const ox=workStep?e.x-sx*S:0,oy=workStep?e.y-sy*S:0;
+  let gx=Math.floor(tx/S),gy=Math.floor(ty/S);
+  if(!workStep && sx===gx&&sy===gy)return[{x:tx,y:ty}];
   const queue=[[sx,sy]],seen=new Set([key(sx,sy)]),prev=new Map(),dirs=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
   let found=false;
-  for(let qi=0;qi<queue.length&&qi<7000&&!found;qi++){
+  for(let qi=0;qi<queue.length&&qi<(workStep?30000:7000)&&!found;qi++){
     const [x,y]=queue[qi];
+    if(workStep && Math.hypot(x*S+ox-tx,y*S+oy-ty)<=S*1.6 && workSegmentClear(o,x*S+ox,y*S+oy,tx,ty)){
+      gx=x;gy=y;found=true;break;
+    }
     for(const[dX,dY]of dirs){const nx=x+dX,ny=y+dY,k=key(nx,ny);if(seen.has(k))continue;
-      const px=nx*S,py=ny*S;if(!insideIsland(o,px,py))continue;
-      if(!insideIsland(o,(x+nx)/2*S,(y+ny)/2*S))continue;
-      seen.add(k);prev.set(k,key(x,y));queue.push([nx,ny]);if(nx===gx&&ny===gy){found=true;break}
+      const px=nx*S+ox,py=ny*S+oy;if(!insideIsland(o,px,py))continue;
+      const clear=workStep ? workSegmentClear(o,x*S+ox,y*S+oy,px,py) : insideIsland(o,(x+nx)/2*S,(y+ny)/2*S);
+      if(!clear)continue;
+      seen.add(k);prev.set(k,key(x,y));queue.push([nx,ny]);if(!workStep&&nx===gx&&ny===gy){found=true;break}
     }
   }
   if(!found)return null;
   const cells=[],goalKey=key(gx,gy);let cur=goalKey;
-  while(cur){const[x,y]=cur.split(',').map(Number);cells.push({x:x*S,y:y*S});cur=prev.get(cur)}
+  while(cur){const[x,y]=cur.split(',').map(Number);cells.push({x:x*S+ox,y:y*S+oy});cur=prev.get(cur)}
   cells.reverse();cells.shift();cells.push({x:tx,y:ty});return cells;
+}
+function workSegmentClear(o,x,y,tx,ty){
+  const steps=Math.ceil(Math.hypot(tx-x,ty-y)/2);
+  for(let i=1;i<=steps;i++){
+    if(!insideIsland(o,x+(tx-x)*i/steps,y+(ty-y)*i/steps))return false;
+  }
+  return true;
+}
+function workLandRoute(o,start,end){
+  if(workSegmentClear(o,start.x,start.y,end.x,end.y)) return [end];
+  return landRoute(o,start,end.x,end.y,14) || landRoute(o,start,end.x,end.y,5);
 }
 function moveTo(c, tx, ty, sp, dt, land){
   const d=Math.hypot(tx-c.x,ty-c.y);if(d<1.5)return true;
@@ -219,6 +237,7 @@ function updateCrew(dt){
     }
     if(c.aboard){ c.x = boat.x; c.y = boat.y; continue; }
     if(c.st === 'rally') continue;
+    if(c.buildJob && c.hp>0 && !['fight','down','injured','explore'].includes(c.st) && !aliveRaiders(o).length) continue;
     if(c.delay > 0){ c.delay -= dt; continue; }
     const x0=c.x,y0=c.y;
     const canRespond=c.hp>0&&!c.hidden&&!['explore','down','injured','flee'].includes(c.st)&&(c.st!=='rest'||c.hp>=crewMaxHp(c)*.62);

@@ -30,17 +30,27 @@ function islandIntelInfo(o, idx){
     bossAggro, fighting, alert, stock, byType, stockText: Object.keys(stock).map(k => RES_CN[k] + '+' + stock[k]).join(' ') || '无',
     sig: [raiders,guards,beasts,duties.text,repairState,shoreFight,activeB,ruinsList.length,bHpSum,stockTextKey(stock),
       o.buildings.map(b=>b.type+(b.level||1)+(b.ruined?'r':'')).join(','),
-      state.docked === o, o.dock, o.garrison, !!o.cave, o.cave ? caveStatus(o) : '', o.guardian && state.trophies[o.guardian.id], fighting, alert, o.shipT ? Math.ceil(o.shipT) : 0].join('|')
+      state.docked === o, o.dock, o.garrison, !!o.cave, o.cave ? caveStatus(o) : '', o.guardian && state.trophies[o.guardian.id], fighting, alert].join('|')
   };
 }
 function stockTextKey(st){ return Object.keys(st).map(k => k + st[k]).join(','); }
 function renderIntelPanel(force){
   const panel = $('intelPanel');
-  if(!hasTech('telescope')){ intelOpen = false; panel.style.display = 'none'; return; }
+  if(!force && (panel._uiPointerDown || cargoEditing(panel))) return;
+  if(!hasTech('telescope')){
+    if(!ships.length){closeIntelPanel();return}
+    const sig=cargoSignature();
+    if(!force && sig===intelSig)return;
+    intelSig=sig;
+    const scroll=panel.scrollTop;
+    panel.innerHTML='<button class="closeX" id="intelClose" title="关闭 (Esc)">×</button><h3>⛵ 货船调度</h3>'+cargoPanelHtml();
+    panel.scrollTop=scroll;
+    return;
+  }
   const infos = islands.map((o, idx) => islandIntelInfo(o, idx));
   const gCount = infos.filter(i => i.o.garrison > 0 || (i.o.garrisonCrew || []).length > 0).length;
   const aCount = infos.filter(i => i.alert).length;
-  const sig = intelFilter + '|' + infos.map(i => i.sig).join(';');
+  const sig = cargoSignature() + intelFilter + '|' + infos.map(i => i.sig).join(';');
   if(!force && sig === intelSig) return;
   intelSig = sig;
   const filtered = infos.filter(i => intelFilter === 'garrison' ? (i.o.garrison > 0 || (i.o.garrisonCrew || []).length > 0) : intelFilter === 'alert' ? i.alert : true);
@@ -50,7 +60,7 @@ function renderIntelPanel(force){
     return sb - sa || a.idx - b.idx;
   });
   let html = '<button class="closeX" id="intelClose" title="关闭 (Esc)">×</button><h3>🔭 潮汐望远镜 · 岛屿情报<span class="panelHint">实时远程观测 · Esc 关闭</span></h3>' +
-    '<div class="tip">无需开船回岛：共观测 ' + infos.length + ' 座岛，驻守 <b>' + gCount + '</b> 座、警报 <b style="color:#ff8f8f">' + aCount + '</b> 座 · 面板每 0.5 秒自动刷新真实状态</div>' +
+    cargoPanelHtml() + '<div class="tip">无需开船回岛：共观测 ' + infos.length + ' 座岛，驻守 <b>' + gCount + '</b> 座、警报 <b style="color:#ff8f8f">' + aCount + '</b> 座 · 面板每 0.5 秒自动刷新真实状态</div>' +
     '<div class="intelBar">' +
       '<button data-intelfilter="all" class="' + (intelFilter === 'all' ? 'on' : '') + '">全部 (' + infos.length + ')</button>' +
       '<button data-intelfilter="garrison" class="' + (intelFilter === 'garrison' ? 'on' : '') + '">驻守岛 (' + gCount + ')</button>' +
@@ -63,8 +73,7 @@ function renderIntelPanel(force){
       i.raiders > 0 ? '<span class="tag lock" style="color:#ff8f8f">☠ 海盗袭扰</span>' :
       i.repairState ? '<span class="tag" style="color:#ffc857;border-color:#ffc857">建筑受损</span>' : '<span class="tag ok">✓ 平安</span>';
     const metaTags = (state.docked === o ? '<span class="tag gold">📍 当前停靠</span>' : '') + (o.dock ? '<span class="tag ok">⚓ 码头</span>' : '');
-    const shipIn = Math.max(1, Math.ceil(GARRISON_SHIP_INTERVAL - (o.shipT || 0)));
-    const stockLine = '待运库存：<b>' + i.stockText + '</b>' + (i.stockText !== '无' ? '（约 ' + shipIn + 's 后定期运回）' : '');
+    const stockLine = '待运库存：<b>' + i.stockText + '</b>' + (i.stockText !== '无' ? '（停靠收取或派货船运输）' : '');
     const bNames = Object.keys(i.byType).slice(0, 5).map(t => {
       const it = i.byType[t], def = BUILDINGS[t];
       return (def ? def.name : t) + ' Lv' + it.maxLv + (it.n > 1 ? '×' + it.n : '');
@@ -91,7 +100,7 @@ function closeIntelPanel(){
   refreshEventPanel(true); updateMobileHud();
 }
 function toggleIntelPanel(){
-  if(!hasTech('telescope')){ banner('🔭 需先研究「潮汐望远镜」（人口 28 解锁）'); return false; }
+  if(!hasTech('telescope')&&!ships.length){ banner('🔭 需先研究「潮汐望远镜」（人口 28 解锁）'); return false; }
   if(intelOpen){ closeIntelPanel(); return false; }
   upOpen=false; gearOpen=false; techOpen=false; loreOpen=false;
   $('upPanel').style.display='none'; $('gearPanel').style.display='none'; $('techPanel').style.display='none'; $('lorePanel').style.display='none';

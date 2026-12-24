@@ -22,10 +22,13 @@ module.exports = async (ctx) => {
     for (const k in state.res) state.res[k]=3000;
     const types=["ranch","lumber","quarry","distillery","fiberworks","kitchen","collector"];
     for(const type of types) check(build(o,type),"build "+type);
+    updateConstruction(2.1);
     o.garrison=types.length;
     syncGarrisonRoster();
     updateGWorkers(o,0.05);
     const people=o.garrisonCrew;
+    check(people.some(w=>!w.working),'walk before work');
+    for(let j=0;j<1600&&!people.every(atProductionPost);j++)updateGWorkers(o,.05);
     check(people.every(w=>atProductionPost(w)&&insideIsland(o,w.x,w.y)) &&
       new Set(people.map(w=>w.post)).size===types.length,"distinct staffed posts");
     for(const w of people){
@@ -35,11 +38,11 @@ module.exports = async (ctx) => {
     const food=o.stock.food, foodRes=state.res.food, woodRes=state.res.wood;
     updateBuildings(7);
     check(o.stock.food===food,"kitchen does not output into island stock");
-    check(state.res.food===foodRes+2 && state.res.wood===woodRes-1,"kitchen recipe at seven seconds");
+    check(state.res.food===foodRes+6 && state.res.wood===woodRes-1,"kitchen recipe at seven seconds");
     const waterRes=state.res.water, fiberRes=state.res.fiber;
     updateBuildings(3.001);
-    check(o.stock.food===food+1,"fishery food at ten seconds");
-    check(state.res.water===waterRes+3 && state.res.fiber===fiberRes-1,"rain station recipe at eight seconds");
+    check(o.stock.food===food && state.res.food===foodRes+8,"fishery food at ten seconds");
+    check(state.res.water===waterRes+8 && state.res.fiber===fiberRes+1,"rain station recipe at eight seconds");
     const original=people[0].post;
     people[0].st="fight"; updateGWorkers(o,0.05);
     check(!people[0].post && !atProductionPost(people[0]),"stop during combat");

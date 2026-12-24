@@ -195,7 +195,7 @@ function drawBuildSite(o, s, t){
 function build(o, type, slotOpt){
   const def = BUILDINGS[type];
   if(!def) return false;
-  if(crewCount() < def.unlock){ banner('🏠 需要 ' + def.unlock + ' 人口解锁' + def.name); return false; }
+  if(crewCount() < def.unlock && !productionBlueprintKnown(def)){ banner('🏠 需要 ' + def.unlock + ' 人口解锁' + def.name); return false; }
   if(def.tech&&!hasTech(def.tech)){banner('⚗ 需要先研究：'+TECHS[def.tech].name);return false}
   let pos = null;
   if(isSlotBuildType(type)){
@@ -217,7 +217,7 @@ function build(o, type, slotOpt){
   const nb = ensureBuildingState({type: type, t: 0, pos: pos || buildingPlot(o)});
   o.buildings.push(nb);
   SFX.play('build');
-  buildBurst(nb.pos.x, nb.pos.y);
+  startConstruction(o,nb);
   save(); updateDockPanel(); updateHUD();
   return true;
 }
@@ -239,23 +239,15 @@ function updateBuildings(dt){
       ensureBuildingState(b);
       b.flashT = Math.max(0,b.flashT-dt);
     }
-    if(!o.buildings.length || availableGarrisonWorkers(o).length<=0) continue;
+    if(!o.buildings.length || !o.garrison) continue;
     const beastsAlive = o.beasts.some(b => b.hp > 0) || (o.boss && o.boss.hp > 0);
     const slow = (beastsAlive ? 2 : 1) * weatherWorkMul();
-    for(const b of o.buildings){
-      const def = BUILDINGS[b.type];
-      if(!buildingIsActive(b) || !def || !def.interval)continue;
-      b.t += dt;
-      const iv = def.interval * slow / (b.level || 1);
-      if(b.t < iv) continue;
-      if(def.inputs){
-        // 配方建筑从船队库存取料，成品立即入账；缺料时保留进度，补料后继续。
-        if(!produceBuildingRecipe(b.type)) continue;
-        b.t = 0;
-      }else{
-        b.t = 0;
-        o.stock[def.res] = (o.stock[def.res] || 0) + 1;
-      }
+    // 每人只操作已走到的工位。轮岗或缺料保留进度，不预扣原料。
+    for(const w of o.garrisonCrew||[]){
+      if(!atProductionPost(w) || !o.buildings.includes(w.post)) continue;
+      const b=w.post, iv=BUILDINGS[b.type].interval * slow / b.level;
+      b.t+=dt;
+      if(b.t>=iv) b.t=produceBuilding(o,b.type) ? 0 : iv;
     }
   }
 }

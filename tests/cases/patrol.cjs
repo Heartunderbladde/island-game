@@ -10,7 +10,8 @@ module.exports = async (ctx) => {
     for(const k in state.res) state.res[k]=2000;
     for(const type of ["ranch","lumber","quarry","distillery","house","laboratory"])
       check(build(o,type),"build "+type);
-    o.garrison=5;updateGarrison(.05);
+    updateConstruction(2.1);o.garrison=5;updateGarrison(.05);
+    for(let i=0;i<1600&&o.garrisonCrew.filter(atProductionPost).length<4;i++)updateGarrison(.05);
     const count=()=>o.garrisonCrew.filter(g=>g.patrol).length;
     check(count()===1 && o.garrisonCrew.filter(atProductionPost).length===4,"4 posts + 1 guard");
     leaveGarrison();updateGarrison(.05);

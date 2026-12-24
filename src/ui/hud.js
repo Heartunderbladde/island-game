@@ -58,7 +58,11 @@ function updateHUD(){
   $('btnTorch').textContent = '🌙出工:' + (state.torchMode ? '开' : '关');
   const islandOpen = !!state.docked && $('dockPanel').style.display === 'block';
   $('btnIsland').style.display = state.docked ? 'inline-block' : 'none';
-  const intelReady = hasTech('telescope');
+  const intelReady = hasTech('telescope') || ships.length>0;
+  const cargoLabel=ships.length?(hasTech('telescope')?'⛵ 货运/岛情':'⛵ 货运'):'';
+  setTxt($('btnIntel'),cargoLabel||'🔭 情报');
+  setTxt($('mIntelMenu'),cargoLabel||'🔭 岛情');
+  $('btnIntel').title=ships.length?'调度货船和查看航线':'望远镜岛屿情报：远程查看各岛状态';
   $('btnIntel').style.display = intelReady ? 'inline-block' : 'none';
   $('btnIntel').setAttribute('aria-pressed', intelOpen ? 'true' : 'false');
   if($('mIntelMenu')) $('mIntelMenu').style.display = intelReady ? 'block' : 'none';
@@ -192,31 +196,6 @@ function shipDockHtml(o){
       '<div class="chips">' + reqChips(SHIP_COST) +
       '<span class="chip ' + (activeCrew() >= 2 ? 'ok' : 'bad') + '">空闲船员 <b class="num">' + activeCrew() + '</b> / <b class="num">2</b></span></div></div>';
   }
-  ships.forEach((s, i) => {
-    const shipState = '❤' + Math.ceil(s.hp || 0) + '/' + (s.maxHp || 0) +
-      (s.leak ? ' ⚠漏水' : '') + (s.crew ? ' 👤×' + s.crew : '');
-    if(s.state === 'idle' && s.a === o){
-      h += '<div class="card"><div class="cardHead"><span class="cardTitle">' + s.name + '</span>' +
-        '<span class="cardActions"><span class="tag ok">在港</span>' +
-        '<button class="btnMini" data-scrap="' + i + '" title="拆解只返还造船基础造价的一半；船员会回到空闲">拆船</button>' +
-        '</span></div>' +
-        '<div class="cardSub">' + shipState + '</div>' +
-        '<div class="forgeRow"><span class="dim">航线</span>' +
-        '<select data-shipdest="' + i + '">' + islands.map((d, di) =>
-          di === islands.indexOf(o) ? '' : '<option value="' + di + '">' + d.name + '</option>').join('') +
-        '</select>' +
-        '<select data-shipr1="' + i + '">' + Object.keys(RES_CN).map(k => '<option value="' + k + '">' + RES_CN[k] + '</option>').join('') + '</select><span>⇄</span>' +
-        '<select data-shipr2="' + i + '"><option value="none">空</option>' + Object.keys(RES_CN).map(k => '<option value="' + k + '">' + RES_CN[k] + '</option>').join('') + '</select>' +
-        '<button data-route="' + i + '">开航</button></div></div>';
-    } else if(s.b){
-      const cargoTxt = Object.keys(s.cargo).filter(k => s.cargo[k] > 0)
-        .map(k => RES_CN[k] + s.cargo[k]).join(' ') || '空载';
-      h += '<div class="card"><div class="cardHead"><span class="cardTitle">' + s.name + '</span>' +
-        '<span class="tag ok">运输中</span>' +
-        (state.docked === s.a || state.docked === s.b ? '<button data-rmship="' + i + '">撤航</button>' : '') + '</div>' +
-        '<div class="cardSub">' + s.a.name + ' ⇄ ' + s.b.name + ' · ' + cargoTxt + ' · ' + shipState + '</div></div>';
-    }
-  });
-  return h;
+  return h+cargoPanelHtml(o);
 }
 let dockSig = '';

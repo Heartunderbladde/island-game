@@ -137,6 +137,11 @@ button:not(:disabled):hover{background:#3a86c8;border-color:var(--ui-gold);}
 .wsNote{color:var(--ui-muted);font-size:.8em;}
 .forgeRow{display:flex;align-items:center;gap:6px;margin:3px 0;flex-wrap:wrap;}
 .forgeRow button{flex:none;}
+.cargoForm{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;gap:6px 10px;margin-top:6px}
+.cargoForm label{display:grid;gap:3px;color:#bdd2e2;font-size:13px;min-width:0}
+.cargoForm select,.cargoForm button{width:100%;min-width:0;min-height:36px}
+.cargoForm select:hover{border-color:#e8c979}
+.cargoForm button{border-left:3px solid #e8c979}
 .sectionTitle{color:var(--ui-gold);font-weight:700;margin-top:12px;padding-top:8px;
   border-top:1px solid var(--ui-line-soft);font-size:.95em;}
 .crewGearLine{margin:4px 0;line-height:1.5;}
@@ -429,6 +434,8 @@ body.mobile-ui .panel{touch-action:pan-y;user-select:text;-webkit-user-select:te
   width:min(90vw,480px)!important;max-height:min(68dvh,520px)!important;transform:translate(-50%,-50%)!important;
   margin:0;padding:8px 10px 10px;z-index:50;overflow-y:auto;-webkit-overflow-scrolling:touch;}
 .mobile-ui #lorePanel{max-height:min(76dvh,560px)!important;}
+.mobile-ui #dockPanel.showConstruction{visibility:hidden}
+.mobile-ui:has(#dockPanel.showConstruction) #mBackdrop{background:transparent}
 .mobile-ui #eventPanel{position:fixed;left:50%!important;right:auto!important;top:50%!important;bottom:auto!important;
   transform:translate(-50%,-50%)!important;width:min(88vw,420px)!important;max-height:44dvh!important;z-index:32;padding:9px 10px;}
 .mobile-ui #prologuePanel{left:50%!important;right:auto!important;top:50%!important;bottom:auto!important;width:min(88vw,480px)!important;

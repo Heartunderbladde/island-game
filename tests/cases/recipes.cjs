@@ -10,29 +10,38 @@ module.exports = async (ctx) => {
     o.buildings = [];
     o.stock = { wood: 0, stone: 0, fiber: 0, food: 0, water: 0 };
     state.up.crew = 20;
-    state.tech.researched.fieldKitchen = true;
-    state.tech.researched.rainCapture = true;
-    for (const k of Object.keys(state.res)) state.res[k] = 100;
+    for (const k of Object.keys(state.res)) state.res[k] = 1000;
+    check(build(o,'laboratory'),'build actual lab');
 
     check(TECHS.fieldKitchen.pop === 20 && TECHS.rainCapture.pop === 20, "advanced techs at 20 population");
     check(BUILDINGS.kitchen.unlock === 20 && BUILDINGS.collector.unlock === 20, "advanced buildings at 20 population");
 
     check(BUILDINGS.kitchen.inputs.food === 2 && BUILDINGS.kitchen.inputs.wood === 1 &&
-      BUILDINGS.kitchen.out === 4 && BUILDINGS.kitchen.interval === 7, "kitchen recipe data");
+      BUILDINGS.kitchen.out === 8 && BUILDINGS.kitchen.interval === 7, "kitchen recipe data");
     check(BUILDINGS.collector.inputs.wood === 1 && BUILDINGS.collector.inputs.fiber === 1 &&
-      BUILDINGS.collector.out === 3 && BUILDINGS.collector.interval === 8, "collector recipe data");
-    check(buildingDesc("kitchen", 1).includes("2 食物 + 1 木材 → 4 食物"), "kitchen recipe text");
-    check(buildingDesc("collector", 1).includes("1 木材 + 1 纤维 → 3 水"), "collector recipe text");
+      BUILDINGS.collector.out === 6 && BUILDINGS.collector.interval === 8, "collector recipe data");
+    check(buildingDesc("kitchen", 1).includes("2 食物 + 1 木材 → 8 食物"), "kitchen recipe text");
+    check(buildingDesc("collector", 1).includes("1 木材 + 1 纤维 → 6 水"), "collector recipe text");
 
-    state.up.crew = 19;
-    check(!build(o, "kitchen") && !build(o, "collector"), "advanced buildings locked below 20");
-    state.up.crew = 20;
-    check(build(o, "kitchen"), "build kitchen at 20");
-    check(build(o, "collector"), "build collector at 20");
+    check(!build(o,'kitchen')&&!build(o,'collector'),'research required even at 20');
+    toggleTechPanel();
+    for(const [id,type] of [['fieldKitchen','kitchen'],['rainCapture','collector']]){
+      const button=document.querySelector('[data-research='+id+']');
+      check(button && !button.disabled,'research shown');button.click();
+      state.up.crew=19;
+      updateResearch(TECHS[id].time);
+      const go=document.querySelector('[data-blueprint='+type+']');
+      check(go && hasTech(id),'completed production blueprint retained');go.click();
+      const btn=document.querySelector('[data-b='+type+']');
+      check(btn && !btn.disabled,'actual dock button usable after losses');btn.click();
+      state.up.crew=20;
+      if(type==='kitchen')toggleTechPanel();
+    }
+    updateConstruction(2.1);
     const kitchen = o.buildings.find(b => b.type === "kitchen");
     const collector = o.buildings.find(b => b.type === "collector");
     check(kitchen && collector, "both converters exist");
-    o.garrison = 2; syncGarrisonRoster(); updateGWorkers(o, 0.05);
+    o.garrison = 2; syncGarrisonRoster(); for(let i=0;i<1200&&!o.garrisonCrew.every(atProductionPost);i++)updateGWorkers(o, 0.05);
     check(availableGarrisonWorkers(o).length > 0, "garrison staff available");
 
     // One cycle each: inputs come from the fleet stock, products go straight back.
@@ -40,7 +49,7 @@ module.exports = async (ctx) => {
     kitchen.t = 100; collector.t = 100;
     const stockBefore = JSON.stringify(o.stock);
     updateBuildings(0.01);
-    check(state.res.food === 12 && state.res.wood === 8 && state.res.water === 13 && state.res.fiber === 9,
+    check(state.res.food === 16 && state.res.wood === 8 && state.res.water === 16 && state.res.fiber === 9,
       "both recipes consume fleet stock and add product");
     check(JSON.stringify(o.stock) === stockBefore, "converter product bypasses island stock");
 
@@ -59,7 +68,7 @@ module.exports = async (ctx) => {
     Object.assign(state.res, { wood: 2, food: 2, fiber: 1, water: 0 });
     kitchen.t = 100; collector.t = 100;
     updateBuildings(0.01);
-    check(state.res.food === 4 && state.res.wood === 0 && state.res.fiber === 0 && state.res.water === 3,
+    check(state.res.food === 8 && state.res.wood === 0 && state.res.fiber === 0 && state.res.water === 6,
       "both recipes resume after starvation");
 
     // Level speed-up: kitchen at level 2 fires at 3.5s instead of 7s.
@@ -67,16 +76,20 @@ module.exports = async (ctx) => {
     kitchen.level = 2; ensureBuildingState(kitchen);
     kitchen.t = 3.49; collector.t = 0;
     updateBuildings(0.02);
-    check(state.res.food === 4 && state.res.wood === 0, "level shortens recipe interval");
+    check(state.res.food === 8 && state.res.wood === 0, "level shortens recipe interval");
     check(kitchen.t === 0, "recipe timer resets after success");
 
     // UI: recipe text and missing-input status show up on the built cards.
     kitchen.level = 1; ensureBuildingState(kitchen);
     for (const k of Object.keys(state.res)) state.res[k] = 0;
     updateDockPanel(true);
+    for(const type of ['kitchen','collector']){
+      const btn=document.querySelector('[data-b='+type+']');
+      check(btn.disabled && btn.closest('.card').textContent.includes('已解锁 · 缺材料'),'only material gated');
+    }
     const panelText = $("dockPanel").textContent;
-    check(panelText.includes("配方：2 食物 + 1 木材 → 4 食物"), "kitchen card recipe");
-    check(panelText.includes("配方：1 木材 + 1 纤维 → 3 水"), "collector card recipe");
+    check(panelText.includes("配方：2 食物 + 1 木材 → 8 食物"), "kitchen card recipe");
+    check(panelText.includes("配方：1 木材 + 1 纤维 → 6 水"), "collector card recipe");
     check(panelText.includes("缺料（船队库存）：食物 2、木材 1"), "kitchen missing-input status");
     check(panelText.includes("缺料（船队库存）：木材 1、纤维 1"), "collector missing-input status");
     for (const k of Object.keys(state.res)) state.res[k] = 100;
@@ -89,6 +102,7 @@ module.exports = async (ctx) => {
   await shot("composite-production");
   await p.reload();
   await run(() => {
+    check(hasTech('fieldKitchen') && hasTech('rainCapture'),'research persists');
     const types = [];
     for (const o of islands) for (const b of o.buildings) {
       if (b.type === "kitchen" || b.type === "collector") types.push(b.type);

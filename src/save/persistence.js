@@ -17,6 +17,7 @@ function save(){
         campB: i.pirateBase && i.campBuildings ? i.campBuildings.map(b => [Math.round(b.hp), b.ruined ? 1 : 0, b.stock || 0, +(b.prodT || 0).toFixed(2)]) : null,
         campG: i.pirateBase ? i.beasts.filter(b => b.isCampPirate && b.hp > 0).map(b => Math.ceil(b.hp)) : null})),
       ships: ships.map(s => ({a: islands.indexOf(s.a), b: s.b ? islands.indexOf(s.b) : -1,
+        home:islands.indexOf(s.home||s.a), captain:!!s.captain, waitT:s.waitT||0,
         res1: s.res1, res2: s.res2, x: s.x, y: s.y, cargo: s.cargo, leg: s.leg,
         state: s.state, name: s.name, crew: s.crew, hp: s.hp, maxHp: s.maxHp, leak: !!s.leak})),
       prio: prio, goal: goal, won: state.won, ev: ev, finalWon: state.finalWon,
@@ -102,7 +103,7 @@ function load(){
         if(Array.isArray(r.sites) && r.sites.length) islands[i].buildSites = r.sites.map(s => ({type: s.type, x: Number(s.x), y: Number(s.y)}));
         if(r.res) islands[i].res = r.res;
         if(typeof r.garrison === 'number') islands[i].garrison = r.garrison;
-        if(r.stock) islands[i].stock = r.stock;
+        for(const k in RES_CN) islands[i].stock[k]=Math.max(0,Math.floor(Number(r.stock?.[k])||0));
         islands[i].caveExplored = !!r.caveExplored;
         if(Number.isFinite(r.caveCd)) islands[i].caveCd = r.caveExplored ? 0 : Math.max(0,r.caveCd);
         if(r.dock){ islands[i].dock = true; islands[i].dockPos = r.dockPos || null; }
@@ -153,10 +154,11 @@ function load(){
       if(s.a < 0 || !islands[s.a]) return;
       if(s.b !== undefined && s.b !== -1 && s.b !== null && !islands[s.b]) return;
       const maxHp = typeof s.maxHp === 'number' ? s.maxHp : 60 + 5*state.up.hull + 5*Math.min(5,state.up.cannon);
-      const hasRoute = s.b !== undefined && s.b !== -1 && s.b !== null;
-      ships.push({x: s.x, y: s.y, angle: 0, a: islands[s.a], b: hasRoute ? islands[s.b] : null,
+      const hasRoute = !!s.captain || (s.b !== undefined && s.b !== -1 && s.b !== null);
+      ships.push({x: s.x, y: s.y, angle: 0, a: islands[s.a], b: islands[s.b] || null,
+        home:islands[s.home]||islands[s.a], captain:!!s.captain,
         res1: s.res1, res2: s.res2, cargo: s.cargo || {}, leg: s.leg || 'toB',
-        state: s.state || (hasRoute ? 'sail' : 'idle'), waitT: 0, seed: Math.random()*10,
+        state: s.state || (hasRoute ? 'sail' : 'idle'), waitT: Math.max(0,Number(s.waitT)||0), seed: Math.random()*10,
         name: s.name || ('货船' + (ships.length + 1)),
         crew: typeof s.crew === 'number' ? s.crew : 0,
         legacy: typeof s.crew !== 'number',

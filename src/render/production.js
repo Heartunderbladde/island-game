@@ -1,3 +1,59 @@
+// 两次落锤分别立起墙身和屋顶。升级时先保留原来的设施。
+function drawWorksite(o,b,x,y,t){
+  const {hits,age}=b.construction,lv=b.level,bank=b.type==='ranch'?fishingDirection(o,b.pos):null;
+  if(lv>1 && hits<2)drawBuilding(x,y,b.type,t,lv-1,false,bank);
+  ctx.save();ctx.beginPath();
+  ctx.rect(x-46,y-[0,11,42][hits],92,65);ctx.clip();
+  drawBuilding(x,y,b.type,t,lv,false,bank);
+  ctx.restore();
+  if(hits<2){
+    ctx.save();ctx.translate(x,y);
+    const h=hits?21:12;
+    for(const dx of [-15,13]){
+      ctx.fillStyle='#503625';ctx.fillRect(dx,-h,3,h+5);
+      ctx.fillStyle='#c48a4b';ctx.fillRect(dx,-h,2,h+3);
+      ctx.fillStyle='#ffe19a';ctx.fillRect(dx,-h,2,1);
+    }
+    workLine(-14,-h+3,14,3,'#573822',3);
+    workLine(-14,-h+3,14,3,'#dbad6a',1.5);
+    ctx.fillStyle='#8b5731';ctx.fillRect(-18,1-h,36,3);
+    ctx.fillStyle='#f5c879';ctx.fillRect(-18,1-h,36,1);
+    for(const dx of [-15,13]){ctx.fillStyle='#e9e3ca';ctx.fillRect(dx,2-h,2,1)}
+    ctx.restore();
+  }
+  worldLabel(lv===1?'建造中':'升级中',x,y-34,'#ffe5a0',7);
+  ctx.fillStyle='#112636';ctx.fillRect(x-16,y-32,32,3);
+  ctx.fillStyle='#e8c979';ctx.fillRect(x-15,y-31,Math.round(30*age/BUILD_FINISH),1);
+}
+function drawBuilder(job){
+  const {age,b}=job,walking=age<BUILD_WALK;
+  const face=(walking && job.route.length?job.route[0].x:b.pos.x)<job.x?-1:1;
+  const stride=walking?Math.sin(age*29):0;
+  const hit=Math.max(0,...BUILD_HITS.map(t=>1-Math.abs(age-t)/(age<t ? .16 : .21)));
+  const swing=hit*hit;
+  ctx.save();ctx.translate(Math.round(job.x-cam.x),Math.round(job.y-cam.y));
+  ctx.scale(PERSON_SCALE*face,PERSON_SCALE);
+  ctx.fillStyle='rgba(7,22,38,.36)';ell(0,1,4.5,1.5);
+  ctx.fillStyle='#263349';
+  ctx.fillRect(-3,-3,2,4+Math.round(stride));ctx.fillRect(1,-3,2,4-Math.round(stride));
+  ctx.translate(swing,Math.round(swing-Math.abs(stride)));
+  ctx.fillStyle='#513c2b';ctx.fillRect(-3,-8,6,6);
+  ctx.fillStyle='#ba5532';ctx.fillRect(-2,-8,5,4);
+  ctx.fillStyle='#ffcc78';ctx.fillRect(-2,-4,5,1);
+  ctx.fillStyle='#ffc48d';ctx.fillRect(-2,-11,5,4);
+  ctx.fillStyle='#372919';ctx.fillRect(2,-10,1,1);ctx.fillRect(-3,-12,2,4);
+  ctx.fillStyle='#d68f27';ctx.fillRect(-3,-14,6,3);ctx.fillRect(-4,-12,9,1);
+  ctx.fillStyle='#fff0ac';ctx.fillRect(-2,-14,4,1);
+  ctx.translate(3,-5);
+  ctx.rotate(walking ? .55+stride*.25 : -.64+2.35*swing);
+  ctx.fillStyle='#6e3b1e';ctx.fillRect(-1,-7,2,10);
+  ctx.fillStyle='#b8d0dc';ctx.fillRect(-3,-8,6,3);
+  ctx.fillStyle='#526681';ctx.fillRect(-3,-6,6,1);
+  ctx.fillStyle='#fff6cf';ctx.fillRect(2,-8,1,3);
+  ctx.fillStyle='#ffd6a4';ctx.fillRect(-1,-2,2,3);
+  ctx.restore();
+}
+
 // 岸边鱼群、撒网与收网。网在空中展开，落水后收拢，绳头跟随工人的手。
 function drawSilverFish(x,y,face){
   ctx.save(); ctx.translate(Math.round(x),Math.round(y)); ctx.scale(face,1);

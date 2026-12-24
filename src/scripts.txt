@@ -23,6 +23,7 @@ economy/goals.js
 economy/cargo.js
 crew/captain.js
 crew/work.js
+crew/construction.js
 combat/loot.js
 combat/camps.js
 combat/island-boss.js
@@ -60,6 +61,7 @@ render/enemies.js
 render/crew.js
 render/pickups.js
 render/scene.js
+ui/cargo.js
 ui/hud.js
 ui/dock.js
 ui/tech.js

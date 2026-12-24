@@ -10,6 +10,7 @@ module.exports = async (ctx) => {
     for(const k in state.res) state.res[k]=900;
     state.up.crew=15;
     check(build(o,"house") && build(o,"lumber"),"build repair targets");
+    updateConstruction(2.1);
     const [home,mill]=o.buildings;
     const step=()=>updateGarrison(.05);
     const until=(fn,why)=>{
@@ -24,7 +25,7 @@ module.exports = async (ctx) => {
     check(!job() && $("dockPanel").textContent.includes("还缺纤维 1"),"report missing material");
     state.res.fiber++;
     until(()=>job()?.phase==="carry","fetch at camp");
-    check(o.garrisonCrew.filter(g=>g.repair).length===1 && o.garrisonCrew[1].repair && atProductionPost(o.garrisonCrew[0]),"spare sentry repairs");
+    check(o.garrisonCrew.filter(g=>g.repair).length===1 && o.garrisonCrew[1].repair && o.garrisonCrew[0].post===mill,"spare sentry repairs");
     check(state.res.wood===2 && o.stock.wood===3 && home.hp===80,"no early charges");
     until(()=>job()?.phase==="fix","transport materials");
     check(Math.hypot(o.garrisonCrew[1].x-home.pos.x,o.garrisonCrew[1].y-home.pos.y)<23,"onsite work");
@@ -32,7 +33,10 @@ module.exports = async (ctx) => {
     until(()=>!job(),"resources spent elsewhere");
     check(o.stock.wood+state.res.wood===5 && state.res.stone===2 && home.hp===80,"all or nothing");
     state.res.fiber=2;state.docked=null;
-    until(()=>home.hp===home.maxHp,"retry after resupply while away");
+    for(let i=0;i<300;i++)step();
+    check(!job() && home.hp===80 && state.res.wood===2,'no remote charges');
+    state.docked=o;
+    until(()=>home.hp===home.maxHp,"retry after return");
     check(!state.res.wood&&!o.stock.wood&&!state.res.stone&&!state.res.fiber,"split stock / hull charge once");
     o.garrison=1;step();
     Object.assign(state.res,{wood:100,stone:100,fiber:100});
