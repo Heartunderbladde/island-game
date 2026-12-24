@@ -5,7 +5,9 @@ function renderGearPanel(force){
   if(!force && $('gearPanel')._uiPointerDown) return;
   if(!force && sig === gearSig) return;
   gearSig = sig;
-  const n = Math.min(activeCrew(), 5);
+  const n = crewCount(), posts=crewAssignments();
+  const top=availableFighters().slice(0,5).map(f=>f.idx);
+  const powerLabel=i=>escapeCaptainHtml(posts[i]||'随船')+' · 战力 '+combatPower(i);
   const gearName = g => g ? '<span style="color:' + RARITIES[g.rarity].color + '">' +
     g.icon + ' ' + g.name + '</span>' : '<span style="color:#5a6a7a">无</span>';
   let crewRows = '';
@@ -13,9 +15,10 @@ function renderGearPanel(force){
     const e = state.equip[i] || {};
     const w = e.weapon, a = e.armor;
     crewRows += '<div class="crewRow">' +
-      '<div class="crewLine1"><b>' + (i === 0 ? escapeCaptainHtml(captainDisplayName()) : '船员 ' + (i+1)) + '</b> · 攻击 ' + crewDmg() + (w ? '+' + w.atk : '') +
-        ' · 生命 ' + CREW_HP + (a ? '+' + a.hp : '') +
-        ' · 护甲 ' + (a ? a.def : 0) + (w ? ' · ⚔战斗型' : '') + (i === 0 ? ' <button class="btnMini" data-renamecap="1" title="给船长改名字">改名</button>' : '') + '</div>' +
+      '<div class="crewLine1"><b>' + (i === 0 ? escapeCaptainHtml(captainDisplayName()) : '船员 ' + (i+1)) + '</b> · '+powerLabel(i)+(top.includes(i)?' · 接舷':'')+
+        ' · 攻击 ' + crewAtk({idx:i}) +
+        ' · 生命 ' + crewMaxHp({idx:i}) +
+        ' · 护甲 ' + crewDefense({idx:i}) + (w ? ' · ⚔战斗型' : '') + (i === 0 ? ' <button class="btnMini" data-renamecap="1" title="给船长改名字">改名</button>' : '') + '</div>' +
       '<div class="crewLine2">武器：' + gearName(w) + ' · 护甲：' + gearName(a) +
         (w ? ' <button class="btnMini" data-unequip="' + i + ':weapon">卸下武器</button>' : '') +
         (a ? ' <button class="btnMini" data-unequip="' + i + ':armor">卸下护甲</button>' : '') +
@@ -23,7 +26,7 @@ function renderGearPanel(force){
         [['balanced','均衡'],['guard','🛡 抗伤（生命/防御，吸引敌人）'],['damage','⚔ 输出（攻击+20%）']].map(r=>'<option value="'+r[0]+'"'+(crewRole({idx:i})===r[0]?' selected':'')+'>'+r[1]+'</option>').join('')+'</select></div>':'')+'</div>';
   }
   const crewOptions = Array.from({length: n}, (_, i) =>
-    '<option value="' + i + '">' + (i === 0 ? escapeCaptainHtml(captainDisplayName()) : '船员' + (i+1)) + '</option>').join('');
+    '<option value="' + i + '">' + (i === 0 ? escapeCaptainHtml(captainDisplayName()) : '船员' + (i+1)) + ' · '+powerLabel(i)+'</option>').join('');
   const cards = state.gear.map(g => {
     const r = RARITIES[g.rarity];
     return '<div class="gearCard' + (r.glow ? ' glow' : '') + '" style="--rar:' + r.color + '">' +
@@ -59,18 +62,19 @@ function renderGearPanel(force){
       (equipped ? '<span class="tag ok">已装备</span>' : '<button class="btnMini" data-sequip="' + g.id + '">装备</button>') +
       '</span></div>';
   }).join('');
+  const rosterScroll=$('crewRoster')?.scrollTop||0;
   $('gearPanel').innerHTML =
     '<button class="closeX" id="gearClose">×</button>' +
     '<h3>⚔ 装备库与船员配装<span class="panelHint">G / Esc</span></h3>' +
-    '<div class="tip">在船 ' + n + ' 人 · 装备库 ' + state.gear.length + '/' + GEAR_CAP +
+    '<div class="tip">在船 ' + activeCrew() + ' 人 · 装备库 ' + state.gear.length + '/' + GEAR_CAP +
       ' · 工具伤害+武器攻击，护甲提高生命并减伤</div>' +
     '<div class="tip dim">💜 遗物（如海妖之心、风行之靴等）是<b>被动宝物，拿到即自动生效</b>，不放进这个装备背包里；按 U 在「遗物」栏可查看具体效果。</div>' +
     '<div class="sectionTitle">随身道具 '+itemCount()+' / '+itemSlots()+'</div>' +
     Object.entries({medkit:'药包',keg:'火药桶',fixkit:'修理工具'}).map(([k,label])=>
       '<div class="cardHead"><span>'+label+' × '+state.items[k]+'</span><button style="min-height:40px" data-discard="'+k+'" '+(state.items[k]?'':'disabled')+'>丢弃1个</button></div>'
     ).join('') +
-    '<div class="sectionTitle">船员配装</div>' +
-    (crewRows || '<div class="tip">当前没有可配装的船员，建造房屋增加人口或停靠海岛。</div>') +
+    '<div class="sectionTitle">全员配装 · '+n+' 人</div><div class="tip">接舷自动选择随船战力最高的 5 人。驻守与货船岗位随调配更新。</div>' +
+    '<div id="crewRoster" tabindex="0" aria-label="全员配装">'+crewRows+'</div>' +
     '<div class="sectionTitle">🚢 船体装备</div>' +
     slotRows +
     '<div class="sectionTitle">船用装备库（' + state.shipGear.length + '/' + SHIP_GEAR_CAP + '）</div>' +
@@ -80,6 +84,7 @@ function renderGearPanel(force){
     '<div class="tip dim">已沉货船 ' + (state.stats.shipsLost || 0) +
     ' · 损失船员 ' + (state.stats.crewLost || 0) +
     ' · 海怪战利品 ' + trophyCount() + '/4</div>';
+  $('crewRoster').scrollTop=rosterScroll;
   $('gearPanel').querySelectorAll('[data-discard]').forEach(b=>b.onclick=()=>{
     const k=b.dataset.discard;
     if(!(state.items[k]>0)) return;

@@ -2,7 +2,7 @@ function startBoarding(p){
   if(boarding || !p || p.hp <= 0) return;
   const kindN = p.kind.id === 'galleon' ? 5 : 3;
   // 出海时船员是抽象的：按当前船上人数组队，装备仍读 state.equip
-  const n = Math.min(5, activeCrew());
+  const team = availableFighters().slice(0,5), n=team.length;
   if(n <= 0){
     const stealTxt = [];
     for(const k of ['wood', 'food', 'water']){
@@ -18,7 +18,7 @@ function startBoarding(p){
   const formationY = (i, count) => count === 1 ? 38 : 12 + i*52/(count-1);
   const ours = [];
   for(let i = 0; i < n; i++){
-    const c = {idx: i, x: boat.x, y: boat.y};
+    const c = {idx: team[i].idx, x: boat.x, y: boat.y};
     const maxHp = crewMaxHp(c), w = crewWeapon(c);
     ours.push({c, side: 0, hp: maxHp, maxHp, atkT: rnd(0.25, 0.75),
       cd: crewAtkCd(c), range: Math.min(54, Math.max(9, crewAtkRange(c)*0.65)),

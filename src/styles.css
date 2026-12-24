@@ -510,3 +510,7 @@ body.mobile-ui .panel{touch-action:pan-y;user-select:text;-webkit-user-select:te
   .mobile-ui #prologueText{font-size:13px;line-height:1.5;}
 }
 
+
+#crewRoster{max-height:min(38vh,370px);overflow:auto;scrollbar-gutter:stable}
+#crewRoster:focus-visible{outline:1px solid #e8c979}
+#gearPanel .gearAssign select{min-width:0;max-width:min(240px,50vw)}
