@@ -528,6 +528,16 @@ body.mobile-ui .panel{touch-action:pan-y;user-select:text;-webkit-user-select:te
 #battleCanvas{width:100%;height:auto;display:block;touch-action:none;cursor:pointer}
 .battleOrders{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:4px 8px;font-size:14px}
 #clearOrders{min-height:36px;touch-action:manipulation}
+
+#partyDialog{width:min(92vw,460px);padding:14px;background:#0d243a;color:#edf6ff;border:1px solid #e8c979;max-height:90dvh}
+#partyDialog::backdrop,#caveBackdrop{background:rgba(7,22,38,.72)}
+#caveBackdrop{position:fixed;inset:0;z-index:1700}
+#caveBackdrop:not([hidden])+#battleView{z-index:1701}
+#partyList{max-height:43dvh;overflow-y:auto}
+#partyList label{display:flex;align-items:center;gap:10px;padding:8px 4px;border-bottom:1px solid #5482a5;min-height:44px;font-size:14px;cursor:pointer}
+#partyList input{accent-color:#e8c979;width:18px;height:18px;flex-shrink:0}
+#partyDialog h3{margin:0;color:#ffe5a0}
+#partyList label:hover{background:#12304a}
   </style>
 </head>
 <body>
@@ -639,6 +649,13 @@ body.mobile-ui .panel{touch-action:pan-y;user-select:text;-webkit-user-select:te
     <div id="mBackdrop" aria-hidden="true"></div>
   </div>
 </div>
+<dialog id="partyDialog" aria-labelledby="partyHeading">
+  <h3 id="partyHeading"></h3>
+  <p class="tip">从随船队伍选 1–5 人。击败全部敌人可取得密钥。失败后队伍短暂减速，可重新挑战。</p>
+  <div id="partyList"></div>
+  <div class="battleOrders"><button id="partyCancel">返回</button><button id="partyFight">进入洞穴</button></div>
+</dialog>
+<div id="caveBackdrop" hidden></div>
 <section id="battleView" hidden aria-label="战斗指挥">
   <canvas id="battleCanvas" width="810" height="426" aria-label="点选敌人安排集火顺序"></canvas>
   <div class="battleOrders"><span>点敌人依次集火，再点移除</span><button id="clearOrders">清除指令</button></div>
@@ -1323,7 +1340,9 @@ addEventListener('touchstart', () => SFX.init(), {passive: true});
 document.addEventListener('visibilitychange', () => SFX.updateBgm());
 
 // ================= 地图种子（让岛屿布局跨刷新保持稳定） =================
-const MAP_SEED_KEY = 'island-boat-map-seed-v1';
+const BOSS_PREVIEW = new URLSearchParams(location.search).get('bossPreview')==='1' ||
+  document.documentElement.hasAttribute('data-boss-preview');
+const MAP_SEED_KEY = BOSS_PREVIEW ? 'island-boss-preview-map' : 'island-boat-map-seed-v1';
 const REAL_RANDOM = Math.random;
 let mapSeed = 0;
 try{
@@ -1814,7 +1833,7 @@ const FINAL_BOSS_HP = 1800;
 let day = 1, dayTime = 0.25; // dayTime 0..1
 // dev 外挂用独立存档键：作弊数据不会污染正常存档
 const DEV_MODE = /[?&]dev=1/.test(location.search);
-const SAVE_KEY = DEV_MODE ? 'island-boat-save-dev' : 'island-boat-save-v5';
+const SAVE_KEY = BOSS_PREVIEW ? (DEV_MODE?'island-boss-preview-dev':'island-boss-preview') : DEV_MODE ? 'island-boat-save-dev' : 'island-boat-save-v5';
 if(DEV_MODE && /[?&]cleardata=1/.test(location.search)){
   try{ localStorage.removeItem(SAVE_KEY); }catch(e){}
 }
@@ -2478,6 +2497,7 @@ function resetInputState(){
   boat.vx = 0; boat.vy = 0;
 }
 addEventListener('keydown', e => {
+  if($('partyDialog').open || boarding?.cave) return;
   if(captainNameModalOpen){
     if(e.code === 'Escape'){ e.preventDefault(); closeCaptainNameModal(false); }
     return;
@@ -2574,6 +2594,7 @@ $('dockPanel').addEventListener('click', e => {
   }
   if(btn.id === 'btnGarr') return leaveGarrison();
   if(btn.id === 'btnGarrOut') return withdrawGarrison();
+  if(btn.id === 'btnGuardian') return chooseGuardianParty(o);
   if(btn.id === 'btnCave') return exploreCave();
   if(btn.id === 'btnDock') return buildDock(o);
   if(btn.id === 'btnShip') return buildShip(o);
@@ -3246,6 +3267,7 @@ function ensureBuildSites(o){
   const types = desiredSiteTypes(o), usedB = new Set(), sites = [];
   const fixedObstacles = [...(o.campBuildings || [])];
   if(o.cavePos) fixedObstacles.push(o.cavePos);
+  if(o.guardianGate) fixedObstacles.push(o.guardianGate);
   if(o.smithyPos) fixedObstacles.push(o.smithyPos);
   if(o.armoryPos) fixedObstacles.push(o.armoryPos);
   if(o.dockPos) fixedObstacles.push(o.dockPos);
@@ -5615,6 +5637,20 @@ $('battleCanvas').addEventListener('pointerdown',e=>{
   pickBattleTarget(boarding,(e.clientX-rect.left)*270/rect.width,(e.clientY-rect.top)*142/rect.height);
 });
 $('clearOrders').onclick=()=>issueOrder(boarding,null);
+function formationY(i,n){ return n===1 ? 38 : 12+i*52/(n-1); }
+function makeBattleTeam(team){
+  const n=team.length;
+  const ours = [];
+  for(let i = 0; i < n; i++){
+    const c = {idx: team[i].idx, x: boat.x, y: boat.y};
+    const maxHp = crewMaxHp(c), w = crewWeapon(c);
+    ours.push({c, side: 0, hp: maxHp, maxHp, atkT: rnd(0.25, 0.75),
+      cd: crewAtkCd(c), range: Math.min(54, Math.max(9, crewAtkRange(c)*0.65)),
+      ranged: !!(w && w.type === 'musket'), speed: 18,
+      x: 22 + (i%2)*10, y: formationY(i, n), flash: 0, lunge: 0});
+  }
+  return ours;
+}
 function startBoarding(p){
   if(boarding || !p || p.hp <= 0) return;
   const kindN = p.kind.id === 'galleon' ? 5 : 3;
@@ -5632,16 +5668,7 @@ function startBoarding(p){
     save();
     return;
   }
-  const formationY = (i, count) => count === 1 ? 38 : 12 + i*52/(count-1);
-  const ours = [];
-  for(let i = 0; i < n; i++){
-    const c = {idx: team[i].idx, x: boat.x, y: boat.y};
-    const maxHp = crewMaxHp(c), w = crewWeapon(c);
-    ours.push({c, side: 0, hp: maxHp, maxHp, atkT: rnd(0.25, 0.75),
-      cd: crewAtkCd(c), range: Math.min(54, Math.max(9, crewAtkRange(c)*0.65)),
-      ranged: !!(w && w.type === 'musket'), speed: 18,
-      x: 22 + (i%2)*10, y: formationY(i, n), flash: 0, lunge: 0});
-  }
+  const ours=makeBattleTeam(team);
   const boardG = p.growth === undefined ? threatGrowth() : p.growth;
   const enemyHp = Math.round((p.event ? 30 : (kindN === 5 ? 26 : 20))*(0.75+0.5*boardG));
   const enemyAtk = (kindN >= 5 ? 5 : 4)*(0.25+0.95*boardG);
@@ -5670,7 +5697,7 @@ function queueBoardingEnd(win){
 function updateBoarding(dt){
   if(!boarding) return;
   const b = boarding;
-  if(pirates.indexOf(b.p) < 0 || b.p.hp <= 0){ boarding = null; boatStatus.tether = null; return; }
+  if(!b.cave && (pirates.indexOf(b.p) < 0 || b.p.hp <= 0)){ boarding = null; boatStatus.tether = null; return; }
   if(b.result){
     b.resultT -= dt;
     if(b.resultT <= 0) endBoarding(b.result === 'win');
@@ -5682,13 +5709,13 @@ function updateBoarding(dt){
   const enAlive = b.enemies.filter(o => o.hp > 0);
   if(!enAlive.length){ queueBoardingEnd(true); return; }
   if(!ourAlive.length){ queueBoardingEnd(false); return; }
-  if(ourAlive.length <= Math.max(1, Math.floor(b.ours.length*0.25)) && enAlive.length > ourAlive.length){
+  if(!b.cave && ourAlive.length <= Math.max(1, Math.floor(b.ours.length*0.25)) && enAlive.length > ourAlive.length){
     queueBoardingEnd(false); return;
   }
   if(b.t > 45){
     const ourSum = ourAlive.reduce((s, o) => s + o.hp, 0);
     const enSum = enAlive.reduce((s, o) => s + o.hp, 0);
-    queueBoardingEnd(ourSum >= enSum);
+    queueBoardingEnd(!b.cave && ourSum >= enSum);
     return;
   }
   for(const f of b.ours.concat(b.enemies)){
@@ -5724,7 +5751,7 @@ function updateBoarding(dt){
         if(f.atkT <= 0){
           f.atkT = f.cd;
           const dmg = side === 0 ? crewAtk(f.c) : Math.max(1, f.atk - crewDefense(tgt.c));
-          const survivorFloor = side === 1 && ourAlive.length === 1 && enAlive.length > 1 ? 1 : 0;
+          const survivorFloor = !b.cave && side === 1 && ourAlive.length === 1 && enAlive.length > 1 ? 1 : 0;
           tgt.hp = Math.max(survivorFloor, tgt.hp - dmg);
           tgt.flash = 0.2;
           if(f.ranged) b.shots.push({x: f.x, y: f.y, tx: tgt.x, ty: tgt.y, life: 0.18, max: 0.18, side});
@@ -5754,6 +5781,7 @@ function updateBoarding(dt){
   }
 }
 function endBoarding(win){
+  if(boarding.cave) return finishGuardianFight(win);
   const p = boarding.p;
   if(window.__dbgLog) window.__dbgLog(win ? 'end-win' : 'end-lose');
   const down = boarding.ours.filter(o => o.hp <= 0).length;
@@ -5804,9 +5832,18 @@ function drawBoarding(t){
   ctx.strokeStyle = '#d8b45a'; ctx.lineWidth = 2; ctx.strokeRect(px+1, py+1, W-2, H-2); ctx.lineWidth = 1;
   const ao = b.ours.filter(o=>o.hp>0).length, ae = b.enemies.filter(e=>e.hp>0).length;
   ctx.fillStyle = '#ffd94a'; ctx.font = canvasFont(10,700); ctx.textAlign = 'center';
-  ctx.fillText('⚔ 甲板接舷战  ' + b.ours.length + 'v' + b.enemies.length, px+W/2, py+13);
+  ctx.fillText((b.cave?b.cave.guardian.name+' · 洞穴战  ':'⚔ 甲板接舷战  ') + b.ours.length + 'v' + b.enemies.length, px+W/2, py+13);
   ctx.font = canvasFont(7); ctx.fillStyle = '#a9c7de';
-  ctx.fillText('蓝方 ' + ao + ' 人  ·  海盗 ' + ae + ' 人  ·  ' + Math.ceil(Math.max(0,45-b.t)) + 's', px+W/2, py+25);
+  ctx.fillText('蓝方 ' + ao + ' 人  ·  '+(b.cave?'守卫 ':'海盗 ') + ae + ' 人  ·  ' + Math.ceil(Math.max(0,45-b.t)) + 's', px+W/2, py+25);
+  if(b.cave){
+    ctx.fillStyle='#273d4b';ctx.fillRect(12,36,246,82);
+    for(let i=0;i<28;i++){
+      const x=12+i*9,h=4+(i*7)%13;
+      ctx.fillStyle=i%3?'#426071':'#3d5261';ctx.fillRect(x,36,6,h);
+      ctx.fillStyle='#192d3a';ctx.fillRect(x,118-h/2,8,h/2);
+      if(i%5===1){ctx.fillStyle='#8fd3ff';ctx.fillRect(x+3,114-h/2,2,6)}
+    }
+  }else{
   // 独立近景：两条甲板、木板纹理与中间跳板
   ctx.fillStyle = '#6d4a2c'; ctx.fillRect(px+12, py+36, 112, 82); ctx.fillRect(px+146, py+36, 112, 82);
   ctx.fillStyle = '#9b7142'; ctx.fillRect(px+15, py+39, 106, 76); ctx.fillRect(px+149, py+39, 106, 76);
@@ -5816,6 +5853,7 @@ function drawBoarding(t){
   ctx.fillStyle = '#6d4a2c'; for(let xx=px+123;xx<px+148;xx+=5)ctx.fillRect(xx,py+69,1,13);
   ctx.fillStyle = '#3f6fd1'; ctx.fillRect(px+15,py+39,3,76);
   ctx.fillStyle = '#c03a2a'; ctx.fillRect(px+252,py+39,3,76);
+  }
   // 射手弹线在近景甲板内绘制，伤害在出招瞬间结算但过程可见
   for(const s of b.shots){
     ctx.strokeStyle = s.side === 0 ? 'rgba(255,225,130,'+(s.life/s.max)+')' : 'rgba(255,100,80,'+(s.life/s.max)+')';
@@ -5830,6 +5868,27 @@ function drawBoarding(t){
       return;
     }
     if(f.lunge > 0 && f.target) x += f.target.x >= f.x ? 2 : -2;
+    if(f.guardian){
+      ctx.save();ctx.translate(x,y);
+      const rect=(x,y,w,h,color)=>{ctx.fillStyle=f.flash>0?'#ffffff':color;ctx.fillRect(x,y,w,h)};
+      if(f.guardian==='crab'){
+        for(const side of [-1,1]){
+          for(let j=0;j<3;j++)rect(side*(8+j*2)-2,-7+j*3,4,3,'#d4744b');
+          rect(side*13-4,-15,8,7,'#d65a35');rect(side*13-2,-16,4,4,'#273d4b');
+        }
+        rect(-10,-11,20,10,'#a74732');rect(-7,-14,14,5,'#e6834f');rect(-5,-13,8,2,'#ffcd80');
+      }else{
+        for(let j=0;j<10;j++){
+          const dx=Math.round(4*Math.sin(t*3+j*.58));
+          rect(dx-4,-j*2,9,4,'#4b9ca8');rect(dx-2,-j*2,4,2,'#b2ddcf');
+        }
+        rect(-8,-20,16,9,'#358496');rect(-7,-12,2,4,'#edf6ff');rect(4,-12,2,4,'#edf6ff');
+      }
+      const eye=f.guardian==='crab'?-10:-18;
+      rect(-5,eye,3,2,'#ffe5a0');rect(2,eye,3,2,'#ffe5a0');
+      rect(-13,-25,26,3,'#321d22');rect(-13,-25,Math.max(1,Math.round(f.hp*26/f.maxHp)),2,'#ff8f8f');
+      ctx.restore();return;
+    }
     ctx.save();ctx.translate(x,y);ctx.scale(PERSON_SCALE,PERSON_SCALE);ctx.translate(-x,-y);
     const step = Math.floor(t*9+i)%2;
     ctx.fillStyle = 'rgba(0,0,0,0.25)';ctx.fillRect(x-3,y+1,7,2);
@@ -5862,12 +5921,12 @@ function drawBoarding(t){
   ctx.fillText(order.length?'集火顺序  '+order.map(e=>'敌 '+(b.enemies.indexOf(e)+1)).join(' → '):'自动选敌',W/2,133);
   if(b.intro > 0){
     ctx.fillStyle='rgba(5,16,29,0.75)';ctx.fillRect(px+50,py+66,W-100,24);
-    ctx.fillStyle='#ffd94a';ctx.font=canvasFont(10,700);ctx.fillText('搭接跳板，海盗登船！',px+W/2,py+81);
+    ctx.fillStyle='#ffd94a';ctx.font=canvasFont(10,700);ctx.fillText(b.cave?'守卫苏醒，准备迎战！':'搭接跳板，海盗登船！',px+W/2,py+81);
   }
   if(b.result){
     ctx.fillStyle='rgba(5,16,29,0.78)';ctx.fillRect(px+55,py+62,W-110,32);
     ctx.fillStyle=b.result==='win'?'#8fe08a':'#ff8f8f';ctx.font=canvasFont(14,700);
-    ctx.fillText(b.result==='win'?'接舷胜利':'接舷失利',px+W/2,py+83);
+    ctx.fillText((b.cave?'洞穴':'接舷')+(b.result==='win'?'胜利':'失利'),px+W/2,py+83);
   }
 }
 
@@ -6002,7 +6061,8 @@ const NORMAL_MONSTERS = [
   {id: 'eel',   name: '盲鳗', hp: 12, dmg: 2, speed: 27, color: '#7a8a52'}
 ];
 const BOSS_LEASH_RADIUS = 620;
-const bossLairs = MONSTER_TYPES.map((type, i) => ({
+const seaGuardians = MONSTER_TYPES.filter(t=>!BOSS_PREVIEW || !['crab','serpent'].includes(t.id));
+const bossLairs = seaGuardians.map((type, i) => ({
   type, x: i % 2 ? 13200 : 2800, y: i < 2 ? 2500 : 9500, respawnT: 0
 }));
 let roamingBossReadyDay = 4;
@@ -6037,6 +6097,7 @@ function spawnMonster(center, forcedType){
   center = center || boat;
   const type = forcedType || NORMAL_MONSTERS[ri(0, NORMAL_MONSTERS.length-1)];
   const isBoss = !!type.trophy;
+  if(isBoss && !seaGuardians.includes(type)) return;
   const a = rnd(0, Math.PI*2);
   const sel = pickMonsterTarget(center.x, center.y);
   monster = {x: center.x + Math.cos(a)*(isBoss ? 80 : 240), y: center.y + Math.sin(a)*(isBoss ? 80 : 240),
@@ -6069,13 +6130,13 @@ function updateBossLairs(dt){
 }
 function spawnRoamingBoss(onlyUncollected){
   if(monster || state.docked) return false;
-  const pool = MONSTER_TYPES.filter(t => !state.trophies[t.id]);
+  const pool = seaGuardians.filter(t => !state.trophies[t.id]);
   if(!pool.length) return false;
   const type = pool[ri(0, pool.length-1)];
   spawnMonster(boat, type);
   monster.roaming = true;
   roamingBossReadyDay = day + 2;
-  banner('☠ 近场 Boss 遭遇【' + type.name + '】！其余三只仍守在各自海域');
+  banner('☠ 近场 Boss 遭遇【' + type.name + '】！其它守卫仍在巢穴');
   return true;
 }
 // ================= 海怪技能（v3.5） =================
@@ -6408,17 +6469,20 @@ function killMonster(){
     save();
     return;
   }
+  monster = null;
+  grantGuardianTrophy(m,m.x,m.y);
+}
+function grantGuardianTrophy(m,x,y){
   const lair = bossLairs.find(l => l.type.id === m.type.id),first=!state.trophies[m.type.id];
   if(lair)lair.sealed=true;
   if(first){
     state.trophies[m.type.id] = true;
     addJournalEvent('trophy-'+m.type.id,'trophy','击败'+m.type.name+'，取得'+TROPHY_KEYS[m.type.id],'击败'+m.type.name+'，取得'+m.trophy+'（'+TROPHY_KEYS[m.type.id]+'）。巢穴永久封印，不再刷新。');
-    spawnCrate(m.x, m.y, 2);spawnCrate(m.x + 14, m.y + 8, 2);
+    spawnCrate(x,y,2);spawnCrate(x+14,y+8,2);
     const n = trophyCount();
     banner('🏆 潮汐守卫【'+m.type.name+'】已封印！获得'+m.trophy+'（'+n+'/4），巢穴不再刷新');
     if(n >= 4) awakenFinalBoss();
   }else banner('🏆 '+m.type.name+'已被永久封印，不会重复掉落潮汐密钥或高级箱');
-  monster = null;
   save();
 }
 function awakenFinalBoss(){
@@ -6919,7 +6983,7 @@ EVENTS.fleet = {
 EVENTS.monsterTracks = {
   family: 'opportunity', icon: '🐙', name: '海怪踪迹', minDay: 5, minAct: 3,
   cool: 5, timeLimit: 40, baseWeight: 30,
-  avail(){ return crewCount() >= 15 && trophyCount() < 4 && !monster && !state.docked; },
+  avail(){ return crewCount() >= 15 && seaGuardians.some(t=>!state.trophies[t.id]) && !monster && !state.docked; },
   make(){
     return {
       desc: '岛民说，附近海域有海怪出没，还没拿到的战利品可能就在前面。',
@@ -7485,6 +7549,77 @@ function finishExplore(c, o){
   updateDockPanel();
 }
 
+// Opt-in design preview. Guardian gates are independent of one-shot exploration caves.
+function setupGuardianCaves(){
+  for(const [id,x,stars] of [['serpent',2800,'★'],['crab',13200,'★★★']]){
+    const distance=o=>Math.hypot(o.x-x,o.y-9500);
+    const o=islands.filter(i=>i!==startingIsland && !i.boss && !i.pirateBase && !i.guardian && !i.cave)
+      .sort((a,b)=>distance(a)-distance(b))[0];
+    o.guardian={...MONSTER_TYPES.find(m=>m.id===id),stars};
+    o.guardianGate=fixedCampPoint(o);
+    o.name=o.guardian.name+'洞 · '+o.name;
+  }
+  $('mapCaption').textContent='蓝菱形 · 守卫洞穴';
+}
+function chooseGuardianParty(o){
+  if(boarding || !o.guardian || state.trophies[o.guardian.id] || rally.active || state.docked!==o) return;
+  const dialog=$('partyDialog');
+  resetInputState();
+  $('partyHeading').textContent=o.guardian.name+' '+o.guardian.stars+' · 选择出战船员';
+  const eligible=availableFighters().filter(({idx})=>{
+    const c=crew.find(person=>person.idx===idx);
+    return c && c.hp>0 && !c.hidden && !['down','injured','explore'].includes(c.st);
+  });
+  $('partyList').innerHTML=eligible.map(({idx,power},i)=>{
+    const name=idx===0?escapeCaptainHtml(captainDisplayName()):'船员 '+(idx+1);
+    const c={idx};
+    return '<label><input type="checkbox" value="'+idx+'" '+(i<5?'checked':'')+'><span><b>'+name+
+      ' · 战力 '+power+'</b><br>'+crewRoleLabel(c)+' · '+(crewWeapon(c)?.name||'空手')+' · '+(crewArmor(c)?.name||'无护甲')+'</span></label>';
+  }).join('') || '<p>暂时没有可出战的船员。</p>';
+  const inputs=Array.from($('partyList').querySelectorAll('input'));
+  function refresh(){
+    const chosen=inputs.filter(i=>i.checked);
+    inputs.forEach(i=>i.disabled=!i.checked && chosen.length>=5);
+    $('partyFight').disabled=!chosen.length || chosen.length>5;
+    $('partyFight').textContent='进入洞穴 · '+chosen.length+'/5';
+    return chosen.map(i=>({idx:Number(i.value)}));
+  }
+  $('partyList').onchange=refresh;
+  $('partyCancel').onclick=()=>dialog.close();
+  $('partyFight').onclick=()=>{
+    const team=refresh();
+    if(team.length<1 || team.length>5 || state.docked!==o || boarding || state.trophies[o.guardian.id]) return;
+    dialog.close();
+    const crab=o.guardian.id==='crab';
+    const enemies=[0,1,2].map(i=>{
+      const boss=i===1,hp=boss?o.guardian.hp:crab?19:10;
+      return {side:1,guardian:boss?o.guardian.id:null,hp,maxHp:hp,atk:boss?(crab?8:5):(crab?4:2),
+        x:boss?211:184,y:formationY(i,3),range:i===0?38:10,ranged:i===0,speed:boss?12:15,
+        cd:boss?1.3:1,atkT:.4,flash:0,lunge:0};
+    });
+    boarding={cave:o,ours:makeBattleTeam(team),enemies,orders:[],intro:.7,t:0,shots:[],texts:[],result:null,resultT:0};
+    $('caveBackdrop').hidden=false;
+    $('dockPanel').style.display='none';
+    drawBoarding(0);
+  };
+  refresh();
+  dialog.showModal();
+}
+function finishGuardianFight(win){
+  const o=boarding.cave;
+  boarding=null;
+  $('caveBackdrop').hidden=true;
+  if(win){
+    const point=islandShorePoint(o,boat.x,boat.y,28);
+    grantGuardianTrophy({type:o.guardian},point.x,point.y);
+    updateQuests();
+  }else{
+    crewSlowT=Math.max(crewSlowT,10);
+    banner('队伍撤回，行动减速 10 秒。调整配装后可重新挑战。');
+  }
+  $('dockPanel').style.display='block';
+  updateDockPanel(true);updateHUD();save();
+}
 // ================= 岛屿再生 / 消耗 =================
 // ---- 日历 / 昼夜 ----
 // day / dayTime 已在上方提前声明（load() 会引用）
@@ -8529,6 +8664,13 @@ function drawIsland(o, t){
   }
   // 驻守小人：离岛后也持续在岛上走动劳作（位置分散到资源点/建筑/工坊）
   if(o.garrisonCrew) for(const w of o.garrisonCrew) drawGWorker(w, t);
+  if(o.guardian){
+    const gx=Math.round(o.guardianGate.x-cam.x),gy=Math.round(o.guardianGate.y-cam.y);
+    ctx.fillStyle='#516777';ell(gx,gy,13,10);
+    ctx.fillStyle='#071626';ell(gx,gy+2,8,8);
+    ctx.fillStyle='#8fd3ff';ctx.fillRect(gx-2,gy-10,4,4);
+    worldLabel(state.trophies[o.guardian.id]?'已封印':o.guardian.name+o.guardian.stars,gx,gy-15,'#8fd3ff',7);
+  }
   if(o.cave){
     const cx = Math.round(o.cavePos.x - cam.x), cy = Math.round(o.cavePos.y - cam.y);
     ctx.fillStyle = '#5a4a38'; ctx.fillRect(cx-7, cy-5, 14, 9);
@@ -9839,6 +9981,11 @@ function updateDockPanel(force){
     : cannonT > 0 ? '冷却 ' + cannonT.toFixed(1) + 's' : '就绪（空格）';
   let html = '<button class="closeX" id="dockClose" title="关闭面板 (Esc)">×</button>' +
     '<h3>🏝 ' + o.name + (o.cave ? ' 🕳' : '') + '<span class="panelHint">Esc 关闭 · Tab 开合</span></h3>';
+  if(o.guardian){
+    const sealed=state.trophies[o.guardian.id];
+    html+='<div class="cardHead"><b>守卫洞穴 · '+o.guardian.name+' '+o.guardian.stars+
+      '</b><button id="btnGuardian" '+(sealed?'disabled>已封印':'>选择队伍')+'</button></div>';
+  }
   if(o.pirateBase){
     const guards = o.beasts.filter(b=>b.isCampPirate && b.hp>0).length;
     html += '<div class="tip">'+(guards?'⚔ 黑帆守卫 '+guards+' 人 · 登岛即迎战':'✓ 守卫已清剿')+
@@ -10662,6 +10809,7 @@ function drawMini(){
   mctx.fillStyle='#123c5e';mctx.fillRect(0,0,mw,mh);
   for(const o of islands){
     const [x,y,inside]=P(o.x,o.y,!!o.boss);if(!inside&&!o.boss)continue;
+    if(o.guardian){diamond(x,y,state.trophies[o.guardian.id]?'#9fe08a':'#8fd3ff');continue}
     if(o.boss){crown(x,y);continue}
     if(o.pirateBase&&!o.campChestDone){mctx.fillStyle='#ff8f8f';mctx.fillRect(x-2,y-3,4,3);mctx.fillRect(x-2,y,1,3);continue}
     mctx.fillStyle=o.garrison>0?'#ffd94a':'#4fae52';mctx.fillRect(x-1.5,y-1.5,3,3);
@@ -10710,9 +10858,9 @@ const voyageQuests = [
   ['初具规模', '建造居民房屋，保持食物和水充足。', {wood:15,food:10}, 10, crewCount],
   ['方舟研究所', '建造或修复一座方舟实验室。建造需要 60 木、50 石、30 纤维。', {stone:15,fiber:10}, 1, hasActiveLab],
   ['聚落成长', '建房或升级房屋，储备新居民的口粮和淡水。', {food:15,water:15}, 20, crewCount],
-  ['暗潮之钥', '击败幽灵海蛇 ★，夺取海蛇毒牙。', {wood:20,stone:10}, 1, ()=>state.trophies.serpent],
+  ['暗潮之钥', BOSS_PREVIEW?'前往西南蓝菱形岛屿，在洞中击败幽灵海蛇 ★。':'击败幽灵海蛇 ★，夺取海蛇毒牙。', {wood:20,stone:10}, 1, ()=>state.trophies.serpent],
   ['涡潮之钥', '前往深海巨章 ★★ 的领地，避开涡流。', {wood:20,fiber:10}, 1, ()=>state.trophies.kraken],
-  ['甲潮之钥', '击败远古巨蟹 ★★★，提前准备破甲火力与补给。', {stone:20,food:10}, 1, ()=>state.trophies.crab],
+  ['甲潮之钥', BOSS_PREVIEW?'前往东南蓝菱形岛屿，在洞中击败远古巨蟹 ★★★。':'击败远古巨蟹 ★★★，提前准备破甲火力与补给。', {stone:20,food:10}, 1, ()=>state.trophies.crab],
   ['冰潮之钥', '挑战利维坦 ★★★★。升级船体与船炮，带足修理工具。', {water:20,wood:20}, 1, ()=>state.trophies.leviathan],
   ['清剿海盗岛', '寻找海图上标红旗的黑帆寨，击败一名驻岛守卫。', {stone:15,fiber:15}, 1, ()=>state.stats.guardKills],
   ['岛屿之主', '在王冠标记的岛上击败巨兽或深渊之主。', {wood:25,stone:25}, 1, ()=>state.stats.islandBossKills]
@@ -11198,6 +11346,7 @@ function updateLabGuide(){
 // Milestones may save the game, so grant them only after a complete restore.
 load();
 setupTutorialBeastDelay();
+if(BOSS_PREVIEW) setupGuardianCaves();
 initAllBuildSites();
 initializeJournal();
 if(HAS_SAVE_AT_BOOT) backfillMilestones();
@@ -11379,6 +11528,13 @@ function loop(ts){
     return;
   }
 
+  // Preview expeditions use their own clock. The crew cannot fight on shore simultaneously.
+  if($('partyDialog').open){ requestAnimationFrame(loop); return; }
+  if(boarding?.cave){
+    SFX.updateBgm(dt);
+    updateBoarding(dt); drawBoarding(t);
+    requestAnimationFrame(loop); return;
+  }
   if(gearOpen){ // 装备面板打开时暂停游戏时间与全部场景模拟；面板DOM交互仍可正常使用
     requestAnimationFrame(loop);
     return;

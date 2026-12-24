@@ -59,6 +59,7 @@ function drawMini(){
   mctx.fillStyle='#123c5e';mctx.fillRect(0,0,mw,mh);
   for(const o of islands){
     const [x,y,inside]=P(o.x,o.y,!!o.boss);if(!inside&&!o.boss)continue;
+    if(o.guardian){diamond(x,y,state.trophies[o.guardian.id]?'#9fe08a':'#8fd3ff');continue}
     if(o.boss){crown(x,y);continue}
     if(o.pirateBase&&!o.campChestDone){mctx.fillStyle='#ff8f8f';mctx.fillRect(x-2,y-3,4,3);mctx.fillRect(x-2,y,1,3);continue}
     mctx.fillStyle=o.garrison>0?'#ffd94a':'#4fae52';mctx.fillRect(x-1.5,y-1.5,3,3);

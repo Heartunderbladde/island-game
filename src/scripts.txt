@@ -41,6 +41,7 @@ world/events.js
 economy/crates.js
 crew/garrison.js
 world/caves.js
+combat/guardian-caves.js
 economy/calendar.js
 world/navigation.js
 render/effects.js

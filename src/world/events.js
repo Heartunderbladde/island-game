@@ -410,7 +410,7 @@ EVENTS.fleet = {
 EVENTS.monsterTracks = {
   family: 'opportunity', icon: '🐙', name: '海怪踪迹', minDay: 5, minAct: 3,
   cool: 5, timeLimit: 40, baseWeight: 30,
-  avail(){ return crewCount() >= 15 && trophyCount() < 4 && !monster && !state.docked; },
+  avail(){ return crewCount() >= 15 && seaGuardians.some(t=>!state.trophies[t.id]) && !monster && !state.docked; },
   make(){
     return {
       desc: '岛民说，附近海域有海怪出没，还没拿到的战利品可能就在前面。',

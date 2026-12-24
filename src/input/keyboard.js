@@ -17,6 +17,7 @@ function resetInputState(){
   boat.vx = 0; boat.vy = 0;
 }
 addEventListener('keydown', e => {
+  if($('partyDialog').open || boarding?.cave) return;
   if(captainNameModalOpen){
     if(e.code === 'Escape'){ e.preventDefault(); closeCaptainNameModal(false); }
     return;
@@ -113,6 +114,7 @@ $('dockPanel').addEventListener('click', e => {
   }
   if(btn.id === 'btnGarr') return leaveGarrison();
   if(btn.id === 'btnGarrOut') return withdrawGarrison();
+  if(btn.id === 'btnGuardian') return chooseGuardianParty(o);
   if(btn.id === 'btnCave') return exploreCave();
   if(btn.id === 'btnDock') return buildDock(o);
   if(btn.id === 'btnShip') return buildShip(o);

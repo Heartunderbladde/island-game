@@ -10,7 +10,8 @@ const NORMAL_MONSTERS = [
   {id: 'eel',   name: '盲鳗', hp: 12, dmg: 2, speed: 27, color: '#7a8a52'}
 ];
 const BOSS_LEASH_RADIUS = 620;
-const bossLairs = MONSTER_TYPES.map((type, i) => ({
+const seaGuardians = MONSTER_TYPES.filter(t=>!BOSS_PREVIEW || !['crab','serpent'].includes(t.id));
+const bossLairs = seaGuardians.map((type, i) => ({
   type, x: i % 2 ? 13200 : 2800, y: i < 2 ? 2500 : 9500, respawnT: 0
 }));
 let roamingBossReadyDay = 4;
@@ -45,6 +46,7 @@ function spawnMonster(center, forcedType){
   center = center || boat;
   const type = forcedType || NORMAL_MONSTERS[ri(0, NORMAL_MONSTERS.length-1)];
   const isBoss = !!type.trophy;
+  if(isBoss && !seaGuardians.includes(type)) return;
   const a = rnd(0, Math.PI*2);
   const sel = pickMonsterTarget(center.x, center.y);
   monster = {x: center.x + Math.cos(a)*(isBoss ? 80 : 240), y: center.y + Math.sin(a)*(isBoss ? 80 : 240),
@@ -77,13 +79,13 @@ function updateBossLairs(dt){
 }
 function spawnRoamingBoss(onlyUncollected){
   if(monster || state.docked) return false;
-  const pool = MONSTER_TYPES.filter(t => !state.trophies[t.id]);
+  const pool = seaGuardians.filter(t => !state.trophies[t.id]);
   if(!pool.length) return false;
   const type = pool[ri(0, pool.length-1)];
   spawnMonster(boat, type);
   monster.roaming = true;
   roamingBossReadyDay = day + 2;
-  banner('☠ 近场 Boss 遭遇【' + type.name + '】！其余三只仍守在各自海域');
+  banner('☠ 近场 Boss 遭遇【' + type.name + '】！其它守卫仍在巢穴');
   return true;
 }
 // ================= 海怪技能（v3.5） =================
@@ -416,17 +418,20 @@ function killMonster(){
     save();
     return;
   }
+  monster = null;
+  grantGuardianTrophy(m,m.x,m.y);
+}
+function grantGuardianTrophy(m,x,y){
   const lair = bossLairs.find(l => l.type.id === m.type.id),first=!state.trophies[m.type.id];
   if(lair)lair.sealed=true;
   if(first){
     state.trophies[m.type.id] = true;
     addJournalEvent('trophy-'+m.type.id,'trophy','击败'+m.type.name+'，取得'+TROPHY_KEYS[m.type.id],'击败'+m.type.name+'，取得'+m.trophy+'（'+TROPHY_KEYS[m.type.id]+'）。巢穴永久封印，不再刷新。');
-    spawnCrate(m.x, m.y, 2);spawnCrate(m.x + 14, m.y + 8, 2);
+    spawnCrate(x,y,2);spawnCrate(x+14,y+8,2);
     const n = trophyCount();
     banner('🏆 潮汐守卫【'+m.type.name+'】已封印！获得'+m.trophy+'（'+n+'/4），巢穴不再刷新');
     if(n >= 4) awakenFinalBoss();
   }else banner('🏆 '+m.type.name+'已被永久封印，不会重复掉落潮汐密钥或高级箱');
-  monster = null;
   save();
 }
 function awakenFinalBoss(){

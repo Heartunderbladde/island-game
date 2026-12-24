@@ -13,6 +13,13 @@ function loop(ts){
     return;
   }
 
+  // Preview expeditions use their own clock. The crew cannot fight on shore simultaneously.
+  if($('partyDialog').open){ requestAnimationFrame(loop); return; }
+  if(boarding?.cave){
+    SFX.updateBgm(dt);
+    updateBoarding(dt); drawBoarding(t);
+    requestAnimationFrame(loop); return;
+  }
   if(gearOpen){ // 装备面板打开时暂停游戏时间与全部场景模拟；面板DOM交互仍可正常使用
     requestAnimationFrame(loop);
     return;

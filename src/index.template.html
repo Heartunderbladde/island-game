@@ -118,6 +118,13 @@
     <div id="mBackdrop" aria-hidden="true"></div>
   </div>
 </div>
+<dialog id="partyDialog" aria-labelledby="partyHeading">
+  <h3 id="partyHeading"></h3>
+  <p class="tip">从随船队伍选 1–5 人。击败全部敌人可取得密钥。失败后队伍短暂减速，可重新挑战。</p>
+  <div id="partyList"></div>
+  <div class="battleOrders"><button id="partyCancel">返回</button><button id="partyFight">进入洞穴</button></div>
+</dialog>
+<div id="caveBackdrop" hidden></div>
 <section id="battleView" hidden aria-label="战斗指挥">
   <canvas id="battleCanvas" width="810" height="426" aria-label="点选敌人安排集火顺序"></canvas>
   <div class="battleOrders"><span>点敌人依次集火，再点移除</span><button id="clearOrders">清除指令</button></div>

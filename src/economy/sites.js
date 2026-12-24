@@ -43,6 +43,7 @@ function ensureBuildSites(o){
   const types = desiredSiteTypes(o), usedB = new Set(), sites = [];
   const fixedObstacles = [...(o.campBuildings || [])];
   if(o.cavePos) fixedObstacles.push(o.cavePos);
+  if(o.guardianGate) fixedObstacles.push(o.guardianGate);
   if(o.smithyPos) fixedObstacles.push(o.smithyPos);
   if(o.armoryPos) fixedObstacles.push(o.armoryPos);
   if(o.dockPos) fixedObstacles.push(o.dockPos);

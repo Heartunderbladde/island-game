@@ -1,5 +1,7 @@
 // ================= 地图种子（让岛屿布局跨刷新保持稳定） =================
-const MAP_SEED_KEY = 'island-boat-map-seed-v1';
+const BOSS_PREVIEW = new URLSearchParams(location.search).get('bossPreview')==='1' ||
+  document.documentElement.hasAttribute('data-boss-preview');
+const MAP_SEED_KEY = BOSS_PREVIEW ? 'island-boss-preview-map' : 'island-boat-map-seed-v1';
 const REAL_RANDOM = Math.random;
 let mapSeed = 0;
 try{

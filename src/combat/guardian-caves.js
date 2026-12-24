@@ -1,0 +1,71 @@
+// Opt-in design preview. Guardian gates are independent of one-shot exploration caves.
+function setupGuardianCaves(){
+  for(const [id,x,stars] of [['serpent',2800,'★'],['crab',13200,'★★★']]){
+    const distance=o=>Math.hypot(o.x-x,o.y-9500);
+    const o=islands.filter(i=>i!==startingIsland && !i.boss && !i.pirateBase && !i.guardian && !i.cave)
+      .sort((a,b)=>distance(a)-distance(b))[0];
+    o.guardian={...MONSTER_TYPES.find(m=>m.id===id),stars};
+    o.guardianGate=fixedCampPoint(o);
+    o.name=o.guardian.name+'洞 · '+o.name;
+  }
+  $('mapCaption').textContent='蓝菱形 · 守卫洞穴';
+}
+function chooseGuardianParty(o){
+  if(boarding || !o.guardian || state.trophies[o.guardian.id] || rally.active || state.docked!==o) return;
+  const dialog=$('partyDialog');
+  resetInputState();
+  $('partyHeading').textContent=o.guardian.name+' '+o.guardian.stars+' · 选择出战船员';
+  const eligible=availableFighters().filter(({idx})=>{
+    const c=crew.find(person=>person.idx===idx);
+    return c && c.hp>0 && !c.hidden && !['down','injured','explore'].includes(c.st);
+  });
+  $('partyList').innerHTML=eligible.map(({idx,power},i)=>{
+    const name=idx===0?escapeCaptainHtml(captainDisplayName()):'船员 '+(idx+1);
+    const c={idx};
+    return '<label><input type="checkbox" value="'+idx+'" '+(i<5?'checked':'')+'><span><b>'+name+
+      ' · 战力 '+power+'</b><br>'+crewRoleLabel(c)+' · '+(crewWeapon(c)?.name||'空手')+' · '+(crewArmor(c)?.name||'无护甲')+'</span></label>';
+  }).join('') || '<p>暂时没有可出战的船员。</p>';
+  const inputs=Array.from($('partyList').querySelectorAll('input'));
+  function refresh(){
+    const chosen=inputs.filter(i=>i.checked);
+    inputs.forEach(i=>i.disabled=!i.checked && chosen.length>=5);
+    $('partyFight').disabled=!chosen.length || chosen.length>5;
+    $('partyFight').textContent='进入洞穴 · '+chosen.length+'/5';
+    return chosen.map(i=>({idx:Number(i.value)}));
+  }
+  $('partyList').onchange=refresh;
+  $('partyCancel').onclick=()=>dialog.close();
+  $('partyFight').onclick=()=>{
+    const team=refresh();
+    if(team.length<1 || team.length>5 || state.docked!==o || boarding || state.trophies[o.guardian.id]) return;
+    dialog.close();
+    const crab=o.guardian.id==='crab';
+    const enemies=[0,1,2].map(i=>{
+      const boss=i===1,hp=boss?o.guardian.hp:crab?19:10;
+      return {side:1,guardian:boss?o.guardian.id:null,hp,maxHp:hp,atk:boss?(crab?8:5):(crab?4:2),
+        x:boss?211:184,y:formationY(i,3),range:i===0?38:10,ranged:i===0,speed:boss?12:15,
+        cd:boss?1.3:1,atkT:.4,flash:0,lunge:0};
+    });
+    boarding={cave:o,ours:makeBattleTeam(team),enemies,orders:[],intro:.7,t:0,shots:[],texts:[],result:null,resultT:0};
+    $('caveBackdrop').hidden=false;
+    $('dockPanel').style.display='none';
+    drawBoarding(0);
+  };
+  refresh();
+  dialog.showModal();
+}
+function finishGuardianFight(win){
+  const o=boarding.cave;
+  boarding=null;
+  $('caveBackdrop').hidden=true;
+  if(win){
+    const point=islandShorePoint(o,boat.x,boat.y,28);
+    grantGuardianTrophy({type:o.guardian},point.x,point.y);
+    updateQuests();
+  }else{
+    crewSlowT=Math.max(crewSlowT,10);
+    banner('队伍撤回，行动减速 10 秒。调整配装后可重新挑战。');
+  }
+  $('dockPanel').style.display='block';
+  updateDockPanel(true);updateHUD();save();
+}

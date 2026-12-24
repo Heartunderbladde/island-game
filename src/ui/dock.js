@@ -17,6 +17,11 @@ function updateDockPanel(force){
     : cannonT > 0 ? '冷却 ' + cannonT.toFixed(1) + 's' : '就绪（空格）';
   let html = '<button class="closeX" id="dockClose" title="关闭面板 (Esc)">×</button>' +
     '<h3>🏝 ' + o.name + (o.cave ? ' 🕳' : '') + '<span class="panelHint">Esc 关闭 · Tab 开合</span></h3>';
+  if(o.guardian){
+    const sealed=state.trophies[o.guardian.id];
+    html+='<div class="cardHead"><b>守卫洞穴 · '+o.guardian.name+' '+o.guardian.stars+
+      '</b><button id="btnGuardian" '+(sealed?'disabled>已封印':'>选择队伍')+'</button></div>';
+  }
   if(o.pirateBase){
     const guards = o.beasts.filter(b=>b.isCampPirate && b.hp>0).length;
     html += '<div class="tip">'+(guards?'⚔ 黑帆守卫 '+guards+' 人 · 登岛即迎战':'✓ 守卫已清剿')+

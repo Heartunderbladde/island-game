@@ -17,6 +17,7 @@ const tests = [
   "journal",
   "roster",
   "orders",
+  "preview",
 ];
 (async () => {
   const browser = await chromium.launch({
@@ -717,6 +718,108 @@ const tests = [
             drawBoarding(0);
             check($("battleView").hidden, "close");
           });
+        }
+        if (test === "preview") {
+          await p.goto(file + "?bossPreview=1");
+          await run(() => {
+            check(
+              BOSS_PREVIEW &&
+                SAVE_KEY === "island-boss-preview" &&
+                bossLairs.length === 2,
+              "isolated",
+            );
+            check(!spawnSeaBoss("crab") && !spawnSeaBoss("serpent"), "no sea");
+            check(
+              islands.filter((i) => i.guardian && !i.cave).length === 2,
+              "gates",
+            );
+            closePrologue();
+            tutorial.active = false;
+            tutorial.done = true;
+            state.up.crew = 8;
+            const o = islands.find((i) => i.guardian?.id === "serpent");
+            o.beasts = [];
+            nearIsl = o;
+            boat.x = o.x + o.R + 30;
+            boat.y = o.y;
+            toggleDock();
+            $("btnGuardian").click();
+            check($("partyDialog").open, "select");
+            const boxes = $("partyList").querySelectorAll("input");
+            check(boxes.length === 8 && boxes[5].disabled, "limit");
+            boxes[2].click();
+            boxes[6].click();
+            check(boxes[6].checked, "swap");
+          });
+          await shot("cave-party");
+          await run(() => {
+            $("partyFight").click();
+            check(
+              boarding.ours.length === 5 && boarding.ours[2].c.idx === 3,
+              "five",
+            );
+            boarding.intro = 0;
+            issueOrder(boarding, boarding.enemies[1]);
+            updateBoarding(0.05);
+            check(
+              boarding.ours.every((x) => x.target.guardian),
+              "focus",
+            );
+            drawBoarding(0);
+          });
+          await shot("cave-guard");
+          await run(() => {
+            const o = state.docked;
+            const drive = () => {
+              for (let i = 0; i < 1100 && boarding; i++) updateBoarding(0.05);
+              check(!boarding, "finish");
+            };
+            boarding.ours.forEach((f) => (f.hp = 0));
+            drive();
+            check(!state.trophies.serpent && crewSlowT > 0, "lose");
+            for (let i = 0; i < 5; i++)
+              state.equip[i] = {
+                weapon: makeGear("musket", 4),
+                armor: makeGear("armor", 4),
+              };
+            state.up.tools = 12;
+            $("btnGuardian").click();
+            $("partyFight").click();
+            drive();
+            check(state.trophies.serpent && $("btnGuardian").disabled, "win");
+            chooseGuardianParty(o);
+            check(!$("partyDialog").open, "seal");
+            undock();
+            const crab = islands.find((i) => i.guardian?.id === "crab");
+            nearIsl = crab;
+            boat.x = crab.x + crab.R + 30;
+            boat.y = crab.y;
+            toggleDock();
+            $("btnGuardian").click();
+            const boxes = $("partyList").querySelectorAll("input");
+            for (let i = 1; i < 5; i++) boxes[i].click();
+            $("partyFight").click();
+            check(boarding.ours.length === 1, "solo");
+            endBoarding(false);
+            $("btnGuardian").click();
+            $("partyFight").click();
+            drive();
+            check(trophyCount() === 2, "crab");
+            state.tech.researched.arkAnalysis = true;
+            for (const l of bossLairs) grantGuardianTrophy(l, boat.x, boat.y);
+            check(
+              trophyCount() === 4 && islands.some((i) => i.boss?.isFinal),
+              "final",
+            );
+            save();
+          });
+          await p.reload();
+          await run(() =>
+            check(
+              trophyCount() === 4 && islands.some((i) => i.boss?.isFinal),
+              "persist",
+            ),
+          );
         }
         await p.waitForTimeout(120);
         if (errors.length) throw Error(errors.join("\n"));

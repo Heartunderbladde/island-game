@@ -34,7 +34,7 @@ const FINAL_BOSS_HP = 1800;
 let day = 1, dayTime = 0.25; // dayTime 0..1
 // dev 外挂用独立存档键：作弊数据不会污染正常存档
 const DEV_MODE = /[?&]dev=1/.test(location.search);
-const SAVE_KEY = DEV_MODE ? 'island-boat-save-dev' : 'island-boat-save-v5';
+const SAVE_KEY = BOSS_PREVIEW ? (DEV_MODE?'island-boss-preview-dev':'island-boss-preview') : DEV_MODE ? 'island-boat-save-dev' : 'island-boat-save-v5';
 if(DEV_MODE && /[?&]cleardata=1/.test(location.search)){
   try{ localStorage.removeItem(SAVE_KEY); }catch(e){}
 }

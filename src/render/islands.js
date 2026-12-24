@@ -98,6 +98,13 @@ function drawIsland(o, t){
   }
   // 驻守小人：离岛后也持续在岛上走动劳作（位置分散到资源点/建筑/工坊）
   if(o.garrisonCrew) for(const w of o.garrisonCrew) drawGWorker(w, t);
+  if(o.guardian){
+    const gx=Math.round(o.guardianGate.x-cam.x),gy=Math.round(o.guardianGate.y-cam.y);
+    ctx.fillStyle='#516777';ell(gx,gy,13,10);
+    ctx.fillStyle='#071626';ell(gx,gy+2,8,8);
+    ctx.fillStyle='#8fd3ff';ctx.fillRect(gx-2,gy-10,4,4);
+    worldLabel(state.trophies[o.guardian.id]?'已封印':o.guardian.name+o.guardian.stars,gx,gy-15,'#8fd3ff',7);
+  }
   if(o.cave){
     const cx = Math.round(o.cavePos.x - cam.x), cy = Math.round(o.cavePos.y - cam.y);
     ctx.fillStyle = '#5a4a38'; ctx.fillRect(cx-7, cy-5, 14, 9);

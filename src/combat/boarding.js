@@ -1,3 +1,17 @@
+function formationY(i,n){ return n===1 ? 38 : 12+i*52/(n-1); }
+function makeBattleTeam(team){
+  const n=team.length;
+  const ours = [];
+  for(let i = 0; i < n; i++){
+    const c = {idx: team[i].idx, x: boat.x, y: boat.y};
+    const maxHp = crewMaxHp(c), w = crewWeapon(c);
+    ours.push({c, side: 0, hp: maxHp, maxHp, atkT: rnd(0.25, 0.75),
+      cd: crewAtkCd(c), range: Math.min(54, Math.max(9, crewAtkRange(c)*0.65)),
+      ranged: !!(w && w.type === 'musket'), speed: 18,
+      x: 22 + (i%2)*10, y: formationY(i, n), flash: 0, lunge: 0});
+  }
+  return ours;
+}
 function startBoarding(p){
   if(boarding || !p || p.hp <= 0) return;
   const kindN = p.kind.id === 'galleon' ? 5 : 3;
@@ -15,16 +29,7 @@ function startBoarding(p){
     save();
     return;
   }
-  const formationY = (i, count) => count === 1 ? 38 : 12 + i*52/(count-1);
-  const ours = [];
-  for(let i = 0; i < n; i++){
-    const c = {idx: team[i].idx, x: boat.x, y: boat.y};
-    const maxHp = crewMaxHp(c), w = crewWeapon(c);
-    ours.push({c, side: 0, hp: maxHp, maxHp, atkT: rnd(0.25, 0.75),
-      cd: crewAtkCd(c), range: Math.min(54, Math.max(9, crewAtkRange(c)*0.65)),
-      ranged: !!(w && w.type === 'musket'), speed: 18,
-      x: 22 + (i%2)*10, y: formationY(i, n), flash: 0, lunge: 0});
-  }
+  const ours=makeBattleTeam(team);
   const boardG = p.growth === undefined ? threatGrowth() : p.growth;
   const enemyHp = Math.round((p.event ? 30 : (kindN === 5 ? 26 : 20))*(0.75+0.5*boardG));
   const enemyAtk = (kindN >= 5 ? 5 : 4)*(0.25+0.95*boardG);
@@ -53,7 +58,7 @@ function queueBoardingEnd(win){
 function updateBoarding(dt){
   if(!boarding) return;
   const b = boarding;
-  if(pirates.indexOf(b.p) < 0 || b.p.hp <= 0){ boarding = null; boatStatus.tether = null; return; }
+  if(!b.cave && (pirates.indexOf(b.p) < 0 || b.p.hp <= 0)){ boarding = null; boatStatus.tether = null; return; }
   if(b.result){
     b.resultT -= dt;
     if(b.resultT <= 0) endBoarding(b.result === 'win');
@@ -65,13 +70,13 @@ function updateBoarding(dt){
   const enAlive = b.enemies.filter(o => o.hp > 0);
   if(!enAlive.length){ queueBoardingEnd(true); return; }
   if(!ourAlive.length){ queueBoardingEnd(false); return; }
-  if(ourAlive.length <= Math.max(1, Math.floor(b.ours.length*0.25)) && enAlive.length > ourAlive.length){
+  if(!b.cave && ourAlive.length <= Math.max(1, Math.floor(b.ours.length*0.25)) && enAlive.length > ourAlive.length){
     queueBoardingEnd(false); return;
   }
   if(b.t > 45){
     const ourSum = ourAlive.reduce((s, o) => s + o.hp, 0);
     const enSum = enAlive.reduce((s, o) => s + o.hp, 0);
-    queueBoardingEnd(ourSum >= enSum);
+    queueBoardingEnd(!b.cave && ourSum >= enSum);
     return;
   }
   for(const f of b.ours.concat(b.enemies)){
@@ -107,7 +112,7 @@ function updateBoarding(dt){
         if(f.atkT <= 0){
           f.atkT = f.cd;
           const dmg = side === 0 ? crewAtk(f.c) : Math.max(1, f.atk - crewDefense(tgt.c));
-          const survivorFloor = side === 1 && ourAlive.length === 1 && enAlive.length > 1 ? 1 : 0;
+          const survivorFloor = !b.cave && side === 1 && ourAlive.length === 1 && enAlive.length > 1 ? 1 : 0;
           tgt.hp = Math.max(survivorFloor, tgt.hp - dmg);
           tgt.flash = 0.2;
           if(f.ranged) b.shots.push({x: f.x, y: f.y, tx: tgt.x, ty: tgt.y, life: 0.18, max: 0.18, side});
@@ -137,6 +142,7 @@ function updateBoarding(dt){
   }
 }
 function endBoarding(win){
+  if(boarding.cave) return finishGuardianFight(win);
   const p = boarding.p;
   if(window.__dbgLog) window.__dbgLog(win ? 'end-win' : 'end-lose');
   const down = boarding.ours.filter(o => o.hp <= 0).length;
