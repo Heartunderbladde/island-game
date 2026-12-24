@@ -1192,17 +1192,21 @@ const SFX = {
     }
   }
 };
+// 只有海盗（海上/登岛袭击者）、Boss 类目标才计入战斗音乐；普通陆兽（无 isRaider/isBoss/isPirate）不算
+function isBgmCombatTarget(t){
+  return !!(t && t.hp > 0 && (t.isRaider || t.isCampPirate || t.isBoss || t.isPirate));
+}
 function isBgmCombat(){
   if(monster && monster.hp > 0) return true;
   if(pirates.some(p => p.hp > 0 && !p.retreat)) return true;
   if(boarding || pballs.length || bossShots.length) return true;
   for(const o of islands){
     if(!o) continue;
-    if((o.garrisonCrew || []).some(g => g && g.hp > 0 && g.st === 'fight')) return true;
+    if((o.garrisonCrew || []).some(g => g && g.hp > 0 && g.st === 'fight' && isBgmCombatTarget(g.target))) return true;
     if(o.boss && o.boss.hp > 0 && (o.boss.aggro || state.docked === o)) return true;
-    if(o.beasts && o.beasts.some(b => b && b.hp > 0 && (b.isRaider || (b.aggro && (state.docked === o || (o.garrisonCrew || []).length > 0))))) return true;
+    if(o.beasts && o.beasts.some(b => b && b.hp > 0 && (b.isRaider || (b.isCampPirate && b.aggro)))) return true;
   }
-  return crew.some(c => c && c.st === 'fight');
+  return crew.some(c => c && c.st === 'fight' && isBgmCombatTarget(c.target));
 }
 function combatProximity(){
   const FAR = 1000, NEAR = 260, SPAN = FAR - NEAR;
@@ -1221,11 +1225,11 @@ function combatProximity(){
     const dIsl = Math.max(0, Math.hypot(o.x - boat.x, o.y - boat.y) - (o.r || 60));
     const islP = Math.max(0, Math.min(1, 1 - dIsl / 900));
     if(o.boss && o.boss.hp > 0 && o.boss.aggro) p = Math.max(p, islP);
-    if((o.beasts && o.beasts.some(b => b && b.hp > 0 && (b.isRaider || b.aggro))) ||
-       (o.garrisonCrew && o.garrisonCrew.some(g => g && g.st === 'fight'))) p = Math.max(p, islP);
+    if((o.beasts && o.beasts.some(b => b && b.hp > 0 && (b.isRaider || (b.isCampPirate && b.aggro)))) ||
+       (o.garrisonCrew && o.garrisonCrew.some(g => g && g.hp > 0 && g.st === 'fight' && isBgmCombatTarget(g.target)))) p = Math.max(p, islP);
   }
   for(const c of crew){
-    if(!c || c.st !== 'fight') continue;
+    if(!c || c.st !== 'fight' || !isBgmCombatTarget(c.target)) continue;
     const d = Number.isFinite(c.x) ? Math.hypot(c.x - boat.x, c.y - boat.y) : 0;
     p = Math.max(p, Math.max(0, Math.min(1, 1 - Math.max(0, d - 120) / 700)));
   }
@@ -1239,10 +1243,10 @@ function combatThreat(){
   if(pballs.length || bossShots.length) n += 1.5;
   for(const o of islands){
     if(!o) continue;
-    if(o.beasts) for(const b of o.beasts) if(b && b.hp > 0 && b.isRaider) n += 0.9;
-    if(o.garrisonCrew) for(const g of o.garrisonCrew) if(g && g.hp > 0 && g.st === 'fight') n += 0.8;
+    if(o.beasts) for(const b of o.beasts) if(b && b.hp > 0 && (b.isRaider || (b.isCampPirate && b.aggro))) n += 0.9;
+    if(o.garrisonCrew) for(const g of o.garrisonCrew) if(g && g.hp > 0 && g.st === 'fight' && isBgmCombatTarget(g.target)) n += 0.8;
   }
-  for(const c of crew) if(c && c.st === 'fight') n += 0.8;
+  for(const c of crew) if(c && c.st === 'fight' && isBgmCombatTarget(c.target)) n += 0.8;
   return n;
 }
 // 原创 9/8 小调战斗曲（蒙德滑步吉格与 Lydian 色彩灵感，旋律不引用原曲）
