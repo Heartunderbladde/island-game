@@ -1544,7 +1544,7 @@ function makeIsland(x, y, r, type, name){
   const o = {x, y, name, type, lobes: [], carve: null, lagoon: null, coast: null,
              trees: [], deco: [], beasts: [], max: null, res: null,
              garrison: 0, stock: {wood:0,stone:0,fiber:0,food:0,water:0},
-             prodT: 0, cave: false, cavePos: null, caveCd: 0, buildings: [],
+             prodT: 0, cave: false, cavePos: null, caveCd: 0, caveExplored: false, buildings: [],
              dock: false, boss: null,
              smithy: false, smithyPos: null, armory: false, armoryPos: null,
              nodes: [], patches: [], ground: []};
@@ -1737,7 +1737,7 @@ function save(){
       shipGear: state.shipGear, shipEquip: state.shipEquip,
       trophies: state.trophies, pos: [boat.x, boat.y], hp: boat.hp, leak: boat.leak,
       day: day, dayTime: dayTime, stats: state.stats, torchMode: state.torchMode,
-      isl: islands.map(i => ({res: i.res, garrison: i.garrison, stock: i.stock, caveCd: i.caveCd,
+      isl: islands.map(i => ({res: i.res, garrison: i.garrison, stock: i.stock, caveCd: i.caveCd, caveExplored: !!i.caveExplored,
         dock: i.dock, dockPos: i.dockPos, smithy: !!i.smithy, smithyPos: i.smithyPos,
         armory: !!i.armory, armoryPos: i.armoryPos,
         bossFinal: !!(i.boss && i.boss.isFinal),
@@ -1816,7 +1816,8 @@ function load(){
         if(r.res) islands[i].res = r.res;
         if(typeof r.garrison === 'number') islands[i].garrison = r.garrison;
         if(r.stock) islands[i].stock = r.stock;
-        if(typeof r.caveCd === 'number') islands[i].caveCd = r.caveCd;
+        islands[i].caveExplored = !!r.caveExplored;
+        if(Number.isFinite(r.caveCd)) islands[i].caveCd = r.caveExplored ? 0 : Math.max(0,r.caveCd);
         if(r.dock){ islands[i].dock = true; islands[i].dockPos = r.dockPos || null; }
         if(r.smithy){ islands[i].smithy = true; islands[i].smithyPos = r.smithyPos || sampleOn(islands[i], 20); }
         if(r.armory){ islands[i].armory = true; islands[i].armoryPos = r.armoryPos || sampleOn(islands[i], 20); }
@@ -6876,22 +6877,35 @@ function withdrawGarrison(){
 }
 
 // ================= 洞穴探索 =================
+function exploringCave(o){
+  return o===state.docked && crew.some(c=>c.st==='explore');
+}
+function caveStatus(o){
+  if(o.caveExplored) return '已探索';
+  if(exploringCave(o)) return '探索中';
+  return o.caveCd>0 ? '冷却 '+Math.ceil(o.caveCd)+'s' : '可探索';
+}
+function updateCaveCooldowns(dt){
+  for(const o of islands) if(o.caveCd>0) o.caveCd=Math.max(0,o.caveCd-dt);
+}
 function exploreCave(){
   const o = state.docked;
-  if(!o || !o.cave || o.caveCd > 0) return;
-  const c = crew.find(c => c.hp > 10 && !c.hidden && !c.aboard &&
+  if(!o || !o.cave || o.caveExplored || o.caveCd > 0 || exploringCave(o) || rally.active) return;
+  const c = crew.find(c => !c.isCaptain && c.hp > 10 && !c.hidden && !c.aboard &&
     c.st !== 'explore' && c.st !== 'injured' && c.st !== 'down');
   if(!c){ banner('🕳 没有健康的船员可以探索'); return; }
   c.st = 'explore';
   c.carry = null;
-  o.caveCd = 120;
+  c.target=null; c.route=null;
   SFX.play('explore');
   updateDockPanel();
 }
 function finishExplore(c, o){
+  if(o.caveExplored || c.st !== 'explore') return;
   c.hidden = false;
   c.x = boat.x; c.y = boat.y;
-  if(Math.random() < 0.7){
+  if(Math.random() < 0.85){
+    o.caveExplored = true; o.caveCd = 0;
     const total = ri(10, 20);
     const ks = Object.keys(state.res);
     const cnt = {};
@@ -6910,10 +6924,10 @@ function finishExplore(c, o){
       if(addShipGear(sg)) msg += ' · ⛴ ' + shipGearTitle(sg);
     }
     const roll = Math.random();
-    if(roll < 0.25){
+    if(roll < 0.40){
       const id = addRelic();
       if(id) msg += ' ' + relicGainText(id);
-    } else if(roll < 0.55){
+    } else if(roll < 0.70){
       const kinds = ['medkit', 'keg', 'fixkit'];
       const kind = kinds[ri(0, 2)];
       if(addItem(kind)) msg += ' ' + (kind === 'medkit' ? '💊' : kind === 'keg' ? '💣' : '🔧');
@@ -6921,6 +6935,7 @@ function finishExplore(c, o){
     banner(msg);
     c.st = 'rest'; c.t = 1;
   } else {
+    o.caveCd = 120;
     c.hp = 4;
     banner('🕳 洞穴里有野兽！船员受伤逃回');
     c.st = 'rest'; c.t = 3;
@@ -9250,7 +9265,7 @@ function updateDockPanel(force){
   if(!force && $('dockPanel')._uiPointerDown) return;
   const o = state.docked;
   // 签名：内容没变就不重建 DOM（下拉选择/按钮操作不再被周期性重绘打断）
-  const sigNow = JSON.stringify([o.res,prio,o.garrison,aliveRaiders(o).length,Math.ceil(o.caveCd),
+  const sigNow = JSON.stringify([o.res,prio,o.garrison,aliveRaiders(o).length,caveStatus(o),
     o.buildings.map(b => [b.type,b.level||1,Math.ceil(b.hp||0),!!b.ruined]), o.dock, o.smithy, o.armory,
     ships.map(x => [x.name, x.state, Math.ceil(x.hp || 0), !!x.leak, x.cargo, x.leg]),
     state.res, state.up.cannon, state.up.crew, Math.floor(state.housing.growthT), goal, Math.ceil(cannonT*2)]);
@@ -9293,8 +9308,7 @@ function updateDockPanel(force){
   html += '<div class="btnRow">' +
     '<button id="btnGarr">留1人驻守(' + o.garrison + ')</button>' +
     '<button id="btnGarrOut" ' + (o.garrison ? '' : 'disabled') + '>撤回1人</button>' +
-    (o.cave ? '<button id="btnCave" ' + (o.caveCd > 0 ? 'disabled' : '') + '>探索洞穴' +
-      (o.caveCd > 0 ? '(' + Math.ceil(o.caveCd) + 's)' : '') + '</button>' : '') +
+    (o.cave ? '<button id="btnCave" ' + (o.caveExplored || o.caveCd>0 || exploringCave(o) ? 'disabled>'+caveStatus(o) : '>探索洞穴') + '</button>' : '') +
     '</div>';
   if(o.garrison) html += '<div class="tip dim">驻守 '+o.garrison+' 人 · 在岗 '+availableGarrisonWorkers(o).length+' · 战斗 '+(o.garrisonCrew||[]).filter(g=>g.st==='fight').length+' · 每20秒运回主船</div>';
   html += '<div class="secTitle">🏠 已建建筑（' + o.buildings.length + ' 座' +
@@ -9428,7 +9442,7 @@ function islandIntelInfo(o, idx){
     bossAggro, fighting, alert, stock, byType, stockText: Object.keys(stock).map(k => RES_CN[k] + '+' + stock[k]).join(' ') || '无',
     sig: [raiders,beasts,garWork,garFight,shoreFight,activeB,ruinsList.length,bHpSum,stockTextKey(stock),
       o.buildings.map(b=>b.type+(b.level||1)+(b.ruined?'r':'')).join(','),
-      state.docked === o, o.dock, o.garrison, !!o.cave, o.cave ? Math.ceil(o.caveCd || 0) : 0, fighting, alert, o.shipT ? Math.ceil(o.shipT) : 0].join('|')
+      state.docked === o, o.dock, o.garrison, !!o.cave, o.cave ? caveStatus(o) : '', fighting, alert, o.shipT ? Math.ceil(o.shipT) : 0].join('|')
   };
 }
 function stockTextKey(st){ return Object.keys(st).map(k => k + st[k]).join(','); }
@@ -9469,7 +9483,7 @@ function renderIntelPanel(force){
     }).join('、') + (Object.keys(i.byType).length > 5 ? ' 等' : '') || '无建筑';
     const ruinLine = i.ruins > 0 ? '<div class="cardSub" style="color:#ffc857">🔧 废墟 ' + i.ruins + ' 座（' + i.ruinsTypes.slice(0, 4).join('、') + '）· ' + (i.raiders > 0 ? '<span style="color:#ff8f8f">有海盗，需先清敌再修复</span>' : '可远程查看，靠岛/清敌后修复') + '</div>' : '';
     const bossLine = i.bossAlive ? ' · 👑 Boss 存活（HP ' + i.bossHp + '/' + i.bossMax + (i.bossAggro ? '，活跃' : '') + '）' : '';
-    const caveLine = o.cave ? ' · 🕳 洞穴' + ((o.caveCd || 0) > 0 ? '冷却 ' + Math.ceil(o.caveCd) + 's' : '可探索') : '';
+    const caveLine = o.cave ? ' · 🕳 洞穴' + caveStatus(o) : '';
     return '<div class="card intelCard' + cls + '">' +
       '<div class="cardHead"><span class="cardTitle">' + o.name + '</span><span class="cardActions">' + statusTag + metaTags + '</span></div>' +
       '<div class="cardSub">驻守 <b>' + o.garrison + '</b> 人 · 在岗 ' + i.garWork + ' · 战斗 ' + (i.garFight + i.shoreFight) + ' 人 · ' + stockLine + '</div>' +
@@ -10778,8 +10792,7 @@ function loop(ts){
   updateResearch(dt);
   updateTorch(dt);
   checkGoal();
-  if(state.docked && state.docked.caveCd > 0)
-    state.docked.caveCd = Math.max(0, state.docked.caveCd - dt);
+  updateCaveCooldowns(dt);
   for(let i=wake.length-1; i>=0; i--){
     wake[i].life -= dt;
     if(wake[i].life <= 0) wake.splice(i, 1);
