@@ -9,9 +9,12 @@ function drawBoarding(t){
   const ox=battleOrigin.x,oy=battleOrigin.y;
   const order=liveOrders(b);
   $('clearOrders').disabled=!order.length || !!b.result;
+  const ao = b.ours.filter(o=>o.hp>0).length, ae = b.enemies.filter(e=>e.hp>0).length;
+  if(b.caveRun){
+    drawCaveLandscape(ctx,t);
+  }else{
   ctx.fillStyle = 'rgba(5,16,29,0.94)'; ctx.fillRect(px, py, W, H);
   ctx.strokeStyle = '#d8b45a'; ctx.lineWidth = 2; ctx.strokeRect(px+1, py+1, W-2, H-2); ctx.lineWidth = 1;
-  const ao = b.ours.filter(o=>o.hp>0).length, ae = b.enemies.filter(e=>e.hp>0).length;
   ctx.fillStyle = '#ffd94a'; ctx.font = canvasFont(10,700); ctx.textAlign = 'center';
   ctx.fillText((b.cave?b.cave.guardian.name+' · 洞穴战  ':'⚔ 甲板接舷战  ') + b.ours.length + 'v' + b.enemies.length, px+W/2, py+13);
   ctx.font = canvasFont(7); ctx.fillStyle = '#a9c7de';
@@ -35,6 +38,7 @@ function drawBoarding(t){
   ctx.fillStyle = '#3f6fd1'; ctx.fillRect(px+15,py+39,3,76);
   ctx.fillStyle = '#c03a2a'; ctx.fillRect(px+252,py+39,3,76);
   }
+  }
   // 射手弹线在近景甲板内绘制，伤害在出招瞬间结算但过程可见
   for(const s of b.shots){
     ctx.strokeStyle = s.side === 0 ? 'rgba(255,225,130,'+(s.life/s.max)+')' : 'rgba(255,100,80,'+(s.life/s.max)+')';
@@ -49,6 +53,11 @@ function drawBoarding(t){
       return;
     }
     if(f.lunge > 0 && f.target) x += f.target.x >= f.x ? 2 : -2;
+    if(b.caveRun){
+      if(f.side)drawCaveBeast(ctx,f,x,y,t);
+      else drawCaveSailor(ctx,f,x,y,t,i,true);
+      return;
+    }
     if(f.guardian){
       ctx.save();ctx.translate(x,y);
       const rect=(x,y,w,h,color)=>{ctx.fillStyle=f.flash>0?'#ffffff':color;ctx.fillRect(x,y,w,h)};
@@ -96,18 +105,19 @@ function drawBoarding(t){
   for(const [i,e] of order.entries()){
     const x=ox+e.x,y=oy+e.y-8;
     ctx.strokeStyle=i===0?'#ffe5a0':'#8fd3ff';ctx.lineWidth=1;
-    ctx.strokeRect(x-7,y-9,14,20);
-    ctx.fillText('①②③④⑤'[i]||i+1,x+11,y-4);
+    const w=b.caveRun?(e.kind==='bear'?19:15):7,h=b.caveRun?(e.kind==='bear'?18:13):9;
+    ctx.strokeRect(x-w,y-h,w*2,h+11);
+    ctx.fillText('①②③④⑤'[i]||i+1,x+w+4,y-h+5);
   }
-  ctx.fillText(order.length?'集火顺序  '+order.map(e=>'敌 '+(b.enemies.indexOf(e)+1)).join(' → '):'自动选敌',W/2,133);
+  if(!b.caveRun)ctx.fillText(order.length?'集火顺序  '+order.map(e=>'敌 '+(b.enemies.indexOf(e)+1)).join(' → '):'自动选敌',W/2,133);
   if(b.intro > 0){
     ctx.fillStyle='rgba(5,16,29,0.75)';ctx.fillRect(px+50,py+66,W-100,24);
-    ctx.fillStyle='#ffd94a';ctx.font=canvasFont(10,700);ctx.fillText(b.cave?'守卫苏醒，准备迎战！':'搭接跳板，海盗登船！',px+W/2,py+81);
+    ctx.fillStyle='#ffd94a';ctx.font=canvasFont(10,700);ctx.fillText(b.caveRun?'遭遇猛兽，准备迎战！':b.cave?'守卫苏醒，准备迎战！':'搭接跳板，海盗登船！',px+W/2,py+81);
   }
   if(b.result){
     ctx.fillStyle='rgba(5,16,29,0.88)';ctx.fillRect(px+55,py+62,W-110,b.cave?44:32);
     ctx.fillStyle=b.result==='win'?'#8fe08a':'#ff8f8f';ctx.font=canvasFont(14,700);
-    ctx.fillText((b.cave?'洞穴':'接舷')+(b.result==='win'?'胜利':'失利'),px+W/2,py+83);
+    ctx.fillText((b.cave||b.caveRun?'洞穴':'接舷')+(b.result==='win'?'胜利':'失利'),px+W/2,py+83);
     if(b.cave){
       ctx.font=canvasFont(8,700);
       const result=b.result==='win' ? TROPHY_KEYS[b.cave.guardian.id]+' · 岸边出现两个高级秘宝箱' :

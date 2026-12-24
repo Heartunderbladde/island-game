@@ -46,6 +46,9 @@ economy/crates.js
 crew/maintenance.js
 crew/garrison.js
 world/caves.js
+world/cave-run.js
+render/cave-run.js
+ui/cave-run.js
 combat/guardian-caves.js
 economy/calendar.js
 world/navigation.js

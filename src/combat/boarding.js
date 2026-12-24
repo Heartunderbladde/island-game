@@ -58,7 +58,8 @@ function queueBoardingEnd(win){
 function updateBoarding(dt){
   if(!boarding) return;
   const b = boarding;
-  if(!b.cave && (pirates.indexOf(b.p) < 0 || b.p.hp <= 0)){ boarding = null; boatStatus.tether = null; return; }
+  const atSea=!b.cave && !b.caveRun;
+  if(atSea && (pirates.indexOf(b.p) < 0 || b.p.hp <= 0)){ boarding = null; boatStatus.tether = null; return; }
   if(b.result){
     b.resultT -= dt;
     if(b.resultT <= 0) endBoarding(b.result === 'win');
@@ -70,13 +71,13 @@ function updateBoarding(dt){
   const enAlive = b.enemies.filter(o => o.hp > 0);
   if(!enAlive.length){ queueBoardingEnd(true); return; }
   if(!ourAlive.length){ queueBoardingEnd(false); return; }
-  if(!b.cave && ourAlive.length <= Math.max(1, Math.floor(b.ours.length*0.25)) && enAlive.length > ourAlive.length){
+  if(atSea && ourAlive.length <= Math.max(1, Math.floor(b.ours.length*0.25)) && enAlive.length > ourAlive.length){
     queueBoardingEnd(false); return;
   }
   if(b.t >= 45){
     const ourSum = ourAlive.reduce((s, o) => s + o.hp, 0);
     const enSum = enAlive.reduce((s, o) => s + o.hp, 0);
-    queueBoardingEnd(!b.cave && ourSum >= enSum);
+    queueBoardingEnd(atSea && ourSum >= enSum);
     return;
   }
   for(const f of b.ours.concat(b.enemies)){
@@ -102,7 +103,8 @@ function updateBoarding(dt){
       }
       if(!tgt) continue;
       const dx = tgt.x-f.x, dy = tgt.y-f.y, d = Math.max(0.001, Math.hypot(dx, dy));
-      if(d > f.range){
+      // 普通洞穴内的近战可能刚好停在射程边缘，容忍浮点误差。
+      if(d > f.range+(b.caveRun?1e-6:0)){
         const sp = Math.min(d-f.range, f.speed*dt);
         f.x += dx/d*sp; f.y += dy/d*sp;
         f.x = Math.max(5, Math.min(225, f.x));
@@ -112,7 +114,7 @@ function updateBoarding(dt){
         if(f.atkT <= 0){
           f.atkT = f.cd;
           const dmg = side === 0 ? crewAtk(f.c) : Math.max(1, f.atk - crewDefense(tgt.c));
-          const survivorFloor = !b.cave && side === 1 && ourAlive.length === 1 && enAlive.length > 1 ? 1 : 0;
+          const survivorFloor = atSea && side === 1 && ourAlive.length === 1 && enAlive.length > 1 ? 1 : 0;
           tgt.hp = Math.max(survivorFloor, tgt.hp - dmg);
           tgt.flash = 0.2;
           if(f.ranged) b.shots.push({x: f.x, y: f.y, tx: tgt.x, ty: tgt.y, life: 0.18, max: 0.18, side});
@@ -142,6 +144,7 @@ function updateBoarding(dt){
   }
 }
 function endBoarding(win){
+  if(boarding.caveRun) return finishCaveBattle(win);
   if(boarding.cave) return finishGuardianFight(win);
   const p = boarding.p;
   if(window.__dbgLog) window.__dbgLog(win ? 'end-win' : 'end-lose');

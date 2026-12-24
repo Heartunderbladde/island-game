@@ -1,81 +1,277 @@
-// Browser regression case: cave.
-// Extracted from the former single-file harness; keep checks in this file.
-module.exports = async (ctx) => {
-  const { p, run, shot } = ctx;
-  await run(() => {
-    const o = islands.find((i) => i.cave);
-    nearIsl = o;
-    boat.x = o.x + o.R + 30;
-    boat.y = o.y;
+// Seed 75 has a normal cave and the crab guardian on the same island.
+module.exports = async ({ p, run, width, pointAtEnemy, shot }) => {
+  const click = (s) => width === 390 ? p.locator(s).tap() : p.locator(s).click();
+  const action = (name) => click('[data-cave="' + name + '"]');
+  const dock = () => run(() => {
+    nearIsl = islands.find((o) => o.guardian?.id === "crab");
+    nearIsl.beasts = [];
+    boat.x = nearIsl.x + nearIsl.R + 30;
+    boat.y = nearIsl.y;
     toggleDock();
-    const c = crew[1];
-    o.beasts = [];
-    exploreCave();
-    exploreCave();
-    check(
-      c.st === "explore" &&
-        crew.filter((a) => a.st === "explore").length === 1,
-      "explorer",
-    );
-    const loot = () =>
-      JSON.stringify([
-        state.res,
-        state.gear,
-        state.shipGear,
-        state.relics,
-        state.items,
-      ]);
-    const before = loot();
-    const random = Math.random;
-    Math.random = () => 0.85;
-    finishExplore(c, o);
-    Math.random = random;
-    check(
-      c.hp === 4 &&
-        !o.caveExplored &&
-        o.caveCd === 120 &&
-        before === loot() &&
-        $("btnCave").disabled,
-      "fail",
-    );
-    $("btnCave").scrollIntoView({ block: "center" });
+    check(state.docked.cave && !$("btnCave").disabled, "ordinary entrance");
   });
-  await shot("cave-retry");
+  const start = async (rooms, solo = false) => {
+    await click("#btnCave");
+    await p.evaluate(({ rooms, solo }) => {
+      const inputs = [...$("partyList").querySelectorAll("input")];
+      check($("partyHeading").textContent.includes("洞穴探索") &&
+        $("guardianBrief").hidden && inputs.filter(i => i.checked).length === 5 &&
+        inputs[5].disabled && +inputs[0].value === 6, "top five by power");
+      if (solo) {
+        for (const i of inputs) if (i.checked) i.click();
+        check($("partyFight").disabled, "no empty team");
+        inputs[0].click();
+      }
+      window.routeForTest = rooms.concat("boss");
+      window.tickBefore = state.stats.time;
+      window.saveBefore = localStorage.getItem(SAVE_KEY);
+    }, { rooms, solo });
+    await click("#partyFight");
+    await run(() => {
+      check(caveRun.phase === "walk" && !$("partyDialog").open &&
+        $("wrap").inert && $("dockPanel").style.display === "none", "start");
+      check($("caveDepth").children.length === 4 && caveRun.rooms[3] === "boss", "four floors");
+    });
+  };
+  const setupRoute = () => run(() => {
+    caveRooms = () => window.routeForTest;
+    window.inventory = () => JSON.stringify([state.res, state.items, state.gear,
+      state.shipGear, state.relics, state.equip, state.up.crew, crew.map(c => c.hp)]);
+    window.finishFight = () => {
+      for (let i = 0; boarding && i < 1050; i++) updateCaveRun(.05);
+      check(!boarding, "battle finished");
+    };
+  });
   await run(() => {
-    const o = state.docked,
-      c = crew[1];
-    state.docked = null;
-    updateCaveCooldowns(119);
-    check(o.caveCd > 0 && o.caveCd <= 1, "off");
-    updateCaveCooldowns(1);
-    state.docked = o;
-    c.hp = 22;
-    exploreCave();
-    check(c.st === "explore", "retry");
+    const plan = (...draws) => caveRooms(() => draws.shift()).join();
+    check(plan(.399, .4, .75) === "beast,chest,merchant,boss" &&
+      plan(.4, .74, .5) === "chest,chest,chest,boss" &&
+      plan(.75, .8, .9) === "merchant,merchant,merchant,boss" &&
+      plan(0, 0, 0, .499) === "beast,beast,chest,boss" &&
+      plan(0, 0, 0, .5) === "beast,beast,merchant,boss", "room weights and reroll");
     const random = Math.random;
-    let first = true;
-    Math.random = () => (first ? ((first = false), 0.849) : 0.65);
-    finishExplore(c, o);
-    Math.random = random;
-    check(
-      o.caveExplored &&
-        !o.caveCd &&
-        $("btnCave").disabled &&
-        $("btnCave").textContent === "已探索" &&
-        itemCount() === 1,
-      "success",
-    );
-    exploreCave();
-    check(c.st !== "explore", "once");
-    $("btnCave").scrollIntoView({ block: "center" });
+    try {
+      for (const [roll, kind] of [[.599, "resources"], [.6, "item"], [.85, "gear"], [.95, "shipGear"]]) {
+        Math.random = () => roll;
+        check(caveChestLoot(false)[0].kind === kind, "chest " + kind);
+      }
+      Math.random = () => .99;
+      check(caveChestLoot(true).length === 1, "final extras optional");
+      const two = caveEnemies(2, false);
+      check(two.length === 2 && two[0].ranged && two[0].hp === 11 &&
+        two[1].kind === "bat" && two[1].hp === 9, "two survivors");
+      Math.random = () => .4;
+      check(caveEnemies(3, false).every(e => e.kind === "lizard" && e.hp === 18), "lizard group");
+    } finally { Math.random = random; }
+    state.labGuide.done = true;
+    state.labGuide.active = false;
+    state.up.crew = 9;
+    backfillMilestones();
+    Object.assign(state.res, { wood: 100, stone: 100, food: 60, water: 60 });
+    state.gear = [];
+    state.items = { medkit: 0, keg: 0, fixkit: 0 };
+    state.equip[6] = { weapon: makeGear("musket", 2), armor: makeGear("armor", 2) };
+    save();
   });
-  await shot("cave-done");
+  await dock();
+  await setupRoute();
+  await click("#btnCave");
+  await shot("cave-party");
+  await click("#partyCancel");
+  await start(["chest", "merchant", "chest"], true);
+  await p.keyboard.press("Escape");
+  await p.keyboard.press("e");
+  await p.keyboard.press("g");
+  await run(() => {
+    check(caveRun.team.length === 1 && caveRun.team[0].ranged &&
+      caveRun.team[0].maxHp === crewMaxHp(crew[6]), "solo with equipment");
+    check(state.stats.time === tickBefore && !rally.active && !gearOpen, "world paused");
+    updateCaveRun(CAVE_TRAVEL);
+    check(caveRun.phase === "chest", "walk arrives automatically");
+    window.beforeChest = inventory();
+  });
+  await action("open");
+  await run(() => {
+    check(caveRun.bag.length === 1 && inventory() === beforeChest, "bag withheld");
+  });
+  await action("next");
+  await action("skip");
+  await run(() => {
+    check(document.querySelector('[data-cave="heal"]').disabled, "full health");
+    const wood = state.res.wood;
+    state.res.wood = 0;
+    renderCaveRoom();
+    check(document.querySelector('[data-cave="gear"]').disabled &&
+      document.querySelector('[data-cave="supply"]').disabled, "cannot afford");
+    state.res.wood = wood;
+    renderCaveRoom();
+  });
+  await action("gear");
+  await run(() => {
+    tradeInCave("supply");
+    check(state.res.wood === 75 && state.res.stone === 85 && state.gear.length === 1 &&
+      !itemCount() && caveRun.purchases.length === 1, "one immediate purchase");
+    check(localStorage.getItem(SAVE_KEY) === saveBefore, "no run save");
+  });
   await p.reload();
   await run(() => {
-    const o = islands.find((i) => i.cave);
-    check(o.caveExplored, "reload");
+    const o = islands.find(o => o.guardian?.id === "crab");
+    check(!caveRun && !o.caveExplored && !o.caveCd && !boarding &&
+      state.res.wood === 75 && state.res.stone === 85 && state.gear.length === 1 &&
+      !itemCount(), "reload aborts run, keeps merchant purchase");
+  });
+
+  await dock();
+  await setupRoute();
+  await start(["merchant", "chest", "beast"], true);
+  await action("skip");
+  await action("supply");
+  await run(() => {
+    check(itemCount() === 1 && state.res.wood === 63 && state.res.stone === 77, "supply");
+    window.beforeLoss = inventory();
+  });
+  await action("next");
+  await action("skip");
+  await action("open");
+  await action("next");
+  await action("skip");
+  await run(() => {
+    const b = boarding;
+    check(b.caveRun && !b.cave && b.enemies.length === 2, "solo encounter");
+    b.intro = 0;
+    updateCaveRun(.05);
+    check(!b.result, "no pirate retreat");
+    b.t = 44.99;
+    updateCaveRun(.05);
+    updateCaveRun(1.7);
+    check(caveRun.phase === "result" && caveRun.note.includes("超时") &&
+      !caveRun.bag.length && beforeLoss === inventory(), "timeout forfeits only bag");
+    check(!state.docked.caveExplored && state.docked.caveCd === 120 &&
+      crew[6].st === "rest" && crew[6].t === 8 && crew[0].st !== "rest", "cooldown and rest");
+    const save = JSON.parse(localStorage.getItem(SAVE_KEY));
+    check(save.isl[islands.indexOf(state.docked)].caveCd === 120 && !("caveRun" in save), "saved loss");
+  });
+  await shot("cave-fail");
+  await action("return");
+  await run(() => {
+    check(!caveRun && !$("wrap").inert && $("dockPanel").style.display === "block" &&
+      $("btnCave").disabled && !$("btnGuardian").disabled, "dock after loss");
+    updateCrew(8);
+    check(!crew[6].caveRest, "rest expires");
+    const o = state.docked;
+    state.docked = null;
+    updateCaveCooldowns(119);
+    check(o.caveCd > 0 && o.caveCd <= 1, "off-island cooldown");
+    updateCaveCooldowns(1);
+    state.docked = o;
+    updateDockPanel(true);
+  });
+  await start(["beast", "beast", "chest"]);
+  await action("skip");
+  await run(() => {
+    for (const f of boarding.ours) f.hp = 0;
+    finishFight();
+    check(caveRun.note.includes("全队倒下") && !state.docked.caveExplored &&
+      state.docked.caveCd === 120 && inventory() === beforeLoss, "wipe without casualties");
+    returnFromCave();
+    updateCrew(8);
+    updateCaveCooldowns(120);
+    for (let i = 0; i < 4; i++) state.equip[i] = {
+      weapon: makeGear("musket", 1), armor: makeGear("armor", 1)
+    };
+    updateDockPanel(true);
+  });
+
+  await start(["beast", "merchant", "chest"]);
+  await shot("cave-walk");
+  await action("skip");
+  await run(() => {
+    check(boarding.ours.length === 5 && boarding.enemies.length === 3, "five-person battle");
+    window.beforeWin = inventory();
+    boarding.ours[4].hp = 0;
+    // Set a precise wound at the end of combat so a random spider cannot kill the healer's target.
+    for (let i = 0; i < 1000 && !boarding.result; i++) updateCaveRun(.05);
+    check(boarding.result === "win", "automatic beast victory");
+    boarding.ours[0].hp = 1;
+    finishFight();
+    check(caveRun.phase === "cleared" && caveRun.bag.length === 1 &&
+      inventory() === beforeWin && caveRun.team[0].hp === 1, "beast loot and wounds");
+    const count = Object.values(caveRun.bag[0].amounts).reduce((a, b) => a+b, 0);
+    check(count >= 2 && count <= 4, "beast resource count");
+  });
+  await action("next");
+  await action("skip");
+  await shot("cave-merchant");
+  await action("heal");
+  await run(() => {
+    const [lead] = caveRun.team;
+    check(lead.hp === 1 + lead.maxHp / 2 && !caveRun.team[4].hp &&
+      state.res.food === 52 && state.res.water === 52, "heal survivors only");
+    window.afterHeal = inventory();
+  });
+  await action("next");
+  await action("skip");
+  await shot("cave-chest");
+  await run(() => {
+    const random = Math.random;
+    Math.random = () => .6;
+    try { openCaveChest(); } finally { Math.random = random; }
+  });
+  await action("next");
+  await action("skip");
+  await pointAtEnemy(0);
+  await click('[data-target="1"]');
+  await run(() => {
+    const b = boarding, bear = b.enemies[0];
+    check(b.ours.length === 4 && b.ours[0].hp === 1 + b.ours[0].maxHp / 2 &&
+      b.enemies.length === 3 && bear.kind === "bear" && bear.hp === 77 &&
+      bear.atk === 5 && bear.cd === 1.2, "boss scaled to survivors");
+    check(b.orders[0] === bear && b.orders[1] === b.enemies[1], "canvas and button focus");
+    check($("caveActions").getBoundingClientRect().bottom <= innerHeight, "visible actions");
+  });
+  await shot("cave-boss");
+  await click("#clearOrders");
+  await run(() => {
+    check(!boarding.orders.length, "clear focus");
+    finishFight();
+    check(caveRun.phase === "treasure" && inventory() === afterHeal &&
+      !state.docked.caveExplored && caveRun.bag.length === 2, "boss waits for final chest");
+  });
+  await shot("cave-treasure");
+  await run(() => {
+    const random = Math.random, gathered = state.stats.gathered;
+    const beast = Object.values(caveRun.bag[0].amounts).reduce((a, b) => a + b, 0);
+    const relics = JSON.stringify(state.relics), ships = state.shipGear.length;
+    Math.random = () => 0;
+    try { $("caveActions").querySelector("button").click(); } finally { Math.random = random; }
+    check(caveRun.win && state.docked.caveExplored && !state.docked.caveCd &&
+      !state.trophies.crab && state.stats.gathered === gathered + beast + 8 &&
+      itemCount() === 3 && state.gear.length === 2 && state.shipGear.length === ships + 1 &&
+      JSON.stringify(state.relics) !== relics, "all independent drops and bag paid");
+    const paid = inventory();
+    openCaveChest();
+    check(inventory() === paid && state.stats.time === tickBefore, "once, world still paused");
+  });
+  await shot("cave-done");
+  await action("return");
+  await click("#btnGuardian");
+  await run(() => {
+    check($("btnCave").disabled && $("btnCave").textContent === "已探索" &&
+      !$("guardianBrief").hidden && $("partyHeading").textContent.includes("巨蟹") &&
+      $("partyFight").textContent.includes("进入洞穴"), "independent guardian party");
+    $("partyFight").click();
+    check(boarding.cave === state.docked && !boarding.caveRun &&
+      !$("caveControls").getClientRects().length && !$("caveRoster").getClientRects().length,
+      "guardian arena restored");
+    finishGuardianFight(false);
+  });
+  await p.reload();
+  await run(() => {
+    const o = islands.find(o => o.guardian?.id === "crab");
+    check(o.caveExplored && !o.caveCd && !state.trophies.crab && state.gear.length === 2, "reload victory");
     state.tech.researched.telescope = true;
     toggleIntelPanel();
     check($("intelPanel").innerText.includes("已探索"), "intel");
   });
 };
+module.exports.seed = 75;

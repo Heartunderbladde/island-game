@@ -562,6 +562,77 @@ body.mobile-ui .panel{touch-action:pan-y;user-select:text;-webkit-user-select:te
 #partyList input{accent-color:#e8c979;width:18px;height:18px;flex-shrink:0}
 #partyDialog h3{margin:0;color:#ffe5a0}
 #partyList label:hover{background:#12304a}
+#partyDialog .battleOrders button{min-height:42px;touch-action:manipulation}
+#battleView>[hidden]{display:none}
+body.inCave #wrap{visibility:hidden}
+#battleView.dungeon{
+  inset:0;transform:none;width:100vw;height:100dvh;z-index:1800;
+  display:flex;flex-direction:column;align-items:center;justify-content:safe center;
+  padding:clamp(10px,2vh,24px) 3vw;overflow:auto;touch-action:pan-y;
+  font-size:clamp(14px,1.6vh,18px);font-variant-numeric:tabular-nums;
+  background:#061422;color:var(--ui-text);
+}
+.dungeon>*{flex-shrink:0;width:min(100%,max(600px,140dvh),1380px)}
+.caveHeading{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px}
+.caveHeading span{color:#a4bdd0}
+.caveHeading h2{font-size:1.45em;color:#ffe5a0}
+.caveHeading b{text-align:right;color:#8fd3ff}
+#caveDepth{display:flex;list-style:none;margin:12px 0;align-items:center;justify-content:center;gap:12px}
+#caveDepth li{display:flex;align-items:center;color:#a4bdd0;gap:8px;font-size:.94em}
+#caveDepth li+li::before{content:"";height:1px;width:clamp(12px,6vw,115px);background:#3c607c}
+#caveDepth b{width:24px;height:24px;border:1px solid currentColor;text-align:center;line-height:22px}
+#caveDepth .past{color:#9fe08a}
+#caveDepth .current{color:#ffe5a0}
+#caveDepth .current b{background:#e8c979;color:#071626;border-color:#e8c979}
+#battleView.dungeon #battleCanvas{
+  width:min(100%,max(570px,calc((100dvh - 315px)*1.9)),1380px);height:auto;
+  border-block:2px solid #967f51;cursor:default;image-rendering:pixelated
+}
+#battleView.dungeon[data-room-phase="fight"] #battleCanvas{cursor:crosshair}
+#caveRoster{display:flex;gap:8px;margin:10px 0 6px}
+#caveRoster>div{flex:1;display:flex;justify-content:space-between;gap:4px;align-items:center;
+  position:relative;background:#102b43;padding:8px 10px 11px;border-bottom:1px solid #345675}
+#caveRoster span{overflow-wrap:anywhere}
+#caveRoster b{color:#9fe08a;white-space:nowrap;font-size:.92em}
+#caveRoster i{position:absolute;bottom:0;left:0;height:3px;background:#9fe08a}
+#caveRoster .fallen{background:#211f2a;color:#ffd5cc}
+#caveRoster .fallen b{color:#ff8f8f}
+#caveBag{color:#e8c979;padding:5px 0 7px;border-bottom:1px solid #345675;line-height:1.5}
+.dungeon #battleOrders{padding:6px 0 0;color:#bdd2e2}
+#caveControls,#caveActions{display:flex;align-items:center;gap:10px}
+#caveControls{justify-content:space-between;padding-top:9px}
+#caveNote{line-height:1.55;color:#bdd2e2}
+#caveActions{flex-shrink:0}
+.dungeon button{min-height:42px;font-size:1em;touch-action:manipulation}
+#caveActions button{padding:6px 14px;line-height:1.4;min-width:104px}
+#caveActions button:only-child,#caveActions button[aria-pressed="true"]{
+  color:#ffe5a0;border:1px solid #e8c979;border-left-width:4px;background:#163d54;font-weight:700
+}
+#caveActions button:hover:not(:disabled){background:#255776}
+#caveActions button span,#caveActions button small{display:block;font-size:max(12px,.85em)}
+#caveActions button small{color:#bdd2e2}
+#caveActions button:disabled small{color:#ffce8b}
+.dungeon[data-room-phase="merchant"] #caveNote{max-width:23em}
+@media(max-width:1020px){
+  #caveControls{flex-direction:column;text-align:center}
+  #caveRoster>div{flex-direction:column;justify-content:center;padding:6px 3px 9px}
+}
+@media(max-width:640px){
+  #battleView.dungeon{padding:14px 3vw;gap:6px}
+  .caveHeading{grid-template-columns:1fr auto;gap:4px}
+  .caveHeading h2{grid-row:2;grid-column:1/-1;text-align:center;font-size:20px;margin-top:5px}
+  #caveDepth{justify-content:space-between;gap:5px;margin:10px 0 6px}
+  #caveDepth li{flex-direction:column;gap:4px;font-size:13px;flex:1}
+  #caveDepth li+li::before{display:none}
+  #caveRoster{gap:4px;margin:6px 0}
+  #caveRoster>div{font-size:13px}
+  #caveRoster b{font-size:12px}
+  #caveControls{padding-top:2px}
+  #caveActions{width:100%;gap:6px}
+  #caveActions button{min-width:0;flex:1;padding:7px 3px;min-height:46px}
+  .dungeon[data-room-phase="merchant"] #caveActions{display:grid;grid-template-columns:1fr 1fr}
+  .dungeon[data-room-phase="merchant"] #caveActions button{height:100%}
+}
 
 /* Leave the current objective and the highlighted resource visible together. */
 .mobile-ui.dock-tutorial #tutorialPanel{z-index:65;width:min(76vw,350px);right:auto;left:5vw;font-size:12px}
@@ -686,15 +757,31 @@ body.mobile-ui .panel{touch-action:pan-y;user-select:text;-webkit-user-select:te
 </div>
 <dialog id="partyDialog" aria-labelledby="partyHeading">
   <h3 id="partyHeading"></h3>
+  <div id="guardianBrief">
   <p class="tip">选 1–5 名随船人员，在 45 秒内击败守卫和两名随从，夺取密钥和两个高级秘宝箱。</p>
   <p class="tip">全队倒下或超时会撤回。船员行动减速 10 秒，不减员、不损失物资或船体耐久，可立即重试。</p>
+  </div>
+  <div id="exploreBrief" hidden>
+    <p class="tip">选 1–5 人探索四层洞穴，约需 2–3 分钟。队员血量逐层保留，倒下后本次不能再战。</p>
+    <p class="tip">每战限时 45 秒。全队倒下或超时会丢失探索背包，120 秒后可重试。商人处购买的物品保留。</p>
+  </div>
   <div id="partyList"></div>
   <div class="battleOrders"><button id="partyCancel">返回</button><button id="partyFight">进入洞穴</button></div>
 </dialog>
 <div id="caveBackdrop" hidden></div>
 <section id="battleView" hidden aria-label="战斗指挥">
+  <header id="caveHeader" hidden>
+    <div class="caveHeading"><span id="caveIsland"></span><h2 id="caveRoom"></h2><b id="caveClock"></b></div>
+    <ol id="caveDepth" aria-label="探索进度"></ol>
+  </header>
   <canvas id="battleCanvas" width="810" height="426" aria-label="点选敌人安排集火顺序"></canvas>
-  <div class="battleOrders"><span>点敌人依次集火，再点移除</span><button id="clearOrders">清除指令</button></div>
+  <div id="caveRoster" hidden></div>
+  <div id="caveBag" hidden></div>
+  <div class="battleOrders" id="battleOrders"><span>点敌人依次集火，再点移除</span><button id="clearOrders">清除指令</button></div>
+  <footer id="caveControls" hidden>
+    <div id="caveNote" role="status"></div>
+    <div id="caveActions"></div>
+  </footer>
 </section>
 <script>
 'use strict';
@@ -2557,6 +2644,10 @@ function resetInputState(){
   boat.vx = 0; boat.vy = 0;
 }
 addEventListener('keydown', e => {
+  if(caveRun){
+    if(e.code==='Escape') e.preventDefault();
+    return;
+  }
   if($('partyDialog').open || boarding?.cave) return;
   if(captainNameModalOpen){
     if(e.code === 'Escape'){ e.preventDefault(); closeCaptainNameModal(false); }
@@ -2656,7 +2747,7 @@ $('dockPanel').addEventListener('click', e => {
   if(btn.id === 'btnGarr') return leaveGarrison();
   if(btn.id === 'btnGarrOut') return withdrawGarrison();
   if(btn.id === 'btnGuardian') return chooseGuardianParty(o);
-  if(btn.id === 'btnCave') return exploreCave();
+  if(btn.id === 'btnCave') return chooseCaveParty(o);
   if(btn.id === 'btnDock') return buildDock(o);
   if(btn.id === 'btnShip') return buildShip(o);
   if(btn.id === 'btnGearDock') return toggleGearPanel();
@@ -4420,6 +4511,14 @@ function updateCrew(dt){
   const o = state.docked;
   for(const c of crew){
     if(c.rallyBoarded){ c.x = boat.x; c.y = boat.y; continue; }
+    if(c.caveRest && c.st==='rest'){
+      c.t-=dt;
+      if(c.t>0)continue;
+      c.caveRest=false;
+      c.st=c.carry?'boat':'shore';
+      if(!c.isCaptain && !c.carry)newShoreTarget(c);
+      continue;
+    }
     if(c.isCaptain){
       if(rally.active || c.st === 'rally') continue; // E 集结：由 updateRally 统一跑回船上
       if(c.aboard){ c.x = boat.x; c.y = boat.y; c.st = 'aboard'; continue; }
@@ -4525,16 +4624,6 @@ function updateCrew(dt){
       c.hp = Math.min(crewMaxHp(c), c.hp + dt*2);
       c.t -= dt;
       if(c.t <= 0 && c.hp >= crewMaxHp(c)*0.62){ c.st = 'shore'; newShoreTarget(c); } // 回到六成血再出工
-    } else if(c.st === 'explore'){
-      if(!c.hidden){
-        if(moveTo(c, o.cavePos.x, o.cavePos.y, crewSpd(), dt, o)){
-          c.hidden = true;
-          c.t = rnd(12, 20);
-        }
-      } else {
-        c.t -= dt;
-        if(c.t <= 0) finishExplore(c, o);
-      }
     }
     trackCrewMotion(c,x0,y0,dt);
   }
@@ -6143,7 +6232,8 @@ function queueBoardingEnd(win){
 function updateBoarding(dt){
   if(!boarding) return;
   const b = boarding;
-  if(!b.cave && (pirates.indexOf(b.p) < 0 || b.p.hp <= 0)){ boarding = null; boatStatus.tether = null; return; }
+  const atSea=!b.cave && !b.caveRun;
+  if(atSea && (pirates.indexOf(b.p) < 0 || b.p.hp <= 0)){ boarding = null; boatStatus.tether = null; return; }
   if(b.result){
     b.resultT -= dt;
     if(b.resultT <= 0) endBoarding(b.result === 'win');
@@ -6155,13 +6245,13 @@ function updateBoarding(dt){
   const enAlive = b.enemies.filter(o => o.hp > 0);
   if(!enAlive.length){ queueBoardingEnd(true); return; }
   if(!ourAlive.length){ queueBoardingEnd(false); return; }
-  if(!b.cave && ourAlive.length <= Math.max(1, Math.floor(b.ours.length*0.25)) && enAlive.length > ourAlive.length){
+  if(atSea && ourAlive.length <= Math.max(1, Math.floor(b.ours.length*0.25)) && enAlive.length > ourAlive.length){
     queueBoardingEnd(false); return;
   }
   if(b.t >= 45){
     const ourSum = ourAlive.reduce((s, o) => s + o.hp, 0);
     const enSum = enAlive.reduce((s, o) => s + o.hp, 0);
-    queueBoardingEnd(!b.cave && ourSum >= enSum);
+    queueBoardingEnd(atSea && ourSum >= enSum);
     return;
   }
   for(const f of b.ours.concat(b.enemies)){
@@ -6187,7 +6277,8 @@ function updateBoarding(dt){
       }
       if(!tgt) continue;
       const dx = tgt.x-f.x, dy = tgt.y-f.y, d = Math.max(0.001, Math.hypot(dx, dy));
-      if(d > f.range){
+      // 普通洞穴内的近战可能刚好停在射程边缘，容忍浮点误差。
+      if(d > f.range+(b.caveRun?1e-6:0)){
         const sp = Math.min(d-f.range, f.speed*dt);
         f.x += dx/d*sp; f.y += dy/d*sp;
         f.x = Math.max(5, Math.min(225, f.x));
@@ -6197,7 +6288,7 @@ function updateBoarding(dt){
         if(f.atkT <= 0){
           f.atkT = f.cd;
           const dmg = side === 0 ? crewAtk(f.c) : Math.max(1, f.atk - crewDefense(tgt.c));
-          const survivorFloor = !b.cave && side === 1 && ourAlive.length === 1 && enAlive.length > 1 ? 1 : 0;
+          const survivorFloor = atSea && side === 1 && ourAlive.length === 1 && enAlive.length > 1 ? 1 : 0;
           tgt.hp = Math.max(survivorFloor, tgt.hp - dmg);
           tgt.flash = 0.2;
           if(f.ranged) b.shots.push({x: f.x, y: f.y, tx: tgt.x, ty: tgt.y, life: 0.18, max: 0.18, side});
@@ -6227,6 +6318,7 @@ function updateBoarding(dt){
   }
 }
 function endBoarding(win){
+  if(boarding.caveRun) return finishCaveBattle(win);
   if(boarding.cave) return finishGuardianFight(win);
   const p = boarding.p;
   if(window.__dbgLog) window.__dbgLog(win ? 'end-win' : 'end-lose');
@@ -6275,9 +6367,12 @@ function drawBoarding(t){
   const ox=battleOrigin.x,oy=battleOrigin.y;
   const order=liveOrders(b);
   $('clearOrders').disabled=!order.length || !!b.result;
+  const ao = b.ours.filter(o=>o.hp>0).length, ae = b.enemies.filter(e=>e.hp>0).length;
+  if(b.caveRun){
+    drawCaveLandscape(ctx,t);
+  }else{
   ctx.fillStyle = 'rgba(5,16,29,0.94)'; ctx.fillRect(px, py, W, H);
   ctx.strokeStyle = '#d8b45a'; ctx.lineWidth = 2; ctx.strokeRect(px+1, py+1, W-2, H-2); ctx.lineWidth = 1;
-  const ao = b.ours.filter(o=>o.hp>0).length, ae = b.enemies.filter(e=>e.hp>0).length;
   ctx.fillStyle = '#ffd94a'; ctx.font = canvasFont(10,700); ctx.textAlign = 'center';
   ctx.fillText((b.cave?b.cave.guardian.name+' · 洞穴战  ':'⚔ 甲板接舷战  ') + b.ours.length + 'v' + b.enemies.length, px+W/2, py+13);
   ctx.font = canvasFont(7); ctx.fillStyle = '#a9c7de';
@@ -6301,6 +6396,7 @@ function drawBoarding(t){
   ctx.fillStyle = '#3f6fd1'; ctx.fillRect(px+15,py+39,3,76);
   ctx.fillStyle = '#c03a2a'; ctx.fillRect(px+252,py+39,3,76);
   }
+  }
   // 射手弹线在近景甲板内绘制，伤害在出招瞬间结算但过程可见
   for(const s of b.shots){
     ctx.strokeStyle = s.side === 0 ? 'rgba(255,225,130,'+(s.life/s.max)+')' : 'rgba(255,100,80,'+(s.life/s.max)+')';
@@ -6315,6 +6411,11 @@ function drawBoarding(t){
       return;
     }
     if(f.lunge > 0 && f.target) x += f.target.x >= f.x ? 2 : -2;
+    if(b.caveRun){
+      if(f.side)drawCaveBeast(ctx,f,x,y,t);
+      else drawCaveSailor(ctx,f,x,y,t,i,true);
+      return;
+    }
     if(f.guardian){
       ctx.save();ctx.translate(x,y);
       const rect=(x,y,w,h,color)=>{ctx.fillStyle=f.flash>0?'#ffffff':color;ctx.fillRect(x,y,w,h)};
@@ -6362,18 +6463,19 @@ function drawBoarding(t){
   for(const [i,e] of order.entries()){
     const x=ox+e.x,y=oy+e.y-8;
     ctx.strokeStyle=i===0?'#ffe5a0':'#8fd3ff';ctx.lineWidth=1;
-    ctx.strokeRect(x-7,y-9,14,20);
-    ctx.fillText('①②③④⑤'[i]||i+1,x+11,y-4);
+    const w=b.caveRun?(e.kind==='bear'?19:15):7,h=b.caveRun?(e.kind==='bear'?18:13):9;
+    ctx.strokeRect(x-w,y-h,w*2,h+11);
+    ctx.fillText('①②③④⑤'[i]||i+1,x+w+4,y-h+5);
   }
-  ctx.fillText(order.length?'集火顺序  '+order.map(e=>'敌 '+(b.enemies.indexOf(e)+1)).join(' → '):'自动选敌',W/2,133);
+  if(!b.caveRun)ctx.fillText(order.length?'集火顺序  '+order.map(e=>'敌 '+(b.enemies.indexOf(e)+1)).join(' → '):'自动选敌',W/2,133);
   if(b.intro > 0){
     ctx.fillStyle='rgba(5,16,29,0.75)';ctx.fillRect(px+50,py+66,W-100,24);
-    ctx.fillStyle='#ffd94a';ctx.font=canvasFont(10,700);ctx.fillText(b.cave?'守卫苏醒，准备迎战！':'搭接跳板，海盗登船！',px+W/2,py+81);
+    ctx.fillStyle='#ffd94a';ctx.font=canvasFont(10,700);ctx.fillText(b.caveRun?'遭遇猛兽，准备迎战！':b.cave?'守卫苏醒，准备迎战！':'搭接跳板，海盗登船！',px+W/2,py+81);
   }
   if(b.result){
     ctx.fillStyle='rgba(5,16,29,0.88)';ctx.fillRect(px+55,py+62,W-110,b.cave?44:32);
     ctx.fillStyle=b.result==='win'?'#8fe08a':'#ff8f8f';ctx.font=canvasFont(14,700);
-    ctx.fillText((b.cave?'洞穴':'接舷')+(b.result==='win'?'胜利':'失利'),px+W/2,py+83);
+    ctx.fillText((b.cave||b.caveRun?'洞穴':'接舷')+(b.result==='win'?'胜利':'失利'),px+W/2,py+83);
     if(b.cave){
       ctx.font=canvasFont(8,700);
       const result=b.result==='win' ? TROPHY_KEYS[b.cave.guardian.id]+' · 岸边出现两个高级秘宝箱' :
@@ -8123,73 +8225,599 @@ function withdrawGarrison(){
 }
 
 // ================= 洞穴探索 =================
-function exploringCave(o){
-  return o===state.docked && crew.some(c=>c.st==='explore');
-}
 function caveStatus(o){
   if(o.caveExplored) return '已探索';
-  if(exploringCave(o)) return '探索中';
   return o.caveCd>0 ? '冷却 '+Math.ceil(o.caveCd)+'s' : '可探索';
 }
 function updateCaveCooldowns(dt){
   for(const o of islands) if(o.caveCd>0) o.caveCd=Math.max(0,o.caveCd-dt);
 }
-function exploreCave(){
-  const o = state.docked;
-  if(!o || !o.cave || o.caveExplored || o.caveCd > 0 || exploringCave(o) || rally.active) return;
-  const c = crew.find(c => !c.isCaptain && c.hp > 10 && !c.hidden && !c.aboard &&
-    c.st !== 'explore' && c.st !== 'injured' && c.st !== 'down');
-  if(!c){ banner('🕳 没有健康的船员可以探索'); return; }
-  c.st = 'explore';
-  c.carry = null;
-  c.target=null; c.route=null;
-  SFX.play('explore');
-  updateDockPanel();
-}
-function finishExplore(c, o){
-  if(o.caveExplored || c.st !== 'explore') return;
-  c.hidden = false;
-  c.x = boat.x; c.y = boat.y;
-  if(Math.random() < 0.85){
-    o.caveExplored = true; o.caveCd = 0;
-    const total = ri(10, 20);
-    const ks = Object.keys(state.res);
-    const cnt = {};
-    for(let i=0;i<total;i++){
-      const k = ks[ri(0,4)];
-      gainRes(k, 1);
-      cnt[k] = (cnt[k]||0)+1;
+// 普通洞穴只在内存中保留队伍和战利品。守卫洞穴仍由 boarding.cave 结算。
+let caveRun=null;
+const CAVE_TRAVEL=20;
+const CAVE_ROOMS={beast:'猛兽巢穴',chest:'遗落宝箱',merchant:'地精商人',boss:'巨熊巢穴'};
+const CAVE_BEASTS={
+  bat:{name:'洞窟蝙蝠',hp:10,atk:2,cd:.8,speed:28,range:9},
+  lizard:{name:'岩甲蜥',hp:18,atk:3,cd:1.1,speed:13,range:10},
+  spider:{name:'毒囊蛛',hp:12,atk:2,cd:1,speed:15,range:45,ranged:true},
+  bear:{name:'洞穴巨熊',hp:70,atk:5,cd:1.2,speed:14,range:13}
+};
+const CAVE_ITEMS={medkit:'药包',keg:'火药桶',fixkit:'修理包'};
+const CAVE_SHOP={
+  heal:{name:'治疗',cost:{food:8,water:8},effect:'存活队员恢复 50% 生命'},
+  supply:{name:'补给包',cost:{wood:12,stone:8},effect:'随机道具 ×1'},
+  gear:{name:'神秘装备',cost:{wood:25,stone:15},effect:'中级船员装备 ×1'}
+};
+function caveRooms(random=Math.random){
+  const rooms=[];
+  let beasts=0;
+  for(let i=0;i<3;i++){
+    const r=random();
+    let type=r<.4?'beast':r<.75?'chest':'merchant';
+    if(type==='beast'){
+      if(beasts===2)type=random()<.5?'chest':'merchant';
+      else beasts++;
     }
-    let msg = '🕳 探索成功：' + Object.keys(cnt).map(k => RES_CN[k] + '+' + cnt[k]).join(' ');
-    if(Math.random() < 0.5){
-      const g = rollGear(1);
-      if(addGear(g)) msg += ' · ' + gearTitle(g);
-    }
-    if(Math.random() < 0.3){ // 船用装备独立掉落
-      const sg = rollShipGear(1);
-      if(addShipGear(sg)) msg += ' · ⛴ ' + shipGearTitle(sg);
-    }
-    const roll = Math.random();
-    if(roll < 0.40){
-      const id = addRelic();
-      if(id) msg += ' ' + relicGainText(id);
-    } else if(roll < 0.70){
-      const kinds = ['medkit', 'keg', 'fixkit'];
-      const kind = kinds[ri(0, 2)];
-      if(addItem(kind)) msg += ' ' + (kind === 'medkit' ? '💊' : kind === 'keg' ? '💣' : '🔧');
-    }
-    banner(msg);
-    c.st = 'rest'; c.t = 1;
-  } else {
-    o.caveCd = 120;
-    c.hp = 4;
-    banner('🕳 洞穴里有野兽！船员受伤逃回');
-    c.st = 'rest'; c.t = 3;
+    rooms.push(type);
   }
-  save();
-  updateDockPanel();
+  return rooms.concat('boss');
 }
-
+function caveEnemies(alive,final){
+  const n=alive<=2?2:3,group=ri(0,2);
+  const kinds=['bat','lizard','spider'];
+  return Array.from({length:n},(_,i)=>{
+    const kind=final?(i===0?'bear':kinds[ri(0,2)]):group===2&&i>0?'bat':kinds[group];
+    const def=CAVE_BEASTS[kind],hp=Math.round(def.hp*(.8+.1*(alive-1)));
+    const row=final && n===3?[1,0,2][i]:i;
+    return {...def,kind,side:1,hp,maxHp:hp,x:kind==='bear'?211:190+(i%2)*12,y:formationY(row,n),
+      atkT:.4,flash:0,lunge:0};
+  });
+}
+function startCaveRun(o,team){
+  resetInputState();closePanels();
+  caveRun={island:o,team:makeBattleTeam(team),rooms:caveRooms(),floor:0,bag:[],purchases:[],phase:'start'};
+  showCaveView(true);
+  nextCaveFloor();
+}
+function nextCaveFloor(){
+  const r=caveRun;
+  if(!r || !['start','cleared'].includes(r.phase) || r.floor>=4)return;
+  r.room=r.rooms[r.floor++];
+  r.phase='walk';r.walk=0;r.note='';
+  renderCaveRoom();
+}
+function enterCaveRoom(){
+  const r=caveRun;
+  if(r?.phase!=='walk')return;
+  if(r.room==='merchant' || r.room==='chest'){
+    r.phase=r.room;
+  }else{
+    r.phase='fight';
+    // 留下同一批临时战士和伤势，只重排存活者。倒下者仍显示在队伍栏中。
+    const ours=r.team.filter(f=>f.hp>0);
+    ours.forEach((f,i)=>Object.assign(f,{x:22+(i%2)*10,y:formationY(i,ours.length),target:null,
+      flash:0,lunge:0,atkT:rnd(.25,.75)}));
+    boarding={caveRun:true,ours,enemies:caveEnemies(ours.length,r.room==='boss'),orders:[],
+      intro:.7,t:0,shots:[],texts:[],result:null,resultT:0};
+  }
+  renderCaveRoom();
+}
+function updateCaveRun(dt){
+  if(caveRun.phase==='walk'){
+    caveRun.walk+=dt;
+    if(caveRun.walk>=CAVE_TRAVEL)enterCaveRoom();
+  }else if(caveRun.phase==='fight')updateBoarding(dt);
+}
+function caveResources(min,max){
+  const keys=Object.keys(RES_CN),count=ri(min,max),amounts={};
+  for(let i=0;i<count;i++){
+    const k=keys[ri(0,keys.length-1)];
+    amounts[k]=(amounts[k]||0)+1;
+  }
+  return {kind:'resources',amounts};
+}
+function caveItem(){
+  const items=Object.keys(CAVE_ITEMS);
+  return {kind:'item',id:items[ri(0,items.length-1)]};
+}
+function caveChestLoot(final){
+  if(!final){
+    const r=Math.random();
+    if(r<.6)return [caveResources(4,8)];
+    if(r<.85)return [caveItem()];
+    return [{kind:r<.95?'gear':'shipGear'}];
+  }
+  const loot=[caveResources(8,14)];
+  if(Math.random()<.5)loot.push(caveItem());
+  if(Math.random()<.3)loot.push({kind:'gear'});
+  if(Math.random()<.2)loot.push({kind:'shipGear'});
+  if(Math.random()<.3)loot.push({kind:'relic'});
+  return loot;
+}
+function caveLootText(drop){
+  if(drop.kind==='resources')return plainCost(drop.amounts);
+  if(drop.kind==='item')return CAVE_ITEMS[drop.id];
+  return {gear:'中级船员装备',shipGear:'中级船用装备',relic:'遗物'}[drop.kind];
+}
+// 在实际入库时才生成装备 ID，沿用原有库存上限及折返规则。
+function grantCaveLoot(drop){
+  switch(drop.kind){
+    case 'resources':
+      for(const [key,n] of Object.entries(drop.amounts))gainRes(key,n);
+      return caveLootText(drop);
+    case 'item':return addItem(drop.id)?CAVE_ITEMS[drop.id]:'道具栏满，木材+5';
+    case 'gear':{
+      const g=rollGear(1);
+      return addGear(g)?gearTitle(g):'装备库满，木材+12';
+    }
+    case 'shipGear':{
+      const g=rollShipGear(1);
+      return addShipGear(g)?shipGearTitle(g):'船装库满，木材+12';
+    }
+    case 'relic':{
+      const before=state.items.medkit,id=addRelic();
+      return id?RELICS[id].name:state.items.medkit>before?'遗物已集齐，药包+1':'遗物和道具已满，木材+5';
+    }
+  }
+}
+function finishCaveBattle(win){
+  const r=caveRun;
+  const timeout=boarding.ours.some(f=>f.hp>0);
+  boarding=null;
+  if(!win)return settleCaveRun(false,timeout?'战斗超时':'全队倒下');
+  if(r.room==='boss'){
+    r.phase='treasure';
+  }else{
+    const loot=caveResources(2,4);
+    r.bag.push(loot);
+    r.phase='cleared';
+    r.note='猛兽已击退，收获 '+caveLootText(loot);
+  }
+  renderCaveRoom();
+}
+function openCaveChest(){
+  const r=caveRun;
+  if(!r || !['chest','treasure'].includes(r.phase))return;
+  const final=r.phase==='treasure',loot=caveChestLoot(final);
+  r.bag.push(...loot);
+  if(final)return settleCaveRun(true);
+  r.phase='cleared';
+  r.note='装入背包 · '+caveLootText(loot[0]);
+  renderCaveRoom();
+}
+function caveShopBlock(id){
+  if(id==='heal' && !caveRun.team.some(f=>f.hp>0 && f.hp<f.maxHp))return '存活队员已满血';
+  if(id==='supply' && itemCount()>=itemSlots())return '道具栏已满';
+  if(id==='gear' && state.gear.length>=GEAR_CAP)return '装备库已满';
+  return canAfford(CAVE_SHOP[id].cost)?'':'物资不足';
+}
+function tradeInCave(id){
+  const r=caveRun;
+  if(r?.phase!=='merchant')return;
+  if(id==='leave'){
+    r.note='已离开摊位，继续深入洞穴。';
+  }else{
+    if(!Object.hasOwn(CAVE_SHOP,id) || caveShopBlock(id) || !pay(CAVE_SHOP[id].cost))return;
+    let receipt;
+    if(id==='heal'){
+      for(const f of r.team)if(f.hp>0)f.hp=Math.min(f.maxHp,f.hp+f.maxHp*.5);
+      receipt='队伍治疗';
+    }else receipt=grantCaveLoot(id==='supply'?caveItem():{kind:'gear'});
+    r.purchases.push(receipt);
+    r.note=id==='heal'?'存活队员已接受治疗。':'已收入主船 · '+receipt;
+  }
+  r.phase='cleared';
+  renderCaveRoom();
+}
+function settleCaveRun(win,reason){
+  const r=caveRun;
+  if(!r || r.phase==='result')return;
+  r.phase='result';r.win=win;
+  if(win){
+    r.rewards=r.bag.map(grantCaveLoot);
+    r.island.caveExplored=true;
+    r.island.caveCd=0;
+    r.note='已带回全部战利品，本岛洞穴探索完毕。';
+  }else{
+    r.island.caveCd=120;
+    r.note=reason+'，探索背包丢失。队员休整 8 秒，120 秒后可重试。';
+    for(const f of r.team){
+      const c=crew.find(c=>c.idx===f.c.idx);
+      if(c)Object.assign(c,{st:'rest',t:8,delay:0,caveRest:true,target:null,route:null,walking:false});
+    }
+  }
+  r.bag.length=0;
+  save();
+  renderCaveRoom();
+}
+function returnFromCave(){
+  if(caveRun?.phase!=='result')return;
+  caveRun=null;
+  showCaveView(false);
+  resetInputState();
+  $('dockPanel').style.display='block';
+  updateDockPanel(true);updateHUD();updateMobileHud();updatePrompt();
+}
+// 复用战斗画布的 270×142 坐标。远岩、矿道与近景按不同速度掠过。
+function cavePen(c){
+  return (x,y,w,h,color)=>{
+    c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),w,h);
+  };
+}
+function caveOval(c,x,y,w,h,color){
+  const rect=cavePen(c);
+  for(let j=-h;j<=h;j++){
+    const half=Math.round(w*Math.sqrt(1-j*j/((h+1)*(h+1))));
+    rect(x-half,y+j,half*2+1,1,color);
+  }
+}
+function caveTorch(c,x,y,t){
+  const p=cavePen(c),s=Math.round(1.5*Math.sin(t*8+x));
+  for(let i=4;i>0;i--)caveOval(c,x,y-3,i*5+s,i*5,'rgba(251,141,51,.065)');
+  p(x-2,y+2,5,9,'#261b1c');p(x,y,1,9,'#c2773b');
+  p(x-3,y,7,3,'#482d25');p(x-2,y,5,1,'#d7964b');
+  p(x-2,y-5,5,5,'#e96828');p(x-1,y-8+s,3,6,'#ffac37');
+  p(x+s,y-10+s,1,4,'#ffe473');p(x-1,y-4,3,4,'#ffdf5f');p(x,y-3,1,3,'#fffad0');
+  for(let i=0;i<3;i++)p(x+Math.sin(i*3+t*3)*3,y-6-((t*9+i*5)%15),1,1,'#ffbd57');
+}
+function caveCrystal(c,x,y,size){
+  const p=cavePen(c);
+  for(let i=-1;i<2;i++){
+    const h=size-(i?5:0);
+    for(let j=0;j<h;j++){
+      const dx=x+i*(4+j*.28),w=Math.min(3,h-j);
+      p(dx-w,y-j,w+1,1,'#18869c');p(dx,y-j,w,1,'#52d0cf');
+      if(j>h*.55)p(dx,y-j,1,1,'#bcf6e6');
+    }
+  }
+}
+function drawCaveLandscape(c,t){
+  const p=cavePen(c),r=caveRun,walking=r.phase==='walk',m=walking?r.walk:0;
+  const palette=[['#183950','#2e5060','#42677a'],['#113845','#27515b','#386e75'],
+    ['#263241','#4c4948','#716054'],['#28283a','#4a3942','#75504b']][r.floor-1];
+  const [rock,ground,edge]=palette;
+  p(0,0,270,142,'#0b1c2c');
+  // 层叠的石拱、远处的入口与残破石阶。
+  for(let i=0;i<16;i++){
+    const x=i*22-25-(m*2)%22,h=10+Math.floor(hash(i,7)*28);
+    p(x,0,22,h,rock);p(x+3,h,12,7,rock);p(x+6,h+6,5,5,rock);
+    p(x,64-h,9,h,'#102c3e');p(x+2,59-h,4,5,'#102c3e');
+  }
+  const gate=Math.round(135+Math.sin(m*.28)*31);
+  for(let i=0;i<5;i++){
+    const w=20+i*6;
+    p(gate-w,19+i*6,2*w,52-i*6,rock);
+    p(gate-w+3,22+i*6,2*w-6,47-i*6,'#051521');
+  }
+  for(let i=0;i<10;i++){
+    const h=6+Math.floor(hash(i,r.floor)*18);
+    p(gate-18+4*i,23,3,h,'#112b39');
+  }
+  for(const side of [-1,1]){
+    const x=gate+side*37;
+    for(let i=0;i<6;i++){
+      p(x-5,34+i*6,10,5,ground);p(x+(side<0?3:-5),34+i*6,2,5,edge);
+    }
+    caveTorch(c,x,50,t);
+  }
+  for(let i=0;i<6;i++){
+    p(gate-19-i*5,54+i*3,38+i*10,3,rock);
+    p(gate-19-i*5,54+i*3,38+i*10,1,ground);
+  }
+  p(0,70,270,72,rock);
+  for(let i=0;i<18;i++){
+    const x=(i*23+370-Math.floor(m*8))%370-32;
+    const h=Math.round(hash(i,17)*8);
+    p(x,70-h,23,h+3,rock);p(x+2,69-h,16,2,ground);
+  }
+  // 水洼和岩层断面。
+  for(let i=0;i<168;i++){
+    const x=(Math.floor(hash(i,1)*330)+660-Math.floor(m*15))%330-30;
+    const y=76+Math.floor(hash(1,i)*58),w=2+Math.floor(hash(45,i)*16);
+    p(x,y,w,i%3?1:2,i%4?ground:'#102434');
+    if(i%6===0)p(x+1,y-1,Math.ceil(w*.55),1,edge);
+  }
+  for(let i=0;i<4;i++){
+    const x=(75+i*91+700-Math.floor(m*15))%350-40,y=112+i%2*9;
+    caveOval(c,x,y,25,4,'#0b283e');caveOval(c,x,y-1,21,3,'#15506a');
+    for(let j=0;j<5;j++)p(x-18+j*7+Math.sin(t*2+j)*2,y-2+j%3,4,1,j%2?'#5296a7':'#84c2c1');
+  }
+  // 左右石壁上的矿脉、承重木架与悬垂钟乳石。
+  for(const side of [-1,1]){
+    c.save();c.translate(side<0?0:270,0);c.scale(-side,1);
+    for(let i=0;i<6;i++){
+      const x=i*14-4,h=35+Math.round(hash(i,r.floor)*21);
+      p(x,0,14,h,rock);p(x,h-2,10,10,rock);
+      p(x+1,h-12,2,18,ground);p(x+4,h+6,4,6,rock);
+    }
+    for(let i=0;i<9;i++){
+      const x=i*6-3,y=37+Math.floor(hash(i,3)*20);
+      p(x,y,10,42-i,rock);p(x+1,y,9,4,ground);p(x+3,y,6,1,edge);
+    }
+    p(13,14,6,68,'#302523');p(14,14,2,65,'#895332');p(17,14,1,62,'#553327');
+    for(let i=0;i<16;i++)p(17+i,33-i,4,6,i%3?'#613a28':'#714730');
+    p(0,13,57,5,'#62422f');p(0,13,57,1,'#aa7650');
+    for(const y of [28,61]){p(12,y,8,3,'#2f3a43');p(13,y,6,1,'#788997')}
+    caveTorch(c,22,55,t);
+    caveCrystal(c,50,71,14);caveCrystal(c,7,98,20);
+    c.restore();
+  }
+  for(let i=0;i<34;i++){
+    const x=(i*10+680-Math.floor(m*6))%340-16,h=4+Math.floor(hash(i,r.floor)*15);
+    p(x,0,11,h,'#071521');p(x+1,h,7,4,'#071521');
+    if(i%3){
+      p(x+3,h+4,4,6,'#071521');p(x+4,h+10,2,7,'#071521');
+      p(x+6,h+3,1,7,rock);
+    }
+  }
+  for(let i=0;i<36;i++){
+    const x=(i*10+720-Math.floor(m*26))%360-18,h=5+Math.floor(hash(i,33)*10);
+    p(x,142-h,15,h,'#071521');p(x+4,140-h,8,2,'#0c2230');
+    if(i%6===2)caveCrystal(c,x+6,142-h,11);
+  }
+  if(walking && r.floor===3){
+    for(let i=0;i<19;i++)p(i*16-(m*15)%16,98,5,10,'#805437');
+    for(const y of [99,105]){p(0,y,270,2,'#192633');p(0,y,270,1,'#b29775')}
+  }
+}
+function drawCaveChest(c,open,final,t){
+  c.save();c.translate(135,96);if(final)c.scale(1.25,1.25);
+  const p=cavePen(c);
+  caveOval(c,0,1,26,5,'#10202c');
+  for(let i=0;i<3;i++){p(-21-i*2,-i*3,42+i*4,3,'#273342');p(-21-i*2,-i*3,42+i*4,1,'#697580')}
+  const y=open?-33:-25;
+  p(-16,y+3,32,12,'#291e1b');p(-14,y,28,4,'#684124');p(-13,y+1,26,2,'#ffce5f');
+  p(-14,y+4,28,9,open?'#4a2922':'#bd5b29');
+  for(const x of [-12,9])p(x,y+2,3,12,'#f7c454');
+  if(open){
+    for(let i=0;i<23;i++)p(-13+Math.round(hash(i,6)*23),-16-Math.round(hash(i,8)*5),4,3,i%3?'#ffc857':'#fff3a8');
+  }
+  p(-16,-16,32,12,'#46221c');p(-14,-15,28,9,'#a94a26');
+  p(-13,-12,26,2,'#d76f2f');p(-16,-16,32,2,'#ffdb76');
+  for(const x of [-13,10])p(x,-15,3,10,'#e4a43d');
+  p(-4,-17,8,7,'#503521');p(-3,-17,6,6,'#ffe483');p(-1,-16,2,4,'#5b331d');
+  for(let i=0;i<7;i++){
+    const x=i*7-21,y=-27-Math.round((t*9+i*5)%15);
+    if((i+Math.floor(t*3))%3===0){p(x-1,y,3,1,'#ffe483');p(x,y-2,1,5,'#fffad1')}
+  }
+  c.restore();
+}
+function drawCaveMerchant(c,t){
+  c.save();c.translate(156,100);
+  const p=cavePen(c);
+  caveOval(c,0,1,47,5,'#0b1e2b');
+  for(const x of [-35,30]){p(x,-46,5,46,'#47291c');p(x,-46,2,46,'#b47541')}
+  for(let i=0;i<10;i++){
+    const x=i*8-40,top=-56+Math.floor(Math.abs(i-4.5))*2;
+    p(x,top,8,-36-top,i%2?'#bb5136':'#ecb967');
+    p(x+1,-36,6,3,i%2?'#7c352c':'#b67e43');
+    p(x,top,8,1,i%2?'#ef8a54':'#ffe498');
+  }
+  caveTorch(c,-31,-24,t);
+  const bob=Math.round(Math.sin(t*2));
+  c.save();c.translate(0,bob);
+  p(-9,-19,18,13,'#83442a');p(-4,-17,8,10,'#f5bd4a');
+  p(-9,-29,18,12,'#76a94f');p(-7,-22,14,6,'#a7cc68');
+  for(const s of [-1,1]){
+    for(let j=0;j<5;j++)p(s*(8+j)-2,-24-j,5,5-j,'#91bf60');
+    p(4*s-2,-25,4,3,'#fff2b4');p(4*s-1,-25,2,3,'#232622');
+    p(4*s-2,-26,5,1,'#353d21');
+  }
+  p(-2,-24,4,5,'#5c8c42');p(-3,-19,7,1,'#374822');
+  p(-10,-31,20,4,'#a3432c');p(-6,-34,13,3,'#c95d30');p(-2,-31,4,4,'#ffe08b');
+  c.restore();
+  p(-38,-12,76,13,'#482821');p(-35,-9,70,8,'#8c4c2d');
+  p(-39,-13,78,3,'#d69352');p(-39,-14,78,1,'#ffe0a0');
+  for(let i=-32;i<=34;i+=12)p(i,-8,2,7,'#6e3821');
+  for(const x of [-24,-16,19,26]){
+    p(x,-22,3,4,'#f4d796');p(x-1,-19,6,5,x<0?'#e45c47':'#5bdacb');p(x,-18,1,3,'#fff4bd');
+  }
+  for(let i=0;i<4;i++)p(8,-15-i*2,7,1,'#ffda66');
+  c.restore();
+}
+function drawCaveSailor(c,f,x,y,t,i,battle){
+  const walking=caveRun.phase==='walk'||battle && f.target && Math.hypot(f.x-f.target.x,f.y-f.target.y)>f.range;
+  const step=walking?Math.round(Math.sin(t*12+i)*1.6):0;
+  const captain=f.c.idx===0,shirt=['#4790c7','#cf6247','#479c85','#966da5','#ad6a39'][i%5];
+  c.save();c.translate(Math.round(x),Math.round(y));c.scale(battle && f.target?.x<f.x?-1:1,1);
+  const p=cavePen(c);
+  caveOval(c,0,1,6,1,'#102332');
+  p(-4-step,-4,3,5,'#192437');p(1+step,-4,3,5,'#192437');
+  c.translate(0,Math.abs(step)>1?-1:0);
+  p(-5,-11,10,8,'#1a2a37');p(-4,-11,8,7,battle && f.flash>0?'#fff':shirt);
+  p(-4,-6,8,1,'#ffc665');p(-3,-15,7,5,'#f6bb87');p(2,-14,1,2,'#332428');
+  p(-4,-15,2,4,'#4f3322');p(-5,-17,10,3,captain?'#17253c':'#c38630');
+  p(-4,-19,8,3,captain?'#2d4a69':shirt);p(-4,-17,8,1,'#ffe08a');
+  if(captain){p(-1,-20,2,4,'#ffe08a');p(-2,-19,4,1,'#ffe08a')}
+  p(3,-9,3,3,'#eca36a');
+  if(f.ranged){p(4,-10,10,2,'#d3dce6');p(5,-8,6,1,'#7b4126')}
+  else if(battle || i>0){p(5,-15,2,7,'#dcebed');p(4,-10,4,1,'#edb548')}
+  else{p(6,-10,4,8,'#70401e');p(7,-8,2,4,'#fff39a')}
+  if(battle){p(-7,-23,14,2,'#271e28');p(-7,-23,Math.ceil(14*f.hp/f.maxHp),2,'#91de73')}
+  c.restore();
+}
+function drawCaveBeast(c,f,x,y,t){
+  c.save();c.translate(x,y);
+  const p=cavePen(c),ink='#181825',light=f.flash?'#fff':'#ffd273';
+  const bear=f.kind==='bear',w=bear?16:9;
+  caveOval(c,0,1,w,2,'#0a1b26');
+  p(-w,bear?-30:-23,w*2,3,'#331d29');p(-w,bear?-30:-23,Math.ceil(2*w*f.hp/f.maxHp),2,'#ff786b');
+  if(f.target?.x>f.x)c.scale(-1,1);
+  if(f.kind==='bat'){
+    c.translate(0,-7+Math.round(Math.sin(t*9)*2));
+    for(let i=0;i<9;i++)for(const s of [-1,1]){
+      const dy=Math.round(i*Math.sin(t*14)*.7);
+      p((3+i)*s,dy-5,2,Math.max(2,7-i%4),'#302639');p((3+i)*s,dy-5,2,2,'#b67bab');
+    }
+    p(-4,-6,8,8,f.flash?'#fff':'#493351');p(-4,-9,2,5,'#916892');p(2,-9,2,5,'#916892');
+    p(-3,-4,2,2,light);p(1,-4,2,2,light);p(-2,0,1,2,'#fff');p(1,0,1,2,'#fff');
+  }else if(f.kind==='spider'){
+    for(let i=0;i<4;i++)for(const s of [-1,1]){
+      const dy=Math.round(Math.sin(t*10+i));
+      p(s*(6+i)-1,-10+i*2,3,3,'#272535');p(s*(10+i)-1,-8+i*2,2,5+dy,'#191926');
+    }
+    caveOval(c,1,-10,7,6,f.flash?'#fff':'#61335b');p(-3,-14,8,4,'#aac944');p(0,-15,2,6,'#dcf256');
+    p(-7,-9,11,7,ink);p(-6,-8,3,2,light);p(-1,-8,3,2,light);p(-6,-4,2,3,'#ffefa4');
+  }else if(f.kind==='lizard'){
+    p(6,-6,9,4,'#53666a');p(12,-8,5,4,'#789490');
+    for(const dx of [-6,3])p(dx,-5,4,6,ink);
+    caveOval(c,1,-8,9,5,f.flash?'#fff':'#448479');
+    for(let i=0;i<4;i++){p(-7+4*i,-14+i%2,5,5,'#617080');p(-7+4*i,-15+i%2,4,2,'#adb8b4')}
+    p(-12,-10,9,7,'#64998b');p(-13,-6,8,2,'#d0b675');p(-10,-9,2,2,light);
+  }else{
+    const fur=f.flash?'#fff':'#8d5034';
+    for(const dx of [-11,-4,5,10]){p(dx,-9,5,10,'#432c26');p(dx,-1,4,2,'#cab493')}
+    caveOval(c,2,-12,14,9,'#4c3229');caveOval(c,2,-14,13,8,fur);
+    p(-10,-22,11,5,'#ae7241');p(-17,-24,5,6,ink);p(-6,-24,5,6,ink);
+    p(-17,-20,16,13,'#633b2c');p(-16,-19,14,9,fur);
+    p(-16,-16,4,2,light);p(-8,-16,4,2,light);p(-15,-13,10,5,'#deb078');
+    p(-13,-14,5,3,ink);p(-15,-9,10,4,ink);p(-14,-9,2,3,'#fff7d0');p(-8,-9,2,3,'#fff7d0');
+    p(0,-19,10,2,'#ce8b54');p(2,-16,8,1,'#ce8b54');
+  }
+  c.restore();
+}
+function drawCaveRun(t){
+  updateCaveInfo();
+  if(boarding?.caveRun){drawBoarding(t);return}
+  const r=caveRun,c=$('battleCanvas').getContext('2d');
+  c.setTransform(3,0,0,3,0,0);drawCaveLandscape(c,t);
+  const walk=r.phase==='walk',alive=r.team.filter(f=>f.hp>0);
+  if(!walk){
+    if(r.room==='merchant')drawCaveMerchant(c,t);
+    if(r.room==='chest'||r.phase==='treasure'||r.win)drawCaveChest(c,r.phase==='cleared'||r.win,!!r.win||r.phase==='treasure',t);
+  }
+  const lead=walk?90+100*r.walk/CAVE_TRAVEL:80;
+  alive.forEach((f,i)=>{
+    const x=walk?lead-i*17:lead-Math.floor(i/2)*19-(i%2)*7;
+    const y=walk?94+(i%2)*4:88+i%2*18;
+    drawCaveSailor(c,f,x,y,t,i,false);
+  });
+  if(r.phase==='result'&&!r.win){
+    for(let i=0;i<r.team.length-alive.length;i++){
+      const p=cavePen(c),x=102+i*15;
+      p(x,91,12,4,'#253651');p(x+8,90,5,4,'#dfa777');p(x+10,89,3,2,'#cc9437');
+    }
+  }
+}
+const CAVE_TRAIL=[
+  ['潮水漫过入口，石阶通向地下。','火把照亮了第一段岩壁。','沿着旧绳索向下，前方渐渐开阔。'],
+  ['越过地下河，石壁上留着前人的刻痕。','队员的伤势会保留到下一层。','远处的晶石照亮了第二层。'],
+  ['矿轨在这里断了，队伍沿岸前行。','商人只收主船物资，每处摊位限购一件。','前面的矿道豁然开朗。'],
+  ['脚下的岩石在震动。','石阶尽头传来一声低吼。','洞穴巨熊守着秘宝，先选定集火目标。']
+];
+function showCaveView(open){
+  const panel=$('battleView');
+  panel.hidden=!open;
+  panel.classList.toggle('dungeon',open);
+  panel.setAttribute('aria-label',open?'洞穴探索':'战斗指挥');
+  $('wrap').inert=open;
+  document.body.classList.toggle('inCave',open);
+  for(const id of ['caveHeader','caveRoster','caveBag','caveControls'])$(id).hidden=!open;
+  $('battleOrders').hidden=open;
+  if(open){
+    $('caveIsland').textContent='洞穴探索 · '+caveRun.island.name;
+    panel.scrollTop=0;
+  }else{
+    delete panel.dataset.roomPhase;
+    $('battleCanvas').setAttribute('aria-label','点选敌人安排集火顺序');
+  }
+}
+function caveAction(action,label){
+  return '<button data-cave="'+action+'">'+label+'</button>';
+}
+function caveShopHtml(){
+  return Object.keys(CAVE_SHOP).map(id=>{
+    const p=CAVE_SHOP[id],why=caveShopBlock(id);
+    const price=Object.entries(p.cost).map(([k,n])=>n+' '+RES_CN[k]).join(' + ');
+    return '<button data-cave="'+id+'" '+(why?'disabled':'')+'><b>'+p.name+'</b><span>'+price+
+      '</span><small>'+(why||p.effect)+'</small></button>';
+  }).join('')+caveAction('leave','离开摊位');
+}
+function renderCaveRoom(){
+  const r=caveRun,phase=r.phase;
+  $('battleView').dataset.roomPhase=phase;
+  $('caveDepth').innerHTML=r.rooms.map((type,i)=>{
+    const n=i+1,active=n===r.floor,done=n<r.floor||active&&(phase==='cleared'||r.win);
+    const title=n===4?'巨熊巢穴':n>r.floor||active&&phase==='walk'?'未探明':CAVE_ROOMS[type];
+    return '<li class="'+(done?'past':active?'current':'')+'" '+(active?'aria-current="step"':'')+
+      '><b>'+(done?'✓':n)+'</b>'+title+'</li>';
+  }).join('');
+  let title=CAVE_ROOMS[r.room],note=r.note,actions='';
+  if(phase==='walk'){
+    title=['沿阶入洞','穿过暗河','废弃矿道','巢穴深处'][r.floor-1];
+    actions=caveAction('skip','跳过行进');
+  }else if(phase==='fight'){
+    actions=boarding.enemies.map((e,i)=>'<button data-target="'+i+'">'+e.name+'<small></small></button>').join('');
+  }else if(phase==='merchant'){
+    note='每处限购一件 · 主船剩余 '+['food','water','wood','stone'].map(k=>RES_CN[k]+' '+state.res[k]).join(' / ');
+    actions=caveShopHtml();
+  }else if(phase==='chest'||phase==='treasure'){
+    const last=phase==='treasure';
+    if(last)title='最终秘宝';
+    note=last?'巨熊已被击败，打开秘宝箱带回全部收获。':'箱中物资暂存探索背包，通关后带回主船。';
+    actions=caveAction('open',last?'打开最终秘宝箱':'打开宝箱');
+  }else if(phase==='cleared'){
+    actions=caveAction('next','进入第 '+(r.floor+1)+' 层  ›');
+  }else if(phase==='result'){
+    title=r.win?'探索成功':'探索失败';
+    actions=caveAction('return','返回岛屿');
+  }
+  $('caveRoom').textContent='第 '+r.floor+' 层 · '+title;
+  $('caveClock').textContent=r.floor+' / 4 层';
+  $('caveNote').textContent=note;
+  $('caveActions').innerHTML=actions;
+  $('caveBag').textContent=phase==='result'?
+    (r.win?'带回主船 · '+r.rewards.join('、'):'探索背包 · 已清空')+
+      (r.purchases.length?'　商人交易 · '+r.purchases.join('、'):''):
+    '探索背包 · '+(r.bag.map(caveLootText).join('、')||'空');
+  $('battleOrders').hidden=phase!=='fight';
+  $('battleCanvas').setAttribute('aria-label',phase==='fight'?'点选敌人安排集火顺序':title);
+  $('caveRoster').innerHTML=r.team.map(f=>{
+    const name=f.c.idx===0?escapeCaptainHtml(captainDisplayName()):'船员 '+(f.c.idx+1);
+    return '<div><span>'+name+'</span><b></b><i></i></div>';
+  }).join('');
+  updateCaveInfo();
+}
+function updateCaveInfo(){
+  const r=caveRun,roster=$('caveRoster').children;
+  r.team.forEach((f,i)=>{
+    const row=roster[i],hp=Math.ceil(f.hp);
+    if(row.dataset.hp===String(hp))return;
+    row.dataset.hp=hp;
+    row.classList.toggle('fallen',!hp);
+    row.querySelector('b').textContent=hp?hp+' / '+f.maxHp:'倒下';
+    row.querySelector('i').style.width=(100*f.hp/f.maxHp)+'%';
+  });
+  if(r.phase==='walk'){
+    setTxt($('caveClock'),'行进中 · '+Math.ceil(CAVE_TRAVEL-r.walk)+' 秒');
+    setTxt($('caveNote'),CAVE_TRAIL[r.floor-1][Math.min(2,Math.floor(3*r.walk/CAVE_TRAVEL))]);
+  }else if(r.phase==='fight'){
+    const b=boarding,order=liveOrders(b);
+    setTxt($('caveClock'),'剩余 '+Math.max(0,Math.ceil(45-b.t))+' 秒');
+    setTxt($('caveNote'),order.length?'集火 · '+order.map(e=>e.name).join(' → '):'自动选敌');
+    b.enemies.forEach((e,i)=>{
+      const btn=$('caveActions').children[i],pos=order.indexOf(e);
+      const disabled=e.hp<=0||!!b.result,pressed=String(pos>=0);
+      if(btn.disabled!==disabled)btn.disabled=disabled;
+      if(btn.getAttribute('aria-pressed')!==pressed)btn.setAttribute('aria-pressed',pressed);
+      setTxt(btn.querySelector('small'),e.hp<=0?'已击败':(pos>=0?'第 '+(pos+1)+' 位 · ':'')+e.hp+' / '+e.maxHp);
+    });
+  }
+}
+$('caveActions').addEventListener('click',e=>{
+  const btn=e.target.closest('button');
+  if(!caveRun || !btn || btn.disabled)return;
+  if(btn.dataset.target!==undefined && boarding?.caveRun){
+    issueOrder(boarding,boarding.enemies[+btn.dataset.target]);return;
+  }
+  switch(btn.dataset.cave){
+    case 'skip':return enterCaveRoom();
+    case 'open':return openCaveChest();
+    case 'next':return nextCaveFloor();
+    case 'return':return returnFromCave();
+    default:return tradeInCave(btn.dataset.cave);
+  }
+});
 // Prefer separate islands. On cave-heavy maps keep both entrances and their progress independent.
 function setupGuardianCaves(){
   for(const guardian of MONSTER_TYPES){
@@ -8205,10 +8833,20 @@ function setupGuardianCaves(){
   }
 }
 function chooseGuardianParty(o){
-  if(boarding || !o.guardian || state.trophies[o.guardian.id] || rally.active || state.docked!==o) return;
+  if(caveRun || boarding || !o.guardian || state.trophies[o.guardian.id] || rally.active || state.docked!==o) return;
+  showCaveParty(o,false);
+}
+function chooseCaveParty(o){
+  if(!o?.cave || o.caveExplored || o.caveCd>0 || caveRun || boarding || rally.active || state.docked!==o)return;
+  showCaveParty(o,true);
+}
+function showCaveParty(o,exploring){
   const dialog=$('partyDialog');
+  if(dialog.open)return;
+  $('guardianBrief').hidden=exploring;
+  $('exploreBrief').hidden=!exploring;
   resetInputState();
-  $('partyHeading').textContent=o.guardian.name+' '+o.guardian.stars+' · 选择出战船员';
+  $('partyHeading').textContent=exploring?'洞穴探索 · 选择探险队':o.guardian.name+' '+o.guardian.stars+' · 选择出战船员';
   const eligible=availableFighters().filter(({idx})=>{
     const c=crew.find(person=>person.idx===idx);
     return c && c.hp>0 && !c.hidden && !['down','injured','explore'].includes(c.st);
@@ -8224,15 +8862,17 @@ function chooseGuardianParty(o){
     const chosen=inputs.filter(i=>i.checked);
     inputs.forEach(i=>i.disabled=!i.checked && chosen.length>=5);
     $('partyFight').disabled=!chosen.length || chosen.length>5;
-    $('partyFight').textContent='进入洞穴 · '+chosen.length+'/5';
+    $('partyFight').textContent=(exploring?'开始探索 · ':'进入洞穴 · ')+chosen.length+'/5';
     return chosen.map(i=>({idx:Number(i.value)}));
   }
   $('partyList').onchange=refresh;
   $('partyCancel').onclick=()=>dialog.close();
   $('partyFight').onclick=()=>{
     const team=refresh();
-    if(team.length<1 || team.length>5 || state.docked!==o || boarding || state.trophies[o.guardian.id]) return;
+    if(team.length<1 || team.length>5 || state.docked!==o || boarding || caveRun || rally.active) return;
+    if(exploring ? (!o.cave || o.caveExplored || o.caveCd>0) : state.trophies[o.guardian.id])return;
     dialog.close();
+    if(exploring)return startCaveRun(o,team);
     const crab=o.guardian.id==='crab';
     const enemies=[0,1,2].map(i=>{
       const boss=i===1,hp=boss?o.guardian.hp:crab?19:10;
@@ -11125,7 +11765,7 @@ function updateDockPanel(force){
   html += '<div class="btnRow">' +
     '<button id="btnGarr">留1人驻守(' + o.garrison + ')</button>' +
     '<button id="btnGarrOut" ' + (o.garrison ? '' : 'disabled') + '>撤回1人</button>' +
-    (o.cave ? '<button id="btnCave" ' + (o.caveExplored || o.caveCd>0 || exploringCave(o) ? 'disabled>'+caveStatus(o) : '>探索洞穴') + '</button>' : '') +
+    (o.cave ? '<button id="btnCave" ' + (o.caveExplored || o.caveCd>0 ? 'disabled>'+caveStatus(o) : '>探索洞穴') + '</button>' : '') +
     '</div>';
   if(o.garrison) html += '<div class="tip">驻守 '+o.garrison+' 人 · '+duties.text+'</div>'+
     '<div class="cardSub">每座生产建筑需 1 人到岗，多余人手巡逻。停靠时采集与生产直接入账，离岛后存入本岛，返回停靠时全部收取，也可派货船运输。维修优先用本岛库存，停靠时主船可补足缺额。</div>';
@@ -12767,6 +13407,11 @@ function loop(ts){
 
   // Pause the outside world during selection and run only the cave combat clock in battle.
   if($('partyDialog').open){ requestAnimationFrame(loop); return; }
+  if(caveRun){
+    SFX.updateBgm(dt);
+    updateCaveRun(dt);drawCaveRun(t);
+    requestAnimationFrame(loop);return;
+  }
   if(boarding?.cave){
     SFX.updateBgm(dt);
     updateBoarding(dt); drawBoarding(t);

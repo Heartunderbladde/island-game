@@ -79,7 +79,7 @@ function updateDockPanel(force){
   html += '<div class="btnRow">' +
     '<button id="btnGarr">留1人驻守(' + o.garrison + ')</button>' +
     '<button id="btnGarrOut" ' + (o.garrison ? '' : 'disabled') + '>撤回1人</button>' +
-    (o.cave ? '<button id="btnCave" ' + (o.caveExplored || o.caveCd>0 || exploringCave(o) ? 'disabled>'+caveStatus(o) : '>探索洞穴') + '</button>' : '') +
+    (o.cave ? '<button id="btnCave" ' + (o.caveExplored || o.caveCd>0 ? 'disabled>'+caveStatus(o) : '>探索洞穴') + '</button>' : '') +
     '</div>';
   if(o.garrison) html += '<div class="tip">驻守 '+o.garrison+' 人 · '+duties.text+'</div>'+
     '<div class="cardSub">每座生产建筑需 1 人到岗，多余人手巡逻。停靠时采集与生产直接入账，离岛后存入本岛，返回停靠时全部收取，也可派货船运输。维修优先用本岛库存，停靠时主船可补足缺额。</div>';

@@ -229,6 +229,14 @@ function updateCrew(dt){
   const o = state.docked;
   for(const c of crew){
     if(c.rallyBoarded){ c.x = boat.x; c.y = boat.y; continue; }
+    if(c.caveRest && c.st==='rest'){
+      c.t-=dt;
+      if(c.t>0)continue;
+      c.caveRest=false;
+      c.st=c.carry?'boat':'shore';
+      if(!c.isCaptain && !c.carry)newShoreTarget(c);
+      continue;
+    }
     if(c.isCaptain){
       if(rally.active || c.st === 'rally') continue; // E 集结：由 updateRally 统一跑回船上
       if(c.aboard){ c.x = boat.x; c.y = boat.y; c.st = 'aboard'; continue; }
@@ -334,16 +342,6 @@ function updateCrew(dt){
       c.hp = Math.min(crewMaxHp(c), c.hp + dt*2);
       c.t -= dt;
       if(c.t <= 0 && c.hp >= crewMaxHp(c)*0.62){ c.st = 'shore'; newShoreTarget(c); } // 回到六成血再出工
-    } else if(c.st === 'explore'){
-      if(!c.hidden){
-        if(moveTo(c, o.cavePos.x, o.cavePos.y, crewSpd(), dt, o)){
-          c.hidden = true;
-          c.t = rnd(12, 20);
-        }
-      } else {
-        c.t -= dt;
-        if(c.t <= 0) finishExplore(c, o);
-      }
     }
     trackCrewMotion(c,x0,y0,dt);
   }

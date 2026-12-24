@@ -13,10 +13,20 @@ function setupGuardianCaves(){
   }
 }
 function chooseGuardianParty(o){
-  if(boarding || !o.guardian || state.trophies[o.guardian.id] || rally.active || state.docked!==o) return;
+  if(caveRun || boarding || !o.guardian || state.trophies[o.guardian.id] || rally.active || state.docked!==o) return;
+  showCaveParty(o,false);
+}
+function chooseCaveParty(o){
+  if(!o?.cave || o.caveExplored || o.caveCd>0 || caveRun || boarding || rally.active || state.docked!==o)return;
+  showCaveParty(o,true);
+}
+function showCaveParty(o,exploring){
   const dialog=$('partyDialog');
+  if(dialog.open)return;
+  $('guardianBrief').hidden=exploring;
+  $('exploreBrief').hidden=!exploring;
   resetInputState();
-  $('partyHeading').textContent=o.guardian.name+' '+o.guardian.stars+' · 选择出战船员';
+  $('partyHeading').textContent=exploring?'洞穴探索 · 选择探险队':o.guardian.name+' '+o.guardian.stars+' · 选择出战船员';
   const eligible=availableFighters().filter(({idx})=>{
     const c=crew.find(person=>person.idx===idx);
     return c && c.hp>0 && !c.hidden && !['down','injured','explore'].includes(c.st);
@@ -32,15 +42,17 @@ function chooseGuardianParty(o){
     const chosen=inputs.filter(i=>i.checked);
     inputs.forEach(i=>i.disabled=!i.checked && chosen.length>=5);
     $('partyFight').disabled=!chosen.length || chosen.length>5;
-    $('partyFight').textContent='进入洞穴 · '+chosen.length+'/5';
+    $('partyFight').textContent=(exploring?'开始探索 · ':'进入洞穴 · ')+chosen.length+'/5';
     return chosen.map(i=>({idx:Number(i.value)}));
   }
   $('partyList').onchange=refresh;
   $('partyCancel').onclick=()=>dialog.close();
   $('partyFight').onclick=()=>{
     const team=refresh();
-    if(team.length<1 || team.length>5 || state.docked!==o || boarding || state.trophies[o.guardian.id]) return;
+    if(team.length<1 || team.length>5 || state.docked!==o || boarding || caveRun || rally.active) return;
+    if(exploring ? (!o.cave || o.caveExplored || o.caveCd>0) : state.trophies[o.guardian.id])return;
     dialog.close();
+    if(exploring)return startCaveRun(o,team);
     const crab=o.guardian.id==='crab';
     const enemies=[0,1,2].map(i=>{
       const boss=i===1,hp=boss?o.guardian.hp:crab?19:10;

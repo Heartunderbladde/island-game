@@ -120,15 +120,31 @@
 </div>
 <dialog id="partyDialog" aria-labelledby="partyHeading">
   <h3 id="partyHeading"></h3>
+  <div id="guardianBrief">
   <p class="tip">选 1–5 名随船人员，在 45 秒内击败守卫和两名随从，夺取密钥和两个高级秘宝箱。</p>
   <p class="tip">全队倒下或超时会撤回。船员行动减速 10 秒，不减员、不损失物资或船体耐久，可立即重试。</p>
+  </div>
+  <div id="exploreBrief" hidden>
+    <p class="tip">选 1–5 人探索四层洞穴，约需 2–3 分钟。队员血量逐层保留，倒下后本次不能再战。</p>
+    <p class="tip">每战限时 45 秒。全队倒下或超时会丢失探索背包，120 秒后可重试。商人处购买的物品保留。</p>
+  </div>
   <div id="partyList"></div>
   <div class="battleOrders"><button id="partyCancel">返回</button><button id="partyFight">进入洞穴</button></div>
 </dialog>
 <div id="caveBackdrop" hidden></div>
 <section id="battleView" hidden aria-label="战斗指挥">
+  <header id="caveHeader" hidden>
+    <div class="caveHeading"><span id="caveIsland"></span><h2 id="caveRoom"></h2><b id="caveClock"></b></div>
+    <ol id="caveDepth" aria-label="探索进度"></ol>
+  </header>
   <canvas id="battleCanvas" width="810" height="426" aria-label="点选敌人安排集火顺序"></canvas>
-  <div class="battleOrders"><span>点敌人依次集火，再点移除</span><button id="clearOrders">清除指令</button></div>
+  <div id="caveRoster" hidden></div>
+  <div id="caveBag" hidden></div>
+  <div class="battleOrders" id="battleOrders"><span>点敌人依次集火，再点移除</span><button id="clearOrders">清除指令</button></div>
+  <footer id="caveControls" hidden>
+    <div id="caveNote" role="status"></div>
+    <div id="caveActions"></div>
+  </footer>
 </section>
 <script>
 /* @game */
