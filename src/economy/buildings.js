@@ -102,7 +102,9 @@ function buildingInvestedCost(b){
 }
 function repairCostFor(b){
   const invested = buildingInvestedCost(b), out = {};
-  Object.keys(invested).forEach(k => out[k] = Math.ceil(invested[k]*0.5));
+  const max=buildingMaxHp(b.level);
+  const lost=b.ruined ? max : Math.max(0,max-b.hp);
+  for(const k in invested) out[k]=Math.ceil(invested[k]*lost/(2*max));
   return out;
 }
 function aliveRaiders(o){ return o.beasts.filter(b => b.isRaider && b.hp > 0); }
@@ -120,6 +122,7 @@ function damageBuilding(o,b,amount){
   if(!buildingIsActive(b)) return;
   const dmg = Math.max(1,Math.round(amount||1));
   b.hp = Math.max(0,b.hp-dmg);
+  o.repairCheckT=0;
   b.flashT = 0.2;
   floatText(b.pos.x,b.pos.y-28,'-'+dmg,'#ff8f8f');
   flashes.push({x:b.pos.x,y:b.pos.y-5,r:4,life:0.22,color:'255,100,80'});
@@ -140,17 +143,22 @@ function repairBuilding(o,b){
   if(problem){ banner('🔧 '+problem);return false; }
   const cost = repairCostFor(b);
   if(!pay(cost)) return false;
+  restoreBuilding(o,b,false);
+  return true;
+}
+function restoreBuilding(o,b,automatic){
+  if(b.ruined) b.t=0;
   b.ruined = false;
   b.maxHp = buildingMaxHp(b.level);
   b.hp = b.maxHp;
-  b.t = 0;
   b.flashT = 0;
   buildBurst(b.pos.x,b.pos.y);
   floatText(b.pos.x,b.pos.y-28,'🔧 修复完成','#9fe08a');
-  SFX.play('build');
-  banner('🔧 '+BUILDINGS[b.type].name+'已修复，Lv.'+b.level+'功能恢复');
+  if(!automatic){
+    SFX.play('build');
+    banner('🔧 '+BUILDINGS[b.type].name+'已修复，Lv.'+b.level+'功能恢复');
+  }
   save();updateHUD();if(state.docked===o)updateDockPanel(true);
-  return true;
 }
 function repairPromptAt(x,y){
   for(let i=repairPromptHits.length-1;i>=0;i--){

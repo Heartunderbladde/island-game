@@ -71,11 +71,13 @@ function shipEquipOf(slot){
 function shipPlateDef(){ const p = shipEquipOf('plate'); return p ? p.def : 0; }
 function equipShipGear(g){
   state.shipEquip[g.slot] = g.id;
+  if(g.slot==='plate') boat.hp=Math.min(boat.hp,maxHp());
   banner(g.icon + ' 已装上「' + g.name + '」（' + SHIP_GEAR_TYPES[g.slot].name + '）');
   SFX.play('upgrade');
   save();
 }
 function unequipShipGear(slot){
   delete state.shipEquip[slot];
+  if(slot==='plate') boat.hp=Math.min(boat.hp,maxHp());
   save();
 }

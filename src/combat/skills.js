@@ -15,7 +15,7 @@ function damageBoat(amount, srcName, leakChance){
   flashes.push({x: boat.x, y: boat.y, r: 4, life: 0.25, color: '255,80,80'});
   if(!boat.leak && leakChance && Math.random() < leakChance){
     boat.leak = true;
-    banner('⚠ ' + srcName + '造成船体漏水！按 3 修补');
+    banner(hullLeakHint(srcName));
     SFX.play('leak');
   }
   if(boat.hp <= 0) breach();

@@ -1,11 +1,12 @@
 function renderGearPanel(force){
+  const posts=crewAssignments();
   const sig = JSON.stringify(state.items) + itemSlots() + JSON.stringify(state.gear) + JSON.stringify(state.equip) +
     JSON.stringify(state.shipGear) + JSON.stringify(state.shipEquip) +
-    state.up.crew + totalGarrison() + ships.length + state.up.tools + JSON.stringify(state.roles) + hasTech('tactics') + '|' + state.captainName;
+    state.up.crew + totalGarrison() + ships.length + state.up.tools + JSON.stringify(state.roles) + hasTech('tactics') + '|' + state.captainName + JSON.stringify(posts);
   if(!force && $('gearPanel')._uiPointerDown) return;
   if(!force && sig === gearSig) return;
   gearSig = sig;
-  const n = crewCount(), posts=crewAssignments();
+  const n = crewCount();
   const top=availableFighters().slice(0,5).map(f=>f.idx);
   const powerLabel=i=>escapeCaptainHtml(posts[i]||'随船')+' · 战力 '+combatPower(i);
   const gearName = g => g ? '<span style="color:' + RARITIES[g.rarity].color + '">' +
@@ -70,7 +71,7 @@ function renderGearPanel(force){
       ' · 工具伤害+武器攻击，护甲提高生命并减伤</div>' +
     '<div class="tip dim">💜 遗物（如海妖之心、风行之靴等）是<b>被动宝物，拿到即自动生效</b>，不放进这个装备背包里；按 U 在「遗物」栏可查看具体效果。</div>' +
     '<div class="sectionTitle">随身道具 '+itemCount()+' / '+itemSlots()+'</div>' +
-    Object.entries({medkit:'药包',keg:'火药桶',fixkit:'修理工具'}).map(([k,label])=>
+    Object.entries({medkit:'药包',keg:'火药桶',fixkit:'修理包'}).map(([k,label])=>
       '<div class="cardHead"><span>'+label+' × '+state.items[k]+'</span><button style="min-height:40px" data-discard="'+k+'" '+(state.items[k]?'':'disabled')+'>丢弃1个</button></div>'
     ).join('') +
     '<div class="sectionTitle">全员配装 · '+n+' 人</div><div class="tip">接舷自动选择随船战力最高的 5 人。驻守与货船岗位随调配更新。</div>' +
@@ -89,7 +90,7 @@ function renderGearPanel(force){
     const k=b.dataset.discard;
     if(!(state.items[k]>0)) return;
     state.items[k]--;
-    toast('已丢弃 1 个'+({medkit:'药包',keg:'火药桶',fixkit:'修理工具'})[k]);
+    toast('已丢弃 1 个'+({medkit:'药包',keg:'火药桶',fixkit:'修理包'})[k]);
     save();updateHUD();renderGearPanel(true);
   });
   $('gearPanel').querySelectorAll('button[data-equip]').forEach(b => b.onclick = () => {

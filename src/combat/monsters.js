@@ -398,7 +398,7 @@ function updateMonster(dt){
       floatText(boat.x, boat.y - 10, '海怪重击 耐久-' + dmg, '#6fce62');
       if(!boat.leak && Math.random() < 0.25){
         boat.leak = true;
-        banner('⚠ 船体漏水！按 3 用修补工具或消耗 10 木材堵漏');
+        banner(hullLeakHint());
         SFX.play('leak');
       }
       if(boat.hp <= 0) breach();

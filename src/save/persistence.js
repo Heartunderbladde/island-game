@@ -94,7 +94,7 @@ function load(){
     }
     if(typeof d.gearSeq === 'number') gearSeq = d.gearSeq;
     boat.x = d.pos[0]; boat.y = d.pos[1];
-    if(typeof d.hp === 'number') boat.hp = d.hp;
+    if(typeof d.hp === 'number') boat.hp = Math.min(d.hp,maxHp());
     boat.leak = !!d.leak;
     if(d.isl)
       d.isl.slice(0, islands.length).forEach((r,i) => {

@@ -8,6 +8,9 @@ const tests = [
   "camp",
   "captain-swing",
   "production",
+  "patrol",
+  "maintenance",
+  "hull-repair",
   "research",
   "farm",
   "bgm",
@@ -433,6 +436,171 @@ const tests = [
           await p.reload();
           const saved=await run(()=>JSON.stringify(startingIsland.buildings.map(b=>b.pos)));
           if(coords!==saved) throw Error("fisheries moved after reload");
+        }
+        if(test==="patrol"){
+          await dock();
+          await run(()=>{
+            const o=state.docked;
+            o.beasts=[];o.boss=null;o.deferredBeasts=[];
+            state.up.crew=28;
+            for(const k in state.res) state.res[k]=2000;
+            for(const type of ["ranch","lumber","quarry","distillery","house","laboratory"])
+              check(build(o,type),"build "+type);
+            o.garrison=5;updateGarrison(.05);
+            const count=()=>o.garrisonCrew.filter(g=>g.patrol).length;
+            check(count()===1 && o.garrisonCrew.filter(atProductionPost).length===4,"4 posts + 1 guard");
+            leaveGarrison();updateGarrison(.05);
+            const guards=o.garrisonCrew.filter(g=>g.patrol);
+            check(guards.length===2 && availableGarrisonWorkers(o).length===4,"4 posts + 2 guards");
+            updateDockPanel(true);
+            check($("dockPanel").textContent.includes("生产 4 · 巡逻 2") &&
+              islandIntelInfo(o,0).dutyText.includes("巡逻 2") &&
+              crewAssignments().filter(v=>v.includes("巡逻")).length===2,"duty labels");
+            const coords=guards.map(g=>[g.x,g.y]);
+            for(let i=0;i<45;i++) updateGarrison(.05);
+            check(guards.every((g,i)=>Math.hypot(g.x-coords[i][0],g.y-coords[i][1])>10 && !g.post),"moving patrol");
+            check(build(o,"fiberworks"),"new post");updateGarrison(.05);
+            check(count()===1 && availableGarrisonWorkers(o).length===5,"new post takes guard");
+            withdrawGarrison();updateGarrison(.05);
+            check(!count(),"withdraw spare guard");
+            // Leave a single sentry on an island without production or a docked ship.
+            state.docked=null;o.buildings=[];o.garrison=1;updateGarrison(.05);
+            const g=o.garrisonCrew[0];
+            const far=o.buildSites.reduce((a,b)=>Math.hypot(a.x-g.x,a.y-g.y)>Math.hypot(b.x-g.x,b.y-g.y)?a:b);
+            check(g.patrol && Math.hypot(far.x-g.x,far.y-g.y)>100,"beyond local defense range");
+            const enemy=()=>({x:far.x,y:far.y,tx:far.x,ty:far.y,hp:1,maxHp:beastGrowthStats().hp,
+              wt:200,cool:0,atkT:50,raidSpeed:16});
+            const beast=enemy();
+            o.beasts=[beast];updateGarrison(.05);
+            check(g.target===beast && g.st==="fight","hunt distant beast");
+            const pirate={...enemy(),isRaider:true};
+            o.beasts.push(pirate);updateGarrison(.05);
+            check(g.target===pirate,"interrupt hunt for landing party");
+            for(let i=0;i<1200 && (beast.hp>0||pirate.hp>0);i++){updateBeasts(.05);updateGarrison(.05)}
+            check(beast.hp<=0 && pirate.hp<=0 && beast.respawnT>0,"patrol kills both off ship");
+            for(let i=0;i<80;i++) updateGarrison(.05);
+            check(garrisonDuty(g)==="巡逻","back on patrol");
+            const camp={...enemy(),isCampPirate:true};
+            o.beasts=[camp];updateGarrison(.05);
+            check(g.target===camp || camp.hp<=0,"engage camp pirates");
+            for(const island of islands){
+              const start=island.campPos || fixedCampPoint(island);
+              const sentry={x:start.x,y:start.y,patrolAngle:0};
+              let walked=0;
+              for(let i=0;i<1000;i++){
+                const {x,y}=sentry;
+                patrolIsland(island,sentry,.05);
+                const distance=Math.hypot(x-sentry.x,y-sentry.y);
+                check(distance<=1.301 && insideIsland(island,sentry.x,sentry.y),"patrol on land "+island.name);
+                walked+=distance;
+              }
+              check(walked>500,"patrol keeps moving "+island.name);
+            }
+          });
+        }
+        if(test==="maintenance"){
+          await dock();
+          await run(()=>{
+            const o=state.docked;
+            o.beasts=[];o.boss=null;
+            for(const k in o.res) o.res[k]=0;
+            for(const k in state.res) state.res[k]=900;
+            state.up.crew=15;
+            check(build(o,"house") && build(o,"lumber"),"build repair targets");
+            const [home,mill]=o.buildings;
+            const step=()=>updateGarrison(.05);
+            const until=(fn,why)=>{
+              for(let i=0;i<1800 && !fn();i++) step();
+              check(fn(),why);
+            };
+            const job=()=>garrisonSummary(o).job;
+            damageBuilding(o,home,80);
+            Object.assign(state.res,{wood:2,stone:2,fiber:1});
+            o.stock.wood=3;
+            o.garrison=2;step();updateDockPanel(true);
+            check(!job() && $("dockPanel").textContent.includes("还缺纤维 1"),"report missing material");
+            state.res.fiber++;
+            until(()=>job()?.phase==="carry","fetch at camp");
+            check(o.garrisonCrew.filter(g=>g.repair).length===1 && o.garrisonCrew[1].repair && atProductionPost(o.garrisonCrew[0]),"spare sentry repairs");
+            check(state.res.wood===2 && o.stock.wood===3 && home.hp===80,"no early charges");
+            until(()=>job()?.phase==="fix","transport materials");
+            check(Math.hypot(o.garrisonCrew[1].x-home.pos.x,o.garrisonCrew[1].y-home.pos.y)<23,"onsite work");
+            state.res.fiber=0;
+            until(()=>!job(),"resources spent elsewhere");
+            check(o.stock.wood+state.res.wood===5 && state.res.stone===2 && home.hp===80,"all or nothing");
+            state.res.fiber=2;state.docked=null;
+            until(()=>home.hp===home.maxHp,"retry after resupply while away");
+            check(!state.res.wood&&!o.stock.wood&&!state.res.stone&&!state.res.fiber,"split stock / hull charge once");
+            o.garrison=1;step();
+            Object.assign(state.res,{wood:100,stone:100,fiber:100});
+            damageBuilding(o,mill,1);
+            until(()=>job()?.phase==="fix","production worker steps in");
+            check(!availableGarrisonWorkers(o).length,"single worker leaves post");
+            const raid={x:o.campPos.x,y:o.campPos.y,isRaider:true,hp:500};
+            o.beasts=[raid];step();
+            check(!job() && o.garrisonCrew[0].target===raid && state.res.wood===100,"raid cancels repair without loss");
+            raid.hp=0;
+            until(()=>mill.hp===mill.maxHp && atProductionPost(o.garrisonCrew[0]),"repair then resume work");
+            check(state.res.wood===99 && state.res.stone===99,"one point damage");
+            damageBuilding(o,home,160);
+            until(()=>!!job(),"ruin job");
+            check(repairBuilding(o,home),"manual repair while fetching");
+            step();check(!job() && state.res.wood===90,"manual charge once");
+            mill.level=2;ensureBuildingState(mill);
+            damageBuilding(o,mill,500);
+            damageBuilding(o,home,1);
+            until(()=>job()?.phase==="carry","ruin first");
+            check(job().building===mill,"lowest durability first");
+            o.garrison=0;step();
+            check(mill.ruined && !job() && state.res.wood===90,"cancel on withdrawal");
+            o.garrison=2;
+            until(()=>!mill.ruined && home.hp===home.maxHp,"queue repairs");
+            check(mill.level===2 && mill.hp===240 && state.res.wood===44 && state.res.stone===72 &&
+              state.res.fiber===95,"leveled ruin and light damage costs");
+            const saved=JSON.parse(localStorage.getItem(SAVE_KEY));
+            check(saved.isl[islands.indexOf(o)].buildings[1].hp===240 && saved.res.wood===44,"repairs saved");
+          });
+        }
+        if(test==="hull-repair"){
+          await run(()=>{
+            const max=maxHp();
+            pirates.length=0;monster=null;
+            boat.hp=max-31;boat.leak=false;
+            updateBoat(1);
+            check(boat.hp===max-31,"no free regeneration");
+            state.res.wood=30;state.items.fixkit=1;boat.leak=true;
+            toggleUpPanel();
+            const button=()=>$("btnWoodRepair");
+            check(button().textContent.includes("10 木材"),"wood price");
+            button().click();
+            check(boat.hp===max-11 && !boat.leak && state.res.wood===20 && state.items.fixkit===1,"wood instead of kit");
+            check(button().textContent.includes("6 木材"),"prorated price");
+            button().click(); useFixkit();
+            check(boat.hp===max && state.res.wood===14 && state.items.fixkit===1 && button().disabled,"no waste when full");
+            toggleUpPanel();
+            const key=repeat=>dispatchEvent(new KeyboardEvent("keydown",{code:"Digit3",repeat}));
+            boat.hp=max-25;key(false);key(true);
+            check(boat.hp===max-5 && !state.items.fixkit && state.res.wood===14,"kit first, no repeats");
+            state.res.wood=1;key(false);
+            check(boat.hp===max-3 && !state.res.wood && !useFixkit(),"use remaining wood");
+            setMobileMode(true);
+            state.res.wood=10;updateMobileHud();
+            check(!$("mFix").disabled && $("mFix").textContent.includes("2木"),"mobile wood shortcut");
+            $("mFix").click();
+            check(boat.hp===max && state.res.wood===8,"mobile repair");
+            state.relics.charm=2;
+            state.shipGear.push({id:"test-plate",slot:"plate",hp:15,def:1});state.shipEquip.plate="test-plate";
+            boat.hp=3;boat.leak=true;
+            for(const k in state.res) state.res[k]=500;
+            buy("sail");check(boat.hp===3 && boat.leak,"sails do not heal");
+            buy("hull");
+            check(boat.hp===max+10+16+15 && boat.hp===maxHp() && !boat.leak,"upgrade restores actual maximum");
+            const saved=JSON.parse(localStorage.getItem(SAVE_KEY));
+            check(saved.hp===maxHp() && !saved.leak,"persist hull");
+            unequipShipGear("plate");check(boat.hp===maxHp(),"armor removal clamps hp");
+            state.up.hull=MAX_UP.hull;boat.hp=maxHp()-2;renderUpPanel(true);
+            button().click();check(boat.hp===maxHp(),"repair at maximum upgrade");
+          });
         }
         if (test === "research") {
           await run(() => {

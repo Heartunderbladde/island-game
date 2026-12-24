@@ -32,11 +32,12 @@ function updateHUD(){
   const med = $('itMed'), keg = $('itKeg'), fix = $('itFix');
   med.textContent = '💊×' + state.items.medkit;
   keg.textContent = '💣×' + state.items.keg;
-  fix.textContent = '🔧×' + state.items.fixkit;
+  const repair=hullRepairQuote();
+  fix.textContent = state.items.fixkit || !repair.needed ? '🔧×'+state.items.fixkit : repair.wood?'🔧 '+repair.wood+'木':'🔧 缺木';
   med.className = 'chip item' + (state.items.medkit ? '' : ' zero');
   keg.className = 'chip item' + (state.items.keg ? '' : ' zero');
-  fix.className = 'chip item' + (state.items.fixkit ? '' : ' zero');
-  fix.title = '3 · 修船+堵漏（道具栏 ' + itemCount() + '/' + itemSlots() + '）';
+  fix.className = 'chip item' + (repair.needed && (state.items.fixkit || repair.wood) ? '' : ' zero');
+  fix.title = '按 3 修船并堵漏，优先消耗修理包，没有时用木材。按 U 可直接选木材修船。';
   const hpEl = $('hullHp');
   hpEl.textContent = Math.ceil(boat.hp) + '/' + maxHp();
   hpEl.className = boat.hp < maxHp()*0.3 ? 'warn' : '';

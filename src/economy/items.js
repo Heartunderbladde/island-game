@@ -33,20 +33,37 @@ function useKeg(){
   if(!hit) floatText(boat.x, boat.y - 10, '轰！（没有炸到目标）', '#ffd94a');
   save(); updateHUD();
 }
-function useFixkit(){
-  if(state.items.fixkit > 0){
+function hullLeakHint(source){
+  return '⚠ '+(source?source+'造成':'')+'船体漏水！'+(mobileMode?'打开菜单修船':'按 3 修船')+'，优先用修理包，没有时用木材';
+}
+// 主船每次最多修 20 点。木材按需取整，余料不够时允许先修一部分。
+function hullRepairQuote(){
+  const missing=Math.max(0,maxHp()-boat.hp);
+  const needed=boat.hp>0 && (missing>0 || boat.leak);
+  const wood=needed?Math.min(10,Math.max(1,Math.ceil(missing/2)),Math.floor(state.res.wood)):0;
+  return {needed,wood,hp:Math.min(missing,wood*2)};
+}
+function repairHull(withWood){
+  const q=hullRepairQuote();
+  if(!q.needed || over) return false;
+  if(withWood){
+    if(!q.wood){ floatText(boat.x,boat.y-10,'修船至少需要 1 木材','#ff8f8f'); return false; }
+    state.res.wood-=q.wood;
+  }else{
+    if(state.items.fixkit<=0) return false;
     state.items.fixkit--;
-    boat.hp = Math.min(maxHp(), boat.hp + 20);
-    boat.leak = false;
-    floatText(boat.x, boat.y - 10, '🔧 船体修复+20', '#6fce62');
-  } else if(boat.leak && state.res.wood >= 10){
-    state.res.wood -= 10;
-    boat.leak = false;
-    floatText(boat.x, boat.y - 10, '🪵 用木材堵住了漏洞', '#6fce62');
-  } else {
-    floatText(boat.x, boat.y - 10, '没有修补工具', '#ff8f8f');
-    return;
   }
+  const before=boat.hp, leak=boat.leak;
+  boat.hp=Math.min(maxHp(),before+(withWood?q.hp:20));
+  boat.leak=false;
+  const gain=boat.hp-before;
+  floatText(boat.x,boat.y-10,(withWood?'木材 -'+q.wood:'🔧')+
+    (gain>0?' 耐久 +'+Number(gain.toFixed(1)):'')+(leak?' 已堵漏':''),'#9fe08a');
   save(); updateHUD();
+  if(upOpen) renderUpPanel(true);
+  return true;
+}
+function useFixkit(){
+  return repairHull(state.items.fixkit<=0);
 }
 

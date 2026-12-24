@@ -3,16 +3,18 @@ function islandIntelInfo(o, idx){
   const raiders = aliveRaiders(o).length;
   const guards = o.beasts.filter(b=>b.isCampPirate && b.hp>0).length;
   const beasts = o.beasts.filter(b => !b.isRaider && !b.isCampPirate && b.hp > 0).length;
-  const garCrew = o.garrisonCrew || [];
-  const garWork = availableGarrisonWorkers(o).length;
-  const garFight = garCrew.filter(g => g.hp > 0 && g.st === 'fight').length;
+  const duties=garrisonSummary(o);
+  const garWork=duties.counts.生产, garFight=duties.counts.战斗;
   const shoreFight = state.docked === o ? crew.filter(c => !c.hidden && c.hp > 0 && c.st === 'fight').length : 0;
   const ruinsList = o.buildings.filter(b => b.ruined || b.hp <= 0);
+  const damaged=o.buildings.filter(b=>b.hp>0 && b.hp<b.maxHp).length;
+  const repairState=!(damaged+ruinsList.length)?'':raiders?'先清敌':!o.garrison?'可派人驻守维修':
+    duties.job?'正在维修'+BUILDINGS[duties.job.building.type].name:nextGarrisonRepair(o)?'等待派人':'维修缺料';
   const activeB = o.buildings.filter(b => !b.ruined && b.hp > 0).length;
   const bossAlive = !!(o.boss && o.boss.hp > 0);
   const bossAggro = !!(bossAlive && o.boss.aggro);
   const fighting = garFight + shoreFight > 0 || (bossAggro && (state.docked === o || garFight > 0));
-  const alert = raiders > 0 || garFight + shoreFight > 0 || ruinsList.length > 0 || bossAggro;
+  const alert = raiders > 0 || garFight + shoreFight > 0 || !!repairState || bossAggro;
   const stock = {};
   for(const k of Object.keys(RES_CN)){ const n = Math.floor(o.stock[k] || 0); if(n > 0) stock[k] = n; }
   const byType = {};
@@ -22,10 +24,11 @@ function islandIntelInfo(o, idx){
   }
   const bHpSum = o.buildings.reduce((s, b) => s + Math.floor(b.hp || 0), 0);
   return {o, idx, raiders, guards, beasts, garWork, garFight, shoreFight, activeB, ruins: ruinsList.length,
+    dutyText:duties.text,damaged,repairState,
     ruinsTypes: ruinsList.map(b => (BUILDINGS[b.type] ? BUILDINGS[b.type].name : b.type)),
     bossAlive, bossHp: bossAlive ? Math.ceil(o.boss.hp) : 0, bossMax: bossAlive ? Math.ceil(o.boss.maxHp || o.boss.hp) : 0,
     bossAggro, fighting, alert, stock, byType, stockText: Object.keys(stock).map(k => RES_CN[k] + '+' + stock[k]).join(' ') || '无',
-    sig: [raiders,guards,beasts,garWork,garFight,shoreFight,activeB,ruinsList.length,bHpSum,stockTextKey(stock),
+    sig: [raiders,guards,beasts,duties.text,repairState,shoreFight,activeB,ruinsList.length,bHpSum,stockTextKey(stock),
       o.buildings.map(b=>b.type+(b.level||1)+(b.ruined?'r':'')).join(','),
       state.docked === o, o.dock, o.garrison, !!o.cave, o.cave ? caveStatus(o) : '', o.guardian && state.trophies[o.guardian.id], fighting, alert, o.shipT ? Math.ceil(o.shipT) : 0].join('|')
   };
@@ -58,7 +61,7 @@ function renderIntelPanel(force){
     const o = i.o, cls = (state.docked === o ? ' docked' : '') + (i.alert ? ' alert' : (o.garrison > 0 ? ' garrison' : ''));
     const statusTag = i.fighting ? '<span class="tag lock" style="border-color:#ff8f8f;color:#ff8f8f">⚔ 交战中</span>' :
       i.raiders > 0 ? '<span class="tag lock" style="color:#ff8f8f">☠ 海盗袭扰</span>' :
-      i.ruins > 0 ? '<span class="tag" style="color:#ffc857;border-color:#ffc857">废墟待修</span>' : '<span class="tag ok">✓ 平安</span>';
+      i.repairState ? '<span class="tag" style="color:#ffc857;border-color:#ffc857">建筑受损</span>' : '<span class="tag ok">✓ 平安</span>';
     const metaTags = (state.docked === o ? '<span class="tag gold">📍 当前停靠</span>' : '') + (o.dock ? '<span class="tag ok">⚓ 码头</span>' : '');
     const shipIn = Math.max(1, Math.ceil(GARRISON_SHIP_INTERVAL - (o.shipT || 0)));
     const stockLine = '待运库存：<b>' + i.stockText + '</b>' + (i.stockText !== '无' ? '（约 ' + shipIn + 's 后定期运回）' : '');
@@ -66,14 +69,16 @@ function renderIntelPanel(force){
       const it = i.byType[t], def = BUILDINGS[t];
       return (def ? def.name : t) + ' Lv' + it.maxLv + (it.n > 1 ? '×' + it.n : '');
     }).join('、') + (Object.keys(i.byType).length > 5 ? ' 等' : '') || '无建筑';
-    const ruinLine = i.ruins > 0 ? '<div class="cardSub" style="color:#ffc857">🔧 废墟 ' + i.ruins + ' 座（' + i.ruinsTypes.slice(0, 4).join('、') + '）· ' + (i.raiders > 0 ? '<span style="color:#ff8f8f">有海盗，需先清敌再修复</span>' : '可远程查看，靠岛/清敌后修复') + '</div>' : '';
+    const repairLine = i.repairState ? '<div class="cardSub" style="color:#ffc857">🔧 受损 '+i.damaged+' 座'+
+      (i.ruins?' · 废墟 '+i.ruins+' 座（'+i.ruinsTypes.slice(0,4).join('、')+'）':'')+' · '+i.repairState+'</div>' : '';
     const bossLine = i.bossAlive ? ' · 👑 Boss 存活（HP ' + i.bossHp + '/' + i.bossMax + (i.bossAggro ? '，活跃' : '') + '）' : '';
     const caveLine = (o.cave ? ' · 🕳 洞穴' + caveStatus(o) : '') +
       (o.guardian ? ' · 守卫洞穴 ' + (state.trophies[o.guardian.id] ? '✓ 已封印' : o.guardian.stars+' 停靠后可挑战') : '');
     return '<div class="card intelCard' + cls + '">' +
       '<div class="cardHead"><span class="cardTitle">' + o.name + '</span><span class="cardActions">' + statusTag + metaTags + '</span></div>' +
-      '<div class="cardSub">驻守 <b>' + o.garrison + '</b> 人 · 在岗 ' + i.garWork + ' · 战斗 ' + (i.garFight + i.shoreFight) + ' 人 · ' + stockLine + '</div>' +
-      '<div class="cardSub">建筑 <b>' + o.buildings.length + '</b> 座（在用/完好 ' + i.activeB + ' · 废墟 ' + i.ruins + '）· ' + bNames + '</div>' + ruinLine +
+      '<div class="cardSub">驻守 <b>' + o.garrison + '</b> 人'+(i.dutyText?' · '+i.dutyText:'')+
+      (i.shoreFight?' · 随船参战 '+i.shoreFight:'')+' · ' + stockLine + '</div>' +
+      '<div class="cardSub">建筑 <b>' + o.buildings.length + '</b> 座（在用 ' + i.activeB + ' · 废墟 ' + i.ruins + '）· ' + bNames + '</div>' + repairLine +
       '<div class="cardSub">敌情：野兽 ' + i.beasts + ' · 登岛海盗 <b style="color:' + (i.raiders ? '#ff8f8f' : '#9fe08a') + '">' + i.raiders + '</b>' + (o.pirateBase?' · 黑帆守卫 '+i.guards:'') + bossLine + caveLine + '</div>' +
       '<div class="intelActions"><button class="btnMini" data-intelgo="' + i.idx + '">🧭 设为航线前往</button><span class="dim" style="font-size:11px">远程情报不受航行影响；前往需正常离港/航行</span></div></div>';
   }).join('');

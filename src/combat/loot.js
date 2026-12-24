@@ -20,7 +20,7 @@ function collectPickup(pk){
   } else if(pk.kind === 'relic'){
     const id = addRelic();
     if(id) floatText(pk.x, pk.y, relicGainText(id), '#d8b4fe');
-    else floatText(pk.x, pk.y, '💊 修理包', '#ffd94a');
+    else floatText(pk.x, pk.y, '💊 药包', '#ffd94a');
   } else if(pk.kind === 'gear'){
     const g = pk.gear;
     if(addGear(g)){
@@ -31,7 +31,7 @@ function collectPickup(pk){
   } else {
     const kinds = ['medkit', 'keg', 'fixkit'];
     const kind = kinds[ri(0, 2)];
-    const icon = kind === 'medkit' ? '💊 修理包' : kind === 'keg' ? '💣 火药桶' : '🔧 修补工具';
+    const icon = kind === 'medkit' ? '💊 药包' : kind === 'keg' ? '💣 火药桶' : '🔧 修理包';
     if(addItem(kind)) floatText(pk.x, pk.y, icon, '#ffd94a');
     else floatText(pk.x, pk.y, '道具栏满 → 木材+5', '#8fd3ff');
   }

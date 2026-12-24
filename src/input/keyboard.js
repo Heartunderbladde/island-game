@@ -42,7 +42,7 @@ addEventListener('keydown', e => {
   if(e.code === 'Space'){ if(!captainOnIsland()) fireCannon(); }
   if(e.code === 'Digit1') useMedkit();
   if(e.code === 'Digit2') useKeg();
-  if(e.code === 'Digit3') useFixkit();
+  if(e.code === 'Digit3' && !e.repeat) useFixkit();
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('blur', () => resetInputState());

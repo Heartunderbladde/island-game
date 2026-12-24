@@ -295,8 +295,6 @@ function updateBoat(dt){
   if(boat.leak){
     boat.hp -= dt*0.6;
     if(boat.hp <= 0){ boat.hp = 0; breach(); }
-  } else if(!pirates.length && (!monster || monster.state !== 'active')){
-    boat.hp = Math.min(maxHp(), boat.hp + dt*0.5);
   }
 }
 

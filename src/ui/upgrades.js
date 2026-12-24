@@ -1,5 +1,5 @@
 const UP_INFO = {
-  hull:   {name: '船体', desc: l => '道具栏 ' + (2+2*l) + ' → ' + (2+2*(l+1)) + '，耐久 ' + (30+10*l) + ' → ' + (40+10*l) + '，外观进化'},
+  hull:   {name: '船体', desc: l => '道具栏 ' + (2+2*l) + ' → ' + (2+2*(l+1)) + '，耐久上限 ' + maxHp() + ' → ' + (maxHp()+10) + '，升级修满并堵漏'},
   sail:   {name: '船帆', desc: l => '航速加成 +' + ((l-1)*20) + '% → +' + (l*20) + '%，帆面更华丽'},
   tools:  {name: '工具', desc: l => '采集效率 +' + toolGatherBonus(l) + '% → +' + toolGatherBonus(l+1) + '%，武器伤害 ' + toolDamageAt(l) + ' → ' + toolDamageAt(l+1) + '，工具变色'},
   cannon: {name: '船炮', desc: l => {

@@ -1,4 +1,4 @@
-// ================= 驻守采集 =================
+// ================= 驻守分工 =================
 // 分配实际驻守人员到工位，不另造人物，产出仍按原来的全岛驻守规则计算。
 const GARRISON_SHIP_INTERVAL = 20;
 function syncGarrisonRoster(){
@@ -13,12 +13,43 @@ function syncGarrisonRoster(){
         st:'work',hp:20,atkT:0,target:null,idx:0,delay:0,hidden:false,aboard:false,newArrival:true});
     }
     if(o.garrisonCrew.length>o.garrison)o.garrisonCrew.length=o.garrison;
+    if(!o.garrisonCrew.length) continue;
+    // 固定编制，临时战斗或休整不改变其它人的分工。
+    const slots=o.buildings.filter(isProductionPost).length;
+    for(let i=0;i<o.garrisonCrew.length;i++){
+      const g=o.garrisonCrew[i], patrol=i>=slots;
+      if(g.patrol===patrol) continue;
+      g.patrol=patrol;
+      g.patrolPoint=null;
+      g.patrolAngle=i*2.4;
+      g.working=false; g.post=null;
+      if(patrol) g.newArrival=false;
+    }
   }
   let slot=activeCrew();for(const o of islands)for(const g of o.garrisonCrew){g.idx=slot++;const mh=crewMaxHp(g);g.hp=Math.min(mh,g.hp||mh)}
 }
-function availableGarrisonWorkers(o){return (o.garrisonCrew||[]).filter(g=>g.hp>0&&g.st==='work')}
+function isProductionPost(b){return BUILDINGS[b.type]?.interval && buildingIsActive(b)}
+function isGarrisonWorker(g){return g.hp>0 && g.st==='work' && !g.patrol && !g.repair}
+function availableGarrisonWorkers(o){return (o.garrisonCrew||[]).filter(isGarrisonWorker)}
+function garrisonDuty(g){
+  if(g.st==='fight') return '战斗';
+  if(g.st==='rest') return '休整';
+  if(g.repair) return '维修';
+  return g.patrol?'巡逻':'生产';
+}
+function garrisonSummary(o){
+  const counts={生产:0,巡逻:0,维修:0,战斗:0,休整:0};
+  let job=null;
+  for(const g of o.garrisonCrew||[]){
+    if(g.hp<=0) continue;
+    counts[garrisonDuty(g)]++;
+    if(g.repair) job=g.repair;
+  }
+  const text=Object.keys(counts).filter(k=>counts[k]).map(k=>k+' '+counts[k]).join(' · ');
+  return {counts,text,job};
+}
 function atProductionPost(w){
-  return w.st==='work' && w.hp>0 && w.working && w.post && buildingIsActive(w.post);
+  return isGarrisonWorker(w) && w.working && w.post && buildingIsActive(w.post);
 }
 function assignProductionPost(o,w,b){
   const dir=b.type==='ranch' ? fishingDirection(o,b.pos) : null;
@@ -34,25 +65,45 @@ function assignProductionPost(o,w,b){
   }
   if(w.newArrival){ w.x=w.tx; w.y=w.ty; }
 }
-// 空余人员仍在岛上采集。每个工位只分配一人，人手不足时依次轮换。
-function gwTarget(o, w){
-  const cands = [];
-  for(const nd of o.nodes) if(o.res[nd.kind] > 0) cands.push(nd);
-  const p = cands.length && Math.random() < 0.75 ? cands[ri(0, cands.length-1)] : sampleOn(o, 12);
-  const spot = islandSpreadSpot(o, p.x, p.y, Number.isFinite(w.idx) ? w.idx : (w.seed || 0) * 37, 9.5);
-  w.tx = spot.x; w.ty = spot.y;
+function walkGarrison(o,g,p,speed,dt){
+  const x=g.x,y=g.y;
+  if(moveTo(g,p.x,p.y,speed,dt,o)){g.stuckT=0;return true}
+  g.stuckT=Math.hypot(g.x-x,g.y-y)<.02?(g.stuckT||0)+dt:0;
+  if(g.stuckT>8){g.stuckT=0;g.route=null;g.crossing=true}
+  return false;
+}
+function patrolIsland(o,g,dt){
+  if(!g.patrolPoint){
+    // 沿岛岸内侧分段巡逻，避开环礁中心的水面。不同巡逻员错开出发方向。
+    for(let i=0;i<12;i++){
+      g.patrolAngle=(g.patrolAngle+Math.PI/6)%(Math.PI*2);
+      const a=g.patrolAngle, c=coastAt(o,a), r=c.rIn+(c.rOut-c.rIn)*.7;
+      const x=o.x+Math.cos(a)*r, y=o.y+Math.sin(a)*r;
+      if(insideIsland(o,x,y)){ g.patrolPoint={x,y}; break; }
+    }
+    if(!g.patrolPoint) g.patrolPoint=sampleOn(o,12);
+  }
+  const x=g.x,y=g.y;
+  const arrived=walkGarrison(o,g,g.patrolPoint,26,dt);
+  // 普通巡逻不需要硬穿水道，遇到断岸或狭窄地形就换下一段。
+  if(!insideIsland(o,g.x,g.y) && insideIsland(o,x,y)){
+    g.x=x; g.y=y;
+    g.crossing=false; g.route=null; g.patrolPoint=null;
+  }else if(arrived || g.stuckT>.5){
+    g.stuckT=0; g.patrolPoint=null;
+  }
 }
 function updateGWorkers(o, dt){
-  const posts=o.buildings.filter(b=>BUILDINGS[b.type]?.interval && buildingIsActive(b));
+  const posts=o.buildings.filter(isProductionPost);
   const free=new Set(posts);
   for(const w of o.garrisonCrew){
     if(!w.post) continue;
-    if(w.st==='work' && w.hp>0 && free.delete(w.post)) continue;
+    if(isGarrisonWorker(w) && free.delete(w.post)) continue;
     w.post=null; w.working=false;
-    if(w.st==='work') gwTarget(o,w);
   }
   for(const w of o.garrisonCrew){
-    if(w.st!=='work'||w.hp<=0)continue;
+    if(w.st!=='work'||w.hp<=0||w.repair)continue;
+    if(w.patrol){ patrolIsland(o,w,dt); continue; }
     if(free.size && (!w.post || (w.working && w.t<=0))){
       const start=o.nextPost||0;
       for(let n=0;n<posts.length;n++){
@@ -65,37 +116,43 @@ function updateGWorkers(o, dt){
       }
     }
     w.newArrival=false;
-    if(w.working){
-      w.t -= dt;
-      if(!w.post && w.t <= 0){ gwTarget(o, w); w.working = false; }
-      continue;
-    }
-    const dx = w.tx - w.x, dy = w.ty - w.y, d = Math.hypot(dx, dy);
-    if(d < 1.5){ w.working = true; w.t = w.post ? 12 : rnd(3, 7); continue; }
-    const x0=w.x,y0=w.y;moveTo(w,w.tx,w.ty,26,dt,o);
-    w.stuckT=Math.hypot(w.x-x0,w.y-y0)<.02?(w.stuckT||0)+dt:0;
-    if(w.stuckT>8){w.stuckT=0;w.route=null;w.crossing=!!w.post;if(!w.post)gwTarget(o,w)}
+    if(w.working){ w.t-=dt; continue; }
+    if(w.post && walkGarrison(o,w,{x:w.tx,y:w.ty},26,dt)){w.working=true; w.t=12}
   }
 }
 function updateGarrisonCombat(o,dt){
   const foes=(o.boss?o.beasts.concat([o.boss]):o.beasts).filter(b=>b.hp>0);
+  const raid=foes.some(b=>b.isRaider);
   for(const g of o.garrisonCrew){
     if(g.st==='rest'){
-      g.t-=dt;g.hp=Math.min(crewMaxHp(g),g.hp+dt);if(g.t<=0&&g.hp>=crewMaxHp(g)*.6){g.st='work';g.target=null}continue;
+      g.t-=dt;g.hp=Math.min(crewMaxHp(g),g.hp+dt);
+      if(g.t>0 || g.hp<crewMaxHp(g)*.6) continue;
+      g.st='work';g.target=null;
+    }
+    // 岛上出现登岛海盗时，正在追野兽的驻守者也要转身支援。
+    if(raid && !(g.target?.isRaider && g.target.hp>0)){
+      g.target=raiderAlertTarget(o,g);
+      if(g.st!=='fight') g.atkT=0;
+      g.st='fight';
+    }else if(g.st==='work'){
+      let best=null,bd=Infinity;
+      for(const b of foes){
+        const d=Math.hypot(b.x-g.x,b.y-g.y);
+        const rad=b.isBoss?220:g.patrol?Infinity:95;
+        if(d<rad && d<bd){bd=d;best=b}
+      }
+      if(best){g.st='fight';g.target=best;g.atkT=0}
     }
     if(g.st==='fight'){
       const b=g.target;
-      if(!b||b.hp<=0){g.st='rest';g.t=2;g.target=null;continue}
+      g.patrolPoint=null;
+      if(!b||b.hp<=0||!foes.includes(b)){g.st='rest';g.t=2;g.target=null;continue}
       if(g.hp<=crewMaxHp(g)*.45){
         const cover=o.garrisonCrew.find(h=>h!==g&&h.hp>0&&h.st==='fight'&&h.target===b&&Math.hypot(h.x-b.x,h.y-b.y)<10);
         if(cover){g.st='rest';g.t=5;g.target=null;b.coverTarget=cover;b.coverT=6;cover.target=b;floatText(cover.x,cover.y-10,'🛡 驻守掩护','#8fd3ff');continue}
       }
-      const d=Math.hypot(b.x-g.x,b.y-g.y),range=crewAtkRange(g);if(d>range-1)moveTo(g,b.x,b.y,crewSpd(),dt,o);
+      const d=Math.hypot(b.x-g.x,b.y-g.y),range=crewAtkRange(g);if(d>range-1)walkGarrison(o,g,b,crewSpd(),dt);
       g.atkT-=dt;if(g.atkT<=0&&d<=range+1){g.atkT=crewAtkCd(g);const dmg=crewHitEnemy(b,crewAtk(g),crewWeapon(g),g);floatText(b.x,b.y-8,'-'+dmg,'#ffe5a0');if(b.hp<=0)beastDeath(o,b)}
-    }else{
-      let best=null,bd=Infinity;for(const b of foes){if(!b.isRaider)continue;const d=Math.hypot(b.x-g.x,b.y-g.y);if(d<bd){bd=d;best=b}}
-      if(!best)for(const b of foes){if(b.isRaider)continue;const d=Math.hypot(b.x-g.x,b.y-g.y),rad=b.isBoss?220:95;if(d<rad&&d<bd){bd=d;best=b}}
-      if(best){g.st='fight';g.target=best;g.atkT=0}
     }
   }
 }
@@ -103,8 +160,11 @@ function updateGarrison(dt){
   syncGarrisonRoster();
   for(const o of islands){
     if(o.garrison <= 0) continue;
-    updateGarrisonCombat(o,dt);updateGWorkers(o, dt);
-    const workers=availableGarrisonWorkers(o);
+    updateGarrisonCombat(o,dt);
+    updateGarrisonRepairs(o,dt);
+    updateGWorkers(o,dt);
+    // 平安巡逻时保留原有的驻岛采集收益，维修、战斗与休整期间暂停。
+    const workers=o.garrisonCrew.filter(g=>g.hp>0 && g.st==='work' && !g.repair);
     const beastsAlive = o.beasts.some(b => b.hp > 0) || (o.boss && o.boss.hp > 0);
     const interval = (beastsAlive ? 14 : 7) * weatherWorkMul();
     if(workers.length)o.prodT += dt;
@@ -133,7 +193,7 @@ function spreadIslandPeopleVisuals(){
     }
     if(o.garrisonCrew) for(const w of o.garrisonCrew) if(w) people.push(w);
     if(!people.length) continue;
-    const rank=p=>p.isCaptain ? 2 : atProductionPost(p) ? 1 : 0;
+    const rank=p=>p.isCaptain ? 2 : atProductionPost(p)||p.repair?.phase==='fix' ? 1 : 0;
     people.sort((a, b) => rank(b)-rank(a) || (a.idx ?? 0) - (b.idx ?? 0));
     const placed = [];
     const hits = (x, y) => placed.some(q => Math.hypot(q.x - x, q.y - y) < minD);

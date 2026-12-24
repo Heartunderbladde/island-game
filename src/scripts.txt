@@ -40,6 +40,7 @@ combat/monsters.js
 world/weather.js
 world/events.js
 economy/crates.js
+crew/maintenance.js
 crew/garrison.js
 world/caves.js
 combat/guardian-caves.js

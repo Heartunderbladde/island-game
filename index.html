@@ -175,6 +175,8 @@ button:not(:disabled):hover{background:#3a86c8;border-color:var(--ui-gold);}
 #upPanel{left:50%;top:50%;transform:translate(-50%,-50%);width:min(92%,600px);
   max-height:84%;overflow-y:auto;z-index:20;}
 #upPanel h3{margin-right:40px;}
+#upPanel .hullRepair{margin-top:6px;padding-top:5px;border-top:1px solid #30526b;flex-wrap:wrap;gap:4px;}
+#upPanel .hullRepair button{font-size:12px;padding:4px 8px;}
 .upBtns{display:flex;gap:6px;align-items:center;margin-left:auto;flex:none;}
 .milestoneBar{background:rgba(255,217,122,.10);border:1px solid rgba(255,217,122,.45);
   border-radius:6px;padding:7px 10px;color:var(--ui-gold);font-weight:600;margin:8px 0;}
@@ -1968,7 +1970,7 @@ function load(){
     }
     if(typeof d.gearSeq === 'number') gearSeq = d.gearSeq;
     boat.x = d.pos[0]; boat.y = d.pos[1];
-    if(typeof d.hp === 'number') boat.hp = d.hp;
+    if(typeof d.hp === 'number') boat.hp = Math.min(d.hp,maxHp());
     boat.leak = !!d.leak;
     if(d.isl)
       d.isl.slice(0, islands.length).forEach((r,i) => {
@@ -2286,12 +2288,14 @@ function shipEquipOf(slot){
 function shipPlateDef(){ const p = shipEquipOf('plate'); return p ? p.def : 0; }
 function equipShipGear(g){
   state.shipEquip[g.slot] = g.id;
+  if(g.slot==='plate') boat.hp=Math.min(boat.hp,maxHp());
   banner(g.icon + ' 已装上「' + g.name + '」（' + SHIP_GEAR_TYPES[g.slot].name + '）');
   SFX.play('upgrade');
   save();
 }
 function unequipShipGear(slot){
   delete state.shipEquip[slot];
+  if(slot==='plate') boat.hp=Math.min(boat.hp,maxHp());
   save();
 }
 function crewEquipIdx(c){ return c && typeof c.idx === 'number' ? c.idx : null; }
@@ -2321,7 +2325,10 @@ function availableFighters(){
 }
 function crewAssignments(){
   const labels=Array(activeCrew()).fill('随船');
-  for(const o of islands) for(let i=0;i<o.garrison;i++) labels.push('驻守 · '+o.name);
+  for(const o of islands) for(let i=0;i<o.garrison;i++){
+    const g=o.garrisonCrew?.[i];
+    labels.push('驻守'+(g?' · '+garrisonDuty(g):'')+' · '+o.name);
+  }
   for(const ship of ships) for(let i=0;i<ship.crew;i++) labels.push('货船 · '+ship.name);
   return labels;
 }
@@ -2560,7 +2567,7 @@ addEventListener('keydown', e => {
   if(e.code === 'Space'){ if(!captainOnIsland()) fireCannon(); }
   if(e.code === 'Digit1') useMedkit();
   if(e.code === 'Digit2') useKeg();
-  if(e.code === 'Digit3') useFixkit();
+  if(e.code === 'Digit3' && !e.repeat) useFixkit();
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('blur', () => resetInputState());
@@ -2905,21 +2912,38 @@ function useKeg(){
   if(!hit) floatText(boat.x, boat.y - 10, '轰！（没有炸到目标）', '#ffd94a');
   save(); updateHUD();
 }
-function useFixkit(){
-  if(state.items.fixkit > 0){
+function hullLeakHint(source){
+  return '⚠ '+(source?source+'造成':'')+'船体漏水！'+(mobileMode?'打开菜单修船':'按 3 修船')+'，优先用修理包，没有时用木材';
+}
+// 主船每次最多修 20 点。木材按需取整，余料不够时允许先修一部分。
+function hullRepairQuote(){
+  const missing=Math.max(0,maxHp()-boat.hp);
+  const needed=boat.hp>0 && (missing>0 || boat.leak);
+  const wood=needed?Math.min(10,Math.max(1,Math.ceil(missing/2)),Math.floor(state.res.wood)):0;
+  return {needed,wood,hp:Math.min(missing,wood*2)};
+}
+function repairHull(withWood){
+  const q=hullRepairQuote();
+  if(!q.needed || over) return false;
+  if(withWood){
+    if(!q.wood){ floatText(boat.x,boat.y-10,'修船至少需要 1 木材','#ff8f8f'); return false; }
+    state.res.wood-=q.wood;
+  }else{
+    if(state.items.fixkit<=0) return false;
     state.items.fixkit--;
-    boat.hp = Math.min(maxHp(), boat.hp + 20);
-    boat.leak = false;
-    floatText(boat.x, boat.y - 10, '🔧 船体修复+20', '#6fce62');
-  } else if(boat.leak && state.res.wood >= 10){
-    state.res.wood -= 10;
-    boat.leak = false;
-    floatText(boat.x, boat.y - 10, '🪵 用木材堵住了漏洞', '#6fce62');
-  } else {
-    floatText(boat.x, boat.y - 10, '没有修补工具', '#ff8f8f');
-    return;
   }
+  const before=boat.hp, leak=boat.leak;
+  boat.hp=Math.min(maxHp(),before+(withWood?q.hp:20));
+  boat.leak=false;
+  const gain=boat.hp-before;
+  floatText(boat.x,boat.y-10,(withWood?'木材 -'+q.wood:'🔧')+
+    (gain>0?' 耐久 +'+Number(gain.toFixed(1)):'')+(leak?' 已堵漏':''),'#9fe08a');
   save(); updateHUD();
+  if(upOpen) renderUpPanel(true);
+  return true;
+}
+function useFixkit(){
+  return repairHull(state.items.fixkit<=0);
 }
 
 // ================= 建筑 =================
@@ -3026,7 +3050,9 @@ function buildingInvestedCost(b){
 }
 function repairCostFor(b){
   const invested = buildingInvestedCost(b), out = {};
-  Object.keys(invested).forEach(k => out[k] = Math.ceil(invested[k]*0.5));
+  const max=buildingMaxHp(b.level);
+  const lost=b.ruined ? max : Math.max(0,max-b.hp);
+  for(const k in invested) out[k]=Math.ceil(invested[k]*lost/(2*max));
   return out;
 }
 function aliveRaiders(o){ return o.beasts.filter(b => b.isRaider && b.hp > 0); }
@@ -3044,6 +3070,7 @@ function damageBuilding(o,b,amount){
   if(!buildingIsActive(b)) return;
   const dmg = Math.max(1,Math.round(amount||1));
   b.hp = Math.max(0,b.hp-dmg);
+  o.repairCheckT=0;
   b.flashT = 0.2;
   floatText(b.pos.x,b.pos.y-28,'-'+dmg,'#ff8f8f');
   flashes.push({x:b.pos.x,y:b.pos.y-5,r:4,life:0.22,color:'255,100,80'});
@@ -3064,17 +3091,22 @@ function repairBuilding(o,b){
   if(problem){ banner('🔧 '+problem);return false; }
   const cost = repairCostFor(b);
   if(!pay(cost)) return false;
+  restoreBuilding(o,b,false);
+  return true;
+}
+function restoreBuilding(o,b,automatic){
+  if(b.ruined) b.t=0;
   b.ruined = false;
   b.maxHp = buildingMaxHp(b.level);
   b.hp = b.maxHp;
-  b.t = 0;
   b.flashT = 0;
   buildBurst(b.pos.x,b.pos.y);
   floatText(b.pos.x,b.pos.y-28,'🔧 修复完成','#9fe08a');
-  SFX.play('build');
-  banner('🔧 '+BUILDINGS[b.type].name+'已修复，Lv.'+b.level+'功能恢复');
+  if(!automatic){
+    SFX.play('build');
+    banner('🔧 '+BUILDINGS[b.type].name+'已修复，Lv.'+b.level+'功能恢复');
+  }
   save();updateHUD();if(state.docked===o)updateDockPanel(true);
-  return true;
 }
 function repairPromptAt(x,y){
   for(let i=repairPromptHits.length-1;i>=0;i--){
@@ -4375,7 +4407,7 @@ function collectPickup(pk){
   } else if(pk.kind === 'relic'){
     const id = addRelic();
     if(id) floatText(pk.x, pk.y, relicGainText(id), '#d8b4fe');
-    else floatText(pk.x, pk.y, '💊 修理包', '#ffd94a');
+    else floatText(pk.x, pk.y, '💊 药包', '#ffd94a');
   } else if(pk.kind === 'gear'){
     const g = pk.gear;
     if(addGear(g)){
@@ -4386,7 +4418,7 @@ function collectPickup(pk){
   } else {
     const kinds = ['medkit', 'keg', 'fixkit'];
     const kind = kinds[ri(0, 2)];
-    const icon = kind === 'medkit' ? '💊 修理包' : kind === 'keg' ? '💣 火药桶' : '🔧 修补工具';
+    const icon = kind === 'medkit' ? '💊 药包' : kind === 'keg' ? '💣 火药桶' : '🔧 修理包';
     if(addItem(kind)) floatText(pk.x, pk.y, icon, '#ffd94a');
     else floatText(pk.x, pk.y, '道具栏满 → 木材+5', '#8fd3ff');
   }
@@ -4951,7 +4983,7 @@ function damageBoat(amount, srcName, leakChance){
   flashes.push({x: boat.x, y: boat.y, r: 4, life: 0.25, color: '255,80,80'});
   if(!boat.leak && leakChance && Math.random() < leakChance){
     boat.leak = true;
-    banner('⚠ ' + srcName + '造成船体漏水！按 3 修补');
+    banner(hullLeakHint(srcName));
     SFX.play('leak');
   }
   if(boat.hp <= 0) breach();
@@ -5540,7 +5572,9 @@ function updateMobileHud(){
   $('mIsland').setAttribute('aria-pressed', islandOpen ? 'true' : 'false');
   setTxt($('mMed'), '药包×'+state.items.medkit); $('mMed').disabled = state.items.medkit <= 0;
   setTxt($('mKeg'), '炸药×'+state.items.keg); $('mKeg').disabled = state.items.keg <= 0;
-  setTxt($('mFix'), '修理×'+state.items.fixkit); $('mFix').disabled = state.items.fixkit <= 0;
+  const repair=hullRepairQuote();
+  setTxt($('mFix'),state.items.fixkit?'修理×'+state.items.fixkit:!repair.needed?'船体完好':repair.wood?'修船 '+repair.wood+'木':'修船缺木');
+  $('mFix').disabled = !repair.needed || (!state.items.fixkit && !repair.wood);
   setTxt($('mTorch'), '火把:'+(state.torchMode ? '开' : '关'));
   setTxt($('mAudio'), '音频 '+$('btnAudio').textContent);
 }
@@ -6205,7 +6239,7 @@ function updatePirates(dt){
           floatText(boat.x, boat.y - 10, '耐久-' + dmg, '#ff6a6a');
           if(!boat.leak && Math.random() < 0.25){
             boat.leak = true;
-            banner('⚠ 船体漏水！按 3 用修补工具或消耗 10 木材堵漏');
+            banner(hullLeakHint());
             SFX.play('leak');
           }
           if(boat.hp <= 0) breach();
@@ -6635,7 +6669,7 @@ function updateMonster(dt){
       floatText(boat.x, boat.y - 10, '海怪重击 耐久-' + dmg, '#6fce62');
       if(!boat.leak && Math.random() < 0.25){
         boat.leak = true;
-        banner('⚠ 船体漏水！按 3 用修补工具或消耗 10 木材堵漏');
+        banner(hullLeakHint());
         SFX.play('leak');
       }
       if(boat.hp <= 0) breach();
@@ -7517,7 +7551,80 @@ function updateCrates(dt){
   }
 }
 
-// ================= 驻守采集 =================
+// 一座岛同时派一人抢修。只有完工时才结算，撤回、阵亡、读档或手动修复都不会丢料。
+const REPAIR_SECONDS=2;
+function repairShortfall(o,cost){
+  const missing={};
+  for(const k in cost){
+    const n=cost[k]-(o.stock[k]||0)-(state.res[k]||0);
+    if(n>0) missing[k]=n;
+  }
+  return missing;
+}
+function nextGarrisonRepair(o){
+  let next=null;
+  for(const b of o.buildings){
+    if(!(b.hp<b.maxHp) || !BUILDINGS[b.type]) continue;
+    if(next && b.hp/b.maxHp>=next.hp/next.maxHp) continue;
+    if(!Object.keys(repairShortfall(o,repairCostFor(b))).length) next=b;
+  }
+  return next;
+}
+function updateGarrisonRepairs(o,dt){
+  let worker=o.garrisonCrew.find(g=>g.repair);
+  const unsafe=o.beasts.some(b=>b.isRaider && b.hp>0);
+  if(worker){
+    const {building:b}=worker.repair;
+    if(unsafe || worker.st!=='work' || worker.hp<=0 || !o.buildings.includes(b) || b.hp>=b.maxHp){
+      worker.repair=null;
+      worker=null;
+    }
+  }
+  if(unsafe) return;
+  if(!worker){
+    o.repairCheckT=(o.repairCheckT||0)-dt;
+    if(o.repairCheckT>0) return;
+    const b=nextGarrisonRepair(o);
+    if(!b){ o.repairCheckT=0.5; return; }
+    // 先让空闲的巡逻员接手。没有多余人手时，临时借一名离营地近的工人。
+    let nearest=Infinity;
+    for(const g of o.garrisonCrew){
+      if(g.st!=='work' || g.hp<=0 || (worker?.patrol && !g.patrol)) continue;
+      const d=Math.hypot(g.x-o.campPos.x,g.y-o.campPos.y);
+      if((g.patrol && !worker?.patrol) || d<nearest){ worker=g; nearest=d; }
+    }
+    if(!worker) return;
+    const spot=islandSpreadSpot(o,b.pos.x,b.pos.y,2,14);
+    worker.repair={building:b,spot,phase:'fetch',remaining:REPAIR_SECONDS};
+    worker.working=false;
+    worker.newArrival=false;
+    worker.patrolPoint=null;
+  }
+  const job=worker.repair, b=job.building;
+  if(job.phase==='fetch'){
+    if(walkGarrison(o,worker,o.campPos,crewSpd(),dt)) job.phase='carry';
+    return;
+  }
+  if(job.phase==='carry'){
+    if(walkGarrison(o,worker,job.spot,crewSpd(),dt)) job.phase='fix';
+    return;
+  }
+  job.remaining-=dt;
+  if(job.remaining>0) return;
+  worker.repair=null;
+  // 运货、玩家消费、升级或其他岛屿的维修都可能改变库存或造价。
+  const cost=repairCostFor(b);
+  if(Object.keys(repairShortfall(o,cost)).length) return;
+  for(const k in cost){
+    const local=Math.min(o.stock[k]||0,cost[k]);
+    if(local) o.stock[k]-=local;
+    state.res[k]-=cost[k]-local;
+  }
+  restoreBuilding(o,b,true);
+  const materials=Object.keys(cost).map(k=>RES_CN[k]+' −'+cost[k]).join(' ');
+  toast('🔧 '+o.name+'的'+BUILDINGS[b.type].name+'已修满 · '+materials);
+}
+// ================= 驻守分工 =================
 // 分配实际驻守人员到工位，不另造人物，产出仍按原来的全岛驻守规则计算。
 const GARRISON_SHIP_INTERVAL = 20;
 function syncGarrisonRoster(){
@@ -7532,12 +7639,43 @@ function syncGarrisonRoster(){
         st:'work',hp:20,atkT:0,target:null,idx:0,delay:0,hidden:false,aboard:false,newArrival:true});
     }
     if(o.garrisonCrew.length>o.garrison)o.garrisonCrew.length=o.garrison;
+    if(!o.garrisonCrew.length) continue;
+    // 固定编制，临时战斗或休整不改变其它人的分工。
+    const slots=o.buildings.filter(isProductionPost).length;
+    for(let i=0;i<o.garrisonCrew.length;i++){
+      const g=o.garrisonCrew[i], patrol=i>=slots;
+      if(g.patrol===patrol) continue;
+      g.patrol=patrol;
+      g.patrolPoint=null;
+      g.patrolAngle=i*2.4;
+      g.working=false; g.post=null;
+      if(patrol) g.newArrival=false;
+    }
   }
   let slot=activeCrew();for(const o of islands)for(const g of o.garrisonCrew){g.idx=slot++;const mh=crewMaxHp(g);g.hp=Math.min(mh,g.hp||mh)}
 }
-function availableGarrisonWorkers(o){return (o.garrisonCrew||[]).filter(g=>g.hp>0&&g.st==='work')}
+function isProductionPost(b){return BUILDINGS[b.type]?.interval && buildingIsActive(b)}
+function isGarrisonWorker(g){return g.hp>0 && g.st==='work' && !g.patrol && !g.repair}
+function availableGarrisonWorkers(o){return (o.garrisonCrew||[]).filter(isGarrisonWorker)}
+function garrisonDuty(g){
+  if(g.st==='fight') return '战斗';
+  if(g.st==='rest') return '休整';
+  if(g.repair) return '维修';
+  return g.patrol?'巡逻':'生产';
+}
+function garrisonSummary(o){
+  const counts={生产:0,巡逻:0,维修:0,战斗:0,休整:0};
+  let job=null;
+  for(const g of o.garrisonCrew||[]){
+    if(g.hp<=0) continue;
+    counts[garrisonDuty(g)]++;
+    if(g.repair) job=g.repair;
+  }
+  const text=Object.keys(counts).filter(k=>counts[k]).map(k=>k+' '+counts[k]).join(' · ');
+  return {counts,text,job};
+}
 function atProductionPost(w){
-  return w.st==='work' && w.hp>0 && w.working && w.post && buildingIsActive(w.post);
+  return isGarrisonWorker(w) && w.working && w.post && buildingIsActive(w.post);
 }
 function assignProductionPost(o,w,b){
   const dir=b.type==='ranch' ? fishingDirection(o,b.pos) : null;
@@ -7553,25 +7691,45 @@ function assignProductionPost(o,w,b){
   }
   if(w.newArrival){ w.x=w.tx; w.y=w.ty; }
 }
-// 空余人员仍在岛上采集。每个工位只分配一人，人手不足时依次轮换。
-function gwTarget(o, w){
-  const cands = [];
-  for(const nd of o.nodes) if(o.res[nd.kind] > 0) cands.push(nd);
-  const p = cands.length && Math.random() < 0.75 ? cands[ri(0, cands.length-1)] : sampleOn(o, 12);
-  const spot = islandSpreadSpot(o, p.x, p.y, Number.isFinite(w.idx) ? w.idx : (w.seed || 0) * 37, 9.5);
-  w.tx = spot.x; w.ty = spot.y;
+function walkGarrison(o,g,p,speed,dt){
+  const x=g.x,y=g.y;
+  if(moveTo(g,p.x,p.y,speed,dt,o)){g.stuckT=0;return true}
+  g.stuckT=Math.hypot(g.x-x,g.y-y)<.02?(g.stuckT||0)+dt:0;
+  if(g.stuckT>8){g.stuckT=0;g.route=null;g.crossing=true}
+  return false;
+}
+function patrolIsland(o,g,dt){
+  if(!g.patrolPoint){
+    // 沿岛岸内侧分段巡逻，避开环礁中心的水面。不同巡逻员错开出发方向。
+    for(let i=0;i<12;i++){
+      g.patrolAngle=(g.patrolAngle+Math.PI/6)%(Math.PI*2);
+      const a=g.patrolAngle, c=coastAt(o,a), r=c.rIn+(c.rOut-c.rIn)*.7;
+      const x=o.x+Math.cos(a)*r, y=o.y+Math.sin(a)*r;
+      if(insideIsland(o,x,y)){ g.patrolPoint={x,y}; break; }
+    }
+    if(!g.patrolPoint) g.patrolPoint=sampleOn(o,12);
+  }
+  const x=g.x,y=g.y;
+  const arrived=walkGarrison(o,g,g.patrolPoint,26,dt);
+  // 普通巡逻不需要硬穿水道，遇到断岸或狭窄地形就换下一段。
+  if(!insideIsland(o,g.x,g.y) && insideIsland(o,x,y)){
+    g.x=x; g.y=y;
+    g.crossing=false; g.route=null; g.patrolPoint=null;
+  }else if(arrived || g.stuckT>.5){
+    g.stuckT=0; g.patrolPoint=null;
+  }
 }
 function updateGWorkers(o, dt){
-  const posts=o.buildings.filter(b=>BUILDINGS[b.type]?.interval && buildingIsActive(b));
+  const posts=o.buildings.filter(isProductionPost);
   const free=new Set(posts);
   for(const w of o.garrisonCrew){
     if(!w.post) continue;
-    if(w.st==='work' && w.hp>0 && free.delete(w.post)) continue;
+    if(isGarrisonWorker(w) && free.delete(w.post)) continue;
     w.post=null; w.working=false;
-    if(w.st==='work') gwTarget(o,w);
   }
   for(const w of o.garrisonCrew){
-    if(w.st!=='work'||w.hp<=0)continue;
+    if(w.st!=='work'||w.hp<=0||w.repair)continue;
+    if(w.patrol){ patrolIsland(o,w,dt); continue; }
     if(free.size && (!w.post || (w.working && w.t<=0))){
       const start=o.nextPost||0;
       for(let n=0;n<posts.length;n++){
@@ -7584,37 +7742,43 @@ function updateGWorkers(o, dt){
       }
     }
     w.newArrival=false;
-    if(w.working){
-      w.t -= dt;
-      if(!w.post && w.t <= 0){ gwTarget(o, w); w.working = false; }
-      continue;
-    }
-    const dx = w.tx - w.x, dy = w.ty - w.y, d = Math.hypot(dx, dy);
-    if(d < 1.5){ w.working = true; w.t = w.post ? 12 : rnd(3, 7); continue; }
-    const x0=w.x,y0=w.y;moveTo(w,w.tx,w.ty,26,dt,o);
-    w.stuckT=Math.hypot(w.x-x0,w.y-y0)<.02?(w.stuckT||0)+dt:0;
-    if(w.stuckT>8){w.stuckT=0;w.route=null;w.crossing=!!w.post;if(!w.post)gwTarget(o,w)}
+    if(w.working){ w.t-=dt; continue; }
+    if(w.post && walkGarrison(o,w,{x:w.tx,y:w.ty},26,dt)){w.working=true; w.t=12}
   }
 }
 function updateGarrisonCombat(o,dt){
   const foes=(o.boss?o.beasts.concat([o.boss]):o.beasts).filter(b=>b.hp>0);
+  const raid=foes.some(b=>b.isRaider);
   for(const g of o.garrisonCrew){
     if(g.st==='rest'){
-      g.t-=dt;g.hp=Math.min(crewMaxHp(g),g.hp+dt);if(g.t<=0&&g.hp>=crewMaxHp(g)*.6){g.st='work';g.target=null}continue;
+      g.t-=dt;g.hp=Math.min(crewMaxHp(g),g.hp+dt);
+      if(g.t>0 || g.hp<crewMaxHp(g)*.6) continue;
+      g.st='work';g.target=null;
+    }
+    // 岛上出现登岛海盗时，正在追野兽的驻守者也要转身支援。
+    if(raid && !(g.target?.isRaider && g.target.hp>0)){
+      g.target=raiderAlertTarget(o,g);
+      if(g.st!=='fight') g.atkT=0;
+      g.st='fight';
+    }else if(g.st==='work'){
+      let best=null,bd=Infinity;
+      for(const b of foes){
+        const d=Math.hypot(b.x-g.x,b.y-g.y);
+        const rad=b.isBoss?220:g.patrol?Infinity:95;
+        if(d<rad && d<bd){bd=d;best=b}
+      }
+      if(best){g.st='fight';g.target=best;g.atkT=0}
     }
     if(g.st==='fight'){
       const b=g.target;
-      if(!b||b.hp<=0){g.st='rest';g.t=2;g.target=null;continue}
+      g.patrolPoint=null;
+      if(!b||b.hp<=0||!foes.includes(b)){g.st='rest';g.t=2;g.target=null;continue}
       if(g.hp<=crewMaxHp(g)*.45){
         const cover=o.garrisonCrew.find(h=>h!==g&&h.hp>0&&h.st==='fight'&&h.target===b&&Math.hypot(h.x-b.x,h.y-b.y)<10);
         if(cover){g.st='rest';g.t=5;g.target=null;b.coverTarget=cover;b.coverT=6;cover.target=b;floatText(cover.x,cover.y-10,'🛡 驻守掩护','#8fd3ff');continue}
       }
-      const d=Math.hypot(b.x-g.x,b.y-g.y),range=crewAtkRange(g);if(d>range-1)moveTo(g,b.x,b.y,crewSpd(),dt,o);
+      const d=Math.hypot(b.x-g.x,b.y-g.y),range=crewAtkRange(g);if(d>range-1)walkGarrison(o,g,b,crewSpd(),dt);
       g.atkT-=dt;if(g.atkT<=0&&d<=range+1){g.atkT=crewAtkCd(g);const dmg=crewHitEnemy(b,crewAtk(g),crewWeapon(g),g);floatText(b.x,b.y-8,'-'+dmg,'#ffe5a0');if(b.hp<=0)beastDeath(o,b)}
-    }else{
-      let best=null,bd=Infinity;for(const b of foes){if(!b.isRaider)continue;const d=Math.hypot(b.x-g.x,b.y-g.y);if(d<bd){bd=d;best=b}}
-      if(!best)for(const b of foes){if(b.isRaider)continue;const d=Math.hypot(b.x-g.x,b.y-g.y),rad=b.isBoss?220:95;if(d<rad&&d<bd){bd=d;best=b}}
-      if(best){g.st='fight';g.target=best;g.atkT=0}
     }
   }
 }
@@ -7622,8 +7786,11 @@ function updateGarrison(dt){
   syncGarrisonRoster();
   for(const o of islands){
     if(o.garrison <= 0) continue;
-    updateGarrisonCombat(o,dt);updateGWorkers(o, dt);
-    const workers=availableGarrisonWorkers(o);
+    updateGarrisonCombat(o,dt);
+    updateGarrisonRepairs(o,dt);
+    updateGWorkers(o,dt);
+    // 平安巡逻时保留原有的驻岛采集收益，维修、战斗与休整期间暂停。
+    const workers=o.garrisonCrew.filter(g=>g.hp>0 && g.st==='work' && !g.repair);
     const beastsAlive = o.beasts.some(b => b.hp > 0) || (o.boss && o.boss.hp > 0);
     const interval = (beastsAlive ? 14 : 7) * weatherWorkMul();
     if(workers.length)o.prodT += dt;
@@ -7652,7 +7819,7 @@ function spreadIslandPeopleVisuals(){
     }
     if(o.garrisonCrew) for(const w of o.garrisonCrew) if(w) people.push(w);
     if(!people.length) continue;
-    const rank=p=>p.isCaptain ? 2 : atProductionPost(p) ? 1 : 0;
+    const rank=p=>p.isCaptain ? 2 : atProductionPost(p)||p.repair?.phase==='fix' ? 1 : 0;
     people.sort((a, b) => rank(b)-rank(a) || (a.idx ?? 0) - (b.idx ?? 0));
     const placed = [];
     const hits = (x, y) => placed.some(q => Math.hypot(q.x - x, q.y - y) < minD);
@@ -8226,8 +8393,6 @@ function updateBoat(dt){
   if(boat.leak){
     boat.hp -= dt*0.6;
     if(boat.hp <= 0){ boat.hp = 0; breach(); }
-  } else if(!pirates.length && (!monster || monster.state !== 'active')){
-    boat.hp = Math.min(maxHp(), boat.hp + dt*0.5);
   }
 }
 
@@ -9091,7 +9256,9 @@ function drawIsland(o, t){
   if(o.boss) drawBeast(o.boss, t);
   if(o.garrison > 0) drawGarrison(o, t);
   // 建筑画完再画驻守者，避免屋顶和工作台挡住手上的动作。
-  for(const w of o.garrisonCrew||[]) drawGWorker(w,t);
+  for(const w of o.garrisonCrew||[]){
+    if(insideIsland(o,w._visX??w.x,w._visY??w.y)) drawGWorker(w,t);
+  }
   for(const pk of pickups){
     if(pk.isl !== o) continue;
     const px = Math.round(pk.x - cam.x), py = Math.round(pk.y - cam.y);
@@ -9807,11 +9974,39 @@ function drawMonster(m, t){
   ctx.fillRect(Math.round(x-w/2), barY, Math.max(1, Math.round(w*m.hp/(m.maxHp || 14))), 2);
 }
 // 驻守小人：简化版劳作小人（走腿/俯身挥手）
+function drawRepairTools(w,t,x,y){
+  const job=w.repair;
+  ctx.save();ctx.translate(x,y);
+  if(job.phase==='carry'){
+    const bob=Math.round(Math.sin(t*13+w.seed)*.6);
+    ctx.translate(2,bob);
+    ctx.fillStyle='#583c2a';ctx.fillRect(-3,-6,7,6);
+    ctx.fillStyle='#d8994a';ctx.fillRect(-2,-5,5,4);
+    ctx.fillStyle='#ffe29c';ctx.fillRect(-2,-5,5,1);ctx.fillRect(0,-5,1,4);
+    ctx.fillStyle='#ffd0a1';ctx.fillRect(-4,-4,2,2);ctx.fillRect(3,-4,1,2);
+  }else if(job.phase==='fix'){
+    const progress=1-job.remaining/REPAIR_SECONDS;
+    ctx.fillStyle='#152535';ctx.fillRect(-7,-16,14,3);
+    ctx.fillStyle='#ffd86c';ctx.fillRect(-6,-15,Math.ceil(progress*12),1);
+    ctx.scale(job.building.pos.x<w.x?-1:1,1);
+    const hit=Math.pow(.5-.5*Math.cos(progress*Math.PI*10),2);
+    ctx.translate(3,-5);ctx.rotate(-.52+hit*2.1);
+    ctx.fillStyle='#633f29';ctx.fillRect(-1,-6,2,8);
+    ctx.fillStyle='#c2d6dc';ctx.fillRect(-2,-7,5,3);
+    ctx.fillStyle='#536981';ctx.fillRect(-2,-5,5,1);
+    ctx.fillStyle='#ffcc91';ctx.fillRect(-1,-1,2,2);
+    if(hit>.8){
+      ctx.fillStyle='#ffe799';ctx.fillRect(-4,-9,1,2);ctx.fillRect(2,-10,1,2);
+    }
+  }
+  ctx.restore();
+}
 function drawGWorker(w, t){
   if(atProductionPost(w)){ drawProductionWorker(w,t); return; }
   const x = Math.round((w._visX ?? w.x) - cam.x), y = Math.round((w._visY ?? w.y) - cam.y);
   if(x < -6 || x > viewW()+6 || y < -12 || y > viewH()+6) return;
-  const f = Math.floor((w.working ? t*5 : t*8) + w.seed) % 2;
+  const guard=w.patrol && !w.repair;
+  const f = w.repair?.phase==='fix'||w.st==='rest'?0:Math.floor(t*8+w.seed)%2;
   ctx.save();ctx.translate(x,y);ctx.scale(PERSON_SCALE,PERSON_SCALE);ctx.translate(-x,-y);
   ctx.fillStyle = 'rgba(0,0,0,0.22)'; ell(x, y+1, 3, 1);
   // 腿
@@ -9819,24 +10014,27 @@ function drawGWorker(w, t){
   if(w.working || f === 0){ ctx.fillRect(x-2, y-2, 2, 2); ctx.fillRect(x+1, y-2, 2, 2); }
   else { ctx.fillRect(x-2, y-3, 2, 3); ctx.fillRect(x+1, y-1, 2, 1); }
   // 工作服
-  ctx.fillStyle = '#7a5a3a'; ctx.fillRect(x-2, y-6, 5, 4);
+  ctx.fillStyle = guard?'#264f83':'#7a5a3a'; ctx.fillRect(x-2, y-6, 5, 4);
   ctx.fillStyle = 'rgba(255,255,255,0.14)'; ctx.fillRect(x-2, y-6, 5, 1);
   ctx.fillStyle='#d8b45a';ctx.fillRect(x-2,y-3,5,.5);
-  // 手臂（劳作时摆动）
   ctx.fillStyle = '#f0c090';
-  if(w.working){
-    if(f === 0) ctx.fillRect(x+2, y-5, 2, 1);
-    else ctx.fillRect(x+2, y-6, 2, 1);
-    ctx.fillRect(x-4, y-5, 2, 1);
-  } else {
-    ctx.fillRect(x-3, y-5, 1, 2); ctx.fillRect(x+2, y-5, 1, 2);
-  }
+  ctx.fillRect(x-3, y-5+f, 1, 2); ctx.fillRect(x+2, y-5-f, 1, 2);
   // 头与草帽
   ctx.fillStyle = '#f0c090'; ctx.fillRect(x-2, y-9, 4, 3);
   ctx.fillStyle='#ffd6ac';ctx.fillRect(x-1.5,y-9,3,.5);
   ctx.fillStyle = '#6a4a2a'; ctx.fillRect(x-1, y-8, 1, 1); ctx.fillRect(x+1, y-8, 1, 1);
   ctx.fillStyle='#a0614e';ctx.fillRect(x-.5,y-6.5,1,.5);
-  ctx.fillStyle = '#d8b45a'; ctx.fillRect(x-3, y-10, 6, 1); ctx.fillRect(x-2, y-11, 4, 1);
+  if(guard){
+    // 蓝盔和金边小盾标记巡逻编制，交战时仍能认出驻守者。
+    ctx.fillStyle='#244461';ctx.fillRect(x-3,y-10,6,1);ctx.fillRect(x-2,y-12,4,2);
+    ctx.fillStyle='#91d6f4';ctx.fillRect(x-2,y-11,4,1);ctx.fillRect(x-1,y-12,1,3);
+    ctx.fillStyle='#ffdc82';ctx.fillRect(x-6,y-7,5,5);ctx.fillRect(x-5,y-2,3,1);
+    ctx.fillStyle='#2c689a';ctx.fillRect(x-5,y-6,3,4);
+    ctx.fillStyle='#d6f3ff';ctx.fillRect(x-4,y-6,1,3);
+  }else{
+    ctx.fillStyle = '#d8b45a'; ctx.fillRect(x-3, y-10, 6, 1); ctx.fillRect(x-2, y-11, 4, 1);
+    if(w.repair) drawRepairTools(w,t,x,y);
+  }
   if(w.st==='fight'){
     ctx.fillStyle='#e8f0ff';ctx.fillRect(x+3,y-10,1,7);ctx.fillStyle='#d8b45a';ctx.fillRect(x+2,y-4,3,1);
     ctx.fillStyle='#401a1a';ctx.fillRect(x-5,y-15,10,2);ctx.fillStyle='#6fce62';ctx.fillRect(x-5,y-15,Math.max(0,10*w.hp/crewMaxHp(w)),1);
@@ -10223,11 +10421,12 @@ function updateHUD(){
   const med = $('itMed'), keg = $('itKeg'), fix = $('itFix');
   med.textContent = '💊×' + state.items.medkit;
   keg.textContent = '💣×' + state.items.keg;
-  fix.textContent = '🔧×' + state.items.fixkit;
+  const repair=hullRepairQuote();
+  fix.textContent = state.items.fixkit || !repair.needed ? '🔧×'+state.items.fixkit : repair.wood?'🔧 '+repair.wood+'木':'🔧 缺木';
   med.className = 'chip item' + (state.items.medkit ? '' : ' zero');
   keg.className = 'chip item' + (state.items.keg ? '' : ' zero');
-  fix.className = 'chip item' + (state.items.fixkit ? '' : ' zero');
-  fix.title = '3 · 修船+堵漏（道具栏 ' + itemCount() + '/' + itemSlots() + '）';
+  fix.className = 'chip item' + (repair.needed && (state.items.fixkit || repair.wood) ? '' : ' zero');
+  fix.title = '按 3 修船并堵漏，优先消耗修理包，没有时用木材。按 U 可直接选木材修船。';
   const hpEl = $('hullHp');
   hpEl.textContent = Math.ceil(boat.hp) + '/' + maxHp();
   hpEl.className = boat.hp < maxHp()*0.3 ? 'warn' : '';
@@ -10389,8 +10588,10 @@ function updateDockPanel(force){
   if(!state.docked) return;
   if(!force && $('dockPanel')._uiPointerDown) return;
   const o = state.docked;
+  const duties=garrisonSummary(o);
   // 签名：内容没变就不重建 DOM（下拉选择/按钮操作不再被周期性重绘打断）
   const sigNow = JSON.stringify([o.name,o.guardian && state.trophies[o.guardian.id],o.res,prio,o.garrison,o.campBuildings?.map(b=>b.hp),o.beasts.filter(b=>b.hp>0).length,aliveRaiders(o).length,caveStatus(o),
+    duties.text,duties.job?.phase,o.buildings.indexOf(duties.job?.building),o.stock,
     o.buildings.map(b => [b.type,b.level||1,Math.ceil(b.hp||0),!!b.ruined,b.pos]), o.dock, o.smithy, o.armory,
     ships.map(x => [x.name, x.state, Math.ceil(x.hp || 0), !!x.leak, x.cargo, x.leg]),
     state.res, state.up.cannon, state.up.crew, Math.floor(state.housing.growthT), goal, Math.ceil(cannonT*2)]);
@@ -10450,7 +10651,8 @@ function updateDockPanel(force){
     '<button id="btnGarrOut" ' + (o.garrison ? '' : 'disabled') + '>撤回1人</button>' +
     (o.cave ? '<button id="btnCave" ' + (o.caveExplored || o.caveCd>0 || exploringCave(o) ? 'disabled>'+caveStatus(o) : '>探索洞穴') + '</button>' : '') +
     '</div>';
-  if(o.garrison) html += '<div class="tip dim">驻守 '+o.garrison+' 人 · 在岗 '+availableGarrisonWorkers(o).length+' · 战斗 '+(o.garrisonCrew||[]).filter(g=>g.st==='fight').length+' · 每20秒运回主船</div>';
+  if(o.garrison) html += '<div class="tip">驻守 '+o.garrison+' 人 · '+duties.text+'</div>'+
+    '<div class="cardSub">每座生产建筑安排 1 人，多余人手巡逻清敌。每 20 秒运回物资。自动维修按受损比例耗材，完工先用岛上库存，缺额由主船补足。</div>';
   html += '<div class="secTitle">🏠 已建建筑（' + o.buildings.length + ' 座' +
     (o.buildings.length && o.garrison <= 0 ? ' · 生产建筑需驻守；房屋除外' : '') + '）</div>';
   // 展示顺序与原数组解耦，所有操作仍按原索引寻址。
@@ -10471,6 +10673,14 @@ function updateDockPanel(force){
   function builtCard(b,bi){
     ensureBuildingState(b);
     const def=BUILDINGS[b.type],lv=b.level||1,ratio=Math.max(0,b.hp/b.maxHp);
+    let maintenance='';
+    if(o.garrison && ratio<1){
+      const cost=repairCostFor(b), missing=repairShortfall(o,cost);
+      const materialText=items=>Object.keys(items).map(k=>RES_CN[k]+' '+items[k]).join('、');
+      const phase=duties.job?.building===b ? {fetch:'取料中',carry:'搬运中',fix:'施工中'}[duties.job.phase] : '等待派人';
+      const status=raidersAlive?'先击退登岛海盗':Object.keys(missing).length?'还缺'+materialText(missing):phase;
+      maintenance='<div class="cardSub" style="color:#ffc857">自动维修 · '+status+'<br>耗材 '+materialText(cost)+'</div>';
+    }
     const hpCol=ratio>.55?'#6fce62':ratio>.25?'#ffc857':'#ff5f56';
     const hpHtml='<div class="cardSub">耐久 '+Math.ceil(b.hp)+' / '+b.maxHp+'</div>'+
       '<div class="bar"><i style="width:'+(ratio*100).toFixed(0)+'%;background:'+hpCol+'"></i></div>';
@@ -10480,8 +10690,8 @@ function updateDockPanel(force){
         ' <span class="lvTag">Lv.'+lv+' · 废墟</span></span><span class="cardActions">'+
         '<button data-repair="'+bi+'" title="'+(problem||'按累计投入的50%原地修复')+'" '+(problem?'disabled':'')+'>修复</button>'+
         '</span></div><div class="cardSub">原有功能已停止；修复后恢复原等级与满耐久</div>'+
-        '<div class="chips">'+reqChips(cost)+'</div>'+
-        '<div class="cardSub" style="color:'+(problem?'#ff8f8f':'#9fe08a')+'">'+(problem||'材料齐备，可以修复')+'</div></div>';
+        maintenance+'<div class="chips">'+reqChips(cost)+'</div>'+
+        '<div class="cardSub" style="color:'+(problem?'#ff8f8f':'#9fe08a')+'">手动修复 · '+(problem||'材料齐备，可以修复')+'</div></div>';
     }
     const maxed=lv>=BUILD_MAX_LEVEL,locked=!maxed&&buildingMaxed(b);
     const key='upgrade:'+b.type+':'+lv;
@@ -10491,7 +10701,7 @@ function updateDockPanel(force){
       '<span class="cardActions">'+(maxed?'<span class="tag gold">已满级</span>':
         goalButton(key)+'<button data-up="'+bi+'" '+(locked||!canAfford(uc)?'disabled':'')+'>'+(locked?'需研究':'升级')+'</button>')+
       '<button class="btnMini" data-dem="'+bi+'" title="拆除只返还基础造价的一半（升级投入不返还）">拆除</button>'+
-      '</span></div>'+hpHtml+
+      '</span></div>'+hpHtml+maintenance+
       '<div class="cardSub">'+buildingDesc(b.type,lv)+(b.type==='house'?' · 当前容量+'+houseCapacity(b):'')+'</div>'+
       (b.type==='clinic'?'<div class="btnRow"><button data-heal="'+bi+'">救治（食物6 水4）</button></div>':'')+
       (maxed?'':'<div class="chips">'+reqChips(uc)+'</div>')+'</div>';
@@ -10580,16 +10790,18 @@ function islandIntelInfo(o, idx){
   const raiders = aliveRaiders(o).length;
   const guards = o.beasts.filter(b=>b.isCampPirate && b.hp>0).length;
   const beasts = o.beasts.filter(b => !b.isRaider && !b.isCampPirate && b.hp > 0).length;
-  const garCrew = o.garrisonCrew || [];
-  const garWork = availableGarrisonWorkers(o).length;
-  const garFight = garCrew.filter(g => g.hp > 0 && g.st === 'fight').length;
+  const duties=garrisonSummary(o);
+  const garWork=duties.counts.生产, garFight=duties.counts.战斗;
   const shoreFight = state.docked === o ? crew.filter(c => !c.hidden && c.hp > 0 && c.st === 'fight').length : 0;
   const ruinsList = o.buildings.filter(b => b.ruined || b.hp <= 0);
+  const damaged=o.buildings.filter(b=>b.hp>0 && b.hp<b.maxHp).length;
+  const repairState=!(damaged+ruinsList.length)?'':raiders?'先清敌':!o.garrison?'可派人驻守维修':
+    duties.job?'正在维修'+BUILDINGS[duties.job.building.type].name:nextGarrisonRepair(o)?'等待派人':'维修缺料';
   const activeB = o.buildings.filter(b => !b.ruined && b.hp > 0).length;
   const bossAlive = !!(o.boss && o.boss.hp > 0);
   const bossAggro = !!(bossAlive && o.boss.aggro);
   const fighting = garFight + shoreFight > 0 || (bossAggro && (state.docked === o || garFight > 0));
-  const alert = raiders > 0 || garFight + shoreFight > 0 || ruinsList.length > 0 || bossAggro;
+  const alert = raiders > 0 || garFight + shoreFight > 0 || !!repairState || bossAggro;
   const stock = {};
   for(const k of Object.keys(RES_CN)){ const n = Math.floor(o.stock[k] || 0); if(n > 0) stock[k] = n; }
   const byType = {};
@@ -10599,10 +10811,11 @@ function islandIntelInfo(o, idx){
   }
   const bHpSum = o.buildings.reduce((s, b) => s + Math.floor(b.hp || 0), 0);
   return {o, idx, raiders, guards, beasts, garWork, garFight, shoreFight, activeB, ruins: ruinsList.length,
+    dutyText:duties.text,damaged,repairState,
     ruinsTypes: ruinsList.map(b => (BUILDINGS[b.type] ? BUILDINGS[b.type].name : b.type)),
     bossAlive, bossHp: bossAlive ? Math.ceil(o.boss.hp) : 0, bossMax: bossAlive ? Math.ceil(o.boss.maxHp || o.boss.hp) : 0,
     bossAggro, fighting, alert, stock, byType, stockText: Object.keys(stock).map(k => RES_CN[k] + '+' + stock[k]).join(' ') || '无',
-    sig: [raiders,guards,beasts,garWork,garFight,shoreFight,activeB,ruinsList.length,bHpSum,stockTextKey(stock),
+    sig: [raiders,guards,beasts,duties.text,repairState,shoreFight,activeB,ruinsList.length,bHpSum,stockTextKey(stock),
       o.buildings.map(b=>b.type+(b.level||1)+(b.ruined?'r':'')).join(','),
       state.docked === o, o.dock, o.garrison, !!o.cave, o.cave ? caveStatus(o) : '', o.guardian && state.trophies[o.guardian.id], fighting, alert, o.shipT ? Math.ceil(o.shipT) : 0].join('|')
   };
@@ -10635,7 +10848,7 @@ function renderIntelPanel(force){
     const o = i.o, cls = (state.docked === o ? ' docked' : '') + (i.alert ? ' alert' : (o.garrison > 0 ? ' garrison' : ''));
     const statusTag = i.fighting ? '<span class="tag lock" style="border-color:#ff8f8f;color:#ff8f8f">⚔ 交战中</span>' :
       i.raiders > 0 ? '<span class="tag lock" style="color:#ff8f8f">☠ 海盗袭扰</span>' :
-      i.ruins > 0 ? '<span class="tag" style="color:#ffc857;border-color:#ffc857">废墟待修</span>' : '<span class="tag ok">✓ 平安</span>';
+      i.repairState ? '<span class="tag" style="color:#ffc857;border-color:#ffc857">建筑受损</span>' : '<span class="tag ok">✓ 平安</span>';
     const metaTags = (state.docked === o ? '<span class="tag gold">📍 当前停靠</span>' : '') + (o.dock ? '<span class="tag ok">⚓ 码头</span>' : '');
     const shipIn = Math.max(1, Math.ceil(GARRISON_SHIP_INTERVAL - (o.shipT || 0)));
     const stockLine = '待运库存：<b>' + i.stockText + '</b>' + (i.stockText !== '无' ? '（约 ' + shipIn + 's 后定期运回）' : '');
@@ -10643,14 +10856,16 @@ function renderIntelPanel(force){
       const it = i.byType[t], def = BUILDINGS[t];
       return (def ? def.name : t) + ' Lv' + it.maxLv + (it.n > 1 ? '×' + it.n : '');
     }).join('、') + (Object.keys(i.byType).length > 5 ? ' 等' : '') || '无建筑';
-    const ruinLine = i.ruins > 0 ? '<div class="cardSub" style="color:#ffc857">🔧 废墟 ' + i.ruins + ' 座（' + i.ruinsTypes.slice(0, 4).join('、') + '）· ' + (i.raiders > 0 ? '<span style="color:#ff8f8f">有海盗，需先清敌再修复</span>' : '可远程查看，靠岛/清敌后修复') + '</div>' : '';
+    const repairLine = i.repairState ? '<div class="cardSub" style="color:#ffc857">🔧 受损 '+i.damaged+' 座'+
+      (i.ruins?' · 废墟 '+i.ruins+' 座（'+i.ruinsTypes.slice(0,4).join('、')+'）':'')+' · '+i.repairState+'</div>' : '';
     const bossLine = i.bossAlive ? ' · 👑 Boss 存活（HP ' + i.bossHp + '/' + i.bossMax + (i.bossAggro ? '，活跃' : '') + '）' : '';
     const caveLine = (o.cave ? ' · 🕳 洞穴' + caveStatus(o) : '') +
       (o.guardian ? ' · 守卫洞穴 ' + (state.trophies[o.guardian.id] ? '✓ 已封印' : o.guardian.stars+' 停靠后可挑战') : '');
     return '<div class="card intelCard' + cls + '">' +
       '<div class="cardHead"><span class="cardTitle">' + o.name + '</span><span class="cardActions">' + statusTag + metaTags + '</span></div>' +
-      '<div class="cardSub">驻守 <b>' + o.garrison + '</b> 人 · 在岗 ' + i.garWork + ' · 战斗 ' + (i.garFight + i.shoreFight) + ' 人 · ' + stockLine + '</div>' +
-      '<div class="cardSub">建筑 <b>' + o.buildings.length + '</b> 座（在用/完好 ' + i.activeB + ' · 废墟 ' + i.ruins + '）· ' + bNames + '</div>' + ruinLine +
+      '<div class="cardSub">驻守 <b>' + o.garrison + '</b> 人'+(i.dutyText?' · '+i.dutyText:'')+
+      (i.shoreFight?' · 随船参战 '+i.shoreFight:'')+' · ' + stockLine + '</div>' +
+      '<div class="cardSub">建筑 <b>' + o.buildings.length + '</b> 座（在用 ' + i.activeB + ' · 废墟 ' + i.ruins + '）· ' + bNames + '</div>' + repairLine +
       '<div class="cardSub">敌情：野兽 ' + i.beasts + ' · 登岛海盗 <b style="color:' + (i.raiders ? '#ff8f8f' : '#9fe08a') + '">' + i.raiders + '</b>' + (o.pirateBase?' · 黑帆守卫 '+i.guards:'') + bossLine + caveLine + '</div>' +
       '<div class="intelActions"><button class="btnMini" data-intelgo="' + i.idx + '">🧭 设为航线前往</button><span class="dim" style="font-size:11px">远程情报不受航行影响；前往需正常离港/航行</span></div></div>';
   }).join('');
@@ -10682,7 +10897,7 @@ $('intelPanel').addEventListener('click', e => {
   if(gb){ const idx = +gb.dataset.intelgo; closeIntelPanel(); setAutoNavToIsland(idx); }
 });
 const UP_INFO = {
-  hull:   {name: '船体', desc: l => '道具栏 ' + (2+2*l) + ' → ' + (2+2*(l+1)) + '，耐久 ' + (30+10*l) + ' → ' + (40+10*l) + '，外观进化'},
+  hull:   {name: '船体', desc: l => '道具栏 ' + (2+2*l) + ' → ' + (2+2*(l+1)) + '，耐久上限 ' + maxHp() + ' → ' + (maxHp()+10) + '，升级修满并堵漏'},
   sail:   {name: '船帆', desc: l => '航速加成 +' + ((l-1)*20) + '% → +' + (l*20) + '%，帆面更华丽'},
   tools:  {name: '工具', desc: l => '采集效率 +' + toolGatherBonus(l) + '% → +' + toolGatherBonus(l+1) + '%，武器伤害 ' + toolDamageAt(l) + ' → ' + toolDamageAt(l+1) + '，工具变色'},
   cannon: {name: '船炮', desc: l => {
@@ -10957,13 +11172,14 @@ function closeTopLayerByEsc(){
 }
 panelManager.init();
 function renderGearPanel(force){
+  const posts=crewAssignments();
   const sig = JSON.stringify(state.items) + itemSlots() + JSON.stringify(state.gear) + JSON.stringify(state.equip) +
     JSON.stringify(state.shipGear) + JSON.stringify(state.shipEquip) +
-    state.up.crew + totalGarrison() + ships.length + state.up.tools + JSON.stringify(state.roles) + hasTech('tactics') + '|' + state.captainName;
+    state.up.crew + totalGarrison() + ships.length + state.up.tools + JSON.stringify(state.roles) + hasTech('tactics') + '|' + state.captainName + JSON.stringify(posts);
   if(!force && $('gearPanel')._uiPointerDown) return;
   if(!force && sig === gearSig) return;
   gearSig = sig;
-  const n = crewCount(), posts=crewAssignments();
+  const n = crewCount();
   const top=availableFighters().slice(0,5).map(f=>f.idx);
   const powerLabel=i=>escapeCaptainHtml(posts[i]||'随船')+' · 战力 '+combatPower(i);
   const gearName = g => g ? '<span style="color:' + RARITIES[g.rarity].color + '">' +
@@ -11028,7 +11244,7 @@ function renderGearPanel(force){
       ' · 工具伤害+武器攻击，护甲提高生命并减伤</div>' +
     '<div class="tip dim">💜 遗物（如海妖之心、风行之靴等）是<b>被动宝物，拿到即自动生效</b>，不放进这个装备背包里；按 U 在「遗物」栏可查看具体效果。</div>' +
     '<div class="sectionTitle">随身道具 '+itemCount()+' / '+itemSlots()+'</div>' +
-    Object.entries({medkit:'药包',keg:'火药桶',fixkit:'修理工具'}).map(([k,label])=>
+    Object.entries({medkit:'药包',keg:'火药桶',fixkit:'修理包'}).map(([k,label])=>
       '<div class="cardHead"><span>'+label+' × '+state.items[k]+'</span><button style="min-height:40px" data-discard="'+k+'" '+(state.items[k]?'':'disabled')+'>丢弃1个</button></div>'
     ).join('') +
     '<div class="sectionTitle">全员配装 · '+n+' 人</div><div class="tip">接舷自动选择随船战力最高的 5 人。驻守与货船岗位随调配更新。</div>' +
@@ -11047,7 +11263,7 @@ function renderGearPanel(force){
     const k=b.dataset.discard;
     if(!(state.items[k]>0)) return;
     state.items[k]--;
-    toast('已丢弃 1 个'+({medkit:'药包',keg:'火药桶',fixkit:'修理工具'})[k]);
+    toast('已丢弃 1 个'+({medkit:'药包',keg:'火药桶',fixkit:'修理包'})[k]);
     save();updateHUD();renderGearPanel(true);
   });
   $('gearPanel').querySelectorAll('button[data-equip]').forEach(b => b.onclick = () => {
@@ -11071,9 +11287,16 @@ function renderGearPanel(force){
   $('gearClose').onclick = () => toggleGearPanel();
 }
 
+function hullRepairRow(){
+  const q=hullRepairQuote();
+  const status='耐久 '+Math.ceil(boat.hp)+' / '+maxHp()+(boat.leak?' · 漏水':'');
+  const label=!q.needed?'船体完好':!q.wood?'修船缺木材':'用 '+q.wood+' 木材修船'+(q.hp?' +'+Number(q.hp.toFixed(1)):'');
+  return '<div class="cardHead hullRepair"><span class="cardSub">'+status+'</span>'+
+    '<button id="btnWoodRepair" '+(q.wood?'':'disabled')+' title="每份木材修复 2 点耐久，每次最多 20 点，同时堵漏">'+label+'</button></div>';
+}
 function renderUpPanel(force){
   const cannonHint = tutorial.active && tutorial.step===5 && !state.up.cannon ? tutorialCannonHint(true) : '';
-  const sig = JSON.stringify(state.res) + JSON.stringify(state.up) + JSON.stringify(state.items) + JSON.stringify(state.relics) + JSON.stringify(state.tech.researched) + goal + housingCap() + Math.floor(state.housing.growthT) + cannonHint;
+  const sig = JSON.stringify(state.res) + JSON.stringify(state.up) + JSON.stringify(state.items) + JSON.stringify(state.relics) + JSON.stringify(state.tech.researched) + goal + housingCap() + Math.floor(state.housing.growthT) + cannonHint + '|' + Math.floor(boat.hp) + '/' + maxHp() + boat.leak;
   if(!force && $('upPanel')._uiPointerDown) return;
   if(!force && sig === upSig) return;
   upSig = sig;
@@ -11113,6 +11336,7 @@ function renderUpPanel(force){
         (stageText?'<div class="cardSub" style="color:#ffe5a0">外观：'+stageText+(max?'':' → 下一形态 '+nextText)+'</div>':'')+
         '<div class="cardSub">' + (max ? '已满级' : UP_INFO[k].desc(l)) + (highLocked?'<div class="techReason">'+highLocked+'</div>':'') + '</div>' +
         (max ? '' : '<div class="chips">' + reqChips(upCost(k)) + '</div>') +
+        (k==='hull'?hullRepairRow():'')+
         (k==='cannon' && cannonHint ? '<div class="goalHint">新手教程 · '+cannonHint+'</div>' : '') +
         '</div>';
     }).join('') + '</div>';
@@ -11130,6 +11354,7 @@ function renderUpPanel(force){
   $('upPanel').querySelectorAll('button[data-g]').forEach(b =>
     b.onclick = () => toggleGoal(b.dataset.g));
   $('upClose').onclick = () => toggleUpPanel();
+  $('btnWoodRepair').onclick=()=>repairHull(true);
   $('btnTechUp').onclick=()=>toggleTechPanel();
   $('btnReset').onclick = () => {
     if(confirm('确定要重新开局吗？进度、资源和地图都会清空，并生成一张新地图。')){
@@ -11153,7 +11378,7 @@ function buy(k){
   dayUpgrades++;
   SFX.play('upgrade');
   buildBurst(boat.x, boat.y); // 合成动画
-  if(k === 'hull') boat.hp = Math.min(boat.hp + 10, maxHp());
+  if(k === 'hull'){ boat.hp=maxHp(); boat.leak=false; }
   save();
   if(k==='cannon' && tutorial.active && tutorial.step===5 && upOpen) toggleUpPanel();
   else renderUpPanel(true);
@@ -11306,7 +11531,7 @@ const voyageQuests = [
   ['暗潮之钥', ()=>guardianCaveHint('serpent'), {wood:20,stone:10}, 1, ()=>state.trophies.serpent],
   ['涡潮之钥', '前往深海巨章 ★★ 的领地，避开涡流。', {wood:20,fiber:10}, 1, ()=>state.trophies.kraken],
   ['甲潮之钥', ()=>guardianCaveHint('crab'), {stone:20,food:10}, 1, ()=>state.trophies.crab],
-  ['冰潮之钥', '挑战利维坦 ★★★★。升级船体与船炮，带足修理工具。', {water:20,wood:20}, 1, ()=>state.trophies.leviathan],
+  ['冰潮之钥', '挑战利维坦 ★★★★。升级船体与船炮，带足修理包和木材。', {water:20,wood:20}, 1, ()=>state.trophies.leviathan],
   ['清剿海盗岛', '寻找海图上标红旗的黑帆寨，击败一名驻岛守卫。', {stone:15,fiber:15}, 1, ()=>state.stats.guardKills],
   ['岛屿之主', '在王冠标记的岛上击败巨兽或深渊之主。', {wood:25,stone:25}, 1, ()=>state.stats.islandBossKills]
 ].map(([name,hint,reward,need,read])=>({

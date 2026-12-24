@@ -147,7 +147,9 @@ function drawIsland(o, t){
   if(o.boss) drawBeast(o.boss, t);
   if(o.garrison > 0) drawGarrison(o, t);
   // 建筑画完再画驻守者，避免屋顶和工作台挡住手上的动作。
-  for(const w of o.garrisonCrew||[]) drawGWorker(w,t);
+  for(const w of o.garrisonCrew||[]){
+    if(insideIsland(o,w._visX??w.x,w._visY??w.y)) drawGWorker(w,t);
+  }
   for(const pk of pickups){
     if(pk.isl !== o) continue;
     const px = Math.round(pk.x - cam.x), py = Math.round(pk.y - cam.y);

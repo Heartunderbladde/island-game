@@ -167,6 +167,8 @@ button:not(:disabled):hover{background:#3a86c8;border-color:var(--ui-gold);}
 #upPanel{left:50%;top:50%;transform:translate(-50%,-50%);width:min(92%,600px);
   max-height:84%;overflow-y:auto;z-index:20;}
 #upPanel h3{margin-right:40px;}
+#upPanel .hullRepair{margin-top:6px;padding-top:5px;border-top:1px solid #30526b;flex-wrap:wrap;gap:4px;}
+#upPanel .hullRepair button{font-size:12px;padding:4px 8px;}
 .upBtns{display:flex;gap:6px;align-items:center;margin-left:auto;flex:none;}
 .milestoneBar{background:rgba(255,217,122,.10);border:1px solid rgba(255,217,122,.45);
   border-radius:6px;padding:7px 10px;color:var(--ui-gold);font-weight:600;margin:8px 0;}

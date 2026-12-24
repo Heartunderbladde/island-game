@@ -1,8 +1,36 @@
+function drawRepairTools(w,t,x,y){
+  const job=w.repair;
+  ctx.save();ctx.translate(x,y);
+  if(job.phase==='carry'){
+    const bob=Math.round(Math.sin(t*13+w.seed)*.6);
+    ctx.translate(2,bob);
+    ctx.fillStyle='#583c2a';ctx.fillRect(-3,-6,7,6);
+    ctx.fillStyle='#d8994a';ctx.fillRect(-2,-5,5,4);
+    ctx.fillStyle='#ffe29c';ctx.fillRect(-2,-5,5,1);ctx.fillRect(0,-5,1,4);
+    ctx.fillStyle='#ffd0a1';ctx.fillRect(-4,-4,2,2);ctx.fillRect(3,-4,1,2);
+  }else if(job.phase==='fix'){
+    const progress=1-job.remaining/REPAIR_SECONDS;
+    ctx.fillStyle='#152535';ctx.fillRect(-7,-16,14,3);
+    ctx.fillStyle='#ffd86c';ctx.fillRect(-6,-15,Math.ceil(progress*12),1);
+    ctx.scale(job.building.pos.x<w.x?-1:1,1);
+    const hit=Math.pow(.5-.5*Math.cos(progress*Math.PI*10),2);
+    ctx.translate(3,-5);ctx.rotate(-.52+hit*2.1);
+    ctx.fillStyle='#633f29';ctx.fillRect(-1,-6,2,8);
+    ctx.fillStyle='#c2d6dc';ctx.fillRect(-2,-7,5,3);
+    ctx.fillStyle='#536981';ctx.fillRect(-2,-5,5,1);
+    ctx.fillStyle='#ffcc91';ctx.fillRect(-1,-1,2,2);
+    if(hit>.8){
+      ctx.fillStyle='#ffe799';ctx.fillRect(-4,-9,1,2);ctx.fillRect(2,-10,1,2);
+    }
+  }
+  ctx.restore();
+}
 function drawGWorker(w, t){
   if(atProductionPost(w)){ drawProductionWorker(w,t); return; }
   const x = Math.round((w._visX ?? w.x) - cam.x), y = Math.round((w._visY ?? w.y) - cam.y);
   if(x < -6 || x > viewW()+6 || y < -12 || y > viewH()+6) return;
-  const f = Math.floor((w.working ? t*5 : t*8) + w.seed) % 2;
+  const guard=w.patrol && !w.repair;
+  const f = w.repair?.phase==='fix'||w.st==='rest'?0:Math.floor(t*8+w.seed)%2;
   ctx.save();ctx.translate(x,y);ctx.scale(PERSON_SCALE,PERSON_SCALE);ctx.translate(-x,-y);
   ctx.fillStyle = 'rgba(0,0,0,0.22)'; ell(x, y+1, 3, 1);
   // 腿
@@ -10,24 +38,27 @@ function drawGWorker(w, t){
   if(w.working || f === 0){ ctx.fillRect(x-2, y-2, 2, 2); ctx.fillRect(x+1, y-2, 2, 2); }
   else { ctx.fillRect(x-2, y-3, 2, 3); ctx.fillRect(x+1, y-1, 2, 1); }
   // 工作服
-  ctx.fillStyle = '#7a5a3a'; ctx.fillRect(x-2, y-6, 5, 4);
+  ctx.fillStyle = guard?'#264f83':'#7a5a3a'; ctx.fillRect(x-2, y-6, 5, 4);
   ctx.fillStyle = 'rgba(255,255,255,0.14)'; ctx.fillRect(x-2, y-6, 5, 1);
   ctx.fillStyle='#d8b45a';ctx.fillRect(x-2,y-3,5,.5);
-  // 手臂（劳作时摆动）
   ctx.fillStyle = '#f0c090';
-  if(w.working){
-    if(f === 0) ctx.fillRect(x+2, y-5, 2, 1);
-    else ctx.fillRect(x+2, y-6, 2, 1);
-    ctx.fillRect(x-4, y-5, 2, 1);
-  } else {
-    ctx.fillRect(x-3, y-5, 1, 2); ctx.fillRect(x+2, y-5, 1, 2);
-  }
+  ctx.fillRect(x-3, y-5+f, 1, 2); ctx.fillRect(x+2, y-5-f, 1, 2);
   // 头与草帽
   ctx.fillStyle = '#f0c090'; ctx.fillRect(x-2, y-9, 4, 3);
   ctx.fillStyle='#ffd6ac';ctx.fillRect(x-1.5,y-9,3,.5);
   ctx.fillStyle = '#6a4a2a'; ctx.fillRect(x-1, y-8, 1, 1); ctx.fillRect(x+1, y-8, 1, 1);
   ctx.fillStyle='#a0614e';ctx.fillRect(x-.5,y-6.5,1,.5);
-  ctx.fillStyle = '#d8b45a'; ctx.fillRect(x-3, y-10, 6, 1); ctx.fillRect(x-2, y-11, 4, 1);
+  if(guard){
+    // 蓝盔和金边小盾标记巡逻编制，交战时仍能认出驻守者。
+    ctx.fillStyle='#244461';ctx.fillRect(x-3,y-10,6,1);ctx.fillRect(x-2,y-12,4,2);
+    ctx.fillStyle='#91d6f4';ctx.fillRect(x-2,y-11,4,1);ctx.fillRect(x-1,y-12,1,3);
+    ctx.fillStyle='#ffdc82';ctx.fillRect(x-6,y-7,5,5);ctx.fillRect(x-5,y-2,3,1);
+    ctx.fillStyle='#2c689a';ctx.fillRect(x-5,y-6,3,4);
+    ctx.fillStyle='#d6f3ff';ctx.fillRect(x-4,y-6,1,3);
+  }else{
+    ctx.fillStyle = '#d8b45a'; ctx.fillRect(x-3, y-10, 6, 1); ctx.fillRect(x-2, y-11, 4, 1);
+    if(w.repair) drawRepairTools(w,t,x,y);
+  }
   if(w.st==='fight'){
     ctx.fillStyle='#e8f0ff';ctx.fillRect(x+3,y-10,1,7);ctx.fillStyle='#d8b45a';ctx.fillRect(x+2,y-4,3,1);
     ctx.fillStyle='#401a1a';ctx.fillRect(x-5,y-15,10,2);ctx.fillStyle='#6fce62';ctx.fillRect(x-5,y-15,Math.max(0,10*w.hp/crewMaxHp(w)),1);

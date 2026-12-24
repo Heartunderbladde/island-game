@@ -25,7 +25,10 @@ function availableFighters(){
 }
 function crewAssignments(){
   const labels=Array(activeCrew()).fill('随船');
-  for(const o of islands) for(let i=0;i<o.garrison;i++) labels.push('驻守 · '+o.name);
+  for(const o of islands) for(let i=0;i<o.garrison;i++){
+    const g=o.garrisonCrew?.[i];
+    labels.push('驻守'+(g?' · '+garrisonDuty(g):'')+' · '+o.name);
+  }
   for(const ship of ships) for(let i=0;i<ship.crew;i++) labels.push('货船 · '+ship.name);
   return labels;
 }

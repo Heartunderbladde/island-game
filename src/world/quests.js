@@ -13,7 +13,7 @@ const voyageQuests = [
   ['暗潮之钥', ()=>guardianCaveHint('serpent'), {wood:20,stone:10}, 1, ()=>state.trophies.serpent],
   ['涡潮之钥', '前往深海巨章 ★★ 的领地，避开涡流。', {wood:20,fiber:10}, 1, ()=>state.trophies.kraken],
   ['甲潮之钥', ()=>guardianCaveHint('crab'), {stone:20,food:10}, 1, ()=>state.trophies.crab],
-  ['冰潮之钥', '挑战利维坦 ★★★★。升级船体与船炮，带足修理工具。', {water:20,wood:20}, 1, ()=>state.trophies.leviathan],
+  ['冰潮之钥', '挑战利维坦 ★★★★。升级船体与船炮，带足修理包和木材。', {water:20,wood:20}, 1, ()=>state.trophies.leviathan],
   ['清剿海盗岛', '寻找海图上标红旗的黑帆寨，击败一名驻岛守卫。', {stone:15,fiber:15}, 1, ()=>state.stats.guardKills],
   ['岛屿之主', '在王冠标记的岛上击败巨兽或深渊之主。', {wood:25,stone:25}, 1, ()=>state.stats.islandBossKills]
 ].map(([name,hint,reward,need,read])=>({
