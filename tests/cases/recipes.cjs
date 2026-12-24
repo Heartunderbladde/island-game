@@ -9,10 +9,13 @@ module.exports = async (ctx) => {
     o.garrison = 0; syncGarrisonRoster();
     o.buildings = [];
     o.stock = { wood: 0, stone: 0, fiber: 0, food: 0, water: 0 };
-    state.up.crew = 30;
+    state.up.crew = 20;
     state.tech.researched.fieldKitchen = true;
     state.tech.researched.rainCapture = true;
     for (const k of Object.keys(state.res)) state.res[k] = 100;
+
+    check(TECHS.fieldKitchen.pop === 20 && TECHS.rainCapture.pop === 20, "advanced techs at 20 population");
+    check(BUILDINGS.kitchen.unlock === 20 && BUILDINGS.collector.unlock === 20, "advanced buildings at 20 population");
 
     check(BUILDINGS.kitchen.inputs.food === 2 && BUILDINGS.kitchen.inputs.wood === 1 &&
       BUILDINGS.kitchen.out === 4 && BUILDINGS.kitchen.interval === 7, "kitchen recipe data");
@@ -21,8 +24,11 @@ module.exports = async (ctx) => {
     check(buildingDesc("kitchen", 1).includes("2 食物 + 1 木材 → 4 食物"), "kitchen recipe text");
     check(buildingDesc("collector", 1).includes("1 木材 + 1 纤维 → 3 水"), "collector recipe text");
 
-    check(build(o, "kitchen"), "build kitchen");
-    check(build(o, "collector"), "build collector");
+    state.up.crew = 19;
+    check(!build(o, "kitchen") && !build(o, "collector"), "advanced buildings locked below 20");
+    state.up.crew = 20;
+    check(build(o, "kitchen"), "build kitchen at 20");
+    check(build(o, "collector"), "build collector at 20");
     const kitchen = o.buildings.find(b => b.type === "kitchen");
     const collector = o.buildings.find(b => b.type === "collector");
     check(kitchen && collector, "both converters exist");
