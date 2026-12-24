@@ -75,6 +75,21 @@ module.exports = async ({ p, run, width, pointAtEnemy, shot }) => {
   });
   await dock();
   await setupRoute();
+  await run(() => {
+    const excluded=crew.slice(1,6);
+    const restoreCrew=excluded.map(({hp,hidden,st})=>({hp,hidden,st}));
+    excluded[0].hidden=true;
+    excluded[1].hp=0;
+    excluded[2].st="injured";
+    excluded[3].st="down";
+    excluded[4].st="explore";
+    chooseCaveParty(state.docked);
+    const choices=[...$("partyList").querySelectorAll("input")];
+    check(choices.length===crew.length-5 && choices.every(i=>+i.value===0 || +i.value>5),
+      "ineligible crew excluded");
+    excluded.forEach((c,i)=>Object.assign(c,restoreCrew[i]));
+  });
+  await click("#partyCancel");
   await click("#btnCave");
   await shot("cave-party");
   await click("#partyCancel");
@@ -86,7 +101,9 @@ module.exports = async ({ p, run, width, pointAtEnemy, shot }) => {
     check(caveRun.team.length === 1 && caveRun.team[0].ranged &&
       caveRun.team[0].maxHp === crewMaxHp(crew[6]), "solo with equipment");
     check(state.stats.time === tickBefore && !rally.active && !gearOpen, "world paused");
-    updateCaveRun(CAVE_TRAVEL);
+    updateCaveRun(CAVE_TRAVEL/2);
+    check(caveRun.phase==="walk" && state.stats.time===tickBefore, "travel uses its own clock");
+    updateCaveRun(CAVE_TRAVEL/2);
     check(caveRun.phase === "chest", "walk arrives automatically");
     window.beforeChest = inventory();
   });
@@ -112,6 +129,9 @@ module.exports = async ({ p, run, width, pointAtEnemy, shot }) => {
     check(state.res.wood === 75 && state.res.stone === 85 && state.gear.length === 1 &&
       !itemCount() && caveRun.purchases.length === 1, "one immediate purchase");
     check(localStorage.getItem(SAVE_KEY) === saveBefore, "no run save");
+    window.dispatchEvent(new PageTransitionEvent("pagehide",{persisted:true}));
+    check(localStorage.getItem(SAVE_KEY)===saveBefore && caveRun.bag.length===1,
+      "cached page still owns the run");
   });
   await p.reload();
   await run(() => {
@@ -251,6 +271,9 @@ module.exports = async ({ p, run, width, pointAtEnemy, shot }) => {
     const paid = inventory();
     openCaveChest();
     check(inventory() === paid && state.stats.time === tickBefore, "once, world still paused");
+    const saved=JSON.parse(localStorage.getItem(SAVE_KEY));
+    check(saved.isl[islands.indexOf(state.docked)].caveExplored && saved.gear.length===2 &&
+      !("caveRun" in saved), "victory saved before leaving result screen");
   });
   await shot("cave-done");
   await action("return");

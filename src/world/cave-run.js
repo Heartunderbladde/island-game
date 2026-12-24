@@ -1,6 +1,7 @@
 // 普通洞穴只在内存中保留队伍和战利品。守卫洞穴仍由 boarding.cave 结算。
 let caveRun=null;
-const CAVE_TRAVEL=20;
+// 四段行进共 112 秒，加上战斗和开箱约 2–3 分钟。仍可手动跳过行进。
+const CAVE_TRAVEL=28;
 const CAVE_ROOMS={beast:'猛兽巢穴',chest:'遗落宝箱',merchant:'地精商人',boss:'巨熊巢穴'};
 const CAVE_BEASTS={
   bat:{name:'洞窟蝙蝠',hp:10,atk:2,cd:.8,speed:28,range:9},
@@ -10,7 +11,7 @@ const CAVE_BEASTS={
 };
 const CAVE_ITEMS={medkit:'药包',keg:'火药桶',fixkit:'修理包'};
 const CAVE_SHOP={
-  heal:{name:'治疗',cost:{food:8,water:8},effect:'存活队员恢复 50% 生命'},
+  heal:{name:'治疗',cost:{food:8,water:8},effect:'存活队员恢复最大生命的 50%'},
   supply:{name:'补给包',cost:{wood:12,stone:8},effect:'随机道具 ×1'},
   gear:{name:'神秘装备',cost:{wood:25,stone:15},effect:'中级船员装备 ×1'}
 };
@@ -61,7 +62,7 @@ function enterCaveRoom(){
     r.phase='fight';
     // 留下同一批临时战士和伤势，只重排存活者。倒下者仍显示在队伍栏中。
     const ours=r.team.filter(f=>f.hp>0);
-    ours.forEach((f,i)=>Object.assign(f,{x:22+(i%2)*10,y:formationY(i,ours.length),target:null,
+    ours.forEach((f,i)=>Object.assign(f,{x:22+(i%2)*26,y:formationY(i,ours.length),target:null,
       flash:0,lunge:0,atkT:rnd(.25,.75)}));
     boarding={caveRun:true,ours,enemies:caveEnemies(ours.length,r.room==='boss'),orders:[],
       intro:.7,t:0,shots:[],texts:[],result:null,resultT:0};

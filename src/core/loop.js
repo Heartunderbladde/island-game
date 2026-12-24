@@ -162,5 +162,9 @@ function loop(ts){
 
   requestAnimationFrame(loop);
 }
-addEventListener('beforeunload', save);
+addEventListener('beforeunload', () => { if(!caveRun)save(); });
+// 真正离开页面才保留已成交的主船物资。往返缓存仍持有整局，背包从不写入存档。
+addEventListener('pagehide', e => {
+  if(!e.persisted && caveRun?.purchases.length && caveRun.phase!=='result')save();
+});
 requestAnimationFrame(loop);

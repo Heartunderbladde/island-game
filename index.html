@@ -8240,7 +8240,8 @@ function updateCaveCooldowns(dt){
 }
 // 普通洞穴只在内存中保留队伍和战利品。守卫洞穴仍由 boarding.cave 结算。
 let caveRun=null;
-const CAVE_TRAVEL=20;
+// 四段行进共 112 秒，加上战斗和开箱约 2–3 分钟。仍可手动跳过行进。
+const CAVE_TRAVEL=28;
 const CAVE_ROOMS={beast:'猛兽巢穴',chest:'遗落宝箱',merchant:'地精商人',boss:'巨熊巢穴'};
 const CAVE_BEASTS={
   bat:{name:'洞窟蝙蝠',hp:10,atk:2,cd:.8,speed:28,range:9},
@@ -8250,7 +8251,7 @@ const CAVE_BEASTS={
 };
 const CAVE_ITEMS={medkit:'药包',keg:'火药桶',fixkit:'修理包'};
 const CAVE_SHOP={
-  heal:{name:'治疗',cost:{food:8,water:8},effect:'存活队员恢复 50% 生命'},
+  heal:{name:'治疗',cost:{food:8,water:8},effect:'存活队员恢复最大生命的 50%'},
   supply:{name:'补给包',cost:{wood:12,stone:8},effect:'随机道具 ×1'},
   gear:{name:'神秘装备',cost:{wood:25,stone:15},effect:'中级船员装备 ×1'}
 };
@@ -8301,7 +8302,7 @@ function enterCaveRoom(){
     r.phase='fight';
     // 留下同一批临时战士和伤势，只重排存活者。倒下者仍显示在队伍栏中。
     const ours=r.team.filter(f=>f.hp>0);
-    ours.forEach((f,i)=>Object.assign(f,{x:22+(i%2)*10,y:formationY(i,ours.length),target:null,
+    ours.forEach((f,i)=>Object.assign(f,{x:22+(i%2)*26,y:formationY(i,ours.length),target:null,
       flash:0,lunge:0,atkT:rnd(.25,.75)}));
     boarding={caveRun:true,ours,enemies:caveEnemies(ours.length,r.room==='boss'),orders:[],
       intro:.7,t:0,shots:[],texts:[],result:null,resultT:0};
@@ -8623,9 +8624,9 @@ function drawCaveMerchant(c,t){
 }
 function drawCaveSailor(c,f,x,y,t,i,battle){
   if(battle && paintArenaSailor(c,f,x,y,t))return;
-  if(!battle && f.c.idx!==0){
+  if(!battle){
     const key=caveRun.phase==='walk'?'walk':'idle';
-    if(paintSailor(c,f.c.idx,key,sailorFrame(key,t,i),x,y,1,1,f.ranged))return;
+    if(paintSailor(c,f.c.idx,key,sailorFrame(key,t,i),x,y,1,1,f.ranged,false,f.c.idx===0))return;
   }
   const walking=caveRun.phase==='walk'||battle && f.target && Math.hypot(f.x-f.target.x,f.y-f.target.y)>f.range;
   const step=walking?Math.round(Math.sin(t*12+i)*1.6):0;
@@ -8697,10 +8698,11 @@ function drawCaveRun(t){
     if(r.room==='merchant')drawCaveMerchant(c,t);
     if(r.room==='chest'||r.phase==='treasure'||r.win)drawCaveChest(c,r.phase==='cleared'||r.win,!!r.win||r.phase==='treasure',t);
   }
-  const lead=walk?90+100*r.walk/CAVE_TRAVEL:80;
+  // 为火枪和船长帽留出空间，停下时分两排站立。
+  const lead=walk?124+80*r.walk/CAVE_TRAVEL:88;
   alive.forEach((f,i)=>{
-    const x=walk?lead-i*17:lead-Math.floor(i/2)*19-(i%2)*7;
-    const y=walk?94+(i%2)*4:88+i%2*18;
+    const x=walk?lead-i*28:lead-Math.floor(i/2)*28-(i%2)*12;
+    const y=walk?94+(i%2)*4:86+i%2*24;
     drawCaveSailor(c,f,x,y,t,i,false);
   });
   if(r.phase==='result'&&!r.win){
@@ -13736,7 +13738,11 @@ function loop(ts){
 
   requestAnimationFrame(loop);
 }
-addEventListener('beforeunload', save);
+addEventListener('beforeunload', () => { if(!caveRun)save(); });
+// 真正离开页面才保留已成交的主船物资。往返缓存仍持有整局，背包从不写入存档。
+addEventListener('pagehide', e => {
+  if(!e.persisted && caveRun?.purchases.length && caveRun.phase!=='result')save();
+});
 requestAnimationFrame(loop);
 </script>
 </body>

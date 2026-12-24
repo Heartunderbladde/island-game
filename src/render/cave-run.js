@@ -177,9 +177,9 @@ function drawCaveMerchant(c,t){
 }
 function drawCaveSailor(c,f,x,y,t,i,battle){
   if(battle && paintArenaSailor(c,f,x,y,t))return;
-  if(!battle && f.c.idx!==0){
+  if(!battle){
     const key=caveRun.phase==='walk'?'walk':'idle';
-    if(paintSailor(c,f.c.idx,key,sailorFrame(key,t,i),x,y,1,1,f.ranged))return;
+    if(paintSailor(c,f.c.idx,key,sailorFrame(key,t,i),x,y,1,1,f.ranged,false,f.c.idx===0))return;
   }
   const walking=caveRun.phase==='walk'||battle && f.target && Math.hypot(f.x-f.target.x,f.y-f.target.y)>f.range;
   const step=walking?Math.round(Math.sin(t*12+i)*1.6):0;
@@ -251,10 +251,11 @@ function drawCaveRun(t){
     if(r.room==='merchant')drawCaveMerchant(c,t);
     if(r.room==='chest'||r.phase==='treasure'||r.win)drawCaveChest(c,r.phase==='cleared'||r.win,!!r.win||r.phase==='treasure',t);
   }
-  const lead=walk?90+100*r.walk/CAVE_TRAVEL:80;
+  // 为火枪和船长帽留出空间，停下时分两排站立。
+  const lead=walk?124+80*r.walk/CAVE_TRAVEL:88;
   alive.forEach((f,i)=>{
-    const x=walk?lead-i*17:lead-Math.floor(i/2)*19-(i%2)*7;
-    const y=walk?94+(i%2)*4:88+i%2*18;
+    const x=walk?lead-i*28:lead-Math.floor(i/2)*28-(i%2)*12;
+    const y=walk?94+(i%2)*4:86+i%2*24;
     drawCaveSailor(c,f,x,y,t,i,false);
   });
   if(r.phase==='result'&&!r.win){
