@@ -9729,7 +9729,7 @@ function updateDockPanel(force){
   const o = state.docked;
   // 签名：内容没变就不重建 DOM（下拉选择/按钮操作不再被周期性重绘打断）
   const sigNow = JSON.stringify([o.res,prio,o.garrison,o.campBuildings?.map(b=>b.hp),o.beasts.filter(b=>b.hp>0).length,aliveRaiders(o).length,Math.ceil(o.caveCd),
-    o.buildings.map(b => [b.type,b.level||1,Math.ceil(b.hp||0),!!b.ruined]), o.dock, o.smithy, o.armory,
+    o.buildings.map(b => [b.type,b.level||1,Math.ceil(b.hp||0),!!b.ruined,b.pos]), o.dock, o.smithy, o.armory,
     ships.map(x => [x.name, x.state, Math.ceil(x.hp || 0), !!x.leak, x.cargo, x.leg]),
     state.res, state.up.cannon, state.up.crew, Math.floor(state.housing.growthT), goal, Math.ceil(cannonT*2)]);
   if(!force && sigNow === dockSig) return;
@@ -9782,7 +9782,22 @@ function updateDockPanel(force){
   if(o.garrison) html += '<div class="tip dim">驻守 '+o.garrison+' 人 · 在岗 '+availableGarrisonWorkers(o).length+' · 战斗 '+(o.garrisonCrew||[]).filter(g=>g.st==='fight').length+' · 每20秒运回主船</div>';
   html += '<div class="secTitle">🏠 已建建筑（' + o.buildings.length + ' 座' +
     (o.buildings.length && o.garrison <= 0 ? ' · 生产建筑需驻守；房屋除外' : '') + '）</div>';
-  html += o.buildings.map((b, bi) => {
+  // 展示顺序与原数组解耦，所有操作仍按原索引寻址。
+  const groups = new Map(Object.keys(BUILDINGS).map(type=>[type,[]]));
+  o.buildings.forEach((b,bi)=>{
+    if(!groups.has(b.type)) groups.set(b.type,[]);
+    groups.get(b.type).push({b,bi});
+  });
+  html += Array.from(groups, ([type,rows])=>{
+    if(!rows.length) return '';
+    const def = BUILDINGS[type];
+    if(!def) return '<div class="secTitle">未知建筑 ×'+rows.length+'</div>';
+    rows.sort(({b:a},{b})=>(b.level||1)-(a.level||1) ||
+      (a.pos?.x||0)-(b.pos?.x||0) || (a.pos?.y||0)-(b.pos?.y||0));
+    return '<div class="sectionTitle" data-group="'+type+'">'+def.icon+' '+def.name+' ×'+rows.length+'</div>'+
+      rows.map(({b,bi})=>builtCard(b,bi)).join('');
+  }).join('') || '<div class="tip dim">还没有建筑。</div>';
+  function builtCard(b,bi){
     ensureBuildingState(b);
     const def=BUILDINGS[b.type],lv=b.level||1,ratio=Math.max(0,b.hp/b.maxHp);
     const hpCol=ratio>.55?'#6fce62':ratio>.25?'#ffc857':'#ff5f56';
@@ -9807,7 +9822,7 @@ function updateDockPanel(force){
       '<div class="cardSub">'+buildingDesc(b.type,lv)+(b.type==='house'?' · 当前容量+'+houseCapacity(b):'')+'</div>'+
       (b.type==='clinic'?'<div class="btnRow"><button data-heal="'+bi+'">救治（食物6 水4）</button></div>':'')+
       (maxed?'':'<div class="chips">'+reqChips(uc)+'</div>')+'</div>';
-  }).join('') || '<div class="tip dim">还没有建筑。</div>';
+  }
   html += '<div class="secTitle">🛠 营地与生产建筑</div>';
   html += Object.keys(BUILDINGS).map(k => {
     const def = BUILDINGS[k],locked=crewCount()<def.unlock;
