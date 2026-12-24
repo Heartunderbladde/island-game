@@ -566,15 +566,29 @@ function refreshEventPanel(force){
 
 // ---- 人口里程碑：开埠礼 + 船旗 ----
 const MILESTONES = [
-  {crew: 5,  name: '捕鱼场与蒸馏厂', types: ['ranch','distillery'], flag: '#55a6e8', events: '岛民商队、老水手'},
-  {crew: 10, name: '伐木场', type: 'lumber', flag: '#47c7b0', events: '漂流瓶海图'},
-  {crew: 15, name: '石材厂', type: 'quarry', flag: '#61d463', events: '海怪踪迹'},
-  {crew: 20, name: '纤维厂', type: 'fiberworks', flag: '#e9a63b', events: '远洋商船（v3.0）'},
-  {crew: 25, name: '凝水集雨', tech: 'rainCapture', flag: '#e45a4d', events: '黑帆舰队（v3.0）'},
-  {crew: 30, name: '铁匠铺', flag: '#b06fe8', events: '更高挑战权重'},
-  {crew: 35, name: '船坞',   flag: '#ffd34a', events: '更高挑战权重'},
-  {crew: 40, name: '武器铺', flag: '#f4f8ff', events: '最终阶段'}
+  {id:'ranchDistillery', crew: 5,  name: '捕鱼场与蒸馏厂', types: ['ranch','distillery'], flag: '#55a6e8', events: '岛民商队、老水手'},
+  {id:'lumber', crew: 10, name: '伐木场', type: 'lumber', flag: '#47c7b0', events: '漂流瓶海图'},
+  {id:'quarry', crew: 15, name: '石材厂', type: 'quarry', flag: '#61d463', events: '海怪踪迹'},
+  {id:'fiberworks', crew: 20, name: '纤维厂', type: 'fiberworks', flag: '#e9a63b', events: '远洋商船（v3.0）'},
+  // 黑帆舰队事件仍按人口 25 / 第4幕开放；这里只把开埠礼前移到 20。
+  {id:'rainCapture', crew: 20, name: '凝水集雨', tech: 'rainCapture', flag: '#e45a4d'},
+  {id:'smithy', crew: 30, name: '铁匠铺', flag: '#b06fe8', events: '更高挑战权重'},
+  {id:'dock', crew: 35, name: '船坞',   flag: '#ffd34a', events: '更高挑战权重'},
+  {id:'armory', crew: 40, name: '武器铺', flag: '#f4f8ff', events: '最终阶段'}
 ];
+// 旧存档的 claims 以人口数为键；数字键迁移为稳定的 milestone id，避免两个 20 人口里程碑互相覆盖。
+const LEGACY_MILESTONE_CLAIMS = {5:'ranchDistillery',10:'lumber',15:'quarry',20:'fiberworks',25:'rainCapture',30:'smithy',35:'dock',40:'armory'};
+function milestoneKey(m){ return m.id || String(m.crew); }
+function migrateMilestoneClaims(){
+  if(!ev.claims || typeof ev.claims !== 'object') ev.claims = {};
+  for(const key of Object.keys(ev.claims)){
+    if(!/^\d+$/.test(key)) continue;
+    const id = LEGACY_MILESTONE_CLAIMS[key];
+    if(!id) continue;
+    ev.claims[id] = true;
+    delete ev.claims[key];
+  }
+}
 function milestoneGift(m){
   if(m.crew === 30) return SMITHY_COST;
   if(m.crew === 40) return ARMORY_COST;
@@ -603,28 +617,33 @@ function grantMilestone(m, quiet){
   save();
 }
 function checkMilestones(){
+  migrateMilestoneClaims();
   for(const m of MILESTONES){
-    if(crewCount() >= m.crew && !ev.claims[m.crew]){
-      ev.claims[m.crew] = true;
+    const key = milestoneKey(m);
+    if(crewCount() >= m.crew && !ev.claims[key]){
+      ev.claims[key] = true;
       grantMilestone(m, false);
     }
   }
 }
 function backfillMilestones(){
-  const newly = MILESTONES.filter(m => crewCount() >= m.crew && !ev.claims[m.crew]);
+  migrateMilestoneClaims();
+  const newly = MILESTONES.filter(m => crewCount() >= m.crew && !ev.claims[milestoneKey(m)]);
   if(!newly.length) return;
-  newly.forEach(m => { ev.claims[m.crew] = true; grantMilestone(m, true); });
+  newly.forEach(m => { ev.claims[milestoneKey(m)] = true; grantMilestone(m, true); });
   toast('🏴 里程碑补领 ×' + newly.length + '：' +
     newly.map(m => m.name).join('、') + ' 的开埠礼与船旗已发放');
   save();
 }
 function flagColor(){
+  migrateMilestoneClaims();
   let c = '#d64545';
-  for(const m of MILESTONES) if(ev.claims[m.crew]) c = m.flag;
+  for(const m of MILESTONES) if(ev.claims[milestoneKey(m)]) c = m.flag;
   return c;
 }
 function nextMilestone(){
-  for(const m of MILESTONES) if(!ev.claims[m.crew]) return m;
+  migrateMilestoneClaims();
+  for(const m of MILESTONES) if(!ev.claims[milestoneKey(m)]) return m;
   return null;
 }
 

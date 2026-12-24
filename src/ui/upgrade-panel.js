@@ -103,15 +103,36 @@ function checkWin(){
     save();
   }
 }
-let bannerLockUntil = 0, bannerHideTimer = 0;
+let bannerLockUntil = 0, bannerHideTimer = 0, bannerFadeTimer = 0;
+function hideBanner(){
+  const b = $('banner');
+  if(!b || b.style.display === 'none' || b.classList.contains('fading')) return;
+  clearTimeout(bannerHideTimer);
+  bannerHideTimer = 0;
+  clearTimeout(bannerFadeTimer);
+  b.classList.add('fading');
+  bannerFadeTimer = setTimeout(() => {
+    b.style.display = 'none';
+    b.classList.remove('fading');
+    bannerFadeTimer = 0;
+  }, 260);
+}
 function banner(msg, priority){
   const now = performance.now();
   priority = priority || 1;
   if(priority < 3 && now < bannerLockUntil) return;
   if(priority >= 3) bannerLockUntil = now + 12000;
   const b = $('banner');
+  if(!b) return;
+  clearTimeout(bannerHideTimer);
+  clearTimeout(bannerFadeTimer);
+  b.classList.remove('fading');
   b.textContent = msg;
   b.style.display = 'block';
-  clearTimeout(bannerHideTimer);
-  bannerHideTimer = setTimeout(() => { b.style.display = 'none'; }, priority >= 3 ? 12000 : 5000);
+  bannerHideTimer = setTimeout(hideBanner, priority >= 3 ? 12000 : 5000);
 }
+function dismissBannerOnPointer(e){
+  if(e && e.type === 'pointerdown' && typeof e.button === 'number' && e.button !== 0) return;
+  hideBanner();
+}
+window.addEventListener('pointerdown', dismissBannerOnPointer, {passive: true, capture: true});

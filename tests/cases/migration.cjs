@@ -44,7 +44,7 @@ module.exports = async (ctx) => {
       !tutorial.active &&
         ev.piratePeaceUntil === 23 &&
         state.up.cannon === 5 &&
-        ev.claims[40],
+        ev.claims.armory,
       "legacy progress",
     );
     check(
