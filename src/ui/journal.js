@@ -1,0 +1,40 @@
+// ================= 《大融冰》背景故事 =================
+const PROLOGUE=[
+'大融冰之后，格陵兰与南极的冰盖在数十年间崩解，海平面上升了七十多米。旧世界的城市、平原与海岸，只剩零星露出水面的山脊。',
+'人们把这些山脊叫作岛。黑帆海盗在残骸间抢掠，而温暖的深海里，古老的潮汐守卫正在醒来。',
+'你有一艘捡来的旧汽船、两名愿意追随你的船员，还有半张指向『方舟港』的残图。先活下去，再找到那片最后的干地。'];
+const STORY_ACTS=[['第一幕·余潮','旧世界的山脊上，人们重新学会生活。'],['第二幕·黑帆','失去港口的人，也在寻找方舟。'],['第三幕·深潮','潮汐守卫守着旧世留下的密钥。'],['第四幕·旧世','灯塔的机械仍在海底等待。'],['第五幕·新岸','海没有退去，但人可以有新的家。']];
+const TROPHY_KEYS={kraken:'涡潮之钥',leviathan:'冰潮之钥',serpent:'暗潮之钥',crab:'甲潮之钥'};
+const JOURNAL_TYPES={day:'当天记录',trophy:'潮汐密钥',research:'科技研究',final:'最终胜利',milestone:'重要里程碑'};
+function trimJournal(){const entries=state.journal.entries.sort((a,b)=>a.seq-b.seq).slice(-JOURNAL_LIMIT);state.journal.entries=entries;state.journal.seq=Math.max(state.journal.seq,...entries.map(e=>e.seq+1),1)}
+function addJournalEntry(key,type,title,text,dayValue=day){
+  if(state.journal.entries.some(e=>e.key===key))return false;
+  state.journal.entries.push({key,day:dayValue,seq:state.journal.seq++,type,title,text});trimJournal();return true;
+}
+function addJournalEvent(key,type,title,text){return addJournalEntry(key,type,title,text,day)}
+function ensureDayLog(d=day){
+  if(state.journal.entries.some(e=>e.key==='day-'+d))return false;
+  const act=STORY_ACTS[Math.max(0,evAct()-1)][0],text=`当前「${act}」；人口 ${crewCount()}/${housingCap()}，潮汐密钥 ${trophyCount()}/4。继续活下去，留意方舟与四海的动向。`;
+  return addJournalEntry('day-'+d,'day',d===1?'序章后 · 第1天':'第'+d+'天',text,d);
+}
+function initializeJournal(){if(story.seen)ensureDayLog(day)}
+function closePrologue(){const first=!story.seen;story.seen=true;$('prologuePanel').style.display='none';document.body.classList.remove('prologue-open');if(first)ensureDayLog(day);save();}
+$('prologueNext').onclick=()=>{if(prologuePage<2){prologuePage++;renderPrologue()}else closePrologue()};
+$('prologueSkip').onclick=closePrologue;
+function renderPrologue(){if(story.seen){$('prologuePanel').style.display='none';document.body.classList.remove('prologue-open');return}$('prologuePanel').style.display='block';document.body.classList.add('prologue-open');$('prologueText').textContent=PROLOGUE[prologuePage];$('prologueNext').textContent=prologuePage===2?'起航':'继续'}
+function renderLore(){
+ const entries=[['大融冰','21世纪后期，气候变暖越过临界点。格陵兰与南极冰盖崩解，海平面上升七十余米。'],['岛与船','城市、平原与海岸沉入海中，旧山脊成为岛。幸存者住在聚落、打捞船和漂流筏上。你的旧汽船叫「拾潮号」。'],['黑帆','失去港口的幸存者、旧海岸警卫和难民组成劫掠者。他们与你冲突，也在寻找同一条方舟航路。'],['四海潮汐守卫','深海巨章、利维坦、幽灵海蛇、远古巨蟹因暖海苏醒，守着方舟主灯塔的四枚潮汐密钥。'],['潮汐密钥与方舟','巨章吸盘=涡潮之钥；利维坦之牙=冰潮之钥；海蛇毒牙=暗潮之钥；巨蟹巨螯=甲潮之钥。方舟保存种子、淡水、资料与潮汐灯塔网络。'],['深渊之主与方舟之心','四枚密钥齐聚时，旧灯塔看门者深渊之主在方舟之心苏醒。击败它，才能点亮灯塔。'],['最后的干地','灯塔指向云顶高原托住的「新岸」。你的目标不只是活下去，还要把航路分享给仍在漂流的人。']];
+ const sorted=state.journal.entries.slice().sort((a,b)=>b.day-a.day||b.seq-a.seq);
+ const logs=sorted.map((e,i)=>'<div class="loreEntry journalItem'+(i===0?' latest':'')+'" data-journal-key="'+e.key+'"><div class="journalDate">第'+e.day+'天 · '+(JOURNAL_TYPES[e.type]||'航海记录')+'</div><b>'+e.title+'</b><p>'+e.text+'</p></div>').join('');
+ $('lorePanel').innerHTML='<button class="closeX" id="loreClose">×</button><h3>航海日志 · 大融冰</h3><div class="tip">最新记录在最上方；同日按发生先后倒序。世界设定与序章附在末尾。</div><div class="secTitle">航海记录</div><div id="journalList">'+(logs||'<div class="tip dim">序章结束后开始记录。</div>')+'</div>'+
+  '<div class="secTitle">世界与幕 · 资料附录</div><div id="worldAppendix">'+STORY_ACTS.map(a=>'<div class="loreEntry journalAppendix"><b>'+a[0]+'</b><p>'+a[1]+'</p></div>').join('')+entries.map(e=>'<div class="loreEntry journalAppendix"><b>'+e[0]+'</b><p>'+e[1]+'</p></div>').join('')+'<div class="loreEntry journalAppendix"><b>音乐授权与署名 · CC BY 4.0</b><p>日常曲：Pippin the Hunchback；战斗曲：Five Armies · Kevin MacLeod（incompetech.com）· Licensed under Creative Commons: By Attribution 4.0 License · https://creativecommons.org/licenses/by/4.0/ · 音频原样使用，未修改。</p></div></div>'+
+  '<div id="prologueAppendix" class="loreEntry"><b>序章 · 大融冰</b>'+PROLOGUE.map(p=>'<p>'+p+'</p>').join('')+'</div>';
+ $('loreClose').onclick=toggleLore;$('lorePanel').scrollTop=0;
+}
+function toggleLore(){loreOpen=!loreOpen;$('lorePanel').style.display=loreOpen?'block':'none';if(loreOpen){upOpen=false;gearOpen=false;techOpen=false;intelOpen=false;$('upPanel').style.display='none';$('gearPanel').style.display='none';$('techPanel').style.display='none';$('intelPanel').style.display='none';renderLore()}refreshEventPanel(true)}
+$('btnLore').onclick=toggleLore;
+function updateStory(){const a=evAct();$('actInfo').textContent=STORY_ACTS[a-1][0];if(a!==lastStoryAct){lastStoryAct=a;toast(STORY_ACTS[a-1][0]+'｜'+STORY_ACTS[a-1][1])}}
+initializeJournal();
+initAllBuildSites();
+renderPrologue();
+

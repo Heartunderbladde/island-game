@@ -1,0 +1,152 @@
+// ================= 主循环 =================
+let last = 0, saveT = 0, dockUiT = 0, upUiT = 0, gearUiT = 0, techUiT = 0;
+function loop(ts){
+  const t = ts/1000;
+  let dt = Math.min(0.05, t - (last || t));
+  last = t;
+
+  if(over){ // 沉船后冻结画面等待重开
+    SFX.bossMusic(false);
+    SFX.updateBgm(0.05);
+    render(t);
+    requestAnimationFrame(loop);
+    return;
+  }
+
+  if(gearOpen){ // 装备面板打开时暂停游戏时间与全部场景模拟；面板DOM交互仍可正常使用
+    requestAnimationFrame(loop);
+    return;
+  }
+
+  findNear();
+  if(state._dev){
+    if(state._dev.infRes){
+      for(const k of Object.keys(state.res)) state.res[k] = 99999;
+    }
+    if(state._dev.infAmmo && state.up.cannon > 0 && !evPaused()){
+      cannonT = 0;
+      devAutoFireT -= dt;
+      if(devAutoFireT <= 0){
+        devAutoFireT = 0.35;
+        if(state._dev.aim || true) fireCannon();
+      }
+    }
+  }
+  // 相机移动时同步鼠标世界坐标
+  mouse.wx = mouse.x + cam.x;
+  mouse.wy = mouse.y + cam.y;
+  // Boss 战音乐驱动
+  SFX.bossMusic(state.docked && state.docked.boss && state.docked.boss.hp > 0
+    ? (state.docked.boss.isFinal ? 'final' : 'normal') : false);
+  SFX.updateBgm(dt);
+  updateAutoNav(dt);
+  updateBoat(dt);
+  updateCrew(dt);
+  updateRally(dt);
+  updateBeasts(dt);
+  updateCampBases(dt);
+  updateCannonballs(dt);
+  updateShotFeedback(dt);
+  updatePirates(dt);
+  updateBoarding(dt);
+  updateMonster(dt);
+  updateZones(dt);
+  updateRings(dt);
+  updateVortexes(dt);
+  updateShots(dt);
+  updateBoatStatus(dt);
+  crewSlowT = Math.max(0, crewSlowT - dt);
+  fractureCd = Math.max(0, fractureCd - dt);
+  updateCrates(dt);
+  updateGarrison(dt);
+  spreadIslandPeopleVisuals();
+  updateBuildings(dt);
+  updateShips(dt);
+  updateShipBalls(dt);
+  updateWeather(dt);
+  if(lightningBolt){
+    lightningBolt.life -= dt;
+    if(lightningBolt.life <= 0) lightningBolt = null;
+  }
+  updateTime(dt);
+  updateEvents(dt);
+  updateTutorial(dt);
+  updateLabGuide(dt);
+  updateStory();
+  regen(dt);
+  consume(dt);
+  updatePopulation(dt);
+  updateResearch(dt);
+  updateTorch(dt);
+  checkGoal();
+  updateCaveCooldowns(dt);
+  for(let i=wake.length-1; i>=0; i--){
+    wake[i].life -= dt;
+    if(wake[i].life <= 0) wake.splice(i, 1);
+  }
+  for(let i=floaters.length-1; i>=0; i--){
+    floaters[i].life -= dt;
+    if(floaters[i].life <= 0){
+      if(floaters[i].el) floaters[i].el.remove();
+      floaters.splice(i, 1);
+    }
+  }
+  syncFloaters();
+  for(let i=flashes.length-1; i>=0; i--){
+    flashes[i].life -= dt;
+    if(flashes[i].life <= 0) flashes.splice(i, 1);
+    else flashes[i].r += dt*20;
+  }
+  for(let i=traces.length-1; i>=0; i--){
+    traces[i].life -= dt;
+    if(traces[i].life <= 0) traces.splice(i, 1);
+  }
+  for(let i=particles.length-1; i>=0; i--){
+    const p = particles[i];
+    p.x += p.vx*dt; p.y += p.vy*dt;
+    p.vx *= (1 - dt*1.5); p.vy *= (1 - dt*1.5);
+    p.life -= dt;
+    if(p.life <= 0) particles.splice(i, 1);
+  }
+  if(typeof lightningFlash !== 'undefined') lightningFlash = Math.max(0, lightningFlash - dt);
+
+  // 拖动平移：松手超过1.2秒缓回船位；指针缩放后先保持4秒构图
+  pan.zoomHoldT = Math.max(0, pan.zoomHoldT - dt);
+  if(!pan.dragging && pan.zoomHoldT <= 0 && t - pan.lastT > 1.2){
+    pan.x -= pan.x * Math.min(1, dt*3);
+    pan.y -= pan.y * Math.min(1, dt*3);
+  }
+  // 渲染相机统一取整：岛体/建筑/树/资源点共享同一基准，消除 ±1px 抖动
+  const cf = camFocus();
+  cam.x = Math.round(Math.max(0, Math.min(WORLD_W-viewW(), cf.x - viewW()/2 + pan.x)));
+  cam.y = Math.round(Math.max(0, Math.min(WORLD_H-viewH(), cf.y - viewH()/2 + pan.y)));
+  document.body.classList.toggle('captain-control', captainControllable());
+
+  render(t);
+  drawMini();
+  syncRepairPrompts(t);
+  updateHUD();
+  updatePrompt();
+  updateMobileHud();
+  if(pinchState) pan.zoomHoldT = Math.max(pan.zoomHoldT, 0.5);
+
+  dockInteractT = Math.max(0, dockInteractT - dt);
+  dockUiT += dt;
+  if(state.docked && dockUiT > 0.4 && dockInteractT <= 0){
+    dockUiT = 0;
+    updateDockPanel();
+  }
+  upUiT += dt;
+  if(upOpen && upUiT > 0.5){ upUiT = 0; renderUpPanel(false); }
+  gearUiT += dt;
+  if(gearOpen && gearUiT > 0.5){ gearUiT = 0; renderGearPanel(false); }
+  techUiT+=dt;if(techOpen&&techUiT>.25){techUiT=0;renderTechPanel(false)}
+  intelT+=dt;if(intelOpen&&intelT>.5){intelT=0;renderIntelPanel(false)}
+
+  saveT += dt;
+  if(saveT > 5){ saveT = 0; save(); }
+
+  requestAnimationFrame(loop);
+}
+addEventListener('beforeunload', save);
+requestAnimationFrame(loop);

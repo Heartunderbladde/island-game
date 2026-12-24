@@ -1,0 +1,308 @@
+function spawnCrew(){
+  rescueCaptain(); // 保底：船上不能没人
+  crew.length = 0;
+  const n = activeCrew(); // 不限船上人数，升多少人上多少人
+  const o = state.docked;
+  for(let i=0;i<n;i++){
+    const isCap = i === 0;
+    const c = {x: boat.x, y: boat.y, st: 'shore', tx: 0, ty: 0, t: 0,
+               carry: null, pick: null, delay: i*0.6, idx: i, phase: rnd(0, 6),
+               hp: CREW_HP, atkT: 0, target: null, hidden: false,
+               isCaptain: isCap, aboard: false};
+    if(isCap) initCaptainAshore(c, o);
+    c.hp = crewMaxHp(c);
+    if(!isCap) newShoreTarget(c);
+    crew.push(c);
+  }
+}
+function appendAboardCrew(){
+  if(!state.docked||crew.length>=activeCrew())return;
+  const i=crew.length,isCap=i===0,c={x:boat.x,y:boat.y,st:'shore',tx:0,ty:0,t:0,carry:null,pick:null,delay:0.4,
+    idx:i,phase:rnd(0,6),hp:CREW_HP,atkT:0,target:null,hidden:false,isCaptain:isCap,aboard:false};
+  if(isCap) initCaptainAshore(c, state.docked);
+  c.hp=crewMaxHp(c);if(!isCap)newShoreTarget(c);crew.push(c);
+}
+function syncMainCrewRoster(){
+  let n=activeCrew();
+  while(crew.length>n){let i=crew.length-1;while(i>0&&crew[i].aboard)i--;if(i<=0&&crew[i]&&crew[i].aboard)break;crew.splice(i,1)}
+  while(crew.length<n)appendAboardCrew();
+  for(let i=0;i<crew.length;i++)crew[i].idx=i;
+}
+// 同时站在资源点/工位的船员与驻守小人按 6 人一组分散站位，避免完全重叠成一个人
+function islandSpreadSpot(o, x, y, slot, base){
+  if(!o) return {x:x, y:y};
+  const s = Math.max(0, Math.floor(Number.isFinite(slot) ? slot : 0));
+  const rad = base || 6.2;
+  const group = Math.floor(s / 6), wedge = s % 6;
+  const baseAngle = wedge * Math.PI / 3 + (group % 2 ? Math.PI / 6 : 0);
+  for(let extra = 0; extra < 4; extra++){
+    const r = rad + (group + extra) * 2.8;
+    for(const a of [baseAngle, baseAngle + Math.PI]){
+      const px = x + Math.cos(a) * r, py = y + Math.sin(a) * r;
+      if(insideIsland(o, px, py)) return {x:px, y:py};
+    }
+  }
+  for(let shrink = 1; shrink <= 2; shrink++){
+    const r = Math.max(1.6, rad - shrink * 2), px = x + Math.cos(baseAngle) * r, py = y + Math.sin(baseAngle) * r;
+    if(insideIsland(o, px, py)) return {x:px, y:py};
+  }
+  return {x:x, y:y};
+}
+function newShoreTarget(c){
+  if(c && c.isCaptain){ c.target = null; c.pk = null; c.pick = null; c.carry = null; if(c.st !== 'fight') c.st = 'shore'; return; }
+  c.reachedLanding=false;c.afterBoat=null;c.crossing=false;c.route=null;
+  const o = state.docked;
+  const pk = nearestPickup(c, 220);
+  if(pk){
+    const spot = o ? islandSpreadSpot(o, pk.x, pk.y, Math.max(0, (Number.isFinite(c.idx) ? c.idx : 0) - 1), 5.5) : {x:pk.x, y:pk.y};
+    c.tx = spot.x; c.ty = spot.y; c.st = 'toPickup'; c.pk = pk; return;
+  }
+  if(!o)return;
+  const pick=pickRes(o);if(!pick){c.st='wait';c.t=3;return}
+  c.pick=pick;
+  const nodes=o.nodes.filter(n=>n.kind===pick&&o.res[pick]>0);
+  if(pick==='wood' && o.res.wood>0){
+    for(const tree of o.trees) nodes.push({x:o.x+tree.dx,y:o.y+tree.dy,kind:'wood'});
+  }
+  let p=null,best=Infinity;
+  for(const n of nodes){const d=Math.hypot(n.x-c.x,n.y-c.y);if(d<best){best=d;p=n}}
+  if(!p)p=shorePointNear(o);
+  const spot = islandSpreadSpot(o, p.x, p.y, Math.max(0, (Number.isFinite(c.idx) ? c.idx : 0) - 1), 9.5);
+  c.tx=spot.x;c.ty=spot.y;c.st='shore';
+}
+function nearestPickup(c, maxD){
+  if(!state.docked) return null;
+  let best = null, bestD = maxD;
+  for(const pk of pickups){
+    if(pk.isl !== state.docked) continue;
+    const d = Math.hypot(pk.x-c.x, pk.y-c.y);
+    if(d < bestD){ bestD = d; best = pk; }
+  }
+  return best;
+}
+function pickRes(o){
+  let avail = Object.keys(o.res).filter(k => o.res[k] > 0 && prio[k] !== 'ban');
+  if(!avail.length) return null;
+  // 生存意识：食物/水不足时优先自救
+  const mouths = Math.max(1, activeCrew());
+  const need = ['food','water'].filter(k => state.res[k] < mouths*5 && avail.indexOf(k) >= 0);
+  if(need.length){
+    need.sort((a,b) => state.res[a] - state.res[b]);
+    return need[0];
+  }
+  const g = goalPick();
+  if(g && g !== 'done' && avail.indexOf(g) >= 0) return g;
+  const top = avail.find(k => prio[k] === 'top');
+  if(top) return top;
+  avail.sort((a,b) => o.res[b] - o.res[a]);
+  return Math.random() < 0.7 ? avail[0] : avail[ri(0, avail.length-1)];
+}
+function landRoute(o,e,tx,ty){
+  const S=14,key=(x,y)=>x+','+y,sx=Math.floor(e.x/S),sy=Math.floor(e.y/S),gx=Math.floor(tx/S),gy=Math.floor(ty/S);
+  if(sx===gx&&sy===gy)return[{x:tx,y:ty}];
+  const queue=[[sx,sy]],seen=new Set([key(sx,sy)]),prev=new Map(),dirs=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+  let found=false;
+  for(let qi=0;qi<queue.length&&qi<7000&&!found;qi++){
+    const [x,y]=queue[qi];
+    for(const[dX,dY]of dirs){const nx=x+dX,ny=y+dY,k=key(nx,ny);if(seen.has(k))continue;
+      const px=nx*S,py=ny*S;if(!insideIsland(o,px,py))continue;
+      if(!insideIsland(o,(x+nx)/2*S,(y+ny)/2*S))continue;
+      seen.add(k);prev.set(k,key(x,y));queue.push([nx,ny]);if(nx===gx&&ny===gy){found=true;break}
+    }
+  }
+  if(!found)return null;
+  const cells=[],goalKey=key(gx,gy);let cur=goalKey;
+  while(cur){const[x,y]=cur.split(',').map(Number);cells.push({x:x*S,y:y*S});cur=prev.get(cur)}
+  cells.reverse();cells.shift();cells.push({x:tx,y:ty});return cells;
+}
+function moveTo(c, tx, ty, sp, dt, land){
+  const d=Math.hypot(tx-c.x,ty-c.y);if(d<1.5)return true;
+  if(land){
+    if(!insideIsland(land,c.x,c.y)&&!c.crossing){
+      const p=crewLanding(land),dx=p.x-c.x,dy=p.y-c.y,ld=Math.hypot(dx,dy),s=sp*dt;
+      if(ld>.01){const ls=Math.min(ld,s);c.x+=dx/ld*ls;c.y+=dy/ld*ls}
+      return false;
+    }
+    const replan=(c.st==='fight'||c.beastUnit)?16:.1;
+    if(!c.crossing&&(!c.route||Math.hypot(c.routeTargetX-tx,c.routeTargetY-ty)>replan)){c.route=landRoute(land,c,tx,ty);c.crossing=!c.route;c.routeTargetX=tx;c.routeTargetY=ty}
+    if(c.crossing){
+      const dx=tx-c.x,dy=ty-c.y,dd=Math.hypot(dx,dy),ss=Math.min(dd,sp*dt);if(dd>.01){c.x+=dx/dd*ss;c.y+=dy/dd*ss}
+      if(Math.hypot(tx-c.x,ty-c.y)<1.5){c.crossing=false;c.route=null}return false;
+    }
+    while(c.route.length&&Math.hypot(c.route[0].x-c.x,c.route[0].y-c.y)<1.5)c.route.shift();
+    const goal=c.route[0]||{x:tx,y:ty},dx=goal.x-c.x,dy=goal.y-c.y,gd=Math.hypot(dx,dy),s=Math.min(d,sp*dt);
+    if(gd>.01){const ss=Math.min(gd,s);moveOnLand(land,c,c.x+dx/gd*ss,c.y+dy/gd*ss)}
+    return Math.hypot(tx-c.x,ty-c.y)<1.5;
+  }
+  const dx=tx-c.x,dy=ty-c.y,s=Math.min(d,sp*dt);c.x+=dx/d*s;c.y+=dy/d*s;
+  return d-s<1.5;
+}
+function moveCrewHome(c,o,dt,speed){
+  const landing=crewLanding(o);
+  if(!c.reachedLanding){if(moveTo(c,landing.x,landing.y,speed,dt,o))c.reachedLanding=true;return false}
+  return moveTo(c,boat.x,boat.y,speed,dt);
+}
+function finishCombat(c){
+  if(c && c.isCaptain){ c.target = null; c.pk = null; c.pick = null; c.carry = null; if(c.st !== 'fight') c.st = 'shore'; return; }
+  c.target = null;
+  if(c.carry){c.st='boat';c.reachedLanding=false;c.route=null;return}
+  if(c.hp <= crewMaxHp(c)*0.62){ c.st = 'flee';c.reachedLanding=false; floatText(c.x,c.y-12,'战斗结束 · 回船疗伤','#8fd3ff'); }
+  else { c.st = 'shore'; newShoreTarget(c); }
+}
+function raiderAlertTarget(o,c){
+  let best=null,bd=Infinity;for(const b of o.beasts){if(!b.isRaider||b.hp<=0)continue;const d=Math.hypot(b.x-c.x,b.y-c.y);if(d<bd){bd=d;best=b}}
+  return best;
+}
+function trackCrewMotion(c,x0,y0,dt){
+  if(!['shore','toPickup','boat','flee'].includes(c.st)){c.stuckT=0;return}
+  const moved=Math.hypot(c.x-x0,c.y-y0);c.stuckT=moved<.02?(c.stuckT||0)+dt:0;
+  if(c.stuckT<8)return;
+  c.stuckT=0;c.route=null;
+  if(c.st==='shore')newShoreTarget(c);
+  else if(c.st==='toPickup'){c.pk=null;c.st='shore';newShoreTarget(c)}
+  else{c.crossing=true;c.reachedLanding=false}
+}
+function tryCoveredRetreat(c, b){
+  let cover = null, best = Infinity;
+  for(const other of crew){
+    if(other === c || other.aboard || other.hp <= 0 || other.hidden) continue;
+    if(other.st !== 'fight' || other.target !== b) continue;
+    const d = Math.hypot(other.x-b.x,other.y-b.y);
+    if(d <= Math.max(hasTech('tactics')?14:10,crewAtkRange(other)+(hasTech('tactics')?5:2)) && d < best){ best=d; cover=other; }
+  }
+  if(!cover) return false;
+  c.st = 'flee'; c.target = null; c.coverBy = cover;c.reachedLanding=false;
+  cover.st = 'fight'; cover.target = b; cover.atkT = Math.min(cover.atkT,0.25);
+  b.target = cover; b.coverTarget = cover; b.coverVictim = c; b.coverT = 6;
+  floatText(cover.x,cover.y-13,'🛡 掩护 ' + (c.idx+1) + '号','#8fd3ff');
+  floatText(c.x,c.y-13,'换手撤退','#9fe08a');
+  banner('🛡 ' + (cover.idx+1) + '号船员挡住敌人，掩护 ' + (c.idx+1) + '号回船疗伤');
+  return true;
+}
+function updateCrew(dt){
+  if(!state.docked) return;
+  const o = state.docked;
+  for(const c of crew){
+    if(c.rallyBoarded){ c.x = boat.x; c.y = boat.y; continue; }
+    if(c.isCaptain){
+      if(rally.active || c.st === 'rally') continue; // E 集结：由 updateRally 统一跑回船上
+      if(c.aboard){ c.x = boat.x; c.y = boat.y; c.st = 'aboard'; continue; }
+      updateCaptainAshore(c, o, dt);
+      continue;
+    }
+    if(c.aboard){ c.x = boat.x; c.y = boat.y; continue; }
+    if(c.st === 'rally') continue;
+    if(c.delay > 0){ c.delay -= dt; continue; }
+    const x0=c.x,y0=c.y;
+    const canRespond=c.hp>0&&!c.hidden&&!['explore','down','injured','flee'].includes(c.st)&&(c.st!=='rest'||c.hp>=crewMaxHp(c)*.62);
+    const raider=raiderAlertTarget(o,c);
+    if(raider&&canRespond){
+      const t=c.st==='fight'&&c.target&&c.target.hp>0&&c.target.isRaider?c.target:raider;
+      if(c.st!=='fight'||c.target!==t){c.target=t;c.st='fight';c.atkT=Math.min(c.atkT||0,.25)}
+    }else if(c.hp > 0 && !c.hidden && !c.carry &&
+       (c.st === 'shore' || c.st === 'gather' || c.st === 'wait' || c.st === 'toPickup')){
+      const foes = o.boss && o.boss.hp > 0 ? o.beasts.concat([o.boss]) : o.beasts;
+      let assist = null, bd = Infinity;
+      for(const b of foes){
+        if(b.hp <= 0 || !b.aggro) continue;
+        const rad = b.isFinal ? 220 : b.isBoss ? 150 : 60;
+        const d = Math.hypot(b.x-c.x, b.y-c.y);
+        if(d < rad && d < bd){ bd = d; assist = b; }
+      }
+      if(assist){ c.target = assist; c.st = 'fight'; c.atkT = 0; }
+    }
+    if(c.st === 'shore'){
+      if(moveTo(c, c.tx, c.ty, crewSpd(), dt, o)){
+        if(isNight() && (!state.torchMode || state.res.wood <= 0)){
+          // 夜间未开工：不出火把或没木材时停工
+          c.st = 'wait'; c.t = 3;
+        } else {
+          if(!c.pick||o.res[c.pick]<=0){newShoreTarget(c);continue}
+          c.st = 'gather'; c.t = gatherTime();
+        }
+      }
+    } else if(c.st === 'gather'){
+      if(isNight() && (!state.torchMode || state.res.wood <= 0)){
+        // 夜间停工令生效：立即停手待命
+        c.st = 'wait'; c.t = 3;
+        continue;
+      }
+      c.t -= dt;
+      if(c.t <= 0){
+        const take = Math.min(carryAmt(), o.res[c.pick] || 0);
+        if(take > 0){
+          o.res[c.pick] -= take;
+          c.carry = {k: c.pick, n: take};
+          c.st = 'boat';c.reachedLanding=false;
+        } else newShoreTarget(c);
+      }
+    } else if(c.st === 'toPickup'){
+      if(!c.pk || pickups.indexOf(c.pk) < 0){ c.st = 'shore'; newShoreTarget(c); }
+      else if(moveTo(c, c.pk.x, c.pk.y, crewSpd()*1.1, dt, o)){
+        collectPickup(c.pk);
+        c.pk = null;
+        c.st = 'shore'; newShoreTarget(c);
+      }
+    } else if(c.st === 'boat'){
+      if(moveCrewHome(c,o,dt,crewSpd())){
+        if(c.carry){
+          gainRes(c.carry.k, c.carry.n);
+          c.carry = null;
+        }
+        c.st = 'shore'; newShoreTarget(c);
+      }
+    } else if(c.st === 'wait'){
+      c.t -= dt;
+      if(c.t <= 0){ c.st = 'shore'; newShoreTarget(c); }
+    } else if(c.st === 'fight'){
+      const b = c.target;
+      if(!b || b.hp <= 0){ finishCombat(c); }
+      else if(c.hp <= crewMaxHp(c)*0.45 && tryCoveredRetreat(c,b)){ /* 仅实际接手同敌人时允许撤退 */ }
+      else {
+        const w = crewWeapon(c);
+        const range = w ? w.range : 6;
+        const cd = w ? w.cd : 0.8;
+        const d = Math.hypot(b.x-c.x, b.y-c.y);
+        if(d > range + 24 && !b.isRaider){ finishCombat(c); }
+        else {
+          if(d > range - 1) moveTo(c, b.x, b.y, crewSpd(), dt, o);
+          c.atkT -= dt;
+          if(c.atkT <= 0 && d <= range + 1){
+            c.atkT = cd;
+            const dmg = crewHitEnemy(b,crewAtk(c),w,c);
+            if(w && w.type === 'musket'){
+              traces.push({x1:(c._visX ?? c.x), y1:(c._visY ?? c.y)-3, x2:b.x, y2:b.y-3, life:0.12, color:RARITIES[w.rarity].color});
+            }
+            flashes.push({x: b.x, y: b.y, r: 3, life: 0.2, color: '255,220,120'});
+            floatText(b.x, b.y - 8, '-' + dmg, w ? RARITIES[w.rarity].color : '#ffd94a');
+            SFX.play('hit');
+            if(b.hp <= 0) beastDeath(o, b);
+          }
+        }
+      }
+    } else if(c.st === 'flee'){
+      if(moveCrewHome(c,o,dt,crewSpd()*1.8)){ c.st = 'rest'; c.t = 2; c.coverBy = null; }
+    } else if(c.st === 'down'){
+      if(moveCrewHome(c,o,dt,18)){ c.st = 'injured'; c.t = 15; }
+    } else if(c.st === 'injured'){
+      c.t -= dt;
+      if(c.t <= 0){ c.hp = Math.max(c.hp, Math.min(crewMaxHp(c), 10)); c.st = 'rest'; c.t = 2; } // 恢复不压低现有血量
+    } else if(c.st === 'rest'){
+      c.hp = Math.min(crewMaxHp(c), c.hp + dt*2);
+      c.t -= dt;
+      if(c.t <= 0 && c.hp >= crewMaxHp(c)*0.62){ c.st = 'shore'; newShoreTarget(c); } // 回到六成血再出工
+    } else if(c.st === 'explore'){
+      if(!c.hidden){
+        if(moveTo(c, o.cavePos.x, o.cavePos.y, crewSpd(), dt, o)){
+          c.hidden = true;
+          c.t = rnd(12, 20);
+        }
+      } else {
+        c.t -= dt;
+        if(c.t <= 0) finishExplore(c, o);
+      }
+    }
+    trackCrewMotion(c,x0,y0,dt);
+  }
+}
+

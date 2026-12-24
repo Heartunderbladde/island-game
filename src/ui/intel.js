@@ -1,0 +1,104 @@
+// ================= 望远镜远程岛屿情报 =================
+function islandIntelInfo(o, idx){
+  const raiders = aliveRaiders(o).length;
+  const beasts = o.beasts.filter(b => !b.isRaider && !b.isCampPirate && b.hp > 0).length;
+  const garCrew = o.garrisonCrew || [];
+  const garWork = availableGarrisonWorkers(o).length;
+  const garFight = garCrew.filter(g => g.hp > 0 && g.st === 'fight').length;
+  const shoreFight = state.docked === o ? crew.filter(c => !c.hidden && c.hp > 0 && c.st === 'fight').length : 0;
+  const ruinsList = o.buildings.filter(b => b.ruined || b.hp <= 0);
+  const activeB = o.buildings.filter(b => !b.ruined && b.hp > 0).length;
+  const bossAlive = !!(o.boss && o.boss.hp > 0);
+  const bossAggro = !!(bossAlive && o.boss.aggro);
+  const fighting = garFight + shoreFight > 0 || (bossAggro && (state.docked === o || garFight > 0));
+  const alert = raiders > 0 || garFight + shoreFight > 0 || ruinsList.length > 0 || bossAggro;
+  const stock = {};
+  for(const k of Object.keys(RES_CN)){ const n = Math.floor(o.stock[k] || 0); if(n > 0) stock[k] = n; }
+  const byType = {};
+  for(const b of o.buildings){
+    if(!byType[b.type]) byType[b.type] = {n: 0, maxLv: 1};
+    byType[b.type].n++; byType[b.type].maxLv = Math.max(byType[b.type].maxLv, b.level || 1);
+  }
+  const bHpSum = o.buildings.reduce((s, b) => s + Math.floor(b.hp || 0), 0);
+  return {o, idx, raiders, beasts, garWork, garFight, shoreFight, activeB, ruins: ruinsList.length,
+    ruinsTypes: ruinsList.map(b => (BUILDINGS[b.type] ? BUILDINGS[b.type].name : b.type)),
+    bossAlive, bossHp: bossAlive ? Math.ceil(o.boss.hp) : 0, bossMax: bossAlive ? Math.ceil(o.boss.maxHp || o.boss.hp) : 0,
+    bossAggro, fighting, alert, stock, byType, stockText: Object.keys(stock).map(k => RES_CN[k] + '+' + stock[k]).join(' ') || '无',
+    sig: [raiders,beasts,garWork,garFight,shoreFight,activeB,ruinsList.length,bHpSum,stockTextKey(stock),
+      o.buildings.map(b=>b.type+(b.level||1)+(b.ruined?'r':'')).join(','),
+      state.docked === o, o.dock, o.garrison, !!o.cave, o.cave ? caveStatus(o) : '', fighting, alert, o.shipT ? Math.ceil(o.shipT) : 0].join('|')
+  };
+}
+function stockTextKey(st){ return Object.keys(st).map(k => k + st[k]).join(','); }
+function renderIntelPanel(force){
+  const panel = $('intelPanel');
+  if(!hasTech('telescope')){ intelOpen = false; panel.style.display = 'none'; return; }
+  const infos = islands.map((o, idx) => islandIntelInfo(o, idx));
+  const gCount = infos.filter(i => i.o.garrison > 0 || (i.o.garrisonCrew || []).length > 0).length;
+  const aCount = infos.filter(i => i.alert).length;
+  const sig = intelFilter + '|' + infos.map(i => i.sig).join(';');
+  if(!force && sig === intelSig) return;
+  intelSig = sig;
+  const filtered = infos.filter(i => intelFilter === 'garrison' ? (i.o.garrison > 0 || (i.o.garrisonCrew || []).length > 0) : intelFilter === 'alert' ? i.alert : true);
+  filtered.sort((a, b) => {
+    const sa = (state.docked === a.o ? 1000 : 0) + (a.alert ? 200 : 0) + (a.o.garrison > 0 ? 50 : 0);
+    const sb = (state.docked === b.o ? 1000 : 0) + (b.alert ? 200 : 0) + (b.o.garrison > 0 ? 50 : 0);
+    return sb - sa || a.idx - b.idx;
+  });
+  let html = '<button class="closeX" id="intelClose" title="关闭 (Esc)">×</button><h3>🔭 潮汐望远镜 · 岛屿情报<span class="panelHint">实时远程观测 · Esc 关闭</span></h3>' +
+    '<div class="tip">无需开船回岛：共观测 ' + infos.length + ' 座岛，驻守 <b>' + gCount + '</b> 座、警报 <b style="color:#ff8f8f">' + aCount + '</b> 座 · 面板每 0.5 秒自动刷新真实状态</div>' +
+    '<div class="intelBar">' +
+      '<button data-intelfilter="all" class="' + (intelFilter === 'all' ? 'on' : '') + '">全部 (' + infos.length + ')</button>' +
+      '<button data-intelfilter="garrison" class="' + (intelFilter === 'garrison' ? 'on' : '') + '">驻守岛 (' + gCount + ')</button>' +
+      '<button data-intelfilter="alert" class="' + (intelFilter === 'alert' ? 'on' : '') + '">有警报 (' + aCount + ')</button>' +
+      '<span class="dim" style="font-size:12px">排序：当前停靠 → 警报 → 驻守</span></div>';
+  if(!filtered.length) html += '<div class="tip dim">当前筛选条件下没有岛屿。</div>';
+  html += filtered.map(i => {
+    const o = i.o, cls = (state.docked === o ? ' docked' : '') + (i.alert ? ' alert' : (o.garrison > 0 ? ' garrison' : ''));
+    const statusTag = i.fighting ? '<span class="tag lock" style="border-color:#ff8f8f;color:#ff8f8f">⚔ 交战中</span>' :
+      i.raiders > 0 ? '<span class="tag lock" style="color:#ff8f8f">☠ 海盗袭扰</span>' :
+      i.ruins > 0 ? '<span class="tag" style="color:#ffc857;border-color:#ffc857">废墟待修</span>' : '<span class="tag ok">✓ 平安</span>';
+    const metaTags = (state.docked === o ? '<span class="tag gold">📍 当前停靠</span>' : '') + (o.dock ? '<span class="tag ok">⚓ 码头</span>' : '');
+    const shipIn = Math.max(1, Math.ceil(GARRISON_SHIP_INTERVAL - (o.shipT || 0)));
+    const stockLine = '待运库存：<b>' + i.stockText + '</b>' + (i.stockText !== '无' ? '（约 ' + shipIn + 's 后定期运回）' : '');
+    const bNames = Object.keys(i.byType).slice(0, 5).map(t => {
+      const it = i.byType[t], def = BUILDINGS[t];
+      return (def ? def.name : t) + ' Lv' + it.maxLv + (it.n > 1 ? '×' + it.n : '');
+    }).join('、') + (Object.keys(i.byType).length > 5 ? ' 等' : '') || '无建筑';
+    const ruinLine = i.ruins > 0 ? '<div class="cardSub" style="color:#ffc857">🔧 废墟 ' + i.ruins + ' 座（' + i.ruinsTypes.slice(0, 4).join('、') + '）· ' + (i.raiders > 0 ? '<span style="color:#ff8f8f">有海盗，需先清敌再修复</span>' : '可远程查看，靠岛/清敌后修复') + '</div>' : '';
+    const bossLine = i.bossAlive ? ' · 👑 Boss 存活（HP ' + i.bossHp + '/' + i.bossMax + (i.bossAggro ? '，活跃' : '') + '）' : '';
+    const caveLine = o.cave ? ' · 🕳 洞穴' + caveStatus(o) : '';
+    return '<div class="card intelCard' + cls + '">' +
+      '<div class="cardHead"><span class="cardTitle">' + o.name + '</span><span class="cardActions">' + statusTag + metaTags + '</span></div>' +
+      '<div class="cardSub">驻守 <b>' + o.garrison + '</b> 人 · 在岗 ' + i.garWork + ' · 战斗 ' + (i.garFight + i.shoreFight) + ' 人 · ' + stockLine + '</div>' +
+      '<div class="cardSub">建筑 <b>' + o.buildings.length + '</b> 座（在用/完好 ' + i.activeB + ' · 废墟 ' + i.ruins + '）· ' + bNames + '</div>' + ruinLine +
+      '<div class="cardSub">敌情：野兽 ' + i.beasts + ' · 登岛海盗 <b style="color:' + (i.raiders ? '#ff8f8f' : '#9fe08a') + '">' + i.raiders + '</b>' + bossLine + caveLine + '</div>' +
+      '<div class="intelActions"><button class="btnMini" data-intelgo="' + i.idx + '">🧭 设为航线前往</button><span class="dim" style="font-size:11px">远程情报不受航行影响；前往需正常离港/航行</span></div></div>';
+  }).join('');
+  const st = panel.scrollTop;
+  panel.innerHTML = html;
+  panel.scrollTop = st;
+}
+function closeIntelPanel(){
+  intelOpen = false; $('intelPanel').style.display = 'none';
+  refreshEventPanel(true); updateMobileHud();
+}
+function toggleIntelPanel(){
+  if(!hasTech('telescope')){ banner('🔭 需先研究「潮汐望远镜」（人口 28 解锁）'); return false; }
+  if(intelOpen){ closeIntelPanel(); return false; }
+  upOpen=false; gearOpen=false; techOpen=false; loreOpen=false;
+  $('upPanel').style.display='none'; $('gearPanel').style.display='none'; $('techPanel').style.display='none'; $('lorePanel').style.display='none';
+  intelOpen = true; $('intelPanel').style.display = 'block';
+  renderLabGuideUI();
+  $('intelPanel').scrollTop = 0;
+  closeMobileMenu(); renderIntelPanel(true); SFX.play('open');
+  refreshEventPanel(true); updateMobileHud();
+  return true;
+}
+$('intelPanel').addEventListener('click', e => {
+  if(e.target.closest('#intelClose')){ closeIntelPanel(); return; }
+  const fb = e.target.closest('button[data-intelfilter]');
+  if(fb){ intelFilter = fb.dataset.intelfilter; intelSig = ''; renderIntelPanel(true); return; }
+  const gb = e.target.closest('button[data-intelgo]');
+  if(gb){ const idx = +gb.dataset.intelgo; closeIntelPanel(); setAutoNavToIsland(idx); }
+});

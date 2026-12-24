@@ -1,0 +1,68 @@
+function drawBoarding(t){
+  if(!boarding) return;
+  const b = boarding, W = 270, H = 142;
+  const px = Math.round((VW-W)/2), py = Math.round(VH-H-18);
+  const ox = px+15, oy = py+43;
+  ctx.fillStyle = 'rgba(5,16,29,0.94)'; ctx.fillRect(px, py, W, H);
+  ctx.strokeStyle = '#d8b45a'; ctx.lineWidth = 2; ctx.strokeRect(px+1, py+1, W-2, H-2); ctx.lineWidth = 1;
+  const ao = b.ours.filter(o=>o.hp>0).length, ae = b.enemies.filter(e=>e.hp>0).length;
+  ctx.fillStyle = '#ffd94a'; ctx.font = canvasFont(10,700); ctx.textAlign = 'center';
+  ctx.fillText('⚔ 甲板接舷战  ' + b.ours.length + 'v' + b.enemies.length, px+W/2, py+13);
+  ctx.font = canvasFont(7); ctx.fillStyle = '#a9c7de';
+  ctx.fillText('蓝方 ' + ao + ' 人  ·  海盗 ' + ae + ' 人  ·  ' + Math.ceil(Math.max(0,45-b.t)) + 's', px+W/2, py+25);
+  // 独立近景：两条甲板、木板纹理与中间跳板
+  ctx.fillStyle = '#6d4a2c'; ctx.fillRect(px+12, py+36, 112, 82); ctx.fillRect(px+146, py+36, 112, 82);
+  ctx.fillStyle = '#9b7142'; ctx.fillRect(px+15, py+39, 106, 76); ctx.fillRect(px+149, py+39, 106, 76);
+  ctx.fillStyle = 'rgba(60,35,20,0.35)';
+  for(let yy=py+45;yy<py+114;yy+=9){ctx.fillRect(px+15,yy,106,1);ctx.fillRect(px+149,yy,106,1)}
+  ctx.fillStyle = '#c29a5c'; ctx.fillRect(px+121, py+69, 28, 13);
+  ctx.fillStyle = '#6d4a2c'; for(let xx=px+123;xx<px+148;xx+=5)ctx.fillRect(xx,py+69,1,13);
+  ctx.fillStyle = '#3f6fd1'; ctx.fillRect(px+15,py+39,3,76);
+  ctx.fillStyle = '#c03a2a'; ctx.fillRect(px+252,py+39,3,76);
+  // 射手弹线在近景甲板内绘制，伤害在出招瞬间结算但过程可见
+  for(const s of b.shots){
+    ctx.strokeStyle = s.side === 0 ? 'rgba(255,225,130,'+(s.life/s.max)+')' : 'rgba(255,100,80,'+(s.life/s.max)+')';
+    ctx.beginPath();ctx.moveTo(ox+s.x,oy+s.y-4);ctx.lineTo(ox+s.tx,oy+s.ty-4);ctx.stroke();
+  }
+  const drawFighter = (f, i) => {
+    let x = Math.round(ox+f.x), y = Math.round(oy+f.y);
+    if(f.hp <= 0){
+      ctx.fillStyle = '#4c5157';ctx.fillRect(x-4,y-2,9,3);
+      ctx.fillStyle = '#c8d0d8';ctx.fillRect(x+3,y-4,3,3);
+      ctx.fillStyle = '#e06a60';ctx.fillRect(x-1,y-3,1,1);
+      return;
+    }
+    if(f.lunge > 0 && f.target) x += f.target.x >= f.x ? 2 : -2;
+    ctx.save();ctx.translate(x,y);ctx.scale(PERSON_SCALE,PERSON_SCALE);ctx.translate(-x,-y);
+    const step = Math.floor(t*9+i)%2;
+    ctx.fillStyle = 'rgba(0,0,0,0.25)';ctx.fillRect(x-3,y+1,7,2);
+    ctx.fillStyle = '#26364d';ctx.fillRect(x-2,y-1,2,3+step);ctx.fillRect(x+1,y-1,2,4-step);
+    ctx.fillStyle = f.flash > 0 ? '#ffffff' : (f.side === 0 ? '#3f6fd1' : '#b84034');
+    ctx.fillRect(x-3,y-7,6,6);
+    ctx.fillStyle = '#efbd8b';ctx.fillRect(x-2,y-11,4,4);
+    ctx.fillStyle = f.side === 0 ? '#d8b45a' : '#29242c';ctx.fillRect(x-4,y-12,8,2);
+    if(f.side===1&&(f.growth||0)>0.4){ctx.fillStyle='#ffd76a';ctx.fillRect(x-3,y-7,1,1);ctx.fillRect(x+2,y-7,1,1)}
+    if(f.side===1&&(f.growth||0)>0.7){ctx.fillStyle='#b52e2e';ctx.fillRect(x+2,y-15,1,3)}
+    // 武器朝向目标：近战短刃，火枪长枪管
+    const dir = f.target && f.target.x < f.x ? -1 : 1;
+    ctx.fillStyle = '#d9e2e8';
+    if(f.ranged){ctx.fillRect(x+(dir>0?3:-7),y-6,4,1);ctx.fillRect(x+(dir>0?6:-8),y-7,2,1)}
+    else ctx.fillRect(x+(dir>0?3:-5),y-7,2,4);
+    ctx.fillStyle = '#321d22';ctx.fillRect(x-5,y-16,10,2);
+    ctx.fillStyle = f.side === 0 ? '#65d66f' : '#e05b50';ctx.fillRect(x-5,y-16,Math.max(0,10*f.hp/f.maxHp),2);
+    ctx.restore();
+  };
+  b.ours.forEach(drawFighter);b.enemies.forEach(drawFighter);
+  ctx.font = canvasFont(7);ctx.textAlign = 'center';
+  for(const ft of b.texts){ctx.fillStyle=ft.color;ctx.fillText(ft.text,ox+ft.x,oy+ft.y-8)}
+  if(b.intro > 0){
+    ctx.fillStyle='rgba(5,16,29,0.75)';ctx.fillRect(px+50,py+66,W-100,24);
+    ctx.fillStyle='#ffd94a';ctx.font=canvasFont(10,700);ctx.fillText('搭接跳板，海盗登船！',px+W/2,py+81);
+  }
+  if(b.result){
+    ctx.fillStyle='rgba(5,16,29,0.78)';ctx.fillRect(px+55,py+62,W-110,32);
+    ctx.fillStyle=b.result==='win'?'#8fe08a':'#ff8f8f';ctx.font=canvasFont(14,700);
+    ctx.fillText(b.result==='win'?'接舷胜利':'接舷失利',px+W/2,py+83);
+  }
+}
+

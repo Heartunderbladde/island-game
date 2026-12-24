@@ -1,0 +1,119 @@
+function updatePirates(dt){
+  if(tutorial.active) return;
+  pirateT -= dt;
+  if(pirateT <= 0){
+    pirateT = rnd(90, 150);
+    if(pirates.length < 2 && !pirateSpawnBlocked()){
+      let center = null;
+      const garr=islands.filter(o=>o.garrison>0);
+      if(garr.length&&Math.random()<0.35){
+        const isl=garr[ri(0,garr.length-1)],sp=islandShorePoint(isl,isl.x+isl.R,isl.y,30);
+        spawnPirate({x:sp.x,y:sp.y,name:isl.name,island:isl});pirates[pirates.length-1].raidIsland=isl;
+        toast('☠ 海盗船正在逼近 '+isl.name+' 的驻守队！');
+      }else{
+        if(ships.length && (state.docked || Math.random() < 0.65)) center = ships[ri(0, ships.length-1)];
+        else center = boat;
+        if(center) spawnPirate(center);
+      }
+    }
+  }
+  for(let pi=pirates.length-1; pi>=0; pi--){
+    const p = pirates[pi];
+    if(p.maxArmor){p.armorRegenT=Math.max(0,(p.armorRegenT||0)-dt);if(p.armorRegenT<=0)p.armor=Math.min(p.maxArmor,(p.armor||0)+p.maxArmor*dt/12)}
+    if(p.hp<p.maxHp*.35&&!p.retreat){p.retreat=true;setPirateEscape(p)}
+    if(p.retreat){
+      if(!p.escape)setPirateEscape(p);
+      const ox=p.x,oy=p.y;p.retreatT=(p.retreatT||0)+dt;
+      p.x+=p.escape.dx*p.speed*1.35*dt;p.y+=p.escape.dy*p.speed*1.35*dt;p.angle=Math.atan2(p.escape.dy,p.escape.dx);
+      collideIslands(p,8);
+      if(Math.hypot(p.x-ox,p.y-oy)<p.speed*dt*.15){const a=Math.atan2(p.escape.dy,p.escape.dx)+Math.PI/2;p.escape={dx:Math.cos(a),dy:Math.sin(a)}}
+      pirateSupportFire(p,dt);
+      if(p.retreatT>16||Math.hypot(p.x-boat.x,p.y-boat.y)>700){pirates.splice(pi,1);continue}
+      continue;
+    }
+    if(p.raidIsland && !p.raided){
+      updateGarrisonRaid(p,dt);pirateSupportFire(p,dt);collideIslands(p,8);continue;
+    }
+    if(state.docked && !p.raided){
+      updateShoreRaid(p, dt);pirateSupportFire(p,dt);collideIslands(p,8);continue;
+    }
+    if(!pirateTargetValid(p.target)) pickPirateTarget(p);
+    const t = p.target;
+    // 追太久没结果就放弃（没有有效目标时同样计时，防止近海漂浮海盗永久卡住事件导演）
+    if(!p.boarding) p.life -= dt;
+    if(p.life <= 0 && !p.retreat){
+      p.retreat = true;
+      banner('☠ ' + p.kind.name + '追不上你，放弃了追逐');
+    }
+    if(t){
+      const anchored = (boatStatus.tether && boatStatus.tether.pirate === p) || p.boarding;
+      const dx = t.x-p.x, dy = t.y-p.y, d = Math.hypot(dx, dy);
+      const cur = Math.atan2(dy, dx);
+      const des = d > 90 ? cur : cur + 0.35;
+      const td = 70 + (p.size - 1)*12;
+      const tx = t.x - Math.cos(des)*td, ty = t.y - Math.sin(des)*td;
+      const tdx = tx-p.x, tdy = ty-p.y, tdd = Math.hypot(tdx, tdy);
+      if(!anchored && tdd > 3){
+        const s = Math.min(tdd, p.speed*dt);
+        p.x += tdx/tdd*s; p.y += tdy/tdd*s;
+        p.angle = Math.atan2(tdy, tdx);
+      }
+      pirateSkills(p, t, dt);
+    collideIslands(p, 8); // 海盗船也不能上岸
+      p.fireT -= dt;
+      if(!p.boarding && d < 110 + (p.size-1)*15 && p.fireT <= 0){
+        p.fireT = p.kind.fireCD + rnd(-0.3, 0.3);
+        // 瞄的是开炮瞬间的目标位置，可以扭开
+        pballs.push({x: p.x, y: p.y, tx: t.x, ty: t.y, target: t,
+          targetIsBoat: p.targetIsBoat, dmg: p.dmg});
+      }
+    } else {
+      collideIslands(p, 8);
+    }
+  }
+  for(let i=pballs.length-1; i>=0; i--){
+    const b = pballs[i];
+    const d = Math.hypot(b.tx-b.x, b.ty-b.y);
+    const s = 85*dt;
+    if(d <= Math.max(3, s)){
+      pballs.splice(i, 1);
+      const t = b.target;
+      const hit = (pirateTargetValid(t) || t === boat) && Math.hypot(b.tx-t.x, b.ty-t.y) < 10;
+      if(hit){
+        if(t === boat){
+          const dmg = b.dmg || 4;
+          boat.hp -= dmg;
+          flashes.push({x: boat.x, y: boat.y, r: 4, life: 0.25, color: '255,80,80'});
+          floatText(boat.x, boat.y - 10, '耐久-' + dmg, '#ff6a6a');
+          if(!boat.leak && Math.random() < 0.25){
+            boat.leak = true;
+            banner('⚠ 船体漏水！按 3 用修补工具或消耗 10 木材堵漏');
+            SFX.play('leak');
+          }
+          if(boat.hp <= 0) breach();
+        } else {
+          damageShip(t, b.dmg || 4, '海盗船');
+        }
+      } else {
+        flashes.push({x: b.tx, y: b.ty, r: 3, life: 0.2, color: '200,220,255'});
+      }
+      continue;
+    }
+    b.x += (b.tx-b.x)/d*s;
+    b.y += (b.ty-b.y)/d*s;
+  }
+}
+let over = false;
+function breach(){
+  if(state._dev && state._dev.god){ boat.hp = Math.max(boat.hp, Math.floor(maxHp()*0.5)); return; }
+  // 沉船 = 直接死亡，重开
+  boat.hp = 0;
+  boat.leak = false;
+  over = true;
+  suppressSave = true; // 重开时别让 beforeunload 又把旧存档写回去
+  banner('💀 船体被击破！你的船沉没了……3 秒后重新开始');
+  SFX.play('breach');
+  try{ localStorage.removeItem(SAVE_KEY); }catch(e){}
+  setTimeout(() => location.reload(), 3000);
+}
+

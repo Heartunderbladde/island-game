@@ -1,0 +1,197 @@
+function save(){
+  if(suppressSave) return;
+  try{
+    localStorage.setItem(SAVE_KEY, JSON.stringify({
+      res: state.res, up: state.up, items: state.items, gear: state.gear,
+      equip: state.equip, gearSeq: gearSeq, relics: state.relics,
+      shipGear: state.shipGear, shipEquip: state.shipEquip,
+      trophies: state.trophies, pos: [boat.x, boat.y], hp: boat.hp, leak: boat.leak,
+      day: day, dayTime: dayTime, stats: state.stats, torchMode: state.torchMode,
+      isl: islands.map(i => ({sites: i.buildSites, res: i.res, garrison: i.garrison, stock: i.stock, caveCd: i.caveCd, caveExplored: !!i.caveExplored,
+        dock: i.dock, dockPos: i.dockPos, smithy: !!i.smithy, smithyPos: i.smithyPos,
+        armory: !!i.armory, armoryPos: i.armoryPos,
+        bossFinal: !!(i.boss && i.boss.isFinal),
+        buildings: i.buildings.map(b => ({type: b.type, level: b.level || 1, pos: b.pos,
+          hp: b.hp, maxHp: b.maxHp, ruined: !!b.ruined})),
+        campChestDone: !!i.campChestDone,
+        campB: i.pirateBase && i.campBuildings ? i.campBuildings.map(b => [Math.round(b.hp), b.ruined ? 1 : 0, b.stock || 0, +(b.prodT || 0).toFixed(2)]) : null,
+        campG: i.pirateBase ? i.beasts.filter(b => b.isCampPirate && b.hp > 0).map(b => Math.ceil(b.hp)) : null})),
+      ships: ships.map(s => ({a: islands.indexOf(s.a), b: s.b ? islands.indexOf(s.b) : -1,
+        res1: s.res1, res2: s.res2, x: s.x, y: s.y, cargo: s.cargo, leg: s.leg,
+        state: s.state, name: s.name, crew: s.crew, hp: s.hp, maxHp: s.maxHp, leak: !!s.leak})),
+      prio: prio, goal: goal, won: state.won, ev: ev, finalWon: state.finalWon,
+      tutorial: {version: 3, step: tutorial.step, done: tutorial.done, skipped: tutorial.skipped, target: tutorial.target}, storySeen: story.seen,
+      labGuide: {unlocked: state.labGuide.unlocked, active: state.labGuide.active, done: state.labGuide.done,
+        skipped: state.labGuide.skipped, step: state.labGuide.step, houseUpgraded: state.labGuide.houseUpgraded},
+      housing: {legacy: state.housing.legacy, growthT: state.housing.growthT},
+      tech: {researched: state.tech.researched, active: state.tech.active, progress: state.tech.progress}, roles: state.roles, journal: state.journal,
+      captainName: state.captainName, captainNamePrompted: state.captainNamePrompted
+    }));
+  }catch(e){}
+}
+function load(){
+  try{
+    const d = JSON.parse(localStorage.getItem(SAVE_KEY));
+    if(!d) return;
+    if(d.tutorial){
+      tutorial.done = !!d.tutorial.done;
+      tutorial.skipped = !!d.tutorial.skipped;
+      tutorial.active = !tutorial.done && !tutorial.skipped;
+      const version = Number.isFinite(d.tutorial.version) ? d.tutorial.version : 1;
+      let step = Math.max(0,Math.floor(d.tutorial.step || 0));
+      if(version < 2 && tutorial.active && step >= 2) step++;
+      if(version < 3) step = [0,1,4,5,5,6][Math.min(5,step)];
+      tutorial.step = Math.max(0,Math.min(6,step));
+      tutorial.target = d.tutorial.target && Number.isFinite(d.tutorial.target.x) && Number.isFinite(d.tutorial.target.y)
+        ? {x:d.tutorial.target.x,y:d.tutorial.target.y} : null;
+    } else {
+      tutorial.active = false; tutorial.done = true; // 老存档没有教程字段时默认跳过
+    }
+    story.seen = typeof d.storySeen === 'boolean' ? d.storySeen : true;
+    Object.keys(state.res).forEach(k => { if(typeof d.res[k] === 'number') state.res[k] = Math.max(0, d.res[k]); });
+    Object.keys(state.up).forEach(k => { if(typeof d.up[k] === 'number') state.up[k] = d.up[k]; });
+    state.up.cannon=Math.min(12,Math.max(0,Math.floor(state.up.cannon)));
+    state.up.crew=Math.max(1,Math.min(100,Math.floor(state.up.crew)));
+    state.housing.legacy=d.housing&&Number.isFinite(d.housing.legacy)?Math.max(0,d.housing.legacy):Math.max(0,state.up.crew-2);
+    state.housing.growthT=d.housing&&Number.isFinite(d.housing.growthT)?Math.max(0,Math.min(30,d.housing.growthT)):0;
+    if(d.tech){state.tech.researched=d.tech.researched&&typeof d.tech.researched==='object'?d.tech.researched:{};
+      state.tech.active=typeof d.tech.active==='string'?d.tech.active:null;state.tech.progress=Number.isFinite(d.tech.progress)?Math.max(0,d.tech.progress):0}
+    if(d.labGuide&&typeof d.labGuide==='object'){
+      const g=d.labGuide;
+      state.labGuide={unlocked:!!g.unlocked,active:!!g.active,done:!!g.done,skipped:!!g.skipped,
+        step:Math.max(0,Math.min(2,Math.floor(Number(g.step)||0))),houseUpgraded:!!g.houseUpgraded};
+      if(state.labGuide.done)state.labGuide.active=false;
+    }
+    if(d.roles&&typeof d.roles==='object')state.roles=d.roles;
+    state.captainName = sanitizeCaptainName(d.captainName || '');
+    state.captainNamePrompted = !!d.captainNamePrompted || !!state.captainName;
+    if(d.journal&&Array.isArray(d.journal.entries)){
+      const seen=new Set();state.journal.entries=d.journal.entries.filter(e=>e&&typeof e.key==='string'&&!seen.has(e.key)&&seen.add(e.key)).map(e=>({key:e.key,day:Number(e.day)||1,seq:Number(e.seq)||1,type:String(e.type||'day'),title:String(e.title||''),text:String(e.text||'')})).slice(-JOURNAL_LIMIT);
+      state.journal.seq=Math.max(Number(d.journal.seq)||1,...state.journal.entries.map(e=>e.seq+1),1);
+    }
+    if(d.items) Object.keys(state.items).forEach(k => { if(typeof d.items[k] === 'number') state.items[k] = d.items[k]; });
+    if(d.relics) state.relics = d.relics;
+    if(d.trophies) state.trophies = d.trophies;
+    if(Array.isArray(d.gear)) state.gear = d.gear;
+    if(d.equip && typeof d.equip === 'object') state.equip = d.equip;
+    if(Array.isArray(d.shipGear)) state.shipGear = d.shipGear;
+    if(d.shipEquip && typeof d.shipEquip === 'object'){
+      // 校验槽位引用还在装备库里
+      Object.keys(d.shipEquip).forEach(k => {
+        const id = d.shipEquip[k];
+        if(state.shipGear.some(g => g.id === id && g.slot === k)) state.shipEquip[k] = id;
+      });
+    }
+    if(typeof d.gearSeq === 'number') gearSeq = d.gearSeq;
+    boat.x = d.pos[0]; boat.y = d.pos[1];
+    if(typeof d.hp === 'number') boat.hp = d.hp;
+    boat.leak = !!d.leak;
+    if(d.isl)
+      d.isl.slice(0, islands.length).forEach((r,i) => {
+        if(Array.isArray(r.sites) && r.sites.length) islands[i].buildSites = r.sites.map(s => ({type: s.type, x: Number(s.x), y: Number(s.y)}));
+        if(r.res) islands[i].res = r.res;
+        if(typeof r.garrison === 'number') islands[i].garrison = r.garrison;
+        if(r.stock) islands[i].stock = r.stock;
+        islands[i].caveExplored = !!r.caveExplored;
+        if(Number.isFinite(r.caveCd)) islands[i].caveCd = r.caveExplored ? 0 : Math.max(0,r.caveCd);
+        if(r.dock){ islands[i].dock = true; islands[i].dockPos = r.dockPos || null; }
+        if(r.smithy){ islands[i].smithy = true; islands[i].smithyPos = r.smithyPos || sampleOn(islands[i], 20); }
+        if(r.armory){ islands[i].armory = true; islands[i].armoryPos = r.armoryPos || sampleOn(islands[i], 20); }
+        if(r.buildings) islands[i].buildings = r.buildings.map(b => ensureBuildingState({
+          type: b.type, level: b.level || 1, t: 0, pos: b.pos, hp: b.hp, ruined: !!b.ruined
+        }));
+        // 旧港口与聚落不生成敌军，避免向旧存档中途投放袭击者。
+        if(islands[i].pirateBase && !r.campB && (r.dock || r.armory || r.smithy || r.garrison || r.buildings?.length)){
+          const co = islands[i];
+          co.pirateBase = false;
+          co.name = co.name.replace('黑帆寨·','');
+          co.beasts = co.originalBeasts;
+          co.campBuildings = [];
+        }
+        if(islands[i].pirateBase && r.campB){
+          const co = islands[i];
+          if(r.campChestDone !== undefined) co.campChestDone = !!r.campChestDone;
+          r.campB.forEach((a, bi) => {
+            const cb = co.campBuildings[bi];
+            if(!cb || !Array.isArray(a)) return;
+            cb.maxHp = CAMP_BUILD_TYPES[cb.type].hp;
+            cb.hp = Math.max(0, Math.min(cb.maxHp, Number(a[0]) || 0));
+            cb.ruined = !!a[1] || cb.hp <= 0;
+            if(cb.ruined) cb.hp = 0;
+            cb.stock = Math.max(0, Math.min(30, Math.floor(Number(a[2]) || 0)));
+            cb.prodT = Math.max(0, Number(a[3]) || 0);
+          });
+        }
+        if(islands[i].pirateBase && Array.isArray(r.campG)){
+          const co = islands[i];
+          co.beasts = co.beasts.filter(b => !b.isCampPirate);
+          r.campG.forEach((hp, gi) => {
+            const spots = co.campGuardSpots || [{x: co.x, y: co.y}];
+            const sp = spots[gi % spots.length];
+            co.beasts.push(makeCampGuardObject(sp.x, sp.y, hp, (i * 31 + gi * 7) % 10));
+          });
+        }
+        if(r.bossFinal && islands[i].boss){
+          islands[i].boss.isFinal = true;
+          islands[i].boss.maxHp = FINAL_BOSS_HP;
+          islands[i].boss.hp = FINAL_BOSS_HP;
+          islands[i].name = '👑 深渊之主';
+        }
+      });
+    if(d.ships) d.ships.forEach(s => {
+      if(s.a < 0 || !islands[s.a]) return;
+      if(s.b !== undefined && s.b !== -1 && s.b !== null && !islands[s.b]) return;
+      const maxHp = typeof s.maxHp === 'number' ? s.maxHp : 60 + 5*state.up.hull + 5*Math.min(5,state.up.cannon);
+      const hasRoute = s.b !== undefined && s.b !== -1 && s.b !== null;
+      ships.push({x: s.x, y: s.y, angle: 0, a: islands[s.a], b: hasRoute ? islands[s.b] : null,
+        res1: s.res1, res2: s.res2, cargo: s.cargo || {}, leg: s.leg || 'toB',
+        state: s.state || (hasRoute ? 'sail' : 'idle'), waitT: 0, seed: Math.random()*10,
+        name: s.name || ('货船' + (ships.length + 1)),
+        crew: typeof s.crew === 'number' ? s.crew : 0,
+        legacy: typeof s.crew !== 'number',
+        hp: typeof s.hp === 'number' ? s.hp : maxHp, maxHp: maxHp, leak: !!s.leak,
+        fireT: rnd(0, 1.5), repairT: 0});
+    });
+    // 旧存档货船没有船员字段：在不占用最后一名的前提下补 1 名船员
+    let freeCrew = state.up.crew - totalGarrison() - totalShipCrew();
+    for(const s of ships){
+      if(s.legacy && !s.crew && freeCrew > 1){ s.crew = 1; freeCrew--; }
+      delete s.legacy;
+    }
+    if(d.prio) Object.keys(prio).forEach(k => { if(d.prio[k]) prio[k] = d.prio[k]; });
+    if(d.goal) goal = d.goal;
+    if(typeof d.day === 'number') day = d.day;
+    if(typeof d.dayTime === 'number') dayTime = d.dayTime;
+    if(d.stats) Object.assign(state.stats, d.stats);
+    if(typeof d.torchMode === 'boolean') state.torchMode = d.torchMode;
+    state.won = !!d.won;
+    if(d.ev){ const de = defaultEv(); Object.keys(de).forEach(k => { if(d.ev[k] !== undefined) de[k] = d.ev[k]; }); ev = de; }
+    ev.nextT = rnd(30, 55); // 读档后首次事件延后
+    ev.active = null;
+    backfillMilestones(); // 旧档补领已达成里程碑（只补一次）
+    rescueCaptain(); // 旧档保底：船上不能没人
+    state.finalWon = !!d.finalWon;
+    if(state.finalWon||(d.isl||[]).some(r=>r.bossFinal))state.tech.researched.arkAnalysis=true;
+    // 旧存档如果已经集齐四件战利品，补唤醒最终 Boss
+    const bo0 = islands.find(o => o.boss);
+    if(bo0 && bo0.boss && !bo0.boss.isFinal && Object.keys(state.trophies).length >= 4 && hasTech('arkAnalysis')){
+      bo0.boss.isFinal = true;
+      bo0.boss.maxHp = FINAL_BOSS_HP;
+      bo0.boss.hp = FINAL_BOSS_HP;
+      bo0.name = '👑 深渊之主';
+    }
+    // 旧存档的地图可能洗过牌：把落在海里/岛外的建筑与船拉回有效位置
+    for(const o of islands){
+      for(const b of o.buildings){
+        if(!b.pos || !insideIsland(o, b.pos.x, b.pos.y)) b.pos = shorePointNear(o);
+      }
+      if(o.smithy && o.smithyPos && !insideIsland(o, o.smithyPos.x, o.smithyPos.y))
+        o.smithyPos = shorePointNear(o);
+      if(o.armory && o.armoryPos && !insideIsland(o, o.armoryPos.x, o.armoryPos.y))
+        o.armoryPos = shorePointNear(o);
+    }
+    if(islands.some(o => insideIsland(o, boat.x, boat.y))) collideIslands(boat, 20);
+  }catch(e){}
+}
+const ships = [];
+load();

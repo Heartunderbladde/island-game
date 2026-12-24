@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0a1a2a">
+<title>海岛小船</title>
+<style>
+/* @styles */
+  </style>
+</head>
+<body>
+<div id="wrap">
+  <div id="stage">
+    <canvas id="game" width="960" height="540"></canvas>
+    <div id="leakOverlay" aria-hidden="true"></div>
+    <div id="hud" class="panel">
+      <div class="hudRow resourceRow">
+        <span class="hudLabel">物资</span>
+        <span class="chip">🪵 木材 <b id="rWood">0</b></span>
+        <span class="chip">🪨 石料 <b id="rStone">0</b></span>
+        <span class="chip">🌿 纤维 <b id="rFiber">0</b></span>
+        <span class="chip">🍖 食物 <b id="rFood">0</b></span>
+        <span class="chip">💧 水 <b id="rWater">0</b></span>
+        <span id="hungerWarn"></span>
+      </div>
+      <div class="hudRow statusRow">
+        <span class="hudLabel">航行</span>
+        <span class="chip">❤ 耐久 <b id="hullHp">40/40</b><span id="leakWarn"></span></span>
+        <span class="chip">👥 人口 <b id="crewN">2/2</b></span>
+        <span class="chip" id="popGrowth">住房已满</span>
+        <span class="chip" id="weather">☀ 晴朗</span>
+        <span class="chip gold" id="actInfo">第一幕·余潮</span>
+        <span class="chip" id="omenInfo"></span>
+        <button id="btnIsland" class="btnIcon" style="display:none" title="打开岛屿面板 (Tab)" aria-controls="dockPanel" aria-expanded="false">🏝 岛屿</button>
+        <button id="btnIntel" class="btnIcon" style="display:none" title="望远镜岛屿情报：远程查看各岛状态">🔭 情报</button>
+      </div>
+      <div class="hudRow actionRow">
+        <span class="hudLabel">操作</span>
+        <span class="chip item zero" id="itMed" title="1 · 治疗所有船员">💊×0</span>
+        <span class="chip item zero" id="itKeg" title="2 · 炸伤附近敌人">💣×0</span>
+        <span class="chip item zero" id="itFix" title="3 · 修船+堵漏">🔧×0</span>
+        <button id="btnUp">升级 (U)</button>
+        <button id="btnTech" title="人口蓝图与实验室研究">蓝图 (T)</button>
+        <button id="btnTorch" title="夜间船员是否打火把出工">🌙出工:开</button>
+        <button id="btnGear">装备 (G)</button>
+        <button id="btnAudio" title="音频：点击切换 全开→仅音效→全关">🔊</button>
+        <button id="btnLore" title="大融冰与方舟计划">航海日志</button>
+      </div>
+    </div>
+    <div id="tutorialPanel" style="display:none">
+      <div class="tutorialHead">新手教程 <span id="tutorialStep">1/7</span><button id="tutorialSkip">跳过</button></div>
+      <div id="tutorialText"></div><div id="tutorialProgress"></div>
+    </div>
+    <div id="captainNameBackdrop" style="display:none"></div>
+    <div id="captainNamePanel" role="dialog" aria-modal="true" aria-labelledby="captainNameTitle" style="display:none">
+      <h3 id="captainNameTitle">⚓ 给船长起个名字</h3>
+      <div id="captainNameTip" class="capNameTip">新手教程完成！给你的船长取个名字吧。</div>
+      <input type="text" id="captainNameInput" maxlength="12" placeholder="输入船长名字（1–12字）" autocomplete="off" enterkeyhint="done">
+      <div class="capNameBtns"><button id="captainNameOk">确认名字</button><button id="captainNameLater" class="btnMini">以后再说</button></div>
+      <div class="capNameHint">回车确认 · 留空保持原名 · 之后可在装备面板点「改名」修改</div>
+    </div>
+    <div id="labGuidePanel" style="display:none" aria-label="实验室进阶教程">
+      <div class="tutorialHead"><span style="white-space:nowrap">研究所进阶</span> <span id="labGuideStep">1/3</span><button id="labGuideSkip">跳过</button><button id="labGuideClose" title="关闭本步提示">×</button></div>
+      <div id="labGuideText"></div><div id="labGuideProgress"></div>
+    </div>
+    <div id="mapWrap" aria-label="航海图，上方为北">
+      <canvas id="minimap" width="240" height="180"></canvas>
+      <span id="mapNorth">N ↑</span><span id="mapCaption">点岛前往</span>
+      <span class="chip" id="navInfo"></span>
+      <button id="mapMode" title="切换全图 / 跟随">跟随</button>
+      <div id="mapLegend"><span>◆ 霸主·潮汐守卫</span><span>✓ 已封印</span><span>♛ 深渊·方舟之心</span><span>▲ 你</span><span>● 海盗</span><span>□ 宝箱</span></div>
+    </div>
+    <div id="prompt"></div>
+    <div id="dockPanel" class="panel"></div>
+    <div id="eventPanel" class="panel"></div>
+    <div id="upPanel" class="panel"></div>
+    <div id="gearPanel" class="panel"></div>
+    <div id="lorePanel" class="panel"></div>
+    <div id="techPanel" class="panel"></div>
+    <div id="intelPanel" class="panel" role="dialog" aria-label="望远镜岛屿情报"></div>
+    <button id="autoNavChip" type="button" title="点击取消自动航行"></button>
+    <div id="prologuePanel" class="panel" style="display:none"><h3>大融冰 · 序章</h3><div id="prologueText"></div><div class="btnRow"><button id="prologueNext">继续</button><button id="prologueSkip" class="btnMini">跳过</button></div></div>
+    <button id="btnInputMode" title="切换触屏手游界面 / 键鼠界面">📱 触屏</button>
+    <div id="help">WASD / 方向键 移动 · E 停靠/起航 · Esc 关闭面板 · 滚轮 指针缩放 · U 升级 · G 装备 · T 蓝图 · 左键/空格 单击或长按连射 · 1/2/3 使用道具</div>
+    <div id="banner"></div>
+    <div id="floatLayer"></div>
+    <div id="worldPromptLayer" aria-label="场景交互提示"></div>
+    <div id="aimHud" role="status"></div>
+    <div id="mobileControls" aria-label="触屏操作区">
+      <div id="touchStick" role="application" aria-label="移动摇杆">
+        <div id="stickKnob"></div><span id="stickCaption">移动</span>
+      </div>
+      <div id="mobileContext">
+        <button id="mIsland" aria-pressed="false">🏝 岛屿</button>
+        <button id="mDock">停靠</button>
+      </div>
+      <button id="mMenuBtn" aria-expanded="false" aria-controls="mMenuPanel">☰ 菜单</button>
+      <div id="mMenuPanel" role="menu" aria-label="航海管理菜单">
+        <div class="mMenuTitle">航海管理</div>
+        <div class="mMenuGrid">
+          <button data-mmenu="up">⚓ 升级</button>
+          <button data-mmenu="gear">🎒 装备</button>
+          <button data-mmenu="tech">📜 蓝图</button>
+          <button data-mmenu="intel" id="mIntelMenu" style="display:none">🔭 岛情</button>
+          <button data-mmenu="lore">📖 日志</button>
+          <button id="mMed">药包×0</button>
+          <button id="mKeg">炸药×0</button>
+          <button id="mFix">修理×0</button>
+          <button id="mTorch">火把:开</button>
+          <button id="mAudio">音频</button>
+          <button data-mmenu="guide">玩法说明</button>
+          <button id="mInput">切换键鼠</button>
+          <button data-mmenu="close">收起菜单</button>
+        </div>
+      </div>
+    </div>
+    <div id="mBackdrop" aria-hidden="true"></div>
+  </div>
+</div>
+<script>
+/* @game */
+</script>
+</body>
+</html>

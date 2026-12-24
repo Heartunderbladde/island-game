@@ -1,4 +1,13 @@
-# 海岛小船 · 交接说明（Kimi Code 版，最新）
+# 海岛小船 · Codex 接管
+
+## 2026-12-24 开发基线
+
+- `codex/takeover` 从 `eed5d18` 接管。已移植海盗据点、资源点和农场，合入陆兽音乐判定、船炮与道具、七步教程、开局补给、建筑分组和普通洞穴。旧的两个未提交工作区保留原状。
+- 从 `src/` 修改代码，按 README 构建并运行浏览器回归。发布页仍是根目录 `index.html`，完整离线版由 `node scripts/build.mjs --offline` 生成。仅在开发与测试时需要 Node。首次拆分前后根页面的 Git 对象均为 `8b05cc3a8a2bd2c9810fb36d7c1d3a75b637a38e`。
+- 存档仍用原键。新增字段在 `src/save/persistence.js` 兼容旧值。加载早于大多数模块的顶层初始化，注意不要从 load 读取尚未初始化的常量。测试默认使用独立浏览器上下文。
+- 本次只交付工作分支，不自动打标签或发布 main。以下是历史记录，旧版开发、提交与部署说明仅供追溯。
+
+## 历史交接记录（截至 v4.7.1）
 
 - 项目文件：`C:\Users\1\island-game\index.html`（单文件 HTML/Canvas 游戏，无构建、双击即玩）
 - 仓库：https://github.com/Heartunderbladde/island-game （分支 `main`，tag 管理可回退版本）

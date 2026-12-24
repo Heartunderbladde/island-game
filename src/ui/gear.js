@@ -1,0 +1,110 @@
+function renderGearPanel(force){
+  const sig = JSON.stringify(state.items) + itemSlots() + JSON.stringify(state.gear) + JSON.stringify(state.equip) +
+    JSON.stringify(state.shipGear) + JSON.stringify(state.shipEquip) +
+    state.up.crew + totalGarrison() + ships.length + state.up.tools + JSON.stringify(state.roles) + hasTech('tactics') + '|' + state.captainName;
+  if(!force && $('gearPanel')._uiPointerDown) return;
+  if(!force && sig === gearSig) return;
+  gearSig = sig;
+  const n = Math.min(activeCrew(), 5);
+  const gearName = g => g ? '<span style="color:' + RARITIES[g.rarity].color + '">' +
+    g.icon + ' ' + g.name + '</span>' : '<span style="color:#5a6a7a">无</span>';
+  let crewRows = '';
+  for(let i=0;i<n;i++){
+    const e = state.equip[i] || {};
+    const w = e.weapon, a = e.armor;
+    crewRows += '<div class="crewRow">' +
+      '<div class="crewLine1"><b>' + (i === 0 ? escapeCaptainHtml(captainDisplayName()) : '船员 ' + (i+1)) + '</b> · 攻击 ' + crewDmg() + (w ? '+' + w.atk : '') +
+        ' · 生命 ' + CREW_HP + (a ? '+' + a.hp : '') +
+        ' · 护甲 ' + (a ? a.def : 0) + (w ? ' · ⚔战斗型' : '') + (i === 0 ? ' <button class="btnMini" data-renamecap="1" title="给船长改名字">改名</button>' : '') + '</div>' +
+      '<div class="crewLine2">武器：' + gearName(w) + ' · 护甲：' + gearName(a) +
+        (w ? ' <button class="btnMini" data-unequip="' + i + ':weapon">卸下武器</button>' : '') +
+        (a ? ' <button class="btnMini" data-unequip="' + i + ':armor">卸下护甲</button>' : '') +
+      '</div>' + (hasTech('tactics')?'<div class="crewLine2">战术分工：<select data-role="'+i+'">'+
+        [['balanced','均衡'],['guard','🛡 抗伤（生命/防御，吸引敌人）'],['damage','⚔ 输出（攻击+20%）']].map(r=>'<option value="'+r[0]+'"'+(crewRole({idx:i})===r[0]?' selected':'')+'>'+r[1]+'</option>').join('')+'</select></div>':'')+'</div>';
+  }
+  const crewOptions = Array.from({length: n}, (_, i) =>
+    '<option value="' + i + '">' + (i === 0 ? escapeCaptainHtml(captainDisplayName()) : '船员' + (i+1)) + '</option>').join('');
+  const cards = state.gear.map(g => {
+    const r = RARITIES[g.rarity];
+    return '<div class="gearCard' + (r.glow ? ' glow' : '') + '" style="--rar:' + r.color + '">' +
+      '<span class="gico">' + g.icon + '</span>' +
+      '<span><span class="gname">' + g.name + '</span> ' +
+      '<span style="color:' + r.color + ';font-size:.8em">[' + r.name + ']</span><br>' +
+      '<span class="gstat">' + gearStatText(g) + '</span></span>' +
+      '<span class="gearAssign">' +
+      (n > 0 ? ('<select data-eqsel="' + g.id + '">' + crewOptions + '</select>' +
+        '<button class="btnMini" data-equip="' + g.id + '">装备</button>') :
+        '<span class="tip">无空闲船员</span>') +
+      '</span></div>';
+  }).join('');
+  // 船体装备槽与船用装备库
+  const sgName = g => g ? '<span style="color:' + RARITIES[g.rarity].color + '">' +
+    g.icon + ' ' + g.name + '</span>' : '<span style="color:#5a6a7a">空</span>';
+  const slotRows = [['shipcannon', '💣 火炮位'], ['plate', '⛨ 钢板位'], ['sails', '⛵ 帆位']].map(([slot, label]) => {
+    const g = shipEquipOf(slot);
+    return '<div class="crewRow"><div class="crewLine1"><b>' + label + '</b> · ' + SHIP_GEAR_TYPES[slot].name + '</div>' +
+      '<div class="crewLine2">' + sgName(g) +
+      (g ? ' <span class="gstat">' + shipGearStatText(g) + '</span> <button class="btnMini" data-sunequip="' + slot + '">卸下</button>' : '') +
+      '</div></div>';
+  }).join('');
+  const sgCards = state.shipGear.map(g => {
+    const r = RARITIES[g.rarity];
+    const equipped = state.shipEquip[g.slot] === g.id;
+    return '<div class="gearCard' + (r.glow ? ' glow' : '') + '" style="--rar:' + r.color + '">' +
+      '<span class="gico">' + g.icon + '</span>' +
+      '<span><span class="gname">' + g.name + '</span> ' +
+      '<span style="color:' + r.color + ';font-size:.8em">[' + r.name + ']</span><br>' +
+      '<span class="gstat">' + SHIP_GEAR_TYPES[g.slot].name + ' · ' + shipGearStatText(g) + '</span></span>' +
+      '<span class="gearAssign">' +
+      (equipped ? '<span class="tag ok">已装备</span>' : '<button class="btnMini" data-sequip="' + g.id + '">装备</button>') +
+      '</span></div>';
+  }).join('');
+  $('gearPanel').innerHTML =
+    '<button class="closeX" id="gearClose">×</button>' +
+    '<h3>⚔ 装备库与船员配装<span class="panelHint">G / Esc</span></h3>' +
+    '<div class="tip">在船 ' + n + ' 人 · 装备库 ' + state.gear.length + '/' + GEAR_CAP +
+      ' · 工具伤害+武器攻击，护甲提高生命并减伤</div>' +
+    '<div class="tip dim">💜 遗物（如海妖之心、风行之靴等）是<b>被动宝物，拿到即自动生效</b>，不放进这个装备背包里；按 U 在「遗物」栏可查看具体效果。</div>' +
+    '<div class="sectionTitle">随身道具 '+itemCount()+' / '+itemSlots()+'</div>' +
+    Object.entries({medkit:'药包',keg:'火药桶',fixkit:'修理工具'}).map(([k,label])=>
+      '<div class="cardHead"><span>'+label+' × '+state.items[k]+'</span><button style="min-height:40px" data-discard="'+k+'" '+(state.items[k]?'':'disabled')+'>丢弃1个</button></div>'
+    ).join('') +
+    '<div class="sectionTitle">船员配装</div>' +
+    (crewRows || '<div class="tip">当前没有可配装的船员，建造房屋增加人口或停靠海岛。</div>') +
+    '<div class="sectionTitle">🚢 船体装备</div>' +
+    slotRows +
+    '<div class="sectionTitle">船用装备库（' + state.shipGear.length + '/' + SHIP_GEAR_CAP + '）</div>' +
+    (sgCards || '<div class="tip">暂无船用装备。打开宝箱、探索洞穴、远洋商船购买可获得。</div>') +
+    '<div class="sectionTitle">未装备的装备（' + state.gear.length + '/' + GEAR_CAP + '）</div>' +
+    (cards || '<div class="tip">暂无装备。探索洞穴、打开海盗/海怪宝箱，或建造铁匠铺/武器铺打造。</div>') +
+    '<div class="tip dim">已沉货船 ' + (state.stats.shipsLost || 0) +
+    ' · 损失船员 ' + (state.stats.crewLost || 0) +
+    ' · 海怪战利品 ' + trophyCount() + '/4</div>';
+  $('gearPanel').querySelectorAll('[data-discard]').forEach(b=>b.onclick=()=>{
+    const k=b.dataset.discard;
+    if(!(state.items[k]>0)) return;
+    state.items[k]--;
+    toast('已丢弃 1 个'+({medkit:'药包',keg:'火药桶',fixkit:'修理工具'})[k]);
+    save();updateHUD();renderGearPanel(true);
+  });
+  $('gearPanel').querySelectorAll('button[data-equip]').forEach(b => b.onclick = () => {
+    const g = state.gear.find(x => x.id === b.dataset.equip);
+    const sel = $('gearPanel').querySelector('select[data-eqsel="' + b.dataset.equip + '"]');
+    if(g && sel) equipGear(g, +sel.value);
+  });
+  $('gearPanel').querySelectorAll('button[data-sequip]').forEach(b => b.onclick = () => {
+    const g = state.shipGear.find(x => x.id === b.dataset.sequip);
+    if(g) equipShipGear(g);
+  });
+  $('gearPanel').querySelectorAll('button[data-sunequip]').forEach(b => b.onclick = () => {
+    unequipShipGear(b.dataset.sunequip);
+  });
+  $('gearPanel').querySelectorAll('button[data-unequip]').forEach(b => b.onclick = () => {
+    const parts = b.dataset.unequip.split(':');
+    unequipGear(+parts[0], parts[1]);
+  });
+  $('gearPanel').querySelectorAll('button[data-renamecap]').forEach(b => b.onclick = () => openCaptainNameModal(true));
+  $('gearPanel').querySelectorAll('select[data-role]').forEach(s=>s.onchange=()=>{state.roles[s.dataset.role]=s.value;save();renderGearPanel(true);if(state.docked)syncMainCrewRoster()});
+  $('gearClose').onclick = () => toggleGearPanel();
+}
+

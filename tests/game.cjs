@@ -1,0 +1,534 @@
+const { chromium } = require("playwright-core");
+const path = require("node:path"),
+  fs = require("node:fs");
+const { pathToFileURL } = require("node:url");
+const file = pathToFileURL(
+  path.resolve(process.env.GAME_FILE || "index.html"),
+).href;
+const tests = [
+  "camp",
+  "farm",
+  "bgm",
+  "cannon12",
+  "tutorial-gather",
+  "startres",
+  "buildingsort",
+  "cave",
+];
+(async () => {
+  const browser = await chromium.launch({
+    channel: process.env.CHROME_CHANNEL || "chrome",
+    headless: true,
+    args: ["--mute-audio", "--disable-background-networking"],
+  });
+  try {
+    for (const test of process.argv.length > 2
+      ? process.argv.slice(2)
+      : tests) {
+      for (const [width, height] of [
+        [1280, 720],
+        [2048, 1152],
+        [390, 844],
+      ]) {
+        const p = await browser.newPage({
+          viewport: { width, height },
+          isMobile: width === 390,
+          hasTouch: width === 390,
+        });
+        const errors = [];
+        p.on("pageerror", (e) => errors.push(e.stack));
+        p.on("console", (c) => {
+          if (c.type() === "error") errors.push(c.text());
+        });
+        await p.addInitScript(() => {
+          if (!localStorage.getItem("island-boat-map-seed-v1"))
+            localStorage.setItem("island-boat-map-seed-v1", "123456");
+          localStorage.setItem(
+            "island-boat-audio",
+            JSON.stringify({ music: false, sfx: false }),
+          );
+          window.check = (x, m) => {
+            if (!x) throw new Error(m || "check failed");
+          };
+        });
+        await p.goto(file);
+        const run = (fn) => p.evaluate(fn);
+        const shot = async (n) => {
+          if (process.env.CAPTURE && width !== 2048) {
+            await p.screenshot({
+              path: path.resolve("ui-audit", n + "-" + width + ".png"),
+            });
+          }
+        };
+        if (errors.length) throw Error(errors.join("\n"));
+        if (test === "tutorial-gather") await run(() => closePrologue());
+        else if (!["startres"].includes(test))
+          await run(() => {
+            closePrologue();
+            tutorial.active = false;
+            tutorial.done = true;
+            updateTutorialUI();
+          });
+        const dock = () =>
+          run(() => {
+            nearIsl = tutorialTargetIsland();
+            boat.x = nearIsl.x + nearIsl.R + 30;
+            boat.y = nearIsl.y;
+            toggleDock();
+          });
+        if (test === "camp") {
+          if (test === "camp") {
+            await run(() => {
+              const bases = islands.filter((o) => o.pirateBase);
+              check(
+                bases.length === 4 && !tutorialTargetIsland().pirateBase,
+                "placement",
+              );
+              const o = bases[0];
+              nearIsl = o;
+              boat.x = o.x + o.R + 20;
+              boat.y = o.y;
+              toggleDock();
+              updateCampBases(12);
+              check(
+                o.campBuildings.every((b) => b.stock > 0),
+                "production",
+              );
+              const c = captainUnit(),
+                g = o.beasts[0];
+              const hp = c.hp;
+              updateCrew(0.15);
+              updateBeasts(0.05);
+              check(g.aggro && g.target, "aggro");
+              c.x = g.x;
+              c.y = g.y;
+              g.atkT = 0;
+              updateBeasts(0.05);
+              check(c.hp < hp, "strike");
+              const sailor = crew[1];
+              Object.assign(sailor, { x: g.x, y: g.y, delay: 0, st: "shore" });
+              c.aboard = true;
+              g.atkT = 0;
+              updateBeasts(0.05);
+              check(sailor.st === "fight" && g.target === sailor, "fight");
+              c.aboard = false;
+              cam.x = c.x - 240;
+              cam.y = c.y - 135;
+              render(1);
+              updateDockPanel(true);
+            });
+            await shot("camp");
+            await run(() => {
+              const o = state.docked,
+                b = o.campBuildings[0],
+                c = captainUnit();
+              for (const g of o.beasts) {
+                g.hp = 0;
+                beastDeath(o, g);
+              }
+              check(o.campChestDone && !checkStrongholdClear(o), "clear once");
+              Object.assign(c, {
+                x: b.x,
+                y: b.y,
+                hp: 20,
+                aboard: false,
+                atkT: 0,
+              });
+              mouse.inside = false;
+              captainAttack();
+              check(b.hp < b.maxHp, "captain");
+              const before = crates.length;
+              damageCampBuilding(o, b, 100, c);
+              check(b.ruined && crates.length === before + 1, "demolition");
+              save();
+            });
+            await p.reload();
+            await run(() => {
+              const o = islands.find((i) => i.pirateBase);
+              check(
+                o.campChestDone &&
+                  o.campBuildings[0].ruined &&
+                  !o.beasts.length,
+                "load",
+              );
+            });
+          }
+        }
+        if (test === "farm") {
+          await dock();
+          await run(() => {
+            const o = state.docked;
+            check(
+              o === startingIsland &&
+                RESOURCE_SLOT_TYPES.every(
+                  (k) => slotTypeCounts(o).free[k] === 1,
+                ),
+              "starter",
+            );
+            check(
+              islands.every((i) =>
+                i.buildSites.every((s) => insideIsland(i, s.x, s.y)),
+              ),
+              "land",
+            );
+            state.up.crew = 20;
+            for (const k in state.res) state.res[k] = 900;
+            const s = o.buildSites[0];
+            cam.x = s.x - 240;
+            cam.y = s.y - 135;
+            check(buildSiteHitAt(240, 110).s === s, "dot");
+            check(handleBuildSiteClick(o, s), "build");
+            const w = state.res.wood;
+            check(!build(o, s.type) && w === state.res.wood, "limit");
+            save();
+            render(1);
+            updateDockPanel(true);
+          });
+          await shot("sites");
+          await p.reload();
+          await run(() => {
+            check(slotTypeCounts(startingIsland).free.lumber === 0, "load");
+          });
+        }
+        if (test === "bgm") {
+          await dock();
+          await run(() => {
+            const o = state.docked,
+              g = crew[1],
+              b = { hp: 4, aggro: true };
+            o.beasts = [b];
+            Object.assign(g, { st: "fight", target: b });
+            check(
+              !isBgmCombat() && !combatProximity() && !combatThreat(),
+              "beast",
+            );
+            b.isRaider = true;
+            check(
+              isBgmCombat() && combatProximity() && combatThreat(),
+              "pirate",
+            );
+            b.isRaider = false;
+            b.isCampPirate = true;
+            check(isBgmCombat(), "camp");
+            g.st = "wait";
+            b.aggro = false;
+            check(!isBgmCombat(), "idle");
+            o.garrisonCrew = [
+              { hp: 10, st: "fight", target: { hp: 5, isRaider: true } },
+            ];
+            check(isBgmCombat(), "garrison");
+            o.garrisonCrew = [];
+          });
+        }
+        if (test === "cannon12") {
+          await run(() => {
+            buy("cannon");
+            check(!state.up.cannon, "cost");
+            for (const k in state.res) state.res[k] = 50000;
+            buy("cannon");
+            buy("cannon");
+            toggleUpPanel();
+            $("upPanel")
+              .querySelector("[data-upitem=cannon]")
+              .scrollIntoView({ block: "center" });
+          });
+          await shot("cannon-lock");
+          await run(() => {
+            let cargo;
+            for (let i = 1; i <= 12; i++) {
+              state.up.cannon = i - 1;
+              const t = CANNON_TECH[Math.floor((i - 1) / 2)];
+              if (t) {
+                delete state.tech.researched[t];
+                buy("cannon");
+                check(state.up.cannon === i - 1, "gate " + i);
+                renderUpPanel(true);
+                check($("upPanel").innerText.includes(TECHS[t].name), "reason");
+                state.tech.researched[t] = true;
+              }
+              const w = state.res.wood;
+              buy("cannon");
+              check(
+                state.up.cannon === i &&
+                  cannonDmg() === Math.ceil(i / 2) &&
+                  cannonCd() ===
+                    [
+                      0, 1.6, 1, 0.7, 0.55, 0.45, 0.42, 0.4, 0.38, 0.36, 0.34,
+                      0.32, 0.3,
+                    ][i],
+                "curve " + i,
+              );
+              check(
+                w - state.res.wood ===
+                  [
+                    0, 20, 40, 75, 120, 190, 280, 400, 560, 760, 1020, 1360,
+                    1800,
+                  ][i],
+                "cost",
+              );
+              if (i === 5) cargo = [shipCannonDmg(), shipMaxHp()];
+              if (i > 5)
+                check(
+                  cargo[0] === shipCannonDmg() && cargo[1] === shipMaxHp(),
+                  "cargo",
+                );
+            }
+            buy("cannon");
+            check(state.up.cannon === 12, "max");
+            toggleUpPanel();
+            state.items = { medkit: 1, keg: 1, fixkit: 1 };
+            toggleGearPanel();
+          });
+          await shot("gear-items");
+          for (const k of ["medkit", "keg", "fixkit"]) {
+            const b = p.locator("[data-discard=" + k + "]");
+            await b.click({ timeout: 2500 });
+            if (!(await b.isDisabled())) throw Error("discard " + k);
+          }
+          await p.reload();
+          await run(() => {
+            check(
+              !itemCount() && state.up.cannon === 12 && addItem("keg"),
+              "reload",
+            );
+            state.up.cannon = 5;
+            state.tech.researched = {};
+            save();
+          });
+          await p.reload();
+          await run(() => {
+            buy("cannon");
+            check(state.up.cannon === 5, "legacy");
+          });
+        }
+        if (test === "tutorial-gather") {
+          await dock();
+          await run(() => {
+            nearIsl = state.docked;
+            updateTutorial(0.01);
+            check(
+              tutorial.step === 2 && $("tutorialStep").textContent === "3/7",
+              "wood",
+            );
+            state.res.wood = 37;
+            state.res.stone = 25;
+            buy("cannon");
+            check(!state.up.cannon, "premature");
+            updateTutorial(0.01);
+            check(
+              document.querySelector(".row.pick[data-k=wood].tutorialFocus"),
+              "wood focus",
+            );
+          });
+          await shot("gather-wood");
+          await run(() => {
+            state.res.wood = 38;
+            updateTutorial(0.01);
+            check(
+              tutorial.step === 3 &&
+                document.querySelector(".row.pick[data-k=stone].tutorialFocus"),
+              "stone",
+            );
+          });
+          await shot("gather-stone");
+          await run(() => {
+            state.res.stone = 31;
+            updateTutorial(0.01);
+            check(tutorial.step === 4, "house");
+          });
+          await shot("gather-house");
+          await run(() => {
+            build(state.docked, "house");
+            updateTutorial(0.01);
+            check(tutorial.step === 5, "install");
+            buy("cannon");
+            updateTutorial(0.01);
+            check(
+              tutorial.step === 6 &&
+                state.res.wood === 0 &&
+                state.res.stone === 0,
+              "spent",
+            );
+            undock();
+            updateTutorial(0.01);
+            check(
+              hitTutorialBuoy(tutorialBuoy.x, tutorialBuoy.y) &&
+                captainNameModalOpen,
+              "finish",
+            );
+            suppressSave = true;
+            let d = JSON.parse(localStorage.getItem(SAVE_KEY));
+            d.tutorial = { version: 2, step: 3, done: false };
+            d.up.cannon = 0;
+            localStorage.setItem(SAVE_KEY, JSON.stringify(d));
+          });
+          await p.reload();
+          await run(() => {
+            check(tutorial.step === 5, "v2");
+            finishTutorial(true);
+            check(tutorial.skipped, "skip");
+          });
+        }
+        if (test === "startres") {
+          await run(() => {
+            check(Object.values(state.res).join() === "20,10,10,50,50", "new");
+            state.res.food = 7;
+            state.res.water = 9;
+            save();
+          });
+          await p.reload();
+          await run(() => {
+            check(state.res.food === 7 && state.res.water === 9, "existing");
+            suppressSave = true;
+            localStorage.removeItem(SAVE_KEY);
+            localStorage.removeItem(MAP_SEED_KEY);
+          });
+          await p.reload();
+          await run(() =>
+            check(state.res.food === 50 && state.res.water === 50, "restart"),
+          );
+        }
+        if (test === "buildingsort") {
+          await dock();
+          await run(() => {
+            const o = state.docked;
+            state.tech.researched.carpentry = true;
+            for (const k of Object.keys(state.res)) state.res[k] = 5000;
+            o.buildings = [
+              ["ranch", 1],
+              ["house", 1],
+              ["clinic", 1],
+              ["house", 3],
+              ["house", 2],
+              ["house", 1],
+            ].map(([type, level], i) =>
+              ensureBuildingState({
+                type,
+                level,
+                pos: { x: o.x - i, y: o.y },
+                ruined: i === 4,
+              }),
+            );
+            updateDockPanel(true);
+            const q = (s) => Array.from($("dockPanel").querySelectorAll(s));
+            check(
+              q("[data-group]")
+                .map((x) => x.dataset.group)
+                .join() === "house,ranch,clinic",
+              "groups",
+            );
+            check(
+              q("[data-dem],[data-repair]")
+                .map((b) => b.dataset.dem ?? b.dataset.repair)
+                .join() === "3,4,5,1,0,2",
+              "sort",
+            );
+            q("[data-group]")[0].scrollIntoView();
+          });
+          await shot("building-groups");
+          await run(() => {
+            const bs = state.docked.buildings,
+              click = (s) => $("dockPanel").querySelector(s).click();
+            click('[data-repair="4"]');
+            check(!bs[4].ruined, "repair");
+            click('[data-up="5"]');
+            check(bs[5].level === 2 && bs[1].level === 1, "upgrade");
+            crew[1].hp = 1;
+            click('[data-heal="2"]');
+            check(crew[1].hp > 1, "heal");
+            window.confirm = () => true;
+            click('[data-dem="0"]');
+            check(bs.length === 5 && bs[0].type === "house", "demolish");
+          });
+        }
+        if (test === "cave") {
+          await run(() => {
+            const o = islands.find((i) => i.cave);
+            nearIsl = o;
+            boat.x = o.x + o.R + 30;
+            boat.y = o.y;
+            toggleDock();
+            const c = crew[1];
+            o.beasts = [];
+            exploreCave();
+            exploreCave();
+            check(
+              c.st === "explore" &&
+                crew.filter((a) => a.st === "explore").length === 1,
+              "explorer",
+            );
+            const loot = () =>
+              JSON.stringify([
+                state.res,
+                state.gear,
+                state.shipGear,
+                state.relics,
+                state.items,
+              ]);
+            const before = loot();
+            const random = Math.random;
+            Math.random = () => 0.85;
+            finishExplore(c, o);
+            Math.random = random;
+            check(
+              c.hp === 4 &&
+                !o.caveExplored &&
+                o.caveCd === 120 &&
+                before === loot() &&
+                $("btnCave").disabled,
+              "fail",
+            );
+            $("btnCave").scrollIntoView({ block: "center" });
+          });
+          await shot("cave-retry");
+          await run(() => {
+            const o = state.docked,
+              c = crew[1];
+            state.docked = null;
+            updateCaveCooldowns(119);
+            check(o.caveCd > 0 && o.caveCd <= 1, "off");
+            updateCaveCooldowns(1);
+            state.docked = o;
+            c.hp = 22;
+            exploreCave();
+            check(c.st === "explore", "retry");
+            const random = Math.random;
+            let first = true;
+            Math.random = () => (first ? ((first = false), 0.849) : 0.65);
+            finishExplore(c, o);
+            Math.random = random;
+            check(
+              o.caveExplored &&
+                !o.caveCd &&
+                $("btnCave").disabled &&
+                $("btnCave").textContent === "已探索" &&
+                itemCount() === 1,
+              "success",
+            );
+            exploreCave();
+            check(c.st !== "explore", "once");
+            $("btnCave").scrollIntoView({ block: "center" });
+          });
+          await shot("cave-done");
+          await p.reload();
+          await run(() => {
+            const o = islands.find((i) => i.cave);
+            check(o.caveExplored, "reload");
+            state.tech.researched.telescope = true;
+            toggleIntelPanel();
+            check($("intelPanel").innerText.includes("已探索"), "intel");
+          });
+        }
+        await p.waitForTimeout(120);
+        if (errors.length) throw Error(errors.join("\n"));
+        console.log(test, width, "OK");
+        await p.close();
+      }
+    }
+  } finally {
+    await browser.close();
+  }
+})().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});
