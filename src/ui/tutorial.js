@@ -195,11 +195,32 @@ function updateTutorial(dt){
   }
   updateTutorialUI();applyTutorialFocus();
 }
+function drawTutorialGuideLine(sx,sy,tx,ty,t){
+  const dx=tx-sx,dy=ty-sy,d=Math.hypot(dx,dy);
+  if(d<24)return;
+  const ux=dx/d,uy=dy/d,tipX=tx-ux*18,tipY=ty-uy*18;
+  if(Math.hypot(tipX-sx,tipY-sy)<8)return;
+  ctx.save();
+  ctx.lineCap='round';
+  ctx.setLineDash([6,4]);
+  ctx.lineDashOffset=-((t*18)%10);
+  ctx.strokeStyle='rgba(8,27,42,0.6)';ctx.lineWidth=3.2;
+  ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(tipX,tipY);ctx.stroke();
+  ctx.strokeStyle='rgba(255,229,160,0.95)';ctx.lineWidth=1.7;
+  ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(tipX,tipY);ctx.stroke();
+  ctx.setLineDash([]);
+  const baseX=tipX-ux*8,baseY=tipY-uy*8,wingX=-uy*4.6,wingY=ux*4.6;
+  ctx.beginPath();ctx.moveTo(tipX,tipY);ctx.lineTo(baseX+wingX,baseY+wingY);ctx.lineTo(baseX-wingX,baseY-wingY);ctx.closePath();
+  ctx.fillStyle='rgba(255,229,160,0.98)';ctx.fill();
+  ctx.strokeStyle='rgba(8,27,42,0.6)';ctx.lineWidth=1.1;ctx.stroke();
+  ctx.restore();
+}
 function drawTutorial(t){
   if(!tutorial.active)return;
   if(tutorial.step<=1){
     let o=islands[0],bd=Infinity;for(const q of islands){const d=Math.hypot(q.x-boat.x,q.y-boat.y);if(d<bd){bd=d;o=q}}
     const sp=islandShorePoint(o,boat.x,boat.y,10),x=Math.round(sp.x-cam.x),y=Math.round(sp.y-cam.y);
+    drawTutorialGuideLine(boat.x-cam.x,boat.y-cam.y,x,y,t);
     ctx.strokeStyle='rgba(255,217,122,'+(0.55+0.35*Math.sin(t*4)).toFixed(2)+')';ctx.setLineDash([4,3]);
     ctx.beginPath();ctx.arc(x,y,15+Math.sin(t*3)*2,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);
     worldLabel('目标岛',x,y-20,'#ffe5a0',8);
