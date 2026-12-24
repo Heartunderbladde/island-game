@@ -9,6 +9,7 @@
 | `docs/agent-workflow.md` | 如何分工、写短任务单、降低 token 消耗 | 安排任务/交接时 |
 | `docs/tasks/_TEMPLATE.md` | 短任务单模板 | 开新任务时 |
 | `tests/README.md` | 浏览器回归 runner/case 结构、运行和新增方式 | 改测试时 |
+| `docs/composite-production.md` | 配给厨房/集雨水站的复合转化设计、配方、来源规则与兼容说明 | 改高级生产建筑时 |
 | `README.md`（根） | 玩法、操作、用户可见行为 | 查具体玩法/展示时再读 |
 | `DESIGN.md`（根） | UI 视觉/交互/字体/动效约束 | 改 UI/视觉前 |
 | `V4_ROADMAP.md`（根） | 中长线玩法路线 | 需要方向背景时 |

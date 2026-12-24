@@ -16,6 +16,7 @@ module.exports = async (ctx) => {
       }
     }
     o.beasts=[];
+    weather="sunny";weatherT=999;
     state.up.crew=30;
     state.tech.researched.fieldKitchen=state.tech.researched.rainCapture=true;
     for (const k in state.res) state.res[k]=3000;
@@ -31,11 +32,14 @@ module.exports = async (ctx) => {
       cam.x=w.x-180;cam.y=w.y-115;
       for(const t of [0.2,0.6,1.2,2.1,2.6]) drawGWorker(w,t);
     }
-    const food=o.stock.food;
-    updateBuildings(7*weatherWorkMul());
-    check(o.stock.food===food+1,"kitchen food at seven seconds");
-    updateBuildings(3*weatherWorkMul()+0.001);
-    check(o.stock.food===food+2,"fishery food at ten seconds");
+    const food=o.stock.food, foodRes=state.res.food, woodRes=state.res.wood;
+    updateBuildings(7);
+    check(o.stock.food===food,"kitchen does not output into island stock");
+    check(state.res.food===foodRes+2 && state.res.wood===woodRes-1,"kitchen recipe at seven seconds");
+    const waterRes=state.res.water, fiberRes=state.res.fiber;
+    updateBuildings(3.001);
+    check(o.stock.food===food+1,"fishery food at ten seconds");
+    check(state.res.water===waterRes+3 && state.res.fiber===fiberRes-1,"rain station recipe at eight seconds");
     const original=people[0].post;
     people[0].st="fight"; updateGWorkers(o,0.05);
     check(!people[0].post && !atProductionPost(people[0]),"stop during combat");

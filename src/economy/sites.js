@@ -243,10 +243,19 @@ function updateBuildings(dt){
     const beastsAlive = o.beasts.some(b => b.hp > 0) || (o.boss && o.boss.hp > 0);
     const slow = (beastsAlive ? 2 : 1) * weatherWorkMul();
     for(const b of o.buildings){
-      if(!buildingIsActive(b) || !BUILDINGS[b.type].interval)continue;
+      const def = BUILDINGS[b.type];
+      if(!buildingIsActive(b) || !def || !def.interval)continue;
       b.t += dt;
-      const iv = BUILDINGS[b.type].interval * slow / (b.level || 1);
-      if(b.t >= iv){ b.t = 0; o.stock[BUILDINGS[b.type].res]++; }
+      const iv = def.interval * slow / (b.level || 1);
+      if(b.t < iv) continue;
+      if(def.inputs){
+        // 配方建筑从船队库存取料，成品立即入账；缺料时保留进度，补料后继续。
+        if(!produceBuildingRecipe(b.type)) continue;
+        b.t = 0;
+      }else{
+        b.t = 0;
+        o.stock[def.res] = (o.stock[def.res] || 0) + 1;
+      }
     }
   }
 }

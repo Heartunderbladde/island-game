@@ -101,6 +101,21 @@ function drawWorkBench(type,p,tx,ty){
     for(let i=0;i<4;i++)workLine(5,-6+i,10,-6+i,'#f7de96',0.65);
     workLine(1,-4,7+motion*3,-4,'#f1b785',1.8);
     ctx.fillStyle='#bd6e35';ctx.fillRect(6+motion*3,-5,3,2);
+  }else if(type==='kitchen'){
+    // 小灶与铁锅：翻动锅里的食物。
+    ctx.fillStyle='#41342d';ctx.fillRect(4,-3,8,5);
+    ctx.fillStyle='#5d4a3a';ctx.fillRect(3,-3,10,1);
+    ctx.fillStyle='#df9862';ell(8,-3.6,3.5,1.2);
+    if(motion>0.45){ctx.fillStyle='#ffd94a';ctx.fillRect(6,-2,2,1);ctx.fillRect(9,-2,1,1);}
+    workLine(1,-5,7+motion*2,-7,'#efb379',1.9);
+    if(p>0.18){ctx.fillStyle='rgba(235,240,235,.26)';ell(9,-8,1.6,2,'rgba(235,240,235,.26)');}
+  }else if(type==='collector'){
+    // 滤芯架与接水：木材烧水，纤维过滤。
+    ctx.fillStyle='#6c4428';ctx.fillRect(4,-8,1,9);ctx.fillRect(10,-8,1,9);ctx.fillRect(4,-8,7,1);
+    for(let i=0;i<3;i++)workLine(5+i*2,-6,5+i*2,-2,'#b8c978',0.8);
+    workLine(1,-4,7+motion*3,-4,'#f1b785',1.9);
+    ctx.fillStyle='#bd6e35';ctx.fillRect(6+motion*3,-5,3,2);
+    if(motion>0.55){ctx.fillStyle='#4aa8e0';ctx.fillRect(8,-1,1,2);}
   }else{
     const cook=type==='kitchen';
     ctx.fillStyle=cook?'#41342d':'#824a2a';ctx.fillRect(4,-3,7,5);
@@ -118,7 +133,7 @@ function drawProductionWorker(w,t){
   const tools=type==='lumber'||type==='quarry', fishing=type==='ranch';
   const p=(t/(fishing?3.25:tools?1.22:2.1)+w.seed)%1;
   const lean=tools?Math.max(0,1-Math.abs(p-0.63)*7):0.5+0.5*Math.sin(p*Math.PI*2);
-  const coat={ranch:'#277691',lumber:'#ac4827',quarry:'#476790',distillery:'#267567'}[type]||'#724073';
+  const coat={ranch:'#277691',lumber:'#ac4827',quarry:'#476790',distillery:'#267567',kitchen:'#b56a3c',collector:'#347a92'}[type]||'#724073';
   ctx.save();ctx.translate(x,y);ctx.scale(face*PERSON_SCALE,PERSON_SCALE);
   ctx.fillStyle='rgba(20,25,24,0.36)';ell(0,1,4,1.4);
   ctx.fillStyle='#282a3d';ctx.fillRect(-3,-3,2,4);ctx.fillRect(1,-3,2,4);

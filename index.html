@@ -2956,15 +2956,16 @@ const BUILDINGS = {
   quarry:     {name: '石材厂', icon:'🪨', cost: {wood: 45, stone: 25}, res: 'stone', interval: 10, color: '#9a9a9a', unlock: 15},
   laboratory: {name: '方舟实验室', icon:'⚗', cost:{wood:60,stone:50,fiber:30}, color:'#8fd3ff', unlock:10},
   fiberworks: {name: '纤维厂', icon:'🌿', cost: {wood: 50, stone: 35, fiber:20}, res: 'fiber', interval: 8,  color: '#6fce62', unlock: 20},
-  kitchen:    {name: '配给厨房', icon:'🍲', cost:{wood:45,stone:20,fiber:20},res:'food',interval:7,color:'#e8c979',unlock:20,tech:'fieldKitchen'},
-  collector:  {name: '集雨水站', icon:'☔', cost:{wood:50,stone:35,fiber:25},res:'water',interval:6,color:'#8fd3ff',unlock:25,tech:'rainCapture'},
+  // 科技高级生产建筑：按配方消耗船队库存，成品立即入账，不再只是基础建筑的提速版。
+  kitchen:    {name: '配给厨房', icon:'🍲', cost:{wood:45,stone:20,fiber:20},res:'food',out:4,inputs:{food:2,wood:1},interval:7,color:'#e8c979',unlock:20,tech:'fieldKitchen'},
+  collector:  {name: '集雨水站', icon:'☔', cost:{wood:50,stone:35,fiber:25},res:'water',out:3,inputs:{wood:1,fiber:1},interval:8,color:'#8fd3ff',unlock:25,tech:'rainCapture'},
   clinic:     {name: '潮汐诊所', icon:'⚕', cost:{wood:70,stone:45,fiber:45},color:'#9fe08a',unlock:30,tech:'medicine'},
   beacon:     {name: '潮汐灯塔', icon:'🗼', cost:{wood:160,stone:180,fiber:120},color:'#ffe5a0',unlock:100,tech:'lighthouse'}
 };
 const TECHS={
   carpentry:{icon:'🪚',name:'框架营造',pop:BUILDINGS.laboratory.unlock,cost:{wood:35,fiber:25},time:20,desc:'解锁居民房屋升级，每级额外增加2容量。'},
-  fieldKitchen:{icon:'🍲',name:'远航配给',pop:20,cost:{wood:45,food:30,fiber:20},time:25,desc:'解锁配给厨房，把岛上生产纳入稳定食物补给。'},
-  rainCapture:{icon:'☔',name:'凝水集雨',pop:25,cost:{stone:45,fiber:30,water:25},time:28,desc:'解锁集雨水站，建立额外淡水生产。'},
+  fieldKitchen:{icon:'🍲',name:'远航配给',pop:20,cost:{wood:45,food:30,fiber:20},time:25,desc:'解锁配给厨房：消耗2食物+1木材，烧制4食物；原料从船队库存扣除。'},
+  rainCapture:{icon:'☔',name:'凝水集雨',pop:25,cost:{stone:45,fiber:30,water:25},time:28,desc:'解锁集雨水站：以木材为燃料、纤维为滤芯，每轮产出3水；原料从船队库存扣除。'},
   telescope:{icon:'🔭',name:'潮汐望远镜',pop:28,cost:{wood:50,stone:40,fiber:30},time:30,desc:'解锁「岛屿情报」：远程实时查看各岛驻守、待运库存、建筑废墟与敌情，并可一键设为自动航行目标。'},
   medicine:{icon:'⚕',name:'航海医学',pop:30,cost:{wood:55,fiber:50,food:35},time:32,desc:'解锁潮汐诊所与停靠救治，恢复船员生命。'},
   engineering:{icon:'⚙',name:'旧世工程',pop:35,cost:{wood:80,stone:75,fiber:45},time:36,desc:'解锁船体与船帆的5–8级、工具的5–12级高阶改造。解锁船炮3–4级。'},
@@ -3010,13 +3011,49 @@ function updateResearch(dt){
     if(id==='arkAnalysis'&&trophyCount()>=4)awakenFinalBoss()}
 }
 function buildingMaxed(b){return (b.level||1)>=BUILD_MAX_LEVEL||(b.type==='house'&&!hasTech('carpentry'))}
+function buildingRecipeOut(type){
+  const d=BUILDINGS[type];
+  return d ? Math.max(1, Math.floor(d.out || 1)) : 1;
+}
+function buildingRecipeLine(type, level=1){
+  const d=BUILDINGS[type];
+  if(!d) return '';
+  const iv = (d.interval / (level || 1)).toFixed(1);
+  if(!d.inputs) return '产出：'+RES_CN[d.res]+' / '+iv+'s';
+  const inputs = Object.keys(d.inputs).map(k => d.inputs[k]+' '+RES_CN[k]).join(' + ');
+  return '配方：'+inputs+' → '+buildingRecipeOut(type)+' '+RES_CN[d.res]+' / '+iv+'s';
+}
+function recipeMissing(def){
+  if(!def || !def.inputs) return [];
+  const out = [];
+  for(const k of Object.keys(def.inputs)){
+    const lack = def.inputs[k] - (state.res[k] || 0);
+    if(lack > 0) out.push({key: k, lack: lack});
+  }
+  return out;
+}
+function recipeReady(def){ return !recipeMissing(def).length; }
+function consumeRecipeInputs(def){
+  if(!def || !def.inputs) return true;
+  if(!recipeReady(def)) return false;
+  for(const k of Object.keys(def.inputs)) state.res[k] -= def.inputs[k];
+  return true;
+}
+function produceBuildingRecipe(type){
+  const d = BUILDINGS[type];
+  if(!d || !d.inputs) return false;
+  if(!consumeRecipeInputs(d)) return false;
+  gainRes(d.res, buildingRecipeOut(type));
+  return true;
+}
 function buildingDesc(type,level=1){
   const d=BUILDINGS[type];
   if(type==='house')return hasTech('carpentry')?'提供人口容量；升级每级再+2，无需驻守':crewCount()>=TECHS.carpentry.pop?'提供4人口容量；研究「框架营造」后可升级':'提供4人口容量，无需驻守';
   if(type==='laboratory')return '选择科技进行研究；多座实验室与升级提高研究速度';
   if(type==='clinic')return '消耗食物6、水4，救治本岛船员与驻守伤员';
   if(type==='beacon')return '点亮新岸航路，记录四海封印与漂流者共享网络';
-  return (type==='ranch'?'仅限水边的鱼群资源点 · ':'')+'产出：'+RES_CN[d.res]+' / '+(d.interval/level).toFixed(1)+'s';
+  if(d.inputs) return buildingRecipeLine(type,level)+' · 原料从船队库存扣除，成品立即入账';
+  return (type==='ranch'?'仅限水边的鱼群资源点 · ':'')+buildingRecipeLine(type,level);
 }
 const BUILD_MAX_LEVEL = 4;
 // 建筑升级造价：L1→L2 ×2，L2→L3 ×4，L3→L4 ×6
@@ -3521,10 +3558,19 @@ function updateBuildings(dt){
     const beastsAlive = o.beasts.some(b => b.hp > 0) || (o.boss && o.boss.hp > 0);
     const slow = (beastsAlive ? 2 : 1) * weatherWorkMul();
     for(const b of o.buildings){
-      if(!buildingIsActive(b) || !BUILDINGS[b.type].interval)continue;
+      const def = BUILDINGS[b.type];
+      if(!buildingIsActive(b) || !def || !def.interval)continue;
       b.t += dt;
-      const iv = BUILDINGS[b.type].interval * slow / (b.level || 1);
-      if(b.t >= iv){ b.t = 0; o.stock[BUILDINGS[b.type].res]++; }
+      const iv = def.interval * slow / (b.level || 1);
+      if(b.t < iv) continue;
+      if(def.inputs){
+        // 配方建筑从船队库存取料，成品立即入账；缺料时保留进度，补料后继续。
+        if(!produceBuildingRecipe(b.type)) continue;
+        b.t = 0;
+      }else{
+        b.t = 0;
+        o.stock[def.res] = (o.stock[def.res] || 0) + 1;
+      }
     }
   }
 }
@@ -8795,6 +8841,45 @@ function drawBuilding(bx, by, kind, t, level, running=true, bank=null){
     R(13,-8,2,8,'#aebdc2');R(13,-1,5,2,'#aebdc2');barrel(14,0,'#6a8aa8');
     if(running) R(16,1,1,2,Math.sin(t*5)>0?'#7fd4f5':'#4aa8e0');
     R(6,-8,4,3,'#e8f0f0');R(7,-7,2,1,'#4aa8e0');
+  } else if(kind === 'kitchen'){
+    // 石基、开放式灶棚与柴火灶：配给厨房把生食和木柴烧成熟食。
+    R(-18,1,36,4,'#5a4a3c');for(let x=-16;x<17;x+=6)R(x,2,4,1,'#9a8270');
+    R(-16,-11,19,13,'#7a5230');for(let y=-9;y<-1;y+=3)R(-15,y,17,1,'#a97646');
+    R(-17,-12,2,14,'#4a301c');R(1,-12,2,14,'#4a301c');roof(-18,-15,22,'#4c3525');
+    // 烟囱与炊烟
+    R(-11,-23,4,10,'#66554b');R(-12,-24,6,2,'#8b7668');
+    if(running) smoke(-9,-27,0.18);
+    // 灶台、铁锅与炉火
+    R(4,-5,13,6,'#5d4a3a');R(5,-3,11,4,'#2b1c16');
+    if(running){R(7,-2,7,3,'#ff8a3a');R(8,-1,4,2,'#ffd94a');R(10,-2,1,2,'#fff0a0');}
+    E(10,-7,7,3,'#2f2f33');E(10,-8,6,2,'#aeb6bc');R(4,-8,3,2,'#8f989f');
+    if(running){E(9,-11,2,2,'rgba(235,240,235,.28)');E(12,-13,1.5,2,'rgba(235,240,235,.2)');}
+    // 配给牌与木柴堆
+    R(-10,-8,7,5,'#d8c9a0');R(-9,-7,5,3,'#f3e6c2');E(-6.5,-5.6,2,1.1,'#b45a3a');R(-7,-6.5,1,1,'#7a3a24');
+    R(-17,-3,3,4,'#6b4a2c');R(-17,-5,3,2,'#a97646');R(-13,-3,3,4,'#8b5a2b');R(-14,-6,3,2,'#c79a5e');
+  } else if(kind === 'collector'){
+    // 石基、集雨棚与蓄水罐：木材生火煮沸雨水，纤维滤芯过滤。
+    R(-18,1,36,4,'#4d5c52');for(let x=-16;x<17;x+=6)R(x,2,4,1,'#8d9c92');
+    // 棚柱、烟囱与集雨顶棚
+    R(-17,-12,2,14,'#5a4632');R(1,-12,2,14,'#5a4632');
+    R(-10,-22,3,10,'#6a5a4a');R(-11,-23,5,2,'#8a7a6a');
+    roof(-18,-16,20,'#3f5668');
+    R(-18,-13,20,1,'#8fd3ff');
+    if(running) smoke(-8.5,-25,0.37);
+    // 雨水滑槽、滤芯架与垂下的纤维
+    R(2,-12,2,6,'#7f8b91');R(2,-7,6,2,'#7f8b91');
+    R(-15,-12,2,8,'#5a3a22');R(-4,-12,2,8,'#5a3a22');R(-16,-13,14,2,'#7a5230');
+    for(let i=0;i<4;i++){R(-13+i*3,-11,1,7,i%2?'#b8c978':'#6fce62');R(-13+i*3,-4,2,2,i%2?'#d8e8a0':'#7fae54');}
+    // 柴火炉与火焰
+    R(-14,-2,11,5,'#6a5a4a');R(-13,-1,9,3,'#2a1b15');
+    if(running){R(-11,0,5,2,'#ff8a3a');R(-10,1,3,1,'#ffd94a');}
+    // 蓄水罐、水位窗与出水管
+    R(5,-13,12,16,'#7f8b91');E(11,-13,6,2,'#c4d0d4');R(6,-11,2,12,'#aebdc2');
+    for(const y of [-8,-2])R(4,y,14,1,'#4f5b60');
+    R(10,-5,6,4,'#e8f0f0');R(11,-4,4,2,'#4aa8e0');
+    R(4,-6,2,5,'#c07a3a');R(4,-2,6,2,'#c07a3a');
+    R(17,-8,2,7,'#aebdc2');R(17,-2,5,2,'#aebdc2');barrel(15,0,'#6a8aa8');
+    if(running){R(13,1,1,2,Math.sin(t*5)>0?'#7fd4f5':'#4aa8e0');R(19,0,1,1,'#8fd3ff');}
   } else if(kind === 'laboratory'){
     R(-18,2,36,4,'#455565');R(-16,-12,30,15,'#49677a');roof(-18,-17,34,'#263c50');
     R(-12,-8,8,7,'#b8e5ef');R(5,-8,7,7,'#b8e5ef');R(-9,-8,1,7,'#edf6ff');R(8,-8,1,7,'#edf6ff');
@@ -9064,6 +9149,21 @@ function drawWorkBench(type,p,tx,ty){
     for(let i=0;i<4;i++)workLine(5,-6+i,10,-6+i,'#f7de96',0.65);
     workLine(1,-4,7+motion*3,-4,'#f1b785',1.8);
     ctx.fillStyle='#bd6e35';ctx.fillRect(6+motion*3,-5,3,2);
+  }else if(type==='kitchen'){
+    // 小灶与铁锅：翻动锅里的食物。
+    ctx.fillStyle='#41342d';ctx.fillRect(4,-3,8,5);
+    ctx.fillStyle='#5d4a3a';ctx.fillRect(3,-3,10,1);
+    ctx.fillStyle='#df9862';ell(8,-3.6,3.5,1.2);
+    if(motion>0.45){ctx.fillStyle='#ffd94a';ctx.fillRect(6,-2,2,1);ctx.fillRect(9,-2,1,1);}
+    workLine(1,-5,7+motion*2,-7,'#efb379',1.9);
+    if(p>0.18){ctx.fillStyle='rgba(235,240,235,.26)';ell(9,-8,1.6,2,'rgba(235,240,235,.26)');}
+  }else if(type==='collector'){
+    // 滤芯架与接水：木材烧水，纤维过滤。
+    ctx.fillStyle='#6c4428';ctx.fillRect(4,-8,1,9);ctx.fillRect(10,-8,1,9);ctx.fillRect(4,-8,7,1);
+    for(let i=0;i<3;i++)workLine(5+i*2,-6,5+i*2,-2,'#b8c978',0.8);
+    workLine(1,-4,7+motion*3,-4,'#f1b785',1.9);
+    ctx.fillStyle='#bd6e35';ctx.fillRect(6+motion*3,-5,3,2);
+    if(motion>0.55){ctx.fillStyle='#4aa8e0';ctx.fillRect(8,-1,1,2);}
   }else{
     const cook=type==='kitchen';
     ctx.fillStyle=cook?'#41342d':'#824a2a';ctx.fillRect(4,-3,7,5);
@@ -9081,7 +9181,7 @@ function drawProductionWorker(w,t){
   const tools=type==='lumber'||type==='quarry', fishing=type==='ranch';
   const p=(t/(fishing?3.25:tools?1.22:2.1)+w.seed)%1;
   const lean=tools?Math.max(0,1-Math.abs(p-0.63)*7):0.5+0.5*Math.sin(p*Math.PI*2);
-  const coat={ranch:'#277691',lumber:'#ac4827',quarry:'#476790',distillery:'#267567'}[type]||'#724073';
+  const coat={ranch:'#277691',lumber:'#ac4827',quarry:'#476790',distillery:'#267567',kitchen:'#b56a3c',collector:'#347a92'}[type]||'#724073';
   ctx.save();ctx.translate(x,y);ctx.scale(face*PERSON_SCALE,PERSON_SCALE);
   ctx.fillStyle='rgba(20,25,24,0.36)';ell(0,1,4,1.4);
   ctx.fillStyle='#282a3d';ctx.fillRect(-3,-3,2,4);ctx.fillRect(1,-3,2,4);
@@ -9229,7 +9329,9 @@ function drawIsland(o, t){
     const bx = Math.round(bd.pos.x - cam.x), by = Math.round(bd.pos.y-cam.y);
     if(bd.ruined) drawRuinedBuilding(bx,by,bd,t);
     else {
-      const running=o.garrisonCrew?.some(w=>w.post===bd && atProductionPost(w));
+      const def=BUILDINGS[bd.type];
+      const staffed=o.garrisonCrew?.some(w=>w.post===bd && atProductionPost(w));
+      const running=staffed && (!def?.inputs || recipeReady(def));
       drawBuilding(bx,by,bd.type,t,bd.level||1,!!running,bd.type==='ranch'?fishingDirection(o,bd.pos):null);
     }
     if(bd.flashT > 0 && !bd.ruined){
@@ -10584,6 +10686,16 @@ function goalButton(key){
   return '<button class="goalBtn" data-g="'+key+'" aria-pressed="'+selected+'" aria-label="'+label+
     '" title="'+label+'">'+(selected?'🎯 已选':'◎ 目标')+'</button>';
 }
+function converterStatusHtml(b){
+  const def=BUILDINGS[b.type];
+  if(!def?.inputs || !buildingIsActive(b))return '';
+  const missing=recipeMissing(def);
+  if(missing.length){
+    const txt=missing.map(m=>RES_CN[m.key]+' '+m.lack).join('、');
+    return '<div class="cardSub" style="color:#ffc857">缺料（船队库存）：'+txt+'</div>';
+  }
+  return '<div class="cardSub" style="color:#9fe08a">原料齐备 · 可转化</div>';
+}
 function updateDockPanel(force){
   if(!state.docked) return;
   if(!force && $('dockPanel')._uiPointerDown) return;
@@ -10652,7 +10764,7 @@ function updateDockPanel(force){
     (o.cave ? '<button id="btnCave" ' + (o.caveExplored || o.caveCd>0 || exploringCave(o) ? 'disabled>'+caveStatus(o) : '>探索洞穴') + '</button>' : '') +
     '</div>';
   if(o.garrison) html += '<div class="tip">驻守 '+o.garrison+' 人 · '+duties.text+'</div>'+
-    '<div class="cardSub">每座生产建筑安排 1 人，多余人手巡逻清敌。每 20 秒运回物资。自动维修按受损比例耗材，完工先用岛上库存，缺额由主船补足。</div>';
+    '<div class="cardSub">每座生产建筑安排 1 人，多余人手巡逻清敌。采集与基础生产每 20 秒运回物资；配给厨房与集雨水站直接消耗船队库存，成品立即入账。自动维修按受损比例耗材，完工先用岛上库存，缺额由主船补足。</div>';
   html += '<div class="secTitle">🏠 已建建筑（' + o.buildings.length + ' 座' +
     (o.buildings.length && o.garrison <= 0 ? ' · 生产建筑需驻守；房屋除外' : '') + '）</div>';
   // 展示顺序与原数组解耦，所有操作仍按原索引寻址。
@@ -10701,7 +10813,7 @@ function updateDockPanel(force){
       '<span class="cardActions">'+(maxed?'<span class="tag gold">已满级</span>':
         goalButton(key)+'<button data-up="'+bi+'" '+(locked||!canAfford(uc)?'disabled':'')+'>'+(locked?'需研究':'升级')+'</button>')+
       '<button class="btnMini" data-dem="'+bi+'" title="拆除只返还基础造价的一半（升级投入不返还）">拆除</button>'+
-      '</span></div>'+hpHtml+maintenance+
+      '</span></div>'+hpHtml+maintenance+converterStatusHtml(b)+
       '<div class="cardSub">'+buildingDesc(b.type,lv)+(b.type==='house'?' · 当前容量+'+houseCapacity(b):'')+'</div>'+
       (b.type==='clinic'?'<div class="btnRow"><button data-heal="'+bi+'">救治（食物6 水4）</button></div>':'')+
       (maxed?'':'<div class="chips">'+reqChips(uc)+'</div>')+'</div>';

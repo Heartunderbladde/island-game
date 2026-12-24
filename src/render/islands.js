@@ -120,7 +120,9 @@ function drawIsland(o, t){
     const bx = Math.round(bd.pos.x - cam.x), by = Math.round(bd.pos.y-cam.y);
     if(bd.ruined) drawRuinedBuilding(bx,by,bd,t);
     else {
-      const running=o.garrisonCrew?.some(w=>w.post===bd && atProductionPost(w));
+      const def=BUILDINGS[bd.type];
+      const staffed=o.garrisonCrew?.some(w=>w.post===bd && atProductionPost(w));
+      const running=staffed && (!def?.inputs || recipeReady(def));
       drawBuilding(bx,by,bd.type,t,bd.level||1,!!running,bd.type==='ranch'?fishingDirection(o,bd.pos):null);
     }
     if(bd.flashT > 0 && !bd.ruined){

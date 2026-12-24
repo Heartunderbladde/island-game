@@ -4,6 +4,16 @@ function goalButton(key){
   return '<button class="goalBtn" data-g="'+key+'" aria-pressed="'+selected+'" aria-label="'+label+
     '" title="'+label+'">'+(selected?'🎯 已选':'◎ 目标')+'</button>';
 }
+function converterStatusHtml(b){
+  const def=BUILDINGS[b.type];
+  if(!def?.inputs || !buildingIsActive(b))return '';
+  const missing=recipeMissing(def);
+  if(missing.length){
+    const txt=missing.map(m=>RES_CN[m.key]+' '+m.lack).join('、');
+    return '<div class="cardSub" style="color:#ffc857">缺料（船队库存）：'+txt+'</div>';
+  }
+  return '<div class="cardSub" style="color:#9fe08a">原料齐备 · 可转化</div>';
+}
 function updateDockPanel(force){
   if(!state.docked) return;
   if(!force && $('dockPanel')._uiPointerDown) return;
@@ -72,7 +82,7 @@ function updateDockPanel(force){
     (o.cave ? '<button id="btnCave" ' + (o.caveExplored || o.caveCd>0 || exploringCave(o) ? 'disabled>'+caveStatus(o) : '>探索洞穴') + '</button>' : '') +
     '</div>';
   if(o.garrison) html += '<div class="tip">驻守 '+o.garrison+' 人 · '+duties.text+'</div>'+
-    '<div class="cardSub">每座生产建筑安排 1 人，多余人手巡逻清敌。每 20 秒运回物资。自动维修按受损比例耗材，完工先用岛上库存，缺额由主船补足。</div>';
+    '<div class="cardSub">每座生产建筑安排 1 人，多余人手巡逻清敌。采集与基础生产每 20 秒运回物资；配给厨房与集雨水站直接消耗船队库存，成品立即入账。自动维修按受损比例耗材，完工先用岛上库存，缺额由主船补足。</div>';
   html += '<div class="secTitle">🏠 已建建筑（' + o.buildings.length + ' 座' +
     (o.buildings.length && o.garrison <= 0 ? ' · 生产建筑需驻守；房屋除外' : '') + '）</div>';
   // 展示顺序与原数组解耦，所有操作仍按原索引寻址。
@@ -121,7 +131,7 @@ function updateDockPanel(force){
       '<span class="cardActions">'+(maxed?'<span class="tag gold">已满级</span>':
         goalButton(key)+'<button data-up="'+bi+'" '+(locked||!canAfford(uc)?'disabled':'')+'>'+(locked?'需研究':'升级')+'</button>')+
       '<button class="btnMini" data-dem="'+bi+'" title="拆除只返还基础造价的一半（升级投入不返还）">拆除</button>'+
-      '</span></div>'+hpHtml+maintenance+
+      '</span></div>'+hpHtml+maintenance+converterStatusHtml(b)+
       '<div class="cardSub">'+buildingDesc(b.type,lv)+(b.type==='house'?' · 当前容量+'+houseCapacity(b):'')+'</div>'+
       (b.type==='clinic'?'<div class="btnRow"><button data-heal="'+bi+'">救治（食物6 水4）</button></div>':'')+
       (maxed?'':'<div class="chips">'+reqChips(uc)+'</div>')+'</div>';
