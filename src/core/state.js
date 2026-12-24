@@ -16,6 +16,7 @@ const state = {
   tech: {researched: {}, active: null, progress: 0},
   labGuide: {unlocked: false, active: false, done: false, skipped: false, step: 0, houseUpgraded: false},
   roles: {},
+  questsDone: 0,
   journal: {entries: [], seq: 1},
   captainName: '',
   captainNamePrompted: false,

@@ -24,7 +24,7 @@ function save(){
       labGuide: {unlocked: state.labGuide.unlocked, active: state.labGuide.active, done: state.labGuide.done,
         skipped: state.labGuide.skipped, step: state.labGuide.step, houseUpgraded: state.labGuide.houseUpgraded},
       housing: {legacy: state.housing.legacy, growthT: state.housing.growthT},
-      tech: {researched: state.tech.researched, active: state.tech.active, progress: state.tech.progress}, roles: state.roles, journal: state.journal,
+      tech: {researched: state.tech.researched, active: state.tech.active, progress: state.tech.progress}, roles: state.roles, journal: state.journal, questsDone: state.questsDone,
       captainName: state.captainName, captainNamePrompted: state.captainNamePrompted
     }));
   }catch(e){}
@@ -65,6 +65,7 @@ function load(){
     if(d.roles&&typeof d.roles==='object')state.roles=d.roles;
     state.captainName = sanitizeCaptainName(d.captainName || '');
     state.captainNamePrompted = !!d.captainNamePrompted || !!state.captainName;
+    state.questsDone = Number.isInteger(d.questsDone) ? Math.min(9,Math.max(0,d.questsDone)) : 0;
     if(d.journal&&Array.isArray(d.journal.entries)){
       const seen=new Set();state.journal.entries=d.journal.entries.filter(e=>e&&typeof e.key==='string'&&!seen.has(e.key)&&seen.add(e.key)).map(e=>({key:e.key,day:Number(e.day)||1,seq:Number(e.seq)||1,type:String(e.type||'day'),title:String(e.title||''),text:String(e.text||'')})).slice(-JOURNAL_LIMIT);
       state.journal.seq=Math.max(Number(d.journal.seq)||1,...state.journal.entries.map(e=>e.seq+1),1);
@@ -168,9 +169,11 @@ function load(){
     if(d.ev){ const de = defaultEv(); Object.keys(de).forEach(k => { if(d.ev[k] !== undefined) de[k] = d.ev[k]; }); ev = de; }
     ev.nextT = rnd(30, 55); // 读档后首次事件延后
     ev.active = null;
-    backfillMilestones(); // 旧档补领已达成里程碑（只补一次）
     rescueCaptain(); // 旧档保底：船上不能没人
     state.finalWon = !!d.finalWon;
+    if(state.finalWon && !state.stats.islandBossKills) state.stats.islandBossKills = 1;
+    if(!state.stats.guardKills && islands.some(i=>i.pirateBase && (i.campChestDone ||
+        i.beasts.filter(b=>b.isCampPirate).length < i.campGuardSpots.length))) state.stats.guardKills = 1;
     if(state.finalWon||(d.isl||[]).some(r=>r.bossFinal))state.tech.researched.arkAnalysis=true;
     // 旧存档如果已经集齐四件战利品，补唤醒最终 Boss
     const bo0 = islands.find(o => o.boss);
@@ -191,7 +194,6 @@ function load(){
         o.armoryPos = shorePointNear(o);
     }
     if(islands.some(o => insideIsland(o, boat.x, boat.y))) collideIslands(boat, 20);
-  }catch(e){}
+  }catch(e){console.error('存档恢复中断',e)}
 }
 const ships = [];
-load();

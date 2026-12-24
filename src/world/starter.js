@@ -10,9 +10,8 @@ function setupTutorialBeastDelay(){
   if(!starter) return;
   let kept = 0;
   starter.beasts = starter.beasts.filter(b => {
-    if(b.isRaider || kept >= 2) return true;
+    if(b.isRaider || b.isCampPirate || kept >= 2) return true;
     kept++; starter.deferredBeasts.push(b); return false;
   });
 }
-setupTutorialBeastDelay();
 

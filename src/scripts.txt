@@ -62,8 +62,10 @@ ui/panels.js
 ui/gear.js
 ui/upgrade-panel.js
 ui/minimap.js
+world/quests.js
 ui/journal.js
 ui/tutorial.js
 ui/lab-guide.js
+core/bootstrap.js
 dev/cheats.js
 core/loop.js

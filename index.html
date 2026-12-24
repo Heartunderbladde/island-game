@@ -1782,6 +1782,7 @@ const state = {
   tech: {researched: {}, active: null, progress: 0},
   labGuide: {unlocked: false, active: false, done: false, skipped: false, step: 0, houseUpgraded: false},
   roles: {},
+  questsDone: 0,
   journal: {entries: [], seq: 1},
   captainName: '',
   captainNamePrompted: false,
@@ -1837,7 +1838,7 @@ function save(){
       labGuide: {unlocked: state.labGuide.unlocked, active: state.labGuide.active, done: state.labGuide.done,
         skipped: state.labGuide.skipped, step: state.labGuide.step, houseUpgraded: state.labGuide.houseUpgraded},
       housing: {legacy: state.housing.legacy, growthT: state.housing.growthT},
-      tech: {researched: state.tech.researched, active: state.tech.active, progress: state.tech.progress}, roles: state.roles, journal: state.journal,
+      tech: {researched: state.tech.researched, active: state.tech.active, progress: state.tech.progress}, roles: state.roles, journal: state.journal, questsDone: state.questsDone,
       captainName: state.captainName, captainNamePrompted: state.captainNamePrompted
     }));
   }catch(e){}
@@ -1878,6 +1879,7 @@ function load(){
     if(d.roles&&typeof d.roles==='object')state.roles=d.roles;
     state.captainName = sanitizeCaptainName(d.captainName || '');
     state.captainNamePrompted = !!d.captainNamePrompted || !!state.captainName;
+    state.questsDone = Number.isInteger(d.questsDone) ? Math.min(9,Math.max(0,d.questsDone)) : 0;
     if(d.journal&&Array.isArray(d.journal.entries)){
       const seen=new Set();state.journal.entries=d.journal.entries.filter(e=>e&&typeof e.key==='string'&&!seen.has(e.key)&&seen.add(e.key)).map(e=>({key:e.key,day:Number(e.day)||1,seq:Number(e.seq)||1,type:String(e.type||'day'),title:String(e.title||''),text:String(e.text||'')})).slice(-JOURNAL_LIMIT);
       state.journal.seq=Math.max(Number(d.journal.seq)||1,...state.journal.entries.map(e=>e.seq+1),1);
@@ -1981,9 +1983,11 @@ function load(){
     if(d.ev){ const de = defaultEv(); Object.keys(de).forEach(k => { if(d.ev[k] !== undefined) de[k] = d.ev[k]; }); ev = de; }
     ev.nextT = rnd(30, 55); // 读档后首次事件延后
     ev.active = null;
-    backfillMilestones(); // 旧档补领已达成里程碑（只补一次）
     rescueCaptain(); // 旧档保底：船上不能没人
     state.finalWon = !!d.finalWon;
+    if(state.finalWon && !state.stats.islandBossKills) state.stats.islandBossKills = 1;
+    if(!state.stats.guardKills && islands.some(i=>i.pirateBase && (i.campChestDone ||
+        i.beasts.filter(b=>b.isCampPirate).length < i.campGuardSpots.length))) state.stats.guardKills = 1;
     if(state.finalWon||(d.isl||[]).some(r=>r.bossFinal))state.tech.researched.arkAnalysis=true;
     // 旧存档如果已经集齐四件战利品，补唤醒最终 Boss
     const bo0 = islands.find(o => o.boss);
@@ -2004,10 +2008,9 @@ function load(){
         o.armoryPos = shorePointNear(o);
     }
     if(islands.some(o => insideIsland(o, boat.x, boat.y))) collideIslands(boat, 20);
-  }catch(e){}
+  }catch(e){console.error('存档恢复中断',e)}
 }
 const ships = [];
-load();
 function tutorialTargetIsland(){
   let best = islands[0] || null, bd = Infinity;
   for(const o of islands){ const d = Math.hypot(o.x - boat.x, o.y - boat.y); if(d < bd){ bd = d; best = o; } }
@@ -2020,11 +2023,10 @@ function setupTutorialBeastDelay(){
   if(!starter) return;
   let kept = 0;
   starter.beasts = starter.beasts.filter(b => {
-    if(b.isRaider || kept >= 2) return true;
+    if(b.isRaider || b.isCampPirate || kept >= 2) return true;
     kept++; starter.deferredBeasts.push(b); return false;
   });
 }
-setupTutorialBeastDelay();
 
 // ================= 遗物 =================
 const RELICS = {
@@ -2853,7 +2855,7 @@ const BUILDINGS = {
   distillery: {name: '蒸馏厂', icon:'💧', cost: {wood: 70, stone: 50, fiber:30}, res: 'water', interval: 8,  color: '#4aa8e0', unlock: 5},
   lumber:     {name: '伐木场', icon:'🪵', cost: {wood: 30, stone: 15}, res: 'wood',  interval: 8,  color: '#8b5a2b', unlock: 10},
   quarry:     {name: '石材厂', icon:'🪨', cost: {wood: 45, stone: 25}, res: 'stone', interval: 10, color: '#9a9a9a', unlock: 15},
-  laboratory: {name: '方舟实验室', icon:'⚗', cost:{wood:60,stone:50,fiber:30}, color:'#8fd3ff', unlock:15},
+  laboratory: {name: '方舟实验室', icon:'⚗', cost:{wood:60,stone:50,fiber:30}, color:'#8fd3ff', unlock:10},
   fiberworks: {name: '纤维厂', icon:'🌿', cost: {wood: 50, stone: 35, fiber:20}, res: 'fiber', interval: 8,  color: '#6fce62', unlock: 20},
   kitchen:    {name: '配给厨房', icon:'🍲', cost:{wood:45,stone:20,fiber:20},res:'food',interval:7,color:'#e8c979',unlock:20,tech:'fieldKitchen'},
   collector:  {name: '集雨水站', icon:'☔', cost:{wood:50,stone:35,fiber:25},res:'water',interval:6,color:'#8fd3ff',unlock:25,tech:'rainCapture'},
@@ -4311,7 +4313,9 @@ function updateCampPirateGuard(o, b, defenders, dt){
   }
 }
 function beastDeath(o, b){
+  if(b.isBoss || b.isFinal) state.stats.islandBossKills=(state.stats.islandBossKills||0)+1;
   if(b.isCampPirate){
+    if(o.pirateBase) state.stats.guardKills=(state.stats.guardKills||0)+1;
     b.hp = 0; b.aggro = false; b.target = null;
     checkStrongholdClear(o);
     return;
@@ -10618,6 +10622,42 @@ function drawMini(){
   }
 }
 
+// Only the number of paid quests is persisted. Journal trimming cannot repeat rewards.
+const voyageQuests = [
+  ['初具规模', '建造居民房屋，保持食物和水充足。', {wood:15,food:10}, 10, crewCount],
+  ['方舟研究所', '建造或修复一座方舟实验室。建造需要 60 木、50 石、30 纤维。', {stone:15,fiber:10}, 1, hasActiveLab],
+  ['聚落成长', '建房或升级房屋，储备新居民的口粮和淡水。', {food:15,water:15}, 20, crewCount],
+  ['暗潮之钥', '击败幽灵海蛇 ★，夺取海蛇毒牙。', {wood:20,stone:10}, 1, ()=>state.trophies.serpent],
+  ['涡潮之钥', '前往深海巨章 ★★ 的领地，避开涡流。', {wood:20,fiber:10}, 1, ()=>state.trophies.kraken],
+  ['甲潮之钥', '击败远古巨蟹 ★★★，提前准备破甲火力与补给。', {stone:20,food:10}, 1, ()=>state.trophies.crab],
+  ['冰潮之钥', '挑战利维坦 ★★★★。升级船体与船炮，带足修理工具。', {water:20,wood:20}, 1, ()=>state.trophies.leviathan],
+  ['清剿海盗岛', '寻找海图上标红旗的黑帆寨，击败一名驻岛守卫。', {stone:15,fiber:15}, 1, ()=>state.stats.guardKills],
+  ['岛屿之主', '在王冠标记的岛上击败巨兽或深渊之主。', {wood:25,stone:25}, 1, ()=>state.stats.islandBossKills]
+].map(([name,hint,reward,need,read])=>({
+  name,hint,reward,need,
+  progress:()=>Math.min(need,need===1 ? Number(!!read()) : read()),
+  prize:Object.entries(reward).map(([k,n])=>RES_CN[k]+' +'+n).join(' · ')
+}));
+
+function updateQuests(){
+  if(!story.seen) return;
+  const paid=[];
+  let q;
+  while((q=voyageQuests[state.questsDone]) && q.progress()>=q.need){
+    for(const [k,n] of Object.entries(q.reward)) gainRes(k,n);
+    state.questsDone++;
+    addJournalEvent('quest-'+state.questsDone,'quest','任务完成 · '+q.name,'已领取 '+q.prize);
+    paid.push(q.name);
+  }
+  if(paid.length){
+    save();updateHUD();
+    toast('✓ '+paid.join('、')+' · 奖励已入舱');
+    if(loreOpen) renderLore();
+  }else if(loreOpen && q){
+    const shown=$('questProgress'), progress=q.progress()+' / '+q.need;
+    if(shown && shown.textContent!==progress) shown.textContent=progress;
+  }
+}
 // ================= 《大融冰》背景故事 =================
 const PROLOGUE=[
 '大融冰之后，格陵兰与南极的冰盖在数十年间崩解，海平面上升了七十多米。旧世界的城市、平原与海岸，只剩零星露出水面的山脊。',
@@ -10625,7 +10665,7 @@ const PROLOGUE=[
 '你有一艘捡来的旧汽船、两名愿意追随你的船员，还有半张指向『方舟港』的残图。先活下去，再找到那片最后的干地。'];
 const STORY_ACTS=[['第一幕·余潮','旧世界的山脊上，人们重新学会生活。'],['第二幕·黑帆','失去港口的人，也在寻找方舟。'],['第三幕·深潮','潮汐守卫守着旧世留下的密钥。'],['第四幕·旧世','灯塔的机械仍在海底等待。'],['第五幕·新岸','海没有退去，但人可以有新的家。']];
 const TROPHY_KEYS={kraken:'涡潮之钥',leviathan:'冰潮之钥',serpent:'暗潮之钥',crab:'甲潮之钥'};
-const JOURNAL_TYPES={day:'当天记录',trophy:'潮汐密钥',research:'科技研究',final:'最终胜利',milestone:'重要里程碑'};
+const JOURNAL_TYPES={quest:'航海任务',day:'当天记录',trophy:'潮汐密钥',research:'科技研究',final:'最终胜利',milestone:'重要里程碑'};
 function trimJournal(){const entries=state.journal.entries.sort((a,b)=>a.seq-b.seq).slice(-JOURNAL_LIMIT);state.journal.entries=entries;state.journal.seq=Math.max(state.journal.seq,...entries.map(e=>e.seq+1),1)}
 function addJournalEntry(key,type,title,text,dayValue=day){
   if(state.journal.entries.some(e=>e.key===key))return false;
@@ -10642,11 +10682,21 @@ function closePrologue(){const first=!story.seen;story.seen=true;$('prologuePane
 $('prologueNext').onclick=()=>{if(prologuePage<2){prologuePage++;renderPrologue()}else closePrologue()};
 $('prologueSkip').onclick=closePrologue;
 function renderPrologue(){if(story.seen){$('prologuePanel').style.display='none';document.body.classList.remove('prologue-open');return}$('prologuePanel').style.display='block';document.body.classList.add('prologue-open');$('prologueText').textContent=PROLOGUE[prologuePage];$('prologueNext').textContent=prologuePage===2?'起航':'继续'}
+function questPanelHtml(){
+  const n=state.questsDone, q=voyageQuests[n];
+  const current=q ? '<div class="loreEntry journalItem latest"><div class="journalDate">任务 '+(n+1)+'/9 · '+
+    (q.need>1?'人口':'进度')+' <span id="questProgress">'+q.progress()+' / '+q.need+'</span></div><b>'+q.name+
+    '</b><p>'+q.hint+'</p><div class="chips"><span class="chip ok">奖励 '+q.prize+'</span></div></div>' :
+    '<div class="tip">✓ 9/9 航海任务全部完成，奖励已入舱。</div>';
+  const route=voyageQuests.map((task,i)=>'<span style="color:'+(i<n?'#9fe08a':i===n?'#ffe5a0':'#bdd2e2')+'">'+
+    (i<n?'✓ ':i===n?'▶ ':i+1+'. ')+task.name+(i>=3&&i<=6?' '+ '★'.repeat(i-2):'')+'</span>').join(' · ');
+  return '<div class="secTitle">🧭 航海任务</div>'+current+'<div class="tip">'+route+'</div>';
+}
 function renderLore(){
  const entries=[['大融冰','21世纪后期，气候变暖越过临界点。格陵兰与南极冰盖崩解，海平面上升七十余米。'],['岛与船','城市、平原与海岸沉入海中，旧山脊成为岛。幸存者住在聚落、打捞船和漂流筏上。你的旧汽船叫「拾潮号」。'],['黑帆','失去港口的幸存者、旧海岸警卫和难民组成劫掠者。他们与你冲突，也在寻找同一条方舟航路。'],['四海潮汐守卫','深海巨章、利维坦、幽灵海蛇、远古巨蟹因暖海苏醒，守着方舟主灯塔的四枚潮汐密钥。'],['潮汐密钥与方舟','巨章吸盘=涡潮之钥；利维坦之牙=冰潮之钥；海蛇毒牙=暗潮之钥；巨蟹巨螯=甲潮之钥。方舟保存种子、淡水、资料与潮汐灯塔网络。'],['深渊之主与方舟之心','四枚密钥齐聚时，旧灯塔看门者深渊之主在方舟之心苏醒。击败它，才能点亮灯塔。'],['最后的干地','灯塔指向云顶高原托住的「新岸」。你的目标不只是活下去，还要把航路分享给仍在漂流的人。']];
  const sorted=state.journal.entries.slice().sort((a,b)=>b.day-a.day||b.seq-a.seq);
  const logs=sorted.map((e,i)=>'<div class="loreEntry journalItem'+(i===0?' latest':'')+'" data-journal-key="'+e.key+'"><div class="journalDate">第'+e.day+'天 · '+(JOURNAL_TYPES[e.type]||'航海记录')+'</div><b>'+e.title+'</b><p>'+e.text+'</p></div>').join('');
- $('lorePanel').innerHTML='<button class="closeX" id="loreClose">×</button><h3>航海日志 · 大融冰</h3><div class="tip">最新记录在最上方；同日按发生先后倒序。世界设定与序章附在末尾。</div><div class="secTitle">航海记录</div><div id="journalList">'+(logs||'<div class="tip dim">序章结束后开始记录。</div>')+'</div>'+
+ $('lorePanel').innerHTML='<button class="closeX" id="loreClose">×</button><h3>航海日志 · 大融冰</h3><div class="tip">最新记录在最上方；同日按发生先后倒序。世界设定与序章附在末尾。</div>'+questPanelHtml()+'<div class="secTitle">航海记录</div><div id="journalList">'+(logs||'<div class="tip dim">序章结束后开始记录。</div>')+'</div>'+
   '<div class="secTitle">世界与幕 · 资料附录</div><div id="worldAppendix">'+STORY_ACTS.map(a=>'<div class="loreEntry journalAppendix"><b>'+a[0]+'</b><p>'+a[1]+'</p></div>').join('')+entries.map(e=>'<div class="loreEntry journalAppendix"><b>'+e[0]+'</b><p>'+e[1]+'</p></div>').join('')+'<div class="loreEntry journalAppendix"><b>音乐授权与署名 · CC BY 4.0</b><p>日常曲：Pippin the Hunchback；战斗曲：Five Armies · Kevin MacLeod（incompetech.com）· Licensed under Creative Commons: By Attribution 4.0 License · https://creativecommons.org/licenses/by/4.0/ · 音频原样使用，未修改。</p></div></div>'+
   '<div id="prologueAppendix" class="loreEntry"><b>序章 · 大融冰</b>'+PROLOGUE.map(p=>'<p>'+p+'</p>').join('')+'</div>';
  $('loreClose').onclick=toggleLore;$('lorePanel').scrollTop=0;
@@ -10654,9 +10704,7 @@ function renderLore(){
 function toggleLore(){loreOpen=!loreOpen;$('lorePanel').style.display=loreOpen?'block':'none';if(loreOpen){upOpen=false;gearOpen=false;techOpen=false;intelOpen=false;$('upPanel').style.display='none';$('gearPanel').style.display='none';$('techPanel').style.display='none';$('intelPanel').style.display='none';renderLore()}refreshEventPanel(true)}
 $('btnLore').onclick=toggleLore;
 function updateStory(){const a=evAct();$('actInfo').textContent=STORY_ACTS[a-1][0];if(a!==lastStoryAct){lastStoryAct=a;toast(STORY_ACTS[a-1][0]+'｜'+STORY_ACTS[a-1][1])}}
-initializeJournal();
-initAllBuildSites();
-renderPrologue();
+
 
 // ================= 新手教程（真实新档内引导，v3.27） =================
 function sanitizeCaptainName(s){
@@ -11063,6 +11111,14 @@ function updateLabGuide(){
   applyLabGuideFocus();
 }
 
+// All state, event, journal and UI bindings must exist before save migration.
+// Milestones may save the game, so grant them only after a complete restore.
+load();
+setupTutorialBeastDelay();
+initAllBuildSites();
+initializeJournal();
+if(HAS_SAVE_AT_BOOT) backfillMilestones();
+renderPrologue();
 // ================= dev-only 测试外挂（?dev=1 开启，不进 UI、不存档） =================
 // 用法：index.html?dev=1&god=1&speed=6&res=1&up=1&crew=20&day=6&cannon=1&aim=1
 if(DEV_MODE){
@@ -11303,6 +11359,7 @@ function loop(ts){
   regen(dt);
   consume(dt);
   updatePopulation(dt);
+  updateQuests();
   updateResearch(dt);
   updateTorch(dt);
   checkGoal();

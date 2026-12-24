@@ -76,6 +76,7 @@ function loop(ts){
   regen(dt);
   consume(dt);
   updatePopulation(dt);
+  updateQuests();
   updateResearch(dt);
   updateTorch(dt);
   checkGoal();

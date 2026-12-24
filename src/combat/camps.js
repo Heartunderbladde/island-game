@@ -138,7 +138,9 @@ function updateCampPirateGuard(o, b, defenders, dt){
   }
 }
 function beastDeath(o, b){
+  if(b.isBoss || b.isFinal) state.stats.islandBossKills=(state.stats.islandBossKills||0)+1;
   if(b.isCampPirate){
+    if(o.pirateBase) state.stats.guardKills=(state.stats.guardKills||0)+1;
     b.hp = 0; b.aggro = false; b.target = null;
     checkStrongholdClear(o);
     return;
