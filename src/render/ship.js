@@ -1,32 +1,6 @@
-function drawCaptainFigure(t, swinging=false){
-  const look = Math.sin(t*1.6) > 0.45;
-  ctx.fillStyle = 'rgba(0,0,0,0.25)'; ell(0, 1, 4, 1.5);
-  // 长靴与深蓝船长制服
-  ctx.fillStyle = '#151d2c'; ctx.fillRect(-3, -1, 2, 3); ctx.fillRect(1, -1, 2, 3);
-  ctx.fillStyle = '#1c3d64'; ctx.fillRect(-3, -7, 6, 7); ctx.fillRect(-4, -2, 8, 2);
-  ctx.fillStyle = '#2f5f8f'; ctx.fillRect(-3, -7, 6, 2);
-  // 白衬衣、金扣与肩章
-  ctx.fillStyle = '#f2ead8'; ctx.fillRect(-1, -7, 2, 4);
-  ctx.fillStyle = '#ffd76a';
-  ctx.fillRect(-4, -7, 2, 1); ctx.fillRect(2, -7, 2, 1);
-  ctx.fillRect(-2, -4, 1, 1); ctx.fillRect(1, -4, 1, 1); ctx.fillRect(-2, -2, 1, 1);
-  // 手臂与望远镜，偶尔举起眺望
-  ctx.fillStyle = '#1c3d64'; ctx.fillRect(-5, -6, 2, 4); ctx.fillRect(3, -6, 2, 4);
-  ctx.fillStyle = '#e8b083'; ctx.fillRect(-5, -3, 2, 1);
-  if(!swinging){
-    ctx.fillRect(3, look ? -8 : -3, 2, 1);
-    ctx.fillStyle = '#8b642e';
-    if(look){ ctx.fillRect(4, -10, 5, 1); ctx.fillRect(8, -11, 2, 2); }
-    else { ctx.fillRect(4, -5, 5, 1); ctx.fillRect(8, -6, 2, 2); }
-    ctx.fillStyle = '#ffd76a'; ctx.fillRect(5, look ? -10 : -5, 3, 1);
-  }
-  // 面孔、白胡须与醒目的双角船长帽
-  ctx.fillStyle = '#e8b083'; ctx.fillRect(-2, -11, 4, 4);
-  ctx.fillStyle = '#2a1a12'; ctx.fillRect(-1, -10, 1, 1); ctx.fillRect(1, -10, 1, 1);
-  ctx.fillStyle = '#e7e0d2'; ctx.fillRect(-2, -8, 4, 2); ctx.fillRect(-1, -6, 2, 1);
-  ctx.fillStyle = '#111a29'; ctx.fillRect(-5, -14, 10, 3); ctx.fillRect(-3, -16, 6, 2);
-  ctx.fillStyle = '#ffd76a'; ctx.fillRect(-5, -13, 10, 1); ctx.fillRect(-1, -16, 2, 1);
-  ctx.fillStyle = '#f2ead8'; ctx.fillRect(4, -17, 1, 3); ctx.fillRect(5, -16, 1, 1);
+function drawCaptainFigure(t,pose={key:'idle',frame:sailorFrame('idle',t)}){
+  ctx.fillStyle='rgba(0,0,0,0.25)';ell(0,1,4,1.5);
+  paintSailor(ctx,0,pose.key,pose.frame,0,0,1,1,false,false,true);
 }
 const HULL_STAGE_NAMES=['旧木汽船','加固修补艇','尾楼艇','铁甲加固艇','金边铁甲舰','撞角战舰','旧世工程舰','方舟旗舰'];
 const SAIL_STAGE_NAMES=['旧亚麻帆','拼接补缀帆','潮汐条纹帆','双层副帆','青金风帆','辉煌多层帆','星辉符文帆','方舟圣帆'];

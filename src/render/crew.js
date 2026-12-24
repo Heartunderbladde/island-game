@@ -78,43 +78,34 @@ function drawGWorker(w, t){
   ctx.restore();
 }
 
-function drawCaptainSwing(s,x,y){
-  const p=s.age/CAPTAIN_SWING.duration, r=s.reach, half=CAPTAIN_SWING.halfAngle;
-  const u=Math.min(1,p/0.78), a=half*(2*u*u*(3-2*u)-1);
-  const tail=Math.max(-half,a-1.65+Math.max(0,p-0.78)*6);
-  const fade=Math.min(1,(1-p)*5);
-  ctx.save();
-  ctx.translate(x,y-2); ctx.rotate(s.ang); ctx.scale(1,s.direction);
-  // 从刀尖往后收细的弧形残影，颜色沿用武器品质。
-  ctx.fillStyle=s.color; ctx.globalAlpha=fade*0.48;
-  ctx.beginPath(); ctx.arc(0,0,r,tail,a);
-  for(let i=0;i<=12;i++){
-    const f=i/12, angle=a+(tail-a)*f, radius=r-7*(1-f);
-    ctx.lineTo(Math.cos(angle)*radius,Math.sin(angle)*radius);
+function captainSailorPose(c,t,moving){
+  if(c.st==='shore'){
+    const weapon=crewWeapon(c);
+    if(weapon?.type==='sword' && (c.swing || (c.atkT>0 && (mouseLeftHeld||keys.Space)))){
+      return {key:'attack',frame:sailorAttackFrame(c.atkT,weapon.cd)};
+    }
+    if(!weapon && c.punch)return {key:'punch',frame:sailorPunchFrame(c.punch.age)};
   }
-  ctx.closePath(); ctx.fill();
-  ctx.globalAlpha=fade; ctx.lineWidth=1.25; ctx.strokeStyle='#fff7ca';
-  ctx.beginPath(); ctx.arc(0,0,r,tail,a); ctx.stroke();
-  ctx.rotate(a);
-  ctx.fillStyle='#17314a'; ctx.fillRect(3,-2,r-5,4);
-  ctx.fillStyle='#e9aa75'; ctx.fillRect(3,-1.5,4,3);
-  ctx.fillStyle='#ffd064'; ctx.fillRect(7,-3.5,1.5,7);
-  ctx.fillStyle=s.color; ctx.fillRect(9,-1,r-10,2);
-  ctx.fillStyle='#ffffff'; ctx.fillRect(9,0,r-9,1);
-  ctx.restore();
+  const key=moving?'walk':'idle';
+  return {key,frame:sailorFrame(key,t)};
 }
 function drawCaptainAshore(c, t){
   const x = Math.round(c.x - cam.x), y = Math.round(c.y - cam.y);
   const down = c.st === 'down' || c.st === 'injured';
   const moving = (c.walking || c.st === 'rally') && !down;
   const bob = moving ? -Math.abs(Math.sin(t*9 + (c.phase||0))) * 1.5 : 0;
-  const swing = !down && c.st==='shore' && c.swing;
-  const face = swing ? swing.direction : (c.faceDir === -1 ? -1 : 1), cs = PERSON_SCALE * 0.95;
+  const pose=captainSailorPose(c,t,moving);
+  const swing=pose.key==='attack'&&c.swing;
+  const face = swing ? swing.direction : (c.punch?.direction ?? c.faceDir ?? 1), cs = PERSON_SCALE * 0.95;
   ctx.save();
   if(down){ ctx.translate(x, y - 2); ctx.rotate(Math.PI/2); ctx.scale(1.05, 1.05); drawCaptainFigure(t); }
-  else { ctx.translate(x, Math.round(y + bob)); ctx.scale(face * cs, cs); drawCaptainFigure(t,!!swing); }
+  else { ctx.translate(x, Math.round(y + bob)); ctx.scale(face * cs, cs); drawCaptainFigure(t,pose); }
   ctx.restore();
-  if(swing) drawCaptainSwing(swing,x,y);
+  if(swing && swing.age<.1){
+    // 斜向攻击保留真实扇区中心的命中提示。
+    const sx=Math.round(x+Math.cos(swing.ang)*swing.reach), sy=Math.round(y-2+Math.sin(swing.ang)*swing.reach);
+    ctx.fillStyle=swing.color;ctx.fillRect(sx-2,sy,5,1);ctx.fillRect(sx,sy-2,1,5);
+  }
   const maxHp = crewMaxHp(c), ratio = Math.max(0, c.hp)/Math.max(1, maxHp), barY = y - 28;
   ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(x-9, barY-1, 18, 4);
   ctx.fillStyle = '#4a1a1a'; ctx.fillRect(x-8, barY, 16, 2);

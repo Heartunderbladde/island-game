@@ -41,6 +41,7 @@ function initCaptainAshore(c, o){
   const lp = o ? crewLanding(o) : {x: boat.x, y: boat.y};
   const sp = captainSpawnPoint(o, lp);
   c.isCaptain = true; c.aboard = false; c.rallyBoarded = false;
+  c.swing = c.punch = null;
   c.x = sp.x; c.y = sp.y; c.tx = sp.x; c.ty = sp.y;
   c.carry = null; c.pick = null; c.pk = null; c.target = null; c.hidden = false;
   c.delay = 0.1; c.st = 'shore'; c.atkT = 0; c.aimAngle = boat.angle || 0; c.faceDir = 1; c.walking = false;
@@ -52,8 +53,9 @@ function captainTargets(o){
   for(const b of o.campBuildings || []) if(b.hp > 0) list.push(b);
   return list;
 }
-// 刀光与伤害共用出手方向、半径和半角。一次攻击只结算一次，动画不重复扣血。
+// 一次攻击只结算一次，动画不重复扣血。
 const CAPTAIN_SWING = {duration:0.26, halfAngle:1.2};
+const CAPTAIN_PUNCH_DURATION=.25;
 function captainAttack(){
   if(!captainControllable()) return false;
   const c = captainUnit();
@@ -68,6 +70,7 @@ function captainAttack(){
     else { tx = c.x + Math.cos(c.aimAngle || 0)*40; ty = c.y + Math.sin(c.aimAngle || 0)*40; }
   }
   const ang = Math.atan2(ty - (c.y - 2), tx - c.x);
+  c.swing = c.punch = null;
   c.aimAngle = ang; c.faceDir = Math.cos(ang) >= 0 ? 1 : -1;
   const targets = captainTargets(o);
   if(w && w.type === 'musket'){
@@ -109,6 +112,7 @@ function captainAttack(){
   if(sword){
     c.swing = {age:0, ang, reach, color:col, direction:c.faceDir};
   }else{
+    if(bare)c.punch={age:0,direction:c.faceDir};
     const ex = c.x + Math.cos(ang)*reach*0.85, ey = (c.y - 2) + Math.sin(ang)*reach*0.85;
     traces.push({x1:c.x + Math.cos(ang)*3, y1:(c.y - 3) + Math.sin(ang)*3, x2:ex, y2:ey, life:0.14, color:col});
   }
@@ -149,6 +153,7 @@ function captainStep(o, c, nx, ny){
   }
 }
 function updateCaptainAshore(c, o, dt){
+  if(c.punch && ((c.punch.age+=dt)>=CAPTAIN_PUNCH_DURATION || !captainControllable() || crewWeapon(c))) c.punch=null;
   if(c.swing && ((c.swing.age+=dt)>=CAPTAIN_SWING.duration || !captainControllable() || crewWeapon(c)?.type!=='sword')) c.swing=null;
   c.carry = null; c.pick = null; c.pk = null; c.target = null; // 不采集也不自动追敌
   c.atkT = Math.max(0, (c.atkT || 0) - dt);

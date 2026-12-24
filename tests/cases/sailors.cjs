@@ -40,6 +40,34 @@ module.exports=async({run,shot,dock})=>{
       return surface.toDataURL();
     }
     check(frame(16)!==frame(18),'raise and strike differ');
+    const portrait=idx=>{
+      context.clearRect(0,0,96,64);
+      paintSailor(context,idx,'idle',0,48,39);
+      return surface.toDataURL();
+    };
+    const first=portrait(1);
+    check(first!==portrait(5) && first===portrait(1),'stable variation within a hair style');
+    const cap=captainUnit();
+    cap.st='shore';
+    const sword=makeGear('sword',1);
+    state.equip[0]={weapon:sword};
+    cap.atkT=sword.cd;cap.swing={age:0,direction:-1};
+    const hit=captainSailorPose(cap,0,false);
+    check(hit.key==='attack' && hit.frame===6,'shared impact frame');
+    cap.swing=null;
+    delete state.equip[0];
+    cap.punch={age:0,direction:1};
+    const punches=new Set();
+    for(let i=0;i<5;i++){
+      cap.punch.age=i*.05;
+      const pose=captainSailorPose(cap,0,false);
+      check(pose.key==='punch','no sword in unarmed animation');
+      context.clearRect(0,0,96,64);
+      paintSailor(context,0,pose.key,pose.frame,48,39,1,1,false,false,true);
+      punches.add(surface.toDataURL());
+    }
+    check(punches.size===5,'distinct punch frames');
+    cap.punch=null;cap.atkT=0;
   });
   await shot('sailors-ashore');
 };
