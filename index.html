@@ -1685,7 +1685,7 @@ try{
 const JOURNAL_LIMIT = 400;
 const boat = {x: WORLD_W/2, y: WORLD_H/2, vx: 0, vy: 0, angle: 0, hp: 40, leak: false};
 const state = {
-  res: {wood: 20, stone: 10, fiber: 10, food: 15, water: 15}, // 开局各给一点
+  res: {wood: 20, stone: 10, fiber: 10, food: 50, water: 50}, // 新航程补给
   items: {medkit: 0, keg: 0, fixkit: 0},
   gear: [], // 装备库 {id,type:'sword'|'musket'|'armor',rarity:0..4,name,atk,hp,def,cd,range}
   // 船员被装备武器后即成为战斗型船员；按 G 打开装备库配装
