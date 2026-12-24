@@ -26,9 +26,10 @@ function drawRepairTools(w,t,x,y){
   ctx.restore();
 }
 function drawGWorker(w, t){
+  if(w.hidden || w.aboard || w.buildJob)return;
   if(atProductionPost(w)){ drawProductionWorker(w,t); return; }
   const x = Math.round((w._visX ?? w.x) - cam.x), y = Math.round((w._visY ?? w.y) - cam.y);
-  if(x < -6 || x > viewW()+6 || y < -12 || y > viewH()+6) return;
+  if(x < -48 || x > viewW()+48 || y < -48 || y > viewH()+48) return;
   const guard=w.patrol && !w.repair;
   const f = w.repair?.phase==='fix'||w.st==='rest'?0:Math.floor(t*8+w.seed)%2;
   ctx.save();ctx.translate(x,y);ctx.scale(PERSON_SCALE,PERSON_SCALE);ctx.translate(-x,-y);
@@ -116,13 +117,14 @@ function drawCaptainAshore(c, t){
 }
 function drawCrew(c, t){
   if(c.hidden || c.aboard || c.buildJob) return;
+  const vx = c._visX ?? c.x, vy = c._visY ?? c.y;
+  if(vx < cam.x-48 || vx > cam.x+viewW()+48 || vy < cam.y-48 || vy > cam.y+viewH()+48)return;
   const o = state.docked;
   if(o){
-    const vx = c._visX ?? c.x, vy = c._visY ?? c.y;
     if(!insideIsland(o, c.x, c.y) || !insideIsland(o, vx, vy)) return;
   }
   if(c.isCaptain){ drawCaptainAshore(c, t); return; }
-  const x = Math.round((c._visX ?? c.x) - cam.x), y = Math.round((c._visY ?? c.y) - cam.y);
+  const x = Math.round(vx - cam.x), y = Math.round(vy - cam.y);
   ctx.save();ctx.translate(x,y);ctx.scale(PERSON_SCALE,PERSON_SCALE);ctx.translate(-x,-y);
   const down = c.st === 'down' || c.st === 'injured';
   const moving = c.st === 'shore' || c.st === 'boat' || c.st === 'flee' ||

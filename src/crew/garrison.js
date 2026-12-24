@@ -176,46 +176,119 @@ function updateGarrison(dt){
     }
   }
 }
-// 纯视觉防重叠：给船员/驻守小人计算各自的显示位置，不改逻辑站位、不影响寻路
-function spreadIslandPeopleVisuals(){
-  const minD = 9.5;
-  for(const o of islands){
-    const people = [];
-    if(state.docked === o){
-      for(const c of crew) if(c && !c.aboard && !c.hidden) people.push(c);
+// 仅供显示层使用。静止的人保留上次站位，移动、初次出现的人依次避让。
+const PEOPLE_GAP=12, PEOPLE_RING_STEP=PEOPLE_GAP+.5;
+const peopleVisuals=new WeakMap(), peopleCells=new Map();
+const peopleMoving=[], peopleArriving=[];
+const peopleRings=Array.from({length:8},(_,i)=>{
+  const radius=PEOPLE_RING_STEP*(i+1), count=6*(i+1);
+  return Array.from({length:count},(_,k)=>{
+    const a=k*2*Math.PI/count;
+    return {x:Math.cos(a)*radius,y:Math.sin(a)*radius};
+  });
+});
+// 每格边长等于避让距离，所以只查相邻九格。格内复用各人的记录串联。
+function peopleCellKey(x,y){
+  return Math.floor(x/PEOPLE_GAP)+Math.floor(y/PEOPLE_GAP)*65536;
+}
+function reservePeopleSpot(p,s,x,y){
+  p._visX=s.x=x;p._visY=s.y=y;
+  s.lx=p.x;s.ly=p.y;
+  const key=peopleCellKey(x,y);
+  s.next=peopleCells.get(key);
+  peopleCells.set(key,s);
+}
+function nearbyPerson(x,y){
+  const center=peopleCellKey(x,y);
+  let nearest=null,best=PEOPLE_GAP*PEOPLE_GAP;
+  for(let row=-1;row<=1;row++)for(let col=-1;col<=1;col++){
+    for(let s=peopleCells.get(center+row*65536+col);s;s=s.next){
+      const dx=s.x-x,dy=s.y-y,d=dx*dx+dy*dy;
+      if(d<best){best=d;nearest=s}
     }
-    if(o.garrisonCrew) for(const w of o.garrisonCrew) if(w) people.push(w);
-    if(!people.length) continue;
-    const rank=p=>p.isCaptain ? 2 : atProductionPost(p)||p.repair?.phase==='fix' ? 1 : 0;
-    people.sort((a, b) => rank(b)-rank(a) || (a.idx ?? 0) - (b.idx ?? 0));
-    const placed = [];
-    const hits = (x, y) => placed.some(q => Math.hypot(q.x - x, q.y - y) < minD);
-    for(let pi = 0; pi < people.length; pi++){
-      const p = people[pi], lx = p.x, ly = p.y;
-      let vx = lx, vy = ly;
-      if(!p.isCaptain && hits(vx, vy)){
-        const baseAng = (p.idx ?? pi) * 0.73;
-        let ok = false;
-        for(let ring = 1; ring <= 4 && !ok; ring++){
-          const rr = minD * ring;
-          for(let k = 0; k < 12; k++){
-            const a = baseAng + k * Math.PI / 6;
-            const nx = lx + Math.cos(a) * rr, ny = ly + Math.sin(a) * rr;
-            if(!hits(nx, ny) && insideIsland(o, nx, ny)){ vx = nx; vy = ny; ok = true; break; }
-          }
-        }
-        for(let ring = 1; ring <= 8 && !ok; ring++){
-          const rr = minD * ring;
-          for(let k = 0; k < 18; k++){
-            const a = baseAng + k * Math.PI / 9;
-            const nx = lx + Math.cos(a) * rr, ny = ly + Math.sin(a) * rr;
-            if(!hits(nx, ny) && insideIsland(o, nx, ny)){ vx = nx; vy = ny; ok = true; break; }
-          }
-        }
+  }
+  return nearest;
+}
+function placeNewPerson(o,p,s){
+  if(!insideIsland(o,p.x,p.y)){
+    p._visX=p._visY=undefined;
+    return;
+  }
+  if(nearbyPerson(p.x,p.y)){
+    // 等弧长采样只用于初次排位，不为每帧每人重复计算三角函数。
+    const start=(p.idx||0)*7;
+    for(const ring of peopleRings){
+      for(let i=0;i<ring.length;i++){
+        const delta=ring[(start+i)%ring.length],x=p.x+delta.x,y=p.y+delta.y;
+        if(!nearbyPerson(x,y) && insideIsland(o,x,y))return reservePeopleSpot(p,s,x,y);
       }
-      p._visX = vx; p._visY = vy;
-      placed.push({x: vx, y: vy});
     }
+  }
+  reservePeopleSpot(p,s,p.x,p.y);
+}
+function movePeopleSpot(o,p,s){
+  // 跟随真实位移，逐渐收回散开时的偏移。避让量也受步长限制，避免一帧跨越多圈。
+  const dx=p.x-s.lx,dy=p.y-s.ly,step=Math.hypot(dx,dy);
+  const ox=s.x-s.lx,oy=s.y-s.ly;
+  const offset=Math.hypot(ox,oy);
+  const keep=1-Math.min(1,step*.45/(offset||1));
+  let x=p.x+ox*keep,y=p.y+oy*keep;
+  const q=nearbyPerson(x,y);
+  if(q){
+    const ax=x-q.x,ay=y-q.y,d=Math.hypot(ax,ay);
+    // 人群密集时也必须跟上本人，偏移越远，允许被邻居推开的距离越小。
+    const strength=step*(offset>30 ? .2 : .75);
+    if(d>0){
+      const push=Math.min(PEOPLE_GAP-d,strength)/d;
+      x+=ax*push;y+=ay*push;
+    }else{
+      const away=peopleRings[0][(p.idx||0)%6];
+      x+=away.x*strength/PEOPLE_RING_STEP;y+=away.y*strength/PEOPLE_RING_STEP;
+    }
+  }
+  if(!insideIsland(o,x,y)){
+    // 沿岸行走时先尝试平移，再沿单轴滑动，绝不把显示锚点推入水中。
+    x=s.x+dx;y=s.y+dy;
+    if(!insideIsland(o,x,y)){
+      if(insideIsland(o,x,s.y))y=s.y;
+      else if(insideIsland(o,s.x,y))x=s.x;
+      else {x=s.x;y=s.y}
+    }
+  }
+  reservePeopleSpot(p,s,x,y);
+}
+function spreadIslandPeopleVisuals(){
+  // 为最远的显示槽位和工位工具保留视口边缘的缓冲区。
+  const margin=peopleRings.length*PEOPLE_RING_STEP+60;
+  const left=cam.x-margin,top=cam.y-margin,right=cam.x+viewW()+margin,bottom=cam.y+viewH()+margin;
+  function collect(o,p){
+    if(!p)return;
+    if(p.hidden || p.aboard || p.buildJob){
+      peopleVisuals.delete(p);
+      p._visX=p._visY=undefined;
+      return;
+    }
+    if(p.x<left || p.x>right || p.y<top || p.y>bottom){
+      if(p._visX!==undefined)p._visX=p._visY=undefined;
+      return;
+    }
+    let s=peopleVisuals.get(p);
+    if(!s || s.island!==o){
+      s={island:o};peopleVisuals.set(p,s);
+    }
+    // 船长和生产工位使用真实锚点，与各自的绘制入口一致。
+    if(p.isCaptain || atProductionPost(p))reservePeopleSpot(p,s,p.x,p.y);
+    else if(s.lx===p.x && s.ly===p.y)reservePeopleSpot(p,s,s.x,s.y);
+    else if(s.lx!==undefined && Math.abs(p.x-s.lx)+Math.abs(p.y-s.ly)<PEOPLE_GAP)peopleMoving.push(p);
+    else peopleArriving.push(p);
+  }
+  for(const o of islands){
+    if(o!==state.docked && !o.garrisonCrew?.length)continue;
+    peopleCells.clear();peopleMoving.length=peopleArriving.length=0;
+    if(state.docked===o)for(const c of crew)collect(o,c);
+    for(const w of o.garrisonCrew||[])collect(o,w);
+    for(const p of peopleMoving)movePeopleSpot(o,p,peopleVisuals.get(p));
+    for(const p of peopleArriving)placeNewPerson(o,p,peopleVisuals.get(p));
   }
 }
 function leaveGarrison(){

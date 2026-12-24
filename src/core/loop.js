@@ -72,7 +72,6 @@ function loop(ts){
   fractureCd = Math.max(0, fractureCd - dt);
   updateCrates(dt);
   updateGarrison(dt);
-  spreadIslandPeopleVisuals();
   updateBuildings(dt);
   updateShips(dt);
   updateShipBalls(dt);
@@ -136,6 +135,7 @@ function loop(ts){
   cam.y = Math.round(Math.max(0, Math.min(WORLD_H-viewH(), cf.y - viewH()/2 + pan.y)));
   document.body.classList.toggle('captain-control', captainControllable());
 
+  spreadIslandPeopleVisuals();
   render(t);
   drawMini();
   syncRepairPrompts(t);
