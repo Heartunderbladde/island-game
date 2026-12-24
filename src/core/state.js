@@ -39,7 +39,9 @@ if(DEV_MODE && /[?&]cleardata=1/.test(location.search)){
   try{ localStorage.removeItem(SAVE_KEY); }catch(e){}
 }
 const HAS_SAVE_AT_BOOT = (() => { try{return !!localStorage.getItem(SAVE_KEY)}catch(e){return false} })();
-const tutorial = {active: !HAS_SAVE_AT_BOOT, step: 0, done: HAS_SAVE_AT_BOOT, skipped: false, target: null, panTried: false};
+const TUTORIAL_GATHER = 3;
+const tutorial = {active: !HAS_SAVE_AT_BOOT, step: 0, done: HAS_SAVE_AT_BOOT, skipped: false,
+  target: null, panTried: false, gathered: {wood:0, stone:0}};
 const story = {seen: HAS_SAVE_AT_BOOT};
 let loreOpen = false, prologuePage = 0, lastStoryAct = 0;
 let tutorialBuoy = null, tutorialFadeT = 0, tutorialUiSig = '';

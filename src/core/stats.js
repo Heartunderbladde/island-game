@@ -144,9 +144,10 @@ function upCost(k){
   return c;
 }
 function canAfford(c){ return Object.keys(c).every(k => state.res[k] >= c[k]); }
-function pay(c){
+function pay(c,goalKey){
   if(!canAfford(c)) return false;
   Object.keys(c).forEach(k => state.res[k] -= c[k]);
+  if(goalKey && goal === goalKey) goal = null;
   return true;
 }
 

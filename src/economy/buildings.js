@@ -207,7 +207,7 @@ function upgradeBuilding(o, idx){
   if(buildingMaxed(b)){if(b.type==='house')banner('⚗ 先研究「框架营造」再升级房屋');return}
   const cost = upgradeCostFor(def, b.level||1);
   if(!canAfford(cost)) return;
-  pay(cost);
+  pay(cost,'upgrade:'+b.type+':'+b.level);
   const oldMax = b.maxHp;
   b.level = (b.level||1) + 1;
   if(b.type === 'house' && state.labGuide && state.labGuide.active) state.labGuide.houseUpgraded = true;

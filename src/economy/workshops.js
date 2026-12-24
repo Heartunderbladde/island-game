@@ -57,7 +57,7 @@ function buildWorkshop(o, kind){
   if(!o || o[kind]) return;
   const cost = kind === 'smithy' ? SMITHY_COST : ARMORY_COST;
   if(!canAfford(cost)) return;
-  pay(cost);
+  pay(cost,'build:'+kind);
   o[kind] = true;
   o[kind + 'Pos'] = buildingPlot(o);
   SFX.play('build');

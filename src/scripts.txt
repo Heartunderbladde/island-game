@@ -17,6 +17,7 @@ economy/items.js
 economy/buildings.js
 economy/sites.js
 economy/workshops.js
+economy/goals.js
 economy/cargo.js
 crew/captain.js
 crew/work.js

@@ -159,7 +159,7 @@ function build(o, type, slotOpt){
     if(isSlotBuildType(type)) banner('🪵 材料不足，暂不能建造' + def.name);
     return false;
   }
-  pay(def.cost);
+  pay(def.cost,'build:'+type);
   const nb = ensureBuildingState({type: type, t: 0, pos: pos || buildingPlot(o)});
   o.buildings.push(nb);
   SFX.play('build');
@@ -170,7 +170,7 @@ function build(o, type, slotOpt){
 function buildDock(o){
   if(crewCount() < 35){ banner('⚓ 需要 35 人口解锁船坞'); return; }
   if(o.dock || !canAfford(DOCK_COST)) return;
-  pay(DOCK_COST);
+  pay(DOCK_COST,'build:dock');
   o.dock = true;
   const dp = islandShorePoint(o, boat.x, boat.y, -5);
   o.dockPos = {x:dp.x,y:dp.y};

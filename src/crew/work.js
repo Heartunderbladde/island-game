@@ -48,6 +48,16 @@ function islandSpreadSpot(o, x, y, slot, base){
   }
   return {x:x, y:y};
 }
+// 只在采回的货物交到船上时计入教程，开局库存、奖励和返还都不计入。
+function deliverGathered(c){
+  if(!c.carry) return;
+  const {k,n} = c.carry;
+  c.carry = null;
+  gainRes(k,n);
+  if(tutorial.active && k === tutorialGatherKey()){
+    tutorial.gathered[k] = Math.min(TUTORIAL_GATHER,tutorial.gathered[k]+n);
+  }
+}
 function newShoreTarget(c){
   if(c && c.isCaptain){ c.target = null; c.pk = null; c.pick = null; c.carry = null; if(c.st !== 'fight') c.st = 'shore'; return; }
   c.reachedLanding=false;c.afterBoat=null;c.crossing=false;c.route=null;
@@ -58,7 +68,7 @@ function newShoreTarget(c){
     c.tx = spot.x; c.ty = spot.y; c.st = 'toPickup'; c.pk = pk; return;
   }
   if(!o)return;
-  const pick=pickRes(o);if(!pick){c.st='wait';c.t=3;return}
+  const pick=pickRes(o,c);if(!pick){c.st='wait';c.t=3;return}
   c.pick=pick;
   const nodes=o.nodes.filter(n=>n.kind===pick&&o.res[pick]>0);
   if(pick==='wood' && o.res.wood>0){
@@ -80,7 +90,13 @@ function nearestPickup(c, maxD){
   }
   return best;
 }
-function pickRes(o){
+function refreshGatherers(){
+  if(!state.docked || rally.active) return;
+  for(const c of crew){
+    if(!c.isCaptain && !c.aboard && !c.hidden && !c.carry && ['shore','wait'].includes(c.st)) newShoreTarget(c);
+  }
+}
+function pickRes(o,worker){
   let avail = Object.keys(o.res).filter(k => o.res[k] > 0 && prio[k] !== 'ban');
   if(!avail.length) return null;
   // 生存意识：食物/水不足时优先自救
@@ -90,9 +106,11 @@ function pickRes(o){
     need.sort((a,b) => state.res[a] - state.res[b]);
     return need[0];
   }
-  const g = goalPick();
-  if(g && g !== 'done' && avail.indexOf(g) >= 0) return g;
   const top = avail.find(k => prio[k] === 'top');
+  // 教程中只临时优先玩家点选的练习资源，不清除已经设置的目标。
+  if(tutorial.active && top && top===tutorialGatherKey()) return top;
+  const g = goalPick(avail,worker);
+  if(g) return g;
   if(top) return top;
   avail.sort((a,b) => o.res[b] - o.res[a]);
   return Math.random() < 0.7 ? avail[0] : avail[ri(0, avail.length-1)];
@@ -245,10 +263,7 @@ function updateCrew(dt){
       }
     } else if(c.st === 'boat'){
       if(moveCrewHome(c,o,dt,crewSpd())){
-        if(c.carry){
-          gainRes(c.carry.k, c.carry.n);
-          c.carry = null;
-        }
+        deliverGathered(c);
         c.st = 'shore'; newShoreTarget(c);
       }
     } else if(c.st === 'wait'){

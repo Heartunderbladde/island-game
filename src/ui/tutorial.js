@@ -41,15 +41,21 @@ $('captainNameInput').addEventListener('keydown', e => {
   else if(e.key === 'Escape' || e.code === 'Escape'){ e.preventDefault(); closeCaptainNameModal(false); }
 });
 
-const TUTORIAL_TEXT = [
-  '用 WASD / 方向键把船开到最近的小岛；按住鼠标右键或中键拖动可临时平移屏幕，松手后缓回船位',
-  '按 E 停靠小岛，船员会自动下船采集',
-  '点岛屿资源行的「木材」设为优先，船舱存够 38 木材',
-  '改点「石料」设为优先，船舱存够 31 石料',
-  '在建造区建一间居民房屋，提高人口上限',
-  '按 U 打开升级面板，安装船炮（20木+25石）',
-  '按 E 起航，瞄准教练浮标，按空格或左键开炮'
-];
+function tutorialGatherKey(){
+  return tutorial.step===3 ? 'wood' : tutorial.step===4 ? 'stone' : null;
+}
+function tutorialCannonHint(inPanel){
+  const cost=upCost('cannon');
+  const open=inPanel?'':mobileMode
+    ? ($('dockPanel').style.display==='block'?'关闭岛屿面板，':'')+'点「菜单 → 升级」，'
+    : '按 U 打开升级面板，';
+  if(canAfford(cost)) return '船炮材料已齐，'+open+'点「安装」。';
+  if(goal==='cannon') return goalBlockHint(cost) || '船员正在自动采集材料。'+(inPanel?'集齐后点「安装」。':'集齐后再打开升级面板。');
+  return open+'点船炮旁的「◎ 目标」，船员会自动采齐缺少的材料。';
+}
+function tutorialCost(cost){
+  return Object.keys(cost).map(k=>RES_CN[k]+' '+state.res[k]+'/'+cost[k]).join(' · ');
+}
 let tutorialFocusKey = '';
 function tutorialHasHouse(){
   return islands.some(o=>o.buildings.some(b=>b.type==='house'&&!b.ruined));
@@ -91,9 +97,11 @@ function hitTutorialBuoy(x,y){
 function applyTutorialFocus(){
   document.querySelectorAll('.tutorialFocus').forEach(el=>el.classList.remove('tutorialFocus'));
   if(!tutorial.active){tutorialFocusKey='';return}
-  const focus=(key,el,scroll=true)=>{
+  const focus=(key,el,scroll=true,button=false)=>{
     if(!el)return;
-    const target=el.closest('.card')||el;target.classList.add('tutorialFocus');
+    const target=el.closest('.card')||el;
+    (button ? el : target).classList.add('tutorialFocus');
+    if(!scroll) tutorialFocusKey=key;
     if(scroll&&tutorialFocusKey!==key){
       tutorialFocusKey=key;
       const scroller=target.closest('.panel');
@@ -105,17 +113,27 @@ function applyTutorialFocus(){
   };
   if((tutorial.step>=2&&tutorial.step<=4)&&state.docked){
     if($('dockPanel').style.display!=='block'){focus('panel',mobileMode?$('mIsland'):$('btnIsland'),false);return}
-    if(tutorial.step===4)focus('house',$('dockPanel').querySelector('[data-b="house"]'));
+    if(tutorial.step===2){
+      const ready=canAfford(BUILDINGS.house.cost);
+      const selector=ready?'[data-b="house"]':'.goalBtn[data-g="build:house"]';
+      focus('house', $('dockPanel').querySelector(selector),true,ready || goal!=='build:house');
+    }
     else{
-      const k=tutorial.step===2?'wood':'stone';
+      const k=tutorialGatherKey();
       focus('gather-'+k,$('dockPanel').querySelector('.row.pick[data-k="'+k+'"]'));
     }
   }else if(tutorial.step===5){
-    if(upOpen)focus('cannon',$('upPanel').querySelector('[data-upitem="cannon"]'));
-    else if(mobileMode){
-      if($('mMenuPanel').classList.contains('open'))focus('menuup',$('mMenuPanel').querySelector('[data-mmenu="up"]'),false);
+    if(upOpen){
+      const ready=canAfford(upCost('cannon'));
+      const selector=ready?'[data-k="cannon"]':'[data-g="cannon"]';
+      focus(ready?'install':'cannon',$('upPanel').querySelector(selector),true,ready || goal!=='cannon');
+    }else if(goal==='cannon' && !canAfford(upCost('cannon'))){
+      tutorialFocusKey='';
+    }else if(mobileMode){
+      if($('dockPanel').style.display==='block')focus('close-dock',$('dockClose'),false);
+      else if($('mMenuPanel').classList.contains('open'))focus('menuup',$('mMenuPanel').querySelector('[data-mmenu="up"]'),false);
       else focus('mmenu',$('mMenuBtn'),false);
-    }
+    }else focus('open-up',$('btnUp'),false);
   }
 }
 function updateTutorialUI(){
@@ -125,39 +143,52 @@ function updateTutorialUI(){
   document.body.classList.toggle('dock-tutorial',!!dockHint);
   if(upOpen || gearOpen || loreOpen || techOpen || intelOpen){ panel.style.display='none'; return; }
   if(!tutorial.active && tutorialFadeT <= 0){ panel.style.display='none'; return; }
-  const house=tutorialHasHouse(),dockClosed=!!state.docked&&$('dockPanel').style.display!=='block';
-  const sig=tutorial.step+'|'+tutorial.active+'|'+tutorial.panTried+'|'+state.res.stone+'|'+state.res.wood+'|'+state.res.fiber+'|'+house+'|'+!!state.docked+'|'+dockClosed+'|'+mobileMode+'|'+tutorialFadeT.toFixed(1);
+  const k=tutorialGatherKey(),dockClosed=!!state.docked&&$('dockPanel').style.display!=='block';
+  const sig=[tutorial.step,tutorial.active,tutorial.panTried,state.res.stone,state.res.wood,state.res.fiber,
+    !!state.docked,dockClosed,mobileMode,tutorialFadeT.toFixed(1),tutorial.gathered[k],prio.wood,prio.stone,
+    goal,prio.fiber,state.docked?.res.wood>0,state.docked?.res.stone>0,state.docked?.res.fiber>0].join('|');
   panel.style.display='block';panel.classList.toggle('done',!tutorial.active);
   if(sig===tutorialUiSig)return;tutorialUiSig=sig;
   $('tutorialStep').textContent=(tutorial.step+1)+'/7';
-  const mobileTips=[
-    '用左下摇杆把船开到最近的小岛（电脑上可按住右键或中键拖动平移屏幕）',
-    '靠近沙滩后，点右下角冒出的「停靠」',
-    '点岛屿资源行的「木材」设为优先，船舱存够 38 木材',
-    '改点「石料」设为优先，船舱存够 31 石料',
-    '在建造区建一间居民房屋，提高人口上限',
-    '关掉岛屿面板，点「☰ 菜单」→「升级」安装船炮',
-    state.docked?'关闭岛屿面板，点右下「起航」':'点海面的教练浮标开炮'
-  ];
-  let text=mobileMode?mobileTips[tutorial.step]:TUTORIAL_TEXT[tutorial.step];
+  let text='',progress='';
+  if(tutorial.step===0){
+    text=mobileMode?'用左下摇杆把船开到最近的小岛':'用 WASD / 方向键把船开到最近的小岛';
+    progress=mobileMode?'双指缩放地图':tutorial.panTried?'✓ 已体验拖拽平移':'按住鼠标右键或中键拖动可平移屏幕';
+  }else if(tutorial.step===1){
+    text=mobileMode?'靠近沙滩后，点右下角的「停靠」':'按 E 停靠小岛，船员会自动下船采集';
+  }else if(tutorial.step===2){
+    const {cost,capacity}=BUILDINGS.house;
+    if(canAfford(cost)) text='点居民房屋旁的「建造」。人口上限增加 '+capacity+'，补给充足时每 '+GROWTH_PERIOD+' 秒加入 1 人。';
+    else if(goal==='build:house') text=goalBlockHint(cost) || '船员正在备料，集齐后点「建造」。';
+    else text='点居民房屋旁的「◎ 目标」自动备料，集齐后点「建造」。';
+    progress=tutorialCost(cost);
+  }else if(k){
+    const name=RES_CN[k];
+    text=prio[k]==='top'?'已优先采集'+name+'，等船员把材料送回船上。':
+      '点「'+name+'」设为 ★ 优先，采回 '+TUTORIAL_GATHER+' 个即可。';
+    if(state.docked && !state.docked.res[k]) text='本岛没有'+name+'，请到其他小岛采集。';
+    progress='已采回'+name+' '+tutorial.gathered[k]+'/'+TUTORIAL_GATHER;
+  }else if(tutorial.step===5){
+    text=tutorialCannonHint(false);
+    progress='船炮 · '+tutorialCost(upCost('cannon'));
+  }else{
+    text=mobileMode?(state.docked?(dockClosed?'':'关闭岛屿面板，')+'点右下「起航」':'点海面的教练浮标开炮'):
+      (state.docked?'按 E 起航，准备试射船炮':'瞄准教练浮标，按空格或左键开炮');
+    progress=state.docked?'等待起航':'教练靶命中 0/1';
+  }
   if((tutorial.step>=2&&tutorial.step<=4)&&dockClosed)text=mobileMode?'点右下「岛屿」重开面板，再继续教程':'按 Tab 或点「岛屿」重开面板，再继续教程';
   else if(tutorial.step>=2&&tutorial.step<=4&&!state.docked)text=mobileMode?'靠近沙滩后点「停靠」，继续采集和建造':'按 E 停靠小岛，继续采集和建造';
   $('tutorialText').textContent=text;
-  $('tutorialProgress').textContent=tutorial.step===0?(mobileMode?'双指缩放地图 · 右键/中键拖拽为电脑端操作':(tutorial.panTried?'✓ 已体验右键/中键拖拽平移（松手后缓回船位）':'可按住右键或中键试拖屏幕 · 开船靠近小岛继续')):
-    tutorial.step===2?'木材 '+state.res.wood+'/38':
-    tutorial.step===3?'石料 '+state.res.stone+'/31':
-    tutorial.step===4?'居民房屋 '+(house?1:0)+'/1 · 木 '+state.res.wood+'/18 · 石 '+state.res.stone+'/6 · 纤维 '+state.res.fiber+'/8':
-    tutorial.step===5?'船炮 '+(state.up.cannon>=1?1:0)+'/1 · 20木 + 25石':
-    tutorial.step===6?(state.docked?'等待起航':'教练靶命中 0/1'):'';
+  $('tutorialProgress').textContent=progress;
 }
 function updateTutorial(dt){
   if(tutorialFadeT>0)tutorialFadeT=Math.max(0,tutorialFadeT-dt);
   if(tutorial.active){
     if(tutorial.step===0&&nearIsl)setTutorialStep(1);
     if(tutorial.step===1&&state.docked)setTutorialStep(2);
-    if(tutorial.step===2&&(state.res.wood>=38||tutorialHasHouse()))setTutorialStep(3);
-    if(tutorial.step===3&&(state.res.stone>=31||tutorialHasHouse()))setTutorialStep(4);
-    if(tutorial.step===4&&tutorialHasHouse())setTutorialStep(5);
+    if(tutorial.step===2&&tutorialHasHouse())setTutorialStep(3);
+    if(tutorial.step===3&&tutorial.gathered.wood>=TUTORIAL_GATHER)setTutorialStep(4);
+    if(tutorial.step===4&&tutorial.gathered.stone>=TUTORIAL_GATHER)setTutorialStep(5);
     if(tutorial.step===5&&state.up.cannon>=1)setTutorialStep(6);
     if(tutorial.step===6&&!state.docked)spawnTutorialBuoy();
     pirateT=Math.max(pirateT,60);monsterT=Math.max(monsterT,60);ev.nextT=Math.max(ev.nextT,15);

@@ -20,7 +20,8 @@ function save(){
         res1: s.res1, res2: s.res2, x: s.x, y: s.y, cargo: s.cargo, leg: s.leg,
         state: s.state, name: s.name, crew: s.crew, hp: s.hp, maxHp: s.maxHp, leak: !!s.leak})),
       prio: prio, goal: goal, won: state.won, ev: ev, finalWon: state.finalWon,
-      tutorial: {version: 3, step: tutorial.step, done: tutorial.done, skipped: tutorial.skipped, target: tutorial.target}, storySeen: story.seen,
+      tutorial: {version: 4, step: tutorial.step, done: tutorial.done, skipped: tutorial.skipped,
+        target: tutorial.target, gathered: tutorial.gathered}, storySeen: story.seen,
       labGuide: {unlocked: state.labGuide.unlocked, active: state.labGuide.active, done: state.labGuide.done,
         skipped: state.labGuide.skipped, step: state.labGuide.step, houseUpgraded: state.labGuide.houseUpgraded},
       housing: {legacy: state.housing.legacy, growthT: state.housing.growthT},
@@ -41,6 +42,14 @@ function load(){
       let step = Math.max(0,Math.floor(d.tutorial.step || 0));
       if(version < 2 && tutorial.active && step >= 2) step++;
       if(version < 3) step = [0,1,4,5,5,6][Math.min(5,step)];
+      // v3 先木、石再建房。保留已经过关的采集项，建房后跳过它们。
+      for(const k of ['wood','stone']){
+        const n = d.tutorial.gathered?.[k];
+        tutorial.gathered[k] = version >= 4
+          ? (Number.isFinite(n) ? Math.max(0,Math.min(TUTORIAL_GATHER,Math.floor(n))) : 0)
+          : (step > (k==='wood'?2:3) ? TUTORIAL_GATHER : 0);
+      }
+      if(version < 4 && step >= 2 && step <= 4) step = 2;
       tutorial.step = Math.max(0,Math.min(6,step));
       tutorial.target = d.tutorial.target && Number.isFinite(d.tutorial.target.x) && Number.isFinite(d.tutorial.target.y)
         ? {x:d.tutorial.target.x,y:d.tutorial.target.y} : null;
@@ -160,7 +169,7 @@ function load(){
       delete s.legacy;
     }
     if(d.prio) Object.keys(prio).forEach(k => { if(d.prio[k]) prio[k] = d.prio[k]; });
-    if(d.goal) goal = d.goal;
+    goal = goalInfo(d.goal) ? d.goal : null;
     if(typeof d.day === 'number') day = d.day;
     if(typeof d.dayTime === 'number') dayTime = d.dayTime;
     if(d.stats) Object.assign(state.stats, d.stats);
