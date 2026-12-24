@@ -1,6 +1,5 @@
 const { chromium } = require("playwright-core");
-const path = require("node:path"),
-  fs = require("node:fs");
+const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const file = pathToFileURL(
   path.resolve(process.env.GAME_FILE || "index.html"),
@@ -18,6 +17,8 @@ const tests = [
   "roster",
   "orders",
   "preview",
+  "controls",
+  "migration",
 ];
 (async () => {
   const browser = await chromium.launch({
@@ -55,10 +56,17 @@ const tests = [
             if (!x) throw new Error(m || "check failed");
           };
         });
+        if (process.env.GAME_FILE) {
+          await p.context().setOffline(true);
+          p.on("request", (req) => {
+            if (!req.isNavigationRequest() && !req.url().startsWith("data:"))
+              errors.push("external dependency " + req.url().slice(0, 100));
+          });
+        }
         await p.goto(file);
         const run = (fn) => p.evaluate(fn);
         const shot = async (n) => {
-          if (process.env.CAPTURE && width !== 2048) {
+          if (process.env.CAPTURE) {
             await p.screenshot({
               path: path.resolve("ui-audit", n + "-" + width + ".png"),
             });
@@ -80,83 +88,194 @@ const tests = [
             boat.y = nearIsl.y;
             toggleDock();
           });
+        if (!tests.includes(test)) throw Error("Unknown test: " + test);
+        if (test === "migration") {
+          const index = await run(() => {
+            save();
+            const d = JSON.parse(localStorage.getItem(SAVE_KEY));
+            d.up.cannon = 5;
+            d.up.crew = 40;
+            d.ev.piratePeaceUntil = 23;
+            delete d.questsDone;
+            delete d.tutorial;
+            delete d.labGuide;
+            for (const i of d.isl) {
+              delete i.campB;
+              delete i.campG;
+              delete i.sites;
+              delete i.caveExplored;
+            }
+            const j = islands.findIndex((o) => o.pirateBase);
+            d.isl[j].garrison = 1;
+            d.isl[j].buildings = [
+              { type: "ranch", level: 3, pos: fixedCampPoint(islands[j]) },
+            ];
+            suppressSave = true;
+            localStorage.setItem(SAVE_KEY, JSON.stringify(d));
+            return j;
+          });
+          await p.reload();
+          await p.evaluate((j) => {
+            const o = islands[j];
+            check(
+              !o.pirateBase &&
+                !o.beasts.some((g) => g.isCampPirate) &&
+                o.garrison === 1,
+              "old port",
+            );
+            check(
+              o.buildings[0].type === "ranch" && o.buildings[0].level === 3,
+              "farm retained",
+            );
+            check(
+              !tutorial.active &&
+                ev.piratePeaceUntil === 23 &&
+                state.up.cannon === 5 &&
+                ev.claims[40],
+              "legacy progress",
+            );
+            check(
+              !state.stats.guardKills && islands.every((i) => !i.caveExplored),
+              "no invented kills",
+            );
+            check(
+              islands.every((i) => i.buildSites.length >= 3),
+              "retrofit",
+            );
+            save();
+          }, index);
+        }
+        if (test === "controls") {
+          await run(() => {
+            check(bossLairs.length === 4, "default bosses");
+            check(BOSS_LEASH_RADIUS === 620, "leash");
+            state.up.cannon = 12;
+            updateHUD();
+            render(1);
+          });
+          await shot("controls-hud");
+          await run(() => {
+            const e = EVENTS.drifter;
+            ev.active = { ...e, ...e.make(), left: 35, id: "drifter" };
+            refreshEventPanel(true);
+            check(
+              document.querySelectorAll("#eventPanel .evChoice").length > 0,
+              "event",
+            );
+          });
+          await shot("controls-event");
+          await run(() => {
+            ev.active = null;
+            refreshEventPanel(true);
+            keys.Space = true;
+            cannonT = 0;
+          });
+          await p.waitForTimeout(140);
+          await run(() => {
+            keys.Space = false;
+            check(cannonballs.length > 0 || cannonT > 0, "fire");
+            toggleGearPanel();
+            window.pauseTime = state.stats.time;
+          });
+          await p.waitForTimeout(100);
+          await run(() => {
+            check(pauseTime === state.stats.time, "pause");
+            toggleGearPanel();
+            const dock = startingIsland;
+            check(
+              setAutoNavDestination(dock.x, dock.y, 0, dock) !== false,
+              "nav",
+            );
+            cancelAutoNav(true);
+          });
+        }
         if (test === "camp") {
-          if (test === "camp") {
-            await run(() => {
-              const bases = islands.filter((o) => o.pirateBase);
-              check(
-                bases.length === 4 && !tutorialTargetIsland().pirateBase,
-                "placement",
-              );
-              const o = bases[0];
-              nearIsl = o;
-              boat.x = o.x + o.R + 20;
-              boat.y = o.y;
-              toggleDock();
-              updateCampBases(12);
-              check(
-                o.campBuildings.every((b) => b.stock > 0),
-                "production",
-              );
-              const c = captainUnit(),
-                g = o.beasts[0];
-              const hp = c.hp;
-              updateCrew(0.15);
-              updateBeasts(0.05);
-              check(g.aggro && g.target, "aggro");
-              c.x = g.x;
-              c.y = g.y;
-              g.atkT = 0;
-              updateBeasts(0.05);
-              check(c.hp < hp, "strike");
-              const sailor = crew[1];
-              Object.assign(sailor, { x: g.x, y: g.y, delay: 0, st: "shore" });
-              c.aboard = true;
-              g.atkT = 0;
-              updateBeasts(0.05);
-              check(sailor.st === "fight" && g.target === sailor, "fight");
-              c.aboard = false;
-              cam.x = c.x - 240;
-              cam.y = c.y - 135;
-              render(1);
-              updateDockPanel(true);
+          await run(() => {
+            const bases = islands.filter((o) => o.pirateBase);
+            check(
+              bases.length === 4 && !tutorialTargetIsland().pirateBase,
+              "placement",
+            );
+            const o = bases[0];
+            nearIsl = o;
+            boat.x = o.x + o.R + 20;
+            boat.y = o.y;
+            toggleDock();
+            updateCampBases(12);
+            check(
+              o.campBuildings.every((b) => b.stock > 0),
+              "production",
+            );
+            const c = captainUnit(),
+              g = o.beasts[0];
+            const hp = c.hp;
+            updateCrew(0.15);
+            updateBeasts(0.05);
+            check(g.aggro && g.target, "aggro");
+            c.x = g.x;
+            c.y = g.y;
+            g.atkT = 0;
+            updateBeasts(0.05);
+            check(c.hp < hp, "strike");
+            const sailor = crew[1];
+            Object.assign(sailor, { x: g.x, y: g.y, delay: 0, st: "shore" });
+            c.aboard = true;
+            g.atkT = 0;
+            updateBeasts(0.05);
+            check(sailor.st === "fight" && g.target === sailor, "fight");
+            c.aboard = false;
+            cam.x = c.x - 240;
+            cam.y = c.y - 135;
+            render(1);
+            updateDockPanel(true);
+          });
+          await shot("camp");
+          await run(() => {
+            const o = state.docked,
+              b = o.campBuildings[0],
+              c = captainUnit();
+            for (const g of o.beasts) {
+              g.hp = 0;
+              beastDeath(o, g);
+            }
+            check(o.campChestDone && !checkStrongholdClear(o), "clear once");
+            Object.assign(c, {
+              x: b.x,
+              y: b.y,
+              hp: 20,
+              aboard: false,
+              atkT: 0,
             });
-            await shot("camp");
-            await run(() => {
-              const o = state.docked,
-                b = o.campBuildings[0],
-                c = captainUnit();
-              for (const g of o.beasts) {
-                g.hp = 0;
-                beastDeath(o, g);
-              }
-              check(o.campChestDone && !checkStrongholdClear(o), "clear once");
-              Object.assign(c, {
-                x: b.x,
-                y: b.y,
-                hp: 20,
-                aboard: false,
-                atkT: 0,
-              });
-              mouse.inside = false;
-              captainAttack();
-              check(b.hp < b.maxHp, "captain");
-              const before = crates.length;
-              damageCampBuilding(o, b, 100, c);
-              check(b.ruined && crates.length === before + 1, "demolition");
-              save();
+            mouse.inside = false;
+            captainAttack();
+            check(b.hp < b.maxHp, "captain");
+            const before = crates.length;
+            damageCampBuilding(o, b, 100, c);
+            check(b.ruined && crates.length === before + 1, "demolition");
+            const target = o.campBuildings[1],
+              hp = target.hp;
+            state.up.cannon = 1;
+            cannonballs.push({
+              x: target.x,
+              y: target.y,
+              dx: 1,
+              dy: 0,
+              speed: 0,
+              traveled: 0,
+              range: 200,
             });
-            await p.reload();
-            await run(() => {
-              const o = islands.find((i) => i.pirateBase);
-              check(
-                o.campChestDone &&
-                  o.campBuildings[0].ruined &&
-                  !o.beasts.length,
-                "load",
-              );
-            });
-          }
+            updateCannonballs(0.01);
+            check(target.hp < hp, "camp cannon");
+            save();
+          });
+          await p.reload();
+          await run(() => {
+            const o = islands.find((i) => i.pirateBase);
+            check(
+              o.campChestDone && o.campBuildings[0].ruined && !o.beasts.length,
+              "load",
+            );
+          });
         }
         if (test === "farm") {
           await dock();
@@ -323,6 +442,17 @@ const tests = [
               document.querySelector(".row.pick[data-k=wood].tutorialFocus"),
               "wood focus",
             );
+          });
+          await p.waitForTimeout(60);
+          await run(() => {
+            if (mobileMode) {
+              const t = $("tutorialPanel").getBoundingClientRect(),
+                d = $("dockPanel").getBoundingClientRect();
+              check(
+                t.bottom <= d.top || t.right <= d.left,
+                "mobile tutorial overlap",
+              );
+            }
           });
           await shot("gather-wood");
           await run(() => {
@@ -720,7 +850,8 @@ const tests = [
           });
         }
         if (test === "preview") {
-          await p.goto(file + "?bossPreview=1");
+          if (!(await run(() => BOSS_PREVIEW)))
+            await p.goto(file + "?bossPreview=1");
           await run(() => {
             check(
               BOSS_PREVIEW &&
@@ -750,6 +881,15 @@ const tests = [
             boxes[2].click();
             boxes[6].click();
             check(boxes[6].checked, "swap");
+          });
+          await run(() => {
+            const r = $("partyDialog").getBoundingClientRect();
+            check(
+              r.top > 0 &&
+                r.bottom <= innerHeight &&
+                Math.abs(r.x + r.width / 2 - innerWidth / 2) < 2,
+              "dialog fit",
+            );
           });
           await shot("cave-party");
           await run(() => {

@@ -4,8 +4,21 @@
 
 - `codex/takeover` 从 `eed5d18` 接管。已移植海盗据点、资源点和农场，合入陆兽音乐判定、船炮与道具、七步教程、开局补给、建筑分组和普通洞穴。旧的两个未提交工作区保留原状。
 - 从 `src/` 修改代码，按 README 构建并运行浏览器回归。发布页仍是根目录 `index.html`，完整离线版由 `node scripts/build.mjs --offline` 生成。仅在开发与测试时需要 Node。首次拆分前后根页面的 Git 对象均为 `8b05cc3a8a2bd2c9810fb36d7c1d3a75b637a38e`。
-- 存档仍用原键。新增字段在 `src/save/persistence.js` 兼容旧值。加载早于大多数模块的顶层初始化，注意不要从 load 读取尚未初始化的常量。测试默认使用独立浏览器上下文。
+- 存档仍用原键。新增字段在 `src/save/persistence.js` 兼容旧值。初始化顺序集中在 `src/core/bootstrap.js`。事件、建筑、里程碑等声明完成后才读档，避免恢复到一半遇到未初始化变量。测试默认使用独立浏览器上下文。
+- 航海任务以 `state.questsDone` 记录已结算进度，守卫击杀和岛主击杀在 `state.stats` 累计。读档与日志截断均不会重复领取。科技研究门槛照旧，建造实验室门槛为 10 人。全员按原有岗位索引分配装备。接舷和洞穴共用 `src/combat/targeting.js`。
+- 默认玩法保留四海守卫。新版洞穴战为 `--preview` 试玩稿，未套用已废止的四海难度表。选人、随从、受挫减速与重试均为预览设定。普通存档、开发存档、预览存档互相独立。
 - 本次只交付工作分支，不自动打标签或发布 main。以下是历史记录，旧版开发、提交与部署说明仅供追溯。
+
+### 接管提交与验收
+
+| 范围 | 提交 | 主要模块 |
+| --- | --- | --- |
+| 黑帆据点、资源点、农场、陆兽音乐 | `bcc3e39`、`5fd3dd2`、`79fb816` | `world/camps`、`combat/camps`、`economy/sites`、`audio/playback` |
+| 船炮与消耗品、教程、开局、建筑、洞穴 | `af54afe`、`02bb0a6`、`7bfff48`、`738c1b7`、`a8c5bb7` | `core/stats`、`ui/gear`、`ui/tutorial`、`core/state`、`ui/dock`、`world/caves` |
+| 开发源码与发布构建 | `333c775` | `src/scripts.txt`、`scripts/build.mjs`、`tests/game.cjs` |
+| 日志、配装、接舷、洞穴预览 | `b3d7f75`、`86b1504`、`8eb9543`、`eff964b` | `world/quests`、`crew/equipment`、`combat/boarding`、`combat/guardian-caves` |
+
+浏览器测试使用 Chrome 独立上下文，桌面 1280×720、2048×1152，触控模拟 390×844。部分场景直接注入测试资源、战斗对象和旧档字段来验证边界，未进行全流程长时间平衡测试。音频仅验证战斗触发逻辑与本地打包。截图位于 `ui-audit/`。
 
 ## 历史交接记录（截至 v4.7.1）
 

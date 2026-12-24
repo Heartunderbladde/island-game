@@ -9,7 +9,9 @@ const read = (p) => readFileSync(join(root, p), "utf8").replace(/\r\n/g, "\n");
 const source = (p) => read("src/" + p);
 const args = process.argv.slice(2);
 if (args.some((a) => !["--check", "--offline", "--preview"].includes(a)))
-  throw Error("Usage: node scripts/build.mjs [--offline] [--preview] [--check]");
+  throw Error(
+    "Usage: node scripts/build.mjs [--offline] [--preview] [--check]",
+  );
 const preview = args.includes("--preview");
 const offline = preview || args.includes("--offline");
 const files = source("scripts.txt").trim().split(/\s+/);
@@ -52,6 +54,8 @@ if (offline) {
   // Use only the two credited, local tracks. The daily track is its own offline fallback.
   for (const name of ["daily", "combat"]) {
     const track = "audio/mondstadt-" + name + ".mp3";
+    if (!html.includes("'" + track + "'"))
+      throw Error("Missing local track reference: " + track);
     const bytes = readFileSync(join(root, track));
     html = html.replaceAll(
       "'" + track + "'",
@@ -63,8 +67,18 @@ if (offline) {
     "this.devAudio.load();",
   );
 }
-if (preview) html=html.replace('<html lang="zh-CN">','<html lang="zh-CN" data-boss-preview>').replace('<title>海岛小船</title>','<title>海岛小船 · 守卫洞穴预览</title>');
-const target = preview ? "dist/island-game-boss-preview.html" : offline ? "dist/island-game.html" : "index.html";
+if (preview)
+  html = html
+    .replace('<html lang="zh-CN">', '<html lang="zh-CN" data-boss-preview>')
+    .replace(
+      "<title>海岛小船</title>",
+      "<title>海岛小船 · 守卫洞穴预览</title>",
+    );
+const target = preview
+  ? "dist/island-game-boss-preview.html"
+  : offline
+    ? "dist/island-game.html"
+    : "index.html";
 if (args.includes("--check")) {
   if (read(target) !== html)
     throw Error(target + " differs from sources. Rebuild before committing.");

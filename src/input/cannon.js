@@ -24,6 +24,7 @@ canvas.addEventListener('mouseleave',()=>{mouse.inside=false});
 const pan = {x: 0, y: 0, dragging: false, lastT: 0, zoomHoldT: 0};
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 canvas.addEventListener('mousedown', e => {
+  if(boarding) return;
   if(e.button === 0){
     updateMouseFromClient(e.clientX,e.clientY,true);
     const prompt=repairPromptAt(mouse.x,mouse.y);

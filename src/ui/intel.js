@@ -1,6 +1,7 @@
 // ================= 望远镜远程岛屿情报 =================
 function islandIntelInfo(o, idx){
   const raiders = aliveRaiders(o).length;
+  const guards = o.beasts.filter(b=>b.isCampPirate && b.hp>0).length;
   const beasts = o.beasts.filter(b => !b.isRaider && !b.isCampPirate && b.hp > 0).length;
   const garCrew = o.garrisonCrew || [];
   const garWork = availableGarrisonWorkers(o).length;
@@ -20,11 +21,11 @@ function islandIntelInfo(o, idx){
     byType[b.type].n++; byType[b.type].maxLv = Math.max(byType[b.type].maxLv, b.level || 1);
   }
   const bHpSum = o.buildings.reduce((s, b) => s + Math.floor(b.hp || 0), 0);
-  return {o, idx, raiders, beasts, garWork, garFight, shoreFight, activeB, ruins: ruinsList.length,
+  return {o, idx, raiders, guards, beasts, garWork, garFight, shoreFight, activeB, ruins: ruinsList.length,
     ruinsTypes: ruinsList.map(b => (BUILDINGS[b.type] ? BUILDINGS[b.type].name : b.type)),
     bossAlive, bossHp: bossAlive ? Math.ceil(o.boss.hp) : 0, bossMax: bossAlive ? Math.ceil(o.boss.maxHp || o.boss.hp) : 0,
     bossAggro, fighting, alert, stock, byType, stockText: Object.keys(stock).map(k => RES_CN[k] + '+' + stock[k]).join(' ') || '无',
-    sig: [raiders,beasts,garWork,garFight,shoreFight,activeB,ruinsList.length,bHpSum,stockTextKey(stock),
+    sig: [raiders,guards,beasts,garWork,garFight,shoreFight,activeB,ruinsList.length,bHpSum,stockTextKey(stock),
       o.buildings.map(b=>b.type+(b.level||1)+(b.ruined?'r':'')).join(','),
       state.docked === o, o.dock, o.garrison, !!o.cave, o.cave ? caveStatus(o) : '', fighting, alert, o.shipT ? Math.ceil(o.shipT) : 0].join('|')
   };
@@ -72,7 +73,7 @@ function renderIntelPanel(force){
       '<div class="cardHead"><span class="cardTitle">' + o.name + '</span><span class="cardActions">' + statusTag + metaTags + '</span></div>' +
       '<div class="cardSub">驻守 <b>' + o.garrison + '</b> 人 · 在岗 ' + i.garWork + ' · 战斗 ' + (i.garFight + i.shoreFight) + ' 人 · ' + stockLine + '</div>' +
       '<div class="cardSub">建筑 <b>' + o.buildings.length + '</b> 座（在用/完好 ' + i.activeB + ' · 废墟 ' + i.ruins + '）· ' + bNames + '</div>' + ruinLine +
-      '<div class="cardSub">敌情：野兽 ' + i.beasts + ' · 登岛海盗 <b style="color:' + (i.raiders ? '#ff8f8f' : '#9fe08a') + '">' + i.raiders + '</b>' + bossLine + caveLine + '</div>' +
+      '<div class="cardSub">敌情：野兽 ' + i.beasts + ' · 登岛海盗 <b style="color:' + (i.raiders ? '#ff8f8f' : '#9fe08a') + '">' + i.raiders + '</b>' + (o.pirateBase?' · 黑帆守卫 '+i.guards:'') + bossLine + caveLine + '</div>' +
       '<div class="intelActions"><button class="btnMini" data-intelgo="' + i.idx + '">🧭 设为航线前往</button><span class="dim" style="font-size:11px">远程情报不受航行影响；前往需正常离港/航行</span></div></div>';
   }).join('');
   const st = panel.scrollTop;

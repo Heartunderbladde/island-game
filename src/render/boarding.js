@@ -1,6 +1,7 @@
 function drawBoarding(t){
   const panel=$('battleView');
-  if(panel.hidden===!!boarding) panel.hidden=!boarding;
+  const hidden = !boarding;
+  if(panel.hidden !== hidden) panel.hidden = hidden;
   if(!boarding) return;
   const b=boarding,W=270,H=142,px=0,py=0;
   const ctx=$('battleCanvas').getContext('2d');

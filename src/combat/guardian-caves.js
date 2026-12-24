@@ -9,6 +9,7 @@ function setupGuardianCaves(){
     o.name=o.guardian.name+'洞 · '+o.name;
   }
   $('mapCaption').textContent='蓝菱形 · 守卫洞穴';
+  $('mapLegend').firstElementChild.textContent='◆ 海域守卫 · 蓝 ◆ 洞穴';
 }
 function chooseGuardianParty(o){
   if(boarding || !o.guardian || state.trophies[o.guardian.id] || rally.active || state.docked!==o) return;

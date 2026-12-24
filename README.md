@@ -107,6 +107,19 @@ python -m http.server 8000
 http://localhost:8000/index.html
 ```
 
+## 配装与战斗指挥
+
+按 G 可查看全员岗位、装备和战力，包括驻守和货船岗位。战力综合攻击、攻速、生命、护甲和射程。接舷自动选择随船战力前五名。点敌人安排集火顺序，再点一次将其移除。目标阵亡后自动切换，点「清除指令」恢复自动选敌。
+
+### 守卫洞穴预览
+
+普通版维持四只海域守卫。双击 `dist/island-game-boss-preview.html` 或给页面地址加 `?bossPreview=1` 可进入独立预览。预览使用单独的存档和地图种子，不会继承普通版的人口和装备。
+
+- 海上保留深海巨章与利维坦。海图西南、东南的蓝菱形分别是幽灵海蛇和远古巨蟹的洞穴。停靠后点「选择队伍」。
+- 预览默认勾选战力最高的 5 名可用随船人员，可换人或只带 1 人。船长可选，驻守和货船岗位不参战。
+- 预览战斗暂用一名守卫与两名随从，限时 45 秒。期间外部世界停止推进，战斗持续自动进行。胜利获得对应潮汐密钥及两个高级宝箱，失败后行动减速 10 秒，可以重试。普通探索洞穴的结算互相独立。
+- 这组规则供试玩评估。正式分配、选人资格、技能与失败代价仍待确定。
+
 ## 修改源码与构建
 
 开发使用 Node.js 18 或更高版本。构建只用 Node 内置模块，支持离线运行。
@@ -115,10 +128,11 @@ http://localhost:8000/index.html
 | --- | --- |
 | `node scripts/build.mjs` | 重建根目录的 `index.html`，供 Pages 和本地试玩，背景音乐从相邻的 `audio/` 加载 |
 | `node scripts/build.mjs --offline` | 生成可单独拷走的 `dist/island-game.html`，内嵌两首已署名音乐，不需要服务器 |
+| `node scripts/build.mjs --preview` | 生成独立的守卫洞穴预览版，包含本地音乐 |
 | `node scripts/build.mjs --check` | 检查模块清单、语法和发布物是否与源码一致 |
 | `node tests/game.cjs` | 用本机 Chrome 检验桌面和模拟触屏交互。测试环境需先安装 `npm install --no-save --package-lock=false playwright-core` |
 
-编辑 `src/index.template.html`、`src/styles.css` 和 `src/` 下对应的 JS 文件。模块按 `src/scripts.txt` 的顺序在同一经典脚本中执行，保留现有全局状态和初始化顺序。增加模块时将相对路径加入清单。合并分支时先处理源码冲突，最后重新构建并提交根页面。测试可用 `GAME_FILE` 指向离线文件，`CAPTURE=1` 更新截图。切换文件路径或域名时浏览器可能使用不同的存档空间。
+编辑 `src/index.template.html`、`src/styles.css` 和 `src/` 下对应的 JS 文件。模块按 `src/scripts.txt` 的顺序在同一经典脚本中执行，保留现有全局状态和初始化顺序。增加模块时将相对路径加入清单。合并分支时先处理源码冲突，最后重新构建并提交根页面。在 PowerShell 中可设置 `$env:CAPTURE="1"` 更新 `ui-audit/` 截图。指定 `$env:GAME_FILE="dist/island-game.html"` 时，测试将禁用浏览器网络并检查有无外部依赖。预览版单独运行 `node tests/game.cjs preview`。切换文件路径或域名时浏览器可能使用不同的存档空间。
 
 ## 存档
 

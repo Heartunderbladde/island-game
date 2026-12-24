@@ -521,7 +521,7 @@ body.mobile-ui .panel{touch-action:pan-y;user-select:text;-webkit-user-select:te
 .battleOrders{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:4px 8px;font-size:14px}
 #clearOrders{min-height:36px;touch-action:manipulation}
 
-#partyDialog{width:min(92vw,460px);padding:14px;background:#0d243a;color:#edf6ff;border:1px solid #e8c979;max-height:90dvh}
+#partyDialog{margin:auto;inset:0;width:min(92vw,460px);padding:14px;background:#0d243a;color:#edf6ff;border:1px solid #e8c979;max-height:90dvh}
 #partyDialog::backdrop,#caveBackdrop{background:rgba(7,22,38,.72)}
 #caveBackdrop{position:fixed;inset:0;z-index:1700}
 #caveBackdrop:not([hidden])+#battleView{z-index:1701}
@@ -530,3 +530,14 @@ body.mobile-ui .panel{touch-action:pan-y;user-select:text;-webkit-user-select:te
 #partyList input{accent-color:#e8c979;width:18px;height:18px;flex-shrink:0}
 #partyDialog h3{margin:0;color:#ffe5a0}
 #partyList label:hover{background:#12304a}
+
+/* Leave the current objective and the highlighted resource visible together. */
+.mobile-ui.dock-tutorial #tutorialPanel{z-index:65;width:min(76vw,350px);right:auto;left:5vw;font-size:12px}
+@media (orientation:portrait){
+  .mobile-ui.dock-tutorial #dockPanel{top:calc(202px + env(safe-area-inset-top))!important;
+    transform:translateX(-50%)!important;max-height:min(520px,calc(100dvh - 216px - env(safe-area-inset-top)))!important}
+}
+@media (orientation:landscape){
+  .mobile-ui.dock-tutorial #tutorialPanel{width:29vw;left:2vw;max-height:42dvh}
+  .mobile-ui.dock-tutorial #dockPanel{left:66%!important;width:65vw!important}
+}

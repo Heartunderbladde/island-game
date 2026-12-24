@@ -89,7 +89,7 @@ function handleBuildSiteClick(o, s){
 }
 function buildSiteHitAt(mx, my){
   for(const o of islands){
-    if(!o.buildSites) continue;
+    if(!o.buildSites || state.docked!==o || rally.active) continue;
     for(const s of o.buildSites){
       if(slotBuilding(o, s)) continue;
       const px = s.x - cam.x, py = s.y - cam.y;

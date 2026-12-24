@@ -73,6 +73,6 @@ function sampleOnLocal(o, lrng){
     const x = o.x + Math.cos(a) * r, y = o.y + Math.sin(a) * r;
     if(insideIsland(o, x, y)) return {x, y};
   }
-  return {x: o.x, y: o.y};
+  return fixedCampPoint(o);
 }
 

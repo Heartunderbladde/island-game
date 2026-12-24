@@ -155,7 +155,7 @@ function endCanvasTouches(e, cancelled=false){
   }
 }
 function handleTouchTap(x, y){
-  if(captainNameModalOpen || upOpen || gearOpen || techOpen || loreOpen || intelOpen) return;
+  if(boarding || captainNameModalOpen || upOpen || gearOpen || techOpen || loreOpen || intelOpen) return;
   updateMouseFromClient(x, y, false);
   const site=buildSiteHitAt(mouse.x,mouse.y);
   if(site){ handleBuildSiteClick(site.o,site.s); return; }

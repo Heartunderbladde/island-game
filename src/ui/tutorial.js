@@ -120,6 +120,9 @@ function applyTutorialFocus(){
 }
 function updateTutorialUI(){
   const panel=$('tutorialPanel');
+  const dockHint=mobileMode && tutorial.active && state.docked && $('dockPanel').style.display==='block' &&
+    !upOpen && !gearOpen && !loreOpen && !techOpen && !intelOpen;
+  document.body.classList.toggle('dock-tutorial',!!dockHint);
   if(upOpen || gearOpen || loreOpen || techOpen || intelOpen){ panel.style.display='none'; return; }
   if(!tutorial.active && tutorialFadeT <= 0){ panel.style.display='none'; return; }
   const house=tutorialHasHouse(),dockClosed=!!state.docked&&$('dockPanel').style.display!=='block';
@@ -133,8 +136,8 @@ function updateTutorialUI(){
     '点岛屿资源行的「木材」设为优先，船舱存够 38 木材',
     '改点「石料」设为优先，船舱存够 31 石料',
     '在建造区建一间居民房屋，提高人口上限',
-    '点右上「☰ 菜单」→「升级」，安装船炮（20木+25石）',
-    '点右下「起航」，装好船炮后直接点海面往教练靶开炮'
+    '关掉岛屿面板，点「☰ 菜单」→「升级」安装船炮',
+    state.docked?'关闭岛屿面板，点右下「起航」':'点海面的教练浮标开炮'
   ];
   let text=mobileMode?mobileTips[tutorial.step]:TUTORIAL_TEXT[tutorial.step];
   if((tutorial.step>=2&&tutorial.step<=4)&&dockClosed)text=mobileMode?'点右下「岛屿」重开面板，再继续教程':'按 Tab 或点「岛屿」重开面板，再继续教程';
