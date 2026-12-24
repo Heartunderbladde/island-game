@@ -1,4 +1,4 @@
-/index.html text eol=lf
+/index.html text eol=lf linguist-generated=true
 /src/** text eol=lf
 /scripts/** text eol=lf
 /tests/** text eol=lf

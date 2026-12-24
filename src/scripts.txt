@@ -1,3 +1,5 @@
+# GLOBAL LOAD ORDER — all modules share one classic-script scope.
+# Order is significant. Add new modules after their dependencies and before core/bootstrap.js.
 core/runtime.js
 audio/playback.js
 world/terrain.js
@@ -71,6 +73,7 @@ world/quests.js
 ui/journal.js
 ui/tutorial.js
 ui/lab-guide.js
+# Bootstrap and main loop (keep last)
 core/bootstrap.js
 dev/cheats.js
 core/loop.js

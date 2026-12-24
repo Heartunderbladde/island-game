@@ -1,0 +1,8 @@
+index.html
+dist/
+node_modules/
+ui-audit/
+screenshots/
+audio/
+dev-cheat/
+docs/history/

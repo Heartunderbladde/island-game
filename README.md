@@ -134,9 +134,9 @@ http://localhost:8000/index.html
 | `node scripts/build.mjs --offline` | 生成可单独拷走的 `dist/island-game.html`，内嵌两首已署名音乐，不需要服务器 |
 | `node scripts/build.mjs --preview` | 生成兼容旧预览存档的离线页，玩法与默认版相同 |
 | `node scripts/build.mjs --check` | 检查模块清单、语法和发布物是否与源码一致 |
-| `node tests/game.cjs` | 用本机 Chrome 检验桌面和模拟触屏交互。测试环境需先安装 `npm install --no-save --package-lock=false playwright-core` |
+| `node tests/game.cjs [case ...]` | 用本机 Chrome 检验桌面和模拟触屏交互；不传 case 跑全部，case 位于 `tests/cases/`。测试环境需先安装 `npm install --no-save --package-lock=false playwright-core` |
 
-编辑 `src/index.template.html`、`src/styles.css` 和 `src/` 下对应的 JS 文件。模块按 `src/scripts.txt` 的顺序在同一经典脚本中执行，保留现有全局状态和初始化顺序。增加模块时将相对路径加入清单。合并分支时先处理源码冲突，最后重新构建并提交根页面。在 PowerShell 中可设置 `$env:CAPTURE="1"` 更新 `ui-audit/` 截图。指定 `$env:GAME_FILE="dist/island-game.html"` 时，测试将禁用浏览器网络并检查有无外部依赖。运行 `node tests/game.cjs guardians guardian-legacy` 检查默认洞穴战和旧档，`node tests/game.cjs preview` 检查旧预览入口。切换文件路径或域名时浏览器可能使用不同的存档空间。
+开发/代理默认先看 [AGENTS.md](AGENTS.md)；低 token 的任务分工与验收流程见 [docs/agent-workflow.md](docs/agent-workflow.md)。编辑 `src/index.template.html`、`src/styles.css` 和 `src/` 下对应的 JS 文件。模块按 `src/scripts.txt` 的顺序在同一经典脚本中执行，保留现有全局状态和初始化顺序。增加模块时将相对路径加入清单。合并分支时先处理源码冲突，最后重新构建并提交根页面。在 PowerShell 中可设置 `$env:CAPTURE="1"` 更新 `ui-audit/` 截图。指定 `$env:GAME_FILE="dist/island-game.html"` 时，测试将禁用浏览器网络并检查有无外部依赖。运行 `node tests/game.cjs guardians guardian-legacy` 检查默认洞穴战和旧档，`node tests/game.cjs preview` 检查旧预览入口。切换文件路径或域名时浏览器可能使用不同的存档空间。
 
 ## 存档
 
@@ -148,12 +148,15 @@ http://localhost:8000/index.html
 ## 项目文件
 
 - `index.html` 是构建产物，请从源码修改游戏。
+- `AGENTS.md`：开发/代理的默认入口（工作规则、常用命令、目录地图、协作约束）。
+- `docs/`：[文档索引](docs/README.md)，包括 [架构与改动地图](docs/architecture.md)、[低 token 任务流程](docs/agent-workflow.md)、`tasks/` 任务单与 `history/` 历史归档。
 - `src/core` 包含状态、数值和主循环，`src/save` 处理存档及迁移。
 - `src/economy` 管理建筑、科技、交易与物品，`src/world` 管理地图、事件与航行，`src/crew` 管理船员。
 - `src/combat` 管理敌人与战斗，`src/render` 绘制场景，`src/ui` 管理面板，`src/input` 处理输入，`src/audio` 管理声音。
+- `tests/game.cjs` 是浏览器回归入口；具体功能 case 在 `tests/cases/`，结构与新增方法见 [tests/README.md](tests/README.md)。
 - `DESIGN.md`：UI 视觉与交互设计规范。
-- `HANDOFF.md`：版本变更、测试记录和后续交接信息。
-- `V4_ROADMAP.md`：人口、科技、战斗重做与后续母港/岗位/医疗路线。
+- `HANDOFF.md`：当前状态与关键约束摘要；旧版长交接和旧设计稿已归档到 `docs/history/`，日常开发无需读取。
+- `V4_ROADMAP.md`：中长线玩法路线。
 - `ui-audit/`：UI 审查与回归截图。
 
 ## 版本管理

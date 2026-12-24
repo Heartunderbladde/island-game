@@ -14,7 +14,10 @@ if (args.some((a) => !["--check", "--offline", "--preview"].includes(a)))
   );
 const preview = args.includes("--preview");
 const offline = preview || args.includes("--offline");
-const files = source("scripts.txt").trim().split(/\s+/);
+const files = source("scripts.txt")
+  .split("\n")
+  .map((line) => line.trim())
+  .filter((line) => line && !line.startsWith("#"));
 const seen = new Set(files);
 if (seen.size !== files.length) throw Error("Duplicate file in scripts.txt");
 function checkFiles(dir = "") {
