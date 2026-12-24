@@ -51,6 +51,7 @@ body.captain-control #game{cursor:crosshair;}
   #leakOverlay.on{animation:none;opacity:1;}
   #hud #leakWarn.warn{animation:none;}
   #banner{transition:none;}
+  #prompt{transition:none;}
 }
 .chip{display:inline-block;padding:1px 8px;border:1px solid var(--ui-line-soft);
   border-radius:5px;background:rgba(10,28,46,.6);font-size:.9em;line-height:1.6;}
@@ -123,7 +124,9 @@ button:not(:disabled):hover{background:#3a86c8;border-color:var(--ui-gold);}
   image-rendering:pixelated;width:15%;height:auto;background:#123c5e;z-index:10;}
 #prompt{position:absolute;bottom:12%;left:50%;transform:translateX(-50%);
   background:var(--ui-bg);border:2px solid var(--ui-gold);border-radius:6px;padding:5px 14px;
-  font-size:clamp(12px,2vmin,17px);color:#ffe9a8;display:none;white-space:nowrap;z-index:11;}
+  font-size:clamp(12px,2vmin,17px);color:#ffe9a8;display:none;white-space:nowrap;z-index:11;
+  transition:opacity .4s ease;}
+#prompt.fading{opacity:0;}
 #help{position:absolute;bottom:8px;left:8px;font-size:clamp(12px,1.6vmin,14px);
   color:#b9d4ea;pointer-events:none;z-index:9;}
 

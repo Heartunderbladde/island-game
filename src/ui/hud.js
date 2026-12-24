@@ -65,32 +65,63 @@ function updateHUD(){
   $('btnIsland').setAttribute('aria-expanded', islandOpen ? 'true' : 'false');
   $('btnIsland').title = (islandOpen ? '关闭' : '打开') + '岛屿面板 (Tab)';
 }
-function updatePrompt(){
+let promptHideTimer = 0;
+function showPrompt(text){
   const p = $('prompt');
+  clearTimeout(promptHideTimer);
+  p.classList.remove('fading');
+  p.textContent = text;
+  p.style.display = 'block';
+}
+function fadePrompt(){
+  const p = $('prompt');
+  if(p.style.display === 'none' || p.classList.contains('fading')) return;
+  clearTimeout(promptHideTimer);
+  p.classList.add('fading');
+  promptHideTimer = setTimeout(() => {
+    p.style.display = 'none';
+    p.classList.remove('fading');
+  }, 400);
+}
+function hidePromptNow(){
+  const p = $('prompt');
+  clearTimeout(promptHideTimer);
+  p.classList.remove('fading');
+  p.style.display = 'none';
+}
+function updatePrompt(){
   if(rally.active){
-    p.textContent = '集结登船 ' + rally.boarded + '/' + Math.max(rally.boarded, rally.total) + ' · 船员小跑回船后自动起航';
-    p.style.display = 'block'; return;
+    showPrompt('集结登船 ' + rally.boarded + '/' + Math.max(rally.boarded, rally.total) + ' · 船员小跑回船后自动起航');
+    return;
   }
   if(mobileMode){
     if(state.docked){
       const panelClosed = $('dockPanel').style.display !== 'block';
-      p.textContent = panelClosed ? (captainControllable() ? '已停靠 ' + state.docked.name + ' · 摇杆控船长/点屏幕攻击 · 点「起航」集结回船' : '已停靠 ' + state.docked.name + ' · 点「岛屿」开面板 / 点「起航」出海') : '';
-      p.style.display = panelClosed ? 'block' : 'none';
+      if(!panelClosed){ hidePromptNow(); return; }
+      if(captainControllable()){
+        if(tutorial.active) showPrompt('已停靠 ' + state.docked.name + ' · 摇杆控船长/点屏幕攻击 · 点「起航」集结回船');
+        else fadePrompt();
+      } else {
+        showPrompt('已停靠 ' + state.docked.name + ' · 点「岛屿」开面板 / 点「起航」出海');
+      }
     } else if(nearIsl){
-      p.textContent = '已靠近 ' + nearIsl.name + ' · 点右侧「停靠」泊船';
-      p.style.display = 'block';
-    } else p.style.display = 'none';
+      showPrompt('已靠近 ' + nearIsl.name + ' · 点右侧「停靠」泊船');
+    } else hidePromptNow();
     return;
   }
   if(state.docked){
     const panelClosed = $('dockPanel').style.display !== 'block';
-    p.textContent = captainControllable() ? '已停靠 ' + state.docked.name + (panelClosed ? ' · Tab 面板' : '') + ' · WASD 移动船长 · 左键/空格攻击 · E 集结回船' : '已停靠 ' + state.docked.name + (panelClosed ? ' · 按 Tab 打开岛屿面板' : '') + ' · 按 E 起航';
-    p.style.display = 'block';
+    if(captainControllable()){
+      // 教程结束后不再常驻显示登岛操作提示，让出画面。
+      if(tutorial.active) showPrompt('已停靠 ' + state.docked.name + (panelClosed ? ' · Tab 面板' : '') + ' · WASD 移动船长 · 左键/空格攻击 · E 集结回船');
+      else fadePrompt();
+    } else {
+      showPrompt('已停靠 ' + state.docked.name + (panelClosed ? ' · 按 Tab 打开岛屿面板' : '') + ' · 按 E 起航');
+    }
   } else if(nearIsl){
-    p.textContent = '按 E 停靠 ' + nearIsl.name;
-    p.style.display = 'block';
+    showPrompt('按 E 停靠 ' + nearIsl.name);
   } else {
-    p.style.display = 'none';
+    hidePromptNow();
   }
 }
 const MARK = {normal: '·', top: '★', ban: '✕'};
