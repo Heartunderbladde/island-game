@@ -130,6 +130,8 @@ function makeIslands(legacyCount=16){
   // 离出生点最近的岛必定五种资源全有
   let near0 = arr[0];
   for(const o of arr) if(Math.hypot(o.x-WORLD_W/2, o.y-WORLD_H/2) < Math.hypot(near0.x-WORLD_W/2, near0.y-WORLD_H/2)) near0 = o;
+  // 保留生成时的随机序列，在分配守卫和模板之前清掉初始岛洞口。
+  Object.assign(near0,{cave:false,cavePos:null,caveCd:0,caveExplored:false});
   Object.keys(near0.max).forEach(k => { if(near0.max[k] <= 0) near0.max[k] = ri(150, 260); });
   near0.res = Object.assign({}, near0.max);
   setupPirateStrongholds(arr);

@@ -4100,6 +4100,8 @@ function makeIslands(legacyCount=16){
   // 离出生点最近的岛必定五种资源全有
   let near0 = arr[0];
   for(const o of arr) if(Math.hypot(o.x-WORLD_W/2, o.y-WORLD_H/2) < Math.hypot(near0.x-WORLD_W/2, near0.y-WORLD_H/2)) near0 = o;
+  // 保留生成时的随机序列，在分配守卫和模板之前清掉初始岛洞口。
+  Object.assign(near0,{cave:false,cavePos:null,caveCd:0,caveExplored:false});
   Object.keys(near0.max).forEach(k => { if(near0.max[k] <= 0) near0.max[k] = ri(150, 260); });
   near0.res = Object.assign({}, near0.max);
   setupPirateStrongholds(arr);
@@ -4277,8 +4279,10 @@ function load(){
         if(r.res) islands[i].res = r.res;
         if(typeof r.garrison === 'number') islands[i].garrison = r.garrison;
         for(const k in RES_CN) islands[i].stock[k]=Math.max(0,Math.floor(Number(r.stock?.[k])||0));
-        islands[i].caveExplored = !!r.caveExplored;
-        if(Number.isFinite(r.caveCd)) islands[i].caveCd = r.caveExplored ? 0 : Math.max(0,r.caveCd);
+        if(islands[i]!==startingIsland){
+          islands[i].caveExplored = !!r.caveExplored;
+          if(Number.isFinite(r.caveCd)) islands[i].caveCd = r.caveExplored ? 0 : Math.max(0,r.caveCd);
+        }
         if(r.dock){ islands[i].dock = true; islands[i].dockPos = r.dockPos || null; }
         if(r.smithy){ islands[i].smithy = true; islands[i].smithyPos = r.smithyPos || sampleOn(islands[i], 20); }
         if(r.armory){ islands[i].armory = true; islands[i].armoryPos = r.armoryPos || sampleOn(islands[i], 20); }

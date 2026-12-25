@@ -1,6 +1,9 @@
 module.exports=async({run,p})=>{
   const verifyStart=()=> {
     const t=startingIsland.shape;
+    check(!startingIsland.cave && !startingIsland.cavePos && !startingIsland.guardian &&
+      !startingIsland.caveExplored && startingIsland.caveCd===0 &&
+      !startingIsland.scenery.some(q=>q.role==='cave'||q.role==='guardian'),'no starting cave or progress');
     check(t.land.every((v,k)=>v||t.sea[k]),'no inland water');
     const area=t.main.reduce((a,v)=>a+v,0);
     check(t.shore.length**2/area<22 && area/t.radius**2>1.15,'compact coast without deep bays');
@@ -50,6 +53,8 @@ module.exports=async({run,p})=>{
       const distance=o=>Math.hypot(o.x-WORLD_W/2,o.y-WORLD_H/2);
       const first=arr.reduce((a,b)=>distance(a)<distance(b)?a:b);
       check(first.shape===startingIsland.shape && Object.values(first.max).every(v=>v>0),'nearest start');
+      check(!first.cave && !first.guardian && first.cavePos===null && !first.caveExplored && first.caveCd===0,'safe start');
+      check(natural.filter(o=>o.guardian).length===2,'both guardians away from start');
       for(const [i,o] of natural.entries()){
         const t=o.shape;
         check(t!==natural[i-1]?.shape && Math.abs(o.R-t.radius*o.islandScale)<.01,'scale and variety');
@@ -124,6 +129,10 @@ module.exports=async({run,p})=>{
       findNear();
       check(nearIsl===o,'near jetty');
       toggleDock();
+      if(o===startingIsland){
+        chooseCaveParty(o);
+        check(!$('btnCave')?.getClientRects().length && !$('partyDialog').open,'no exploration entry');
+      }
       check(state.docked===o && crewLanding(o).x===p.x && crewLanding(o).y===p.y &&
         crew.every(c=>insideIsland(o,c.x,c.y)),'actual landing');
       undock();
@@ -132,6 +141,10 @@ module.exports=async({run,p})=>{
     const d=JSON.parse(localStorage.getItem(SAVE_KEY)),old=d.isl[islands.indexOf(startingIsland)];
     old.buildings=[{type:'lumber',level:3,pos:{x:1,y:1}}];
     old.garrison=1;old.dock=true;old.dockPos={x:0,y:0};old.caveExplored=true;
+    old.cave=true;old.cavePos={x:1,y:1};old.caveCd=120;
+    const other=islands.findIndex(o=>o.shape && o.cave);
+    check(other>=0,'ordinary cave survives');
+    d.isl[other].caveCd=90;
     old.sites.forEach(s=>s.x=s.y=1);
     d.isl.push({stock:{wood:27},caveExplored:true});
     suppressSave=true;
@@ -141,7 +154,8 @@ module.exports=async({run,p})=>{
   await run(verifyStart);
   await run(()=>{
     const o=startingIsland,b=o.buildings[0];
-    check(b.level===3 && o.garrison===1 && o.caveExplored && o.buildSites.some(s=>slotBuilding(o,s)===b),'migrated binding');
+    check(b.level===3 && o.garrison===1 && !o.caveExplored && o.buildSites.some(s=>slotBuilding(o,s)===b),'migrated binding');
+    check(islands.some(i=>i!==o && i.cave && i.cavePos && i.caveCd>0),'other cave cooldown restored');
     check([...o.buildSites,o.dockPos,b.pos].every(q=>insideIsland(o,q.x,q.y)),'migrated coordinates');
     check(islands.length===17 && islands[16].stock.wood===27 && islands[16].caveExplored,'legacy seventeenth island');
   });
