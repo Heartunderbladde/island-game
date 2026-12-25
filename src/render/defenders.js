@@ -185,74 +185,95 @@ function paintIslandBeast(b,t,growth){
 }
 
 function drawBeast(b, t){
+  if(b.isBoss)return drawIslandColossus(b,t);
   if(b.hp <= 0){beastMotion.delete(b);return;}
   const x = Math.round(b.x - cam.x), y = Math.round(b.y - cam.y);
-  castDayShadow(x,y,b.isBoss?20:11,b.isBoss?23:11);
-  drawHitFlash(b,x,y,b.isBoss?14:7);
-  const boss = !!b.isBoss, finalB = !!b.isFinal;
-  const growth = boss ? 0 : (b.growth || 0);
-  const seed = b.seed || 0;
-  if(finalB){
-    ctx.save();
-    ctx.globalAlpha = 0.18 + 0.06*Math.sin(t*3);
-    ctx.fillStyle = '#b05ae0'; ell(x, y, 24, 17);
-    ctx.globalAlpha = 0.10;
-    ell(x, y, 34, 24);
-    ctx.restore();
-  }
+  const growth=b.growth||0;
+  castDayShadow(x,y,11,11);
+  drawHitFlash(b,x,y,7);
   ctx.fillStyle = 'rgba(0,0,0,0.2)';
-  ell(x, y + (boss ? 4 : 2), finalB ? 17 : boss ? 11 : 5*(1+0.25*growth), finalB ? 6 : boss ? 4 : 2*(1+0.25*growth));
+  ell(x,y+2,5*(1+0.25*growth),2*(1+0.25*growth));
   ctx.save();
-  ctx.translate(x, y);
-  if(boss) ctx.scale(finalB ? 3.0 : 2.0, finalB ? 3.0 : 2.0);
-  else ctx.scale(1+0.25*growth,1+0.25*growth);
-  if(b.flip < 0) ctx.scale(-1, 1);
-  if(!boss){
-    paintIslandBeast(b,t,growth);
-  } else {
-    const bob = Math.round(Math.sin(t*3 + seed)*0.5);
-    // 巨兽 / 深渊之主
-    if(finalB){
-      ctx.fillStyle = '#2a1436';
-      ctx.fillRect(-11, -2+bob, 4, 2); ctx.fillRect(-13, 0+bob, 4, 2); ctx.fillRect(-11, 2+bob, 3, 2);
-      ctx.fillRect(7, -1+bob, 4, 2); ctx.fillRect(9, 1+bob, 4, 2); ctx.fillRect(8, 3+bob, 3, 2);
-    }
-    ctx.fillStyle = finalB ? '#3a1b4a' : '#5a1f2e'; ctx.fillRect(-6, -4+bob, 12, 7);
-    ctx.fillStyle = finalB ? '#5a2e72' : '#7a2f3f'; ctx.fillRect(-5, -6+bob, 10, 3);
-    ctx.fillStyle = finalB ? '#281238' : '#421522'; ctx.fillRect(-6, 1+bob, 12, 2);
-    ctx.fillStyle = finalB ? '#6a3d86' : '#9a4a58'; ctx.fillRect(2, -7+bob, 5, 5);
-    ctx.fillStyle = '#e8d8b0'; ctx.fillRect(2, -9+bob, 1, 3); ctx.fillRect(5, -9+bob, 1, 3);
-    ctx.fillStyle = finalB ? '#ff6a8a' : '#ff3a3a'; ctx.fillRect(4, -6+bob, 2, 1);
-    ctx.fillStyle = '#f0e0c8'; ctx.fillRect(6, -4+bob, 2, 1); ctx.fillRect(5, -2+bob, 2, 1);
-    ctx.fillStyle = finalB ? '#2a1436' : '#3a1018'; ctx.fillRect(-5, 3+bob, 2, 2); ctx.fillRect(3, 3+bob, 2, 2);
-    ctx.fillStyle = finalB ? '#c07bff' : '#b04a5a';
-    ctx.fillRect(-4, -3+bob, 1, 1); ctx.fillRect(-1, -5+bob, 1, 1); ctx.fillRect(1, -3+bob, 1, 1);
-    if(finalB){
-      ctx.fillStyle = '#ffd94a';
-      ctx.fillRect(-3, -11+bob, 6, 1);
-      ctx.fillRect(-3, -13+bob, 1, 2); ctx.fillRect(-1, -14+bob, 1, 3);
-      ctx.fillRect(1, -14+bob, 1, 3); ctx.fillRect(3, -13+bob, 1, 2);
-      ctx.fillStyle = '#ff7a9a'; ctx.fillRect(-2, -7+bob, 1, 1); ctx.fillRect(0, -8+bob, 1, 1);
-      ctx.fillStyle = 'rgba(200,120,255,0.55)';
-      ctx.fillRect(-9, -10+bob+Math.round(Math.sin(t*4)*1), 2, 2);
-      ctx.fillRect(6, -11+bob+Math.round(Math.cos(t*4)*1), 2, 2);
-    } else if(b.aggro){
-      ctx.fillStyle = '#ff5a4a'; ctx.fillRect(0, -12+bob, 1, 2); ctx.fillRect(0, -9+bob, 1, 1);
-    }
-  }
+  ctx.translate(x,y);
+  ctx.scale((b.flip<0?-1:1)*(1+0.25*growth),1+0.25*growth);
+  paintIslandBeast(b,t,growth);
   ctx.restore();
-  // 血条与名字
-  const maxH = b.maxHp || (boss ? 80 : 4);
-  const w = finalB ? 40 : boss ? 26 : 10+4*growth;
-  const barY = Math.round(y - (finalB ? 48 : boss ? 31 : 16+4*growth));
-  if(boss)worldLabel(finalB?'深渊之主 · 阶段'+(b.phase||1):'巨兽',x,barY-3,finalB?'#e2b4ff':'#ffe9a8',7);
+  const maxH=b.maxHp||4,w=10+4*growth,barY=Math.round(y-16-4*growth);
   ctx.fillStyle = 'rgba(0,0,0,0.55)';
   ctx.fillRect(Math.round(x-w/2)-1, barY-1, w+2, 4);
   ctx.fillStyle = '#5a1a1a'; ctx.fillRect(Math.round(x-w/2), barY, w, 2);
-  ctx.fillStyle = finalB ? '#c27bff' : '#e04040';
+  ctx.fillStyle = '#e04040';
   ctx.fillRect(Math.round(x-w/2), barY, Math.max(1, Math.round(w*b.hp/maxH)), 2);
-  if(b.aggro && !boss){
+  if(b.aggro){
     ctx.fillStyle = '#ff5a4a'; ctx.font = canvasFont(7,700); ctx.textAlign = 'center';
     ctx.fillText('!', x, barY - 3);
   }
+}
+
+// 巨兽的足底不随上身抬升。深渊化后肩部裂开，第二阶段长角，第三阶段露出熔核。
+function paintColossus(b,p){
+  const final=b.isFinal,phase=p.phase,px=tideBrush(ctx,p.flash);
+  const ink='#180f24',armor=final?'#48305e':'#763236',scale=final?'#875ca2':'#b45337';
+  const light=final?(phase>=3?'#ff714d':'#e49aff'):'#ffb458',ivory='#ffebbc';
+  const foot=-monsterBody(b).cy,reach=final?3:0,slam=['slamGround','abyssRing'].includes(p.skill);
+  for(const dir of [-1,1]){
+    const x=dir*(7+reach)+dir*p.step,y=foot-(dir*p.step>0?2:0);
+    px(ink,x-5,y-12,10,13);px(armor,x-4,y-11,8,10);
+    px(scale,x-4,y-8,8,3);px(ink,x-4,y-3,10,4);
+    for(let i=0;i<3;i++)px(ivory,x-3+i*3,y-2,2,2);
+  }
+  ctx.translate(Math.round(p.thrust/2),p.brace?-2:slam&&p.open?2:0);
+  if(final){
+    for(let j=0;j<5;j++){
+      const x=-17+j*6,top=-13-(j%2)*3-phase;
+      px(ink,x,top,5,15);px(scale,x+1,top,3,9);px(light,x+1,top,2,4);
+      if(phase>=2)px(ivory,x,top-2,2,3);
+    }
+  }
+  px(ink,-14,-8,26,14);px(ink,-11,-12,20,21);
+  px(armor,-13,-7,24,12);px(armor,-10,-11,18,18);
+  for(let j=0;j<3;j++){
+    px(ink,-11+j,-10+j*5,13,4);px(scale,-10+j,-10+j*5,11,3);
+    px(light,-10+j,-10+j*5,6);
+  }
+  px(ink,-6,-3,7,8);px(light,-5,-2,5,6);
+  px(phase>=3?'#fff87e':ink,-4,-1,3,4);
+  for(const dir of [-1,1]){
+    const x=dir*(12+reach)+(dir>0?p.thrust:0),y=(slam&&p.wind?-7:p.open&&slam?3:0)-dir*p.step;
+    px(ink,x-5,y-6,10,15);px(armor,x-4,y-5,8,13);
+    px(scale,x-4,y-5,8,5);px(light,x-3,y-5,5);
+    px(ink,x-5,y+3,10,6);
+    for(let i=0;i<3;i++)px(ivory,x-4+i*3,y+4,2,4);
+  }
+  ctx.translate(6+Math.round(p.thrust/2),-5-(p.skill==='warcry'||p.skill==='callBeasts'?3:0));
+  for(const dir of [-1,1]){
+    const x=dir*5;
+    px(ink,x-2,-9,5,8);px(ivory,x-1,-9,3,6);px(ivory,x+dir*2,-10,2,4);
+    if(phase>=2)px(light,x+dir*3,-12,2,5);
+  }
+  px(ink,-7,-5,15,12);px(scale,-6,-4,13,8);px(armor,-5,-2,12,6);
+  px(ink,-4,-2,11,4);px(light,-5,-3,5,2);px(light,3,-3,5,2);
+  px('#ffed79',-3,0,3,2);px('#ffed79',4,0,3,2);
+  if(final){px(ink,0,-6,3,5);px(light,1,-6,1,4)}
+  px(ink,-2,3,11,p.open?7:4);px('#b32a3c',0,4,8,p.open?4:1);
+  px(ivory,-1,3,2,4);px(ivory,6,3,2,4);px(ivory,1,p.open?8:5,4);
+}
+let visibleColossus=null;
+function drawIslandColossus(b,t){
+  if(b.hp<=0){beastMotion.delete(b);return}
+  visibleColossus=b;
+  const body=monsterBody(b),x=Math.round(b.x-cam.x),y=Math.round(b.y-cam.y);
+  const p=monsterPose(b,t),walk=islandBeastPose(b,t);
+  p.phase=b.phase||1;p.step=walk.step;
+  p.brace=p.wind||b.aggro&&b.atkT>0&&b.atkT<.25;
+  p.open=p.open||walk.key==='attack';
+  p.thrust=walk.thrust||(p.brace?-2:0);
+  castDayShadow(x,y,body.r,body.h-6);
+  drawHitFlash(b,x,y+body.cy,body.r);
+  ctx.fillStyle='rgba(12,8,20,.35)';ell(x,y,body.r,5);
+  ctx.save();ctx.imageSmoothingEnabled=false;
+  ctx.translate(x,y+body.cy);ctx.scale(b.flip<0?-1:1,1);
+  ctx.save();paintColossus(b,p);ctx.restore();paintMonsterCast(ctx,p,body.r);
+  ctx.restore();
+  monsterHealth(b,x,y+body.cy,b.isFinal?'#ebbaff':'#ffc775',b.isFinal?'深渊之主 · 阶段'+p.phase:'巨兽');
 }

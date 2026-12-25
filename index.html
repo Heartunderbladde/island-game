@@ -7523,14 +7523,15 @@ function jetsHitCrew(z, dmgBase){
 }
 function fireIslandBossSkill(b, o, id){
   const finalBoss = !!b.isFinal;
+  if(id!=='callBeasts' || o.beasts.length<5)cueMonsterAction(b,id);
   const name = finalBoss ? '深渊之主' : '巨兽';
   if(id === 'slamGround'){
     for(let i = 0; i < 2; i++){
       const radius = 40 + i*50;
-      addZone({type: 'ring', x: b.x, y: b.y, r: radius, warn: 1.3 + i*0.2, activeT: 0.2,
+      addZone({type: 'ring', x: b.x, y: b.y, r: radius, warn: monsterWarnTime[id] + i*0.2, activeT: 0.2,
         color: '255,200,120', onFire: z => groundRing(b, o, z, radius)});
     }
-    floatText(b.x, b.y - 10, '震地冲击', '#ffd94a');
+    floatText(b.x, b.y - monsterBody(b).h - 16, '震地冲击', '#ffd94a');
     SFX.play('monster');
   } else if(id === 'warcry'){
     crewSlowT = 4;
@@ -7541,17 +7542,17 @@ function fireIslandBossSkill(b, o, id){
       const p = sampleOn(o, 12);
       o.beasts.push({x: p.x, y: p.y, tx: p.x, ty: p.y, hp: 4, wt: 0, cool: 0, atkT: 0,
         respawnT: 0, aggro: false, flip: 1, seed: Math.random()*10});
-      floatText(b.x, b.y - 10, '唤兽！', '#ff8f8f');
+      floatText(b.x, b.y - monsterBody(b).h - 16, '唤兽！', '#ff8f8f');
       banner('🐗 ' + name + '召唤了野兽增援！');
     }
   } else if(id === 'abyssRing'){
     const n = b.phase >= 3 ? 3 : 2;
     for(let i = 0; i < n; i++){
       const radius = 50 + i*50;
-      addZone({type: 'ring', x: b.x, y: b.y, r: radius, warn: 1.4 + i*0.2, activeT: 0.2,
+      addZone({type: 'ring', x: b.x, y: b.y, r: radius, warn: monsterWarnTime[id] + i*0.2, activeT: 0.2,
         color: '190,90,255', onFire: z => groundRing(b, o, z, radius)});
     }
-    floatText(b.x, b.y - 12, '深渊震荡', '#c27bff');
+    floatText(b.x, b.y - monsterBody(b).h - 16, '深渊震荡', '#c27bff');
     SFX.play('breach');
   } else if(id === 'abyssStorm'){
     bossStormT = 8;
@@ -7562,7 +7563,7 @@ function fireIslandBossSkill(b, o, id){
     const n = Math.min(targets.length, 2 + (b.phase >= 3 ? 1 : 0));
     for(let i = 0; i < n; i++){
       const c = targets[i];
-      addZone({type: 'circle', x: c.x, y: c.y, r: 40, warn: 1.4, activeT: 0.25,
+      addZone({type: 'circle', x: c.x, y: c.y, r: 40, warn: monsterWarnTime[id], activeT: 0.25,
         color: '140,220,255', onFire: z => jetsHitCrew(z, 10)});
     }
     banner('🌊 ' + name + '召唤水柱！');
@@ -7571,6 +7572,7 @@ function fireIslandBossSkill(b, o, id){
 function islandBossSkills(b, o, dt){
   const finalBoss = !!b.isFinal;
   if(b.hp <= 0) return;
+  tickMonsterAction(b,dt);
   if(!b.skills){
     if(finalBoss){
       b.skills = [
@@ -7700,8 +7702,9 @@ function flushDeferredTutorialBeasts(){
 }
 // 战斗只移动真实坐标。陆地与甲板共用体型和软避让，船长、塔哨不受推力。
 function combatRadius(f){
-  if(f.isFinal || f.guardian==='crab') return 17;
-  if(f.isBoss || f.guardian || f.kind==='bear') return 15;
+  if(f.isBoss || f.guardian)return monsterBody(f).r;
+  if(f.isFinal)return monsterBodies.abyss.r;
+  if(f.kind==='bear')return 15;
   if(f.kind || (f.beastUnit && !f.isRaider)) return 10;
   return 7.5;
 }
@@ -8143,6 +8146,11 @@ function drawZone(z, t){
   ctx.setLineDash([]);
 }
 function drawBossFx(t){
+  if(visibleColossus?.hp<=0){
+    sinkMonster(visibleColossus,true);
+    visibleColossus=null;
+  }
+  drawMonsterFalls(t);
   for(const z of bossZones) drawZone(z, t);
   for(const r of bossRings){
     const x = Math.round(r.x - cam.x), y = Math.round(r.y - cam.y);
@@ -8172,6 +8180,7 @@ function drawBossFx(t){
   }
 }
 function clearBossFx(){
+  monsterFalls.length=0;
   bossZones.length = 0;
   bossRings.length = 0;
   bossVortexes.length = 0;
@@ -8562,6 +8571,10 @@ function cannonHitFeedback(hit,dealt,x,y){
   sparkBurst(x,y,'#ffd94a',8);
   SFX.play('hit');
 }
+function monsterInSight(m,x,y){
+  const body=monsterBody(m);
+  return Math.hypot(m.x-x,m.y+body.cy-y)<body.r;
+}
 function updateCannonballs(dt){
   cannonT = Math.max(0, cannonT - dt);
   updateAutoFire();
@@ -8574,7 +8587,7 @@ function updateCannonballs(dt){
     if(hitTutorialBuoy(ball.x,ball.y)){ cannonballs.splice(i,1); continue; }
     let hit = null, hitIsland = null;
     for(const p of pirates){if(p.hp>0&&Math.hypot(p.x-ball.x,p.y-ball.y)<8){hit=p;break}}
-    if(!hit&&monster&&monster.state==='active'&&Math.hypot(monster.x-ball.x,monster.y-ball.y)<9)hit=monster;
+    if(!hit&&monster&&monster.state==='active'&&monsterInSight(monster,ball.x,ball.y))hit=monster;
     if(!hit){
       for(const o of islands){
         for(const b of o.beasts){if(b.hp>0&&Math.hypot(b.x-ball.x,b.y-ball.y)<6){hit=b;hitIsland=o;break}}
@@ -8582,7 +8595,7 @@ function updateCannonballs(dt){
           const cb = o.campBuildings.find(b => b.hp > 0 && Math.hypot(b.x-ball.x,b.y-ball.y)<10);
           if(cb){ hit=cb; hitIsland=o; }
         }
-        if(!hit&&o.boss&&o.boss.hp>0&&Math.hypot(o.boss.x-ball.x,o.boss.y-ball.y)<10){hit=o.boss;hitIsland=o}
+        if(!hit&&o.boss&&o.boss.hp>0&&monsterInSight(o.boss,ball.x,ball.y)){hit=o.boss;hitIsland=o}
         if(hit)break;
       }
     }
@@ -9035,7 +9048,7 @@ function updateBoarding(dt){
           tgt.flash = 0.2;
           if(!atSea && side===1 && tgt.hp<=0)settleBattleFalls(b);
           if(f.ranged){
-            const shot={x:f.x,y:f.y,tx:tgt.x,ty:tgt.y,life:.18,max:.18,side};
+            const shot={x:f.x,y:f.y,tx:tgt.x,ty:tgt.y+(tgt.guardian?monsterBody(tgt).cy+4:0),life:.18,max:.18,side};
             b.shots.push(shot);
             if(!f.kind && !f.guardian)markMusketShot(f,shot,dx,dy);
           }else f.lunge = 0.2;
@@ -9129,6 +9142,7 @@ function drawBoarding(t){
   }
   const drawFighter = (f, i) => {
     let x = Math.round(ox+f.x), y = Math.round(oy+f.y);
+    if(f.guardian)return drawCaveGuardian(ctx,f,x,y,t);
     if(f.hp <= 0){
       if(!f.side && (f.casualty==='wounded' || f.battleWound || f.c.battleWound) &&
         paintArenaSailor(ctx,f,x,y,t))return;
@@ -9144,27 +9158,6 @@ function drawBoarding(t){
       return;
     }
     if(!f.side && paintArenaSailor(ctx,f,x,y,t))return;
-    if(f.guardian){
-      ctx.save();ctx.translate(x,y);
-      const rect=(x,y,w,h,color)=>{ctx.fillStyle=f.flash>0?'#ffffff':color;ctx.fillRect(x,y,w,h)};
-      if(f.guardian==='crab'){
-        for(const side of [-1,1]){
-          for(let j=0;j<3;j++)rect(side*(8+j*2)-2,-7+j*3,4,3,'#d4744b');
-          rect(side*13-4,-15,8,7,'#d65a35');rect(side*13-2,-16,4,4,'#273d4b');
-        }
-        rect(-10,-11,20,10,'#a74732');rect(-7,-14,14,5,'#e6834f');rect(-5,-13,8,2,'#ffcd80');
-      }else{
-        for(let j=0;j<10;j++){
-          const dx=Math.round(4*Math.sin(t*3+j*.58));
-          rect(dx-4,-j*2,9,4,'#4b9ca8');rect(dx-2,-j*2,4,2,'#b2ddcf');
-        }
-        rect(-8,-20,16,9,'#358496');rect(-7,-12,2,4,'#edf6ff');rect(4,-12,2,4,'#edf6ff');
-      }
-      const eye=f.guardian==='crab'?-10:-18;
-      rect(-5,eye,3,2,'#ffe5a0');rect(2,eye,3,2,'#ffe5a0');
-      rect(-13,-25,26,3,'#321d22');rect(-13,-25,Math.max(1,Math.round(f.hp*26/f.maxHp)),2,'#ff8f8f');
-      ctx.restore();return;
-    }
     if(f.side){paintPirate(ctx,f,x,y,t);return}
     const look=sailorLookFor(f.c,f.c.isCaptain ?? f.c.idx===0);
     ctx.save();ctx.translate(x,y);ctx.scale(PERSON_SCALE,PERSON_SCALE);ctx.translate(-x,-y);
@@ -9195,8 +9188,8 @@ function drawBoarding(t){
   for(const [i,e] of order.entries()){
     const x=ox+e.x,y=oy+e.y-8;
     ctx.strokeStyle=i===0?'#ffe5a0':'#8fd3ff';ctx.lineWidth=1;
-    const w=b.caveRun?(e.kind==='bear'?21:17):b.cave?7:10;
-    const h=b.caveRun?(e.kind==='bear'?19:13):b.cave?9:13;
+    const w=e.guardian?monsterBody(e).w/2:b.caveRun?(e.kind==='bear'?21:17):b.cave?7:10;
+    const h=e.guardian?monsterBody(e).h-9:b.caveRun?(e.kind==='bear'?19:13):b.cave?9:13;
     ctx.strokeRect(x-w,y-h,w*2,h+11);
     ctx.fillText('①②③④⑤'[i]||i+1,x+w+4,y-h+5);
   }
@@ -9340,6 +9333,20 @@ const NORMAL_MONSTERS = [
   {id: 'shark', name: '礁鲨', hp: 10, dmg: 3, speed: 24, color: '#52798a'},
   {id: 'eel',   name: '盲鳗', hp: 12, dmg: 2, speed: 27, color: '#7a8a52'}
 ];
+// 水面坐标是躯干中心，陆战坐标为落脚点。r 与陆战既有 combatRadius 一致。
+const monsterBodies = {
+  shark:     {w:32,h:20,cy:0,r:10},
+  eel:       {w:34,h:18,cy:0,r:9},
+  kraken:    {w:44,h:34,cy:0,r:15},
+  leviathan: {w:48,h:36,cy:0,r:16},
+  serpent:   {w:36,h:26,cy:-11,r:15},
+  crab:      {w:42,h:24,cy:-9,r:17},
+  beast:     {w:38,h:32,cy:-12,r:15},
+  abyss:     {w:46,h:42,cy:-16,r:17}
+};
+function monsterBody(m){
+  return monsterBodies[m.guardian || (m.isBoss ? (m.isFinal?'abyss':'beast') : m.type?.id)] || monsterBodies.kraken;
+}
 const BOSS_LEASH_RADIUS = 620;
 const seaGuardians = MONSTER_TYPES.filter(t=>!t.caveTarget);
 const bossLairs = seaGuardians.map((type, i) => ({
@@ -9439,15 +9446,17 @@ function fireMonsterSkill(m, id){
   const src = m.type.name;
   const enraged = m.hp <= m.maxHp/2;
   const a = monsterAim(m);
+  if(id==='coil' && Math.hypot(a.x-m.x,a.y-m.y)>80)return;
+  cueMonsterAction(m,id);
   if(id === 'shockRings'){
     const n = m.type.id === 'crab' ? (enraged ? 3 : 2) : (enraged ? 4 : 3);
     const dmg = m.type.id === 'crab' ? 6 : 5;
     for(let i = 0; i < n; i++){
-      addZone({type: 'ring', x: m.x, y: m.y, r: 20 + i*60, warn: 1.2 + i*0.3,
+      addZone({type: 'ring', x: m.x, y: m.y, r: 20 + i*60, warn: monsterWarnTime[id] + i*0.3,
         activeT: 0.2, dmg: dmg, leak: 0.22, speed: 150, maxR: 480,
         src: src + '·海渊震荡', color: '255,240,160'});
     }
-    floatText(m.x, m.y - 14, '海渊震荡', '#ffd94a');
+    floatText(m.x, m.y - monsterBody(m).h/2 - 20, '海渊震荡', '#ffd94a');
     SFX.play('monster');
   } else if(id === 'vortex'){
     const n = enraged ? 3 : 2;
@@ -9455,11 +9464,11 @@ function fireMonsterSkill(m, id){
       const ang = i === 0 ? 0 : rnd(0, Math.PI*2);
       const d = i === 0 ? 0 : rnd(40, 90);
       const vx = a.x + Math.cos(ang)*d, vy = a.y + Math.sin(ang)*d;
-      addZone({type: 'circle', x: vx, y: vy, r: 55, warn: 1.0, activeT: 0.2,
+      addZone({type: 'circle', x: vx, y: vy, r: 55, warn: monsterWarnTime[id], activeT: 0.2,
         src: src + '·触手漩涡', color: '120,180,255',
         onFire: z => bossVortexes.push({x: z.x, y: z.y, r: 55, life: 4, slowMul: 0.55, pull: 22, dps: 2})});
     }
-    floatText(m.x, m.y - 14, '触手漩涡', '#8fd3ff');
+    floatText(m.x, m.y - monsterBody(m).h/2 - 20, '触手漩涡', '#8fd3ff');
   } else if(id === 'inkFan'){
     const base = Math.atan2(a.y - m.y, a.x - m.x);
     for(let i = 0; i < 5; i++){
@@ -9467,7 +9476,7 @@ function fireMonsterSkill(m, id){
       bossShots.push({x: m.x, y: m.y, dx: Math.cos(ang), dy: Math.sin(ang),
         speed: 90, dmg: 3, color: '120,90,180', r: 7, src: src + '·墨潮', leak: 0});
     }
-    floatText(m.x, m.y - 14, '墨潮弹幕', '#b48fe0');
+    floatText(m.x, m.y - monsterBody(m).h/2 - 20, '墨潮弹幕', '#b48fe0');
     SFX.play('pirate');
   } else if(id === 'storm'){
     bossStormT = enraged ? 12 : 10;
@@ -9476,37 +9485,35 @@ function fireMonsterSkill(m, id){
   } else if(id === 'waveLine'){
     const ang = Math.atan2(a.y - m.y, a.x - m.x);
     addZone({type: 'line', x: m.x, y: m.y, a: ang, len: 500, w: 90,
-      warn: 1.5, activeT: 0.3, dmg: 9, leak: 0.35,
+      warn: monsterWarnTime[id], activeT: 0.3, dmg: 9, leak: 0.35,
       src: src + '·巨浪冲撞', color: '140,220,255'});
-    floatText(m.x, m.y - 14, '巨浪冲撞', '#8fd3ff');
+    floatText(m.x, m.y - monsterBody(m).h/2 - 20, '巨浪冲撞', '#8fd3ff');
   } else if(id === 'waterJets'){
     const n = enraged ? 4 : 3;
     for(let i = 0; i < n; i++){
       const ang = rnd(0, Math.PI*2), d = i === 0 ? 0 : rnd(20, 70);
       addZone({type: 'circle', x: a.x + Math.cos(ang)*d, y: a.y + Math.sin(ang)*d,
-        r: 36, warn: 1.2, activeT: 0.25, dmg: 6, leak: 0,
+        r: 36, warn: monsterWarnTime[id], activeT: 0.25, dmg: 6, leak: 0,
         src: src + '·水柱喷发', color: '140,220,255'});
     }
   } else if(id === 'charge'){
     const ang = Math.atan2(a.y - m.y, a.x - m.x);
     addZone({type: 'line', x: m.x, y: m.y, a: ang, len: 340, w: 48,
-      warn: 1.25, activeT: 0.1, dmg: 0, src: src + '·蓄势冲撞', color: '255,190,90',
+      warn: monsterWarnTime[id], activeT: 0.1, dmg: 0, src: src + '·蓄势冲撞', color: '255,190,90',
       onFire: z => {
         m.charge = {dx: Math.cos(z.a), dy: Math.sin(z.a), t: 1.05, hitBoat: false, hitShips: []};
-        floatText(m.x, m.y - 16, '冲撞！', '#ffb060');
+        floatText(m.x, m.y - monsterBody(m).h/2 - 20, '冲撞！', '#ffb060');
         SFX.play('monster');
       }});
-    floatText(m.x, m.y - 16, '蓄势冲撞', '#ffd94a');
+    floatText(m.x, m.y - monsterBody(m).h/2 - 20, '蓄势冲撞', '#ffd94a');
   } else if(id === 'dash'){
     const ang = Math.atan2(a.y - m.y, a.x - m.x);
     addZone({type: 'line', x: m.x, y: m.y, a: ang, len: 500, w: 40,
-      warn: 0.8, activeT: 0.1, dmg: 0, src: src + '·蛇行突进', color: '255,160,160',
+      warn: monsterWarnTime[id], activeT: 0.1, dmg: 0, src: src + '·蛇行突进', color: '255,160,160',
       onFire: z => { m.dash = {x: a.x, y: a.y, t: 1.8, hit: false}; }});
-    floatText(m.x, m.y - 14, '蛇行突进', '#ff8f8f');
+    floatText(m.x, m.y - monsterBody(m).h/2 - 20, '蛇行突进', '#ff8f8f');
   } else if(id === 'coil'){
-    const d = Math.hypot(a.x - m.x, a.y - m.y);
-    if(d > 80) return; // 距离不够不放
-    addZone({type: 'circle', x: a.x, y: a.y, r: 60, warn: 1.0, activeT: 0.2,
+    addZone({type: 'circle', x: a.x, y: a.y, r: 60, warn: monsterWarnTime[id], activeT: 0.2,
       src: src + '·死亡缠绕', color: '255,120,120',
       onFire: z => {
         if(Math.hypot(boat.x - z.x, boat.y - z.y) < 60 && boatStatus.rootImmT <= 0){
@@ -9516,7 +9523,7 @@ function fireMonsterSkill(m, id){
           floatText(boat.x, boat.y - 12, '🐍 被缠绕！', '#ff8f8f');
         }
       }});
-    floatText(m.x, m.y - 14, '死亡缠绕', '#ff8f8f');
+    floatText(m.x, m.y - monsterBody(m).h/2 - 20, '死亡缠绕', '#ff8f8f');
   } else if(id === 'venom'){
     const base = Math.atan2(a.y - m.y, a.x - m.x);
     for(let i = 0; i < 3; i++){
@@ -9527,14 +9534,14 @@ function fireMonsterSkill(m, id){
     }
   } else if(id === 'shell'){
     m.shellT = 5;
-    floatText(m.x, m.y - 14, '铁甲重壳', '#ffd94a');
+    floatText(m.x, m.y - monsterBody(m).h/2 - 20, '铁甲重壳', '#ffd94a');
     SFX.play('build');
   } else if(id === 'undertow'){
-    addZone({type: 'circle', x: m.x, y: m.y, r: 220, warn: 1.1, activeT: 0.2,
+    addZone({type: 'circle', x: m.x, y: m.y, r: 220, warn: monsterWarnTime[id], activeT: 0.2,
       src: src + '·海床暗流', color: '120,180,255',
       onFire: z => bossVortexes.push({x: z.x, y: z.y, r: 220, life: 2.5,
         slowMul: 0.7, pull: 40, dps: 0})});
-    floatText(m.x, m.y - 14, '海床暗流', '#8fd3ff');
+    floatText(m.x, m.y - monsterBody(m).h/2 - 20, '海床暗流', '#8fd3ff');
   }
 }
 let coilDpsT = 0;
@@ -9546,15 +9553,15 @@ function monsterSkills(m, dt){
     c.t -= dt;
     const sp = Math.max(260, m.type.speed * 7) * dt;
     m.x += c.dx * sp; m.y += c.dy * sp;
-    collideIslands(m, 10);
-    if(!c.hitBoat && !state.docked && Math.hypot(boat.x-m.x, boat.y-m.y) < 24){
+    collideIslands(m, monsterBody(m).r);
+    if(!c.hitBoat && !state.docked && Math.hypot(boat.x-m.x, boat.y-m.y) < monsterBody(m).r+10){
       c.hitBoat = true;
       damageBoat(m.type.dmg + 4, m.type.name + '冲撞', 0.3);
       boat.x += c.dx * 18; boat.y += c.dy * 18;
     }
     for(const s of ships.slice()){
       if(c.hitShips.indexOf(s) >= 0) continue;
-      if(Math.hypot(s.x-m.x, s.y-m.y) < 23){
+      if(Math.hypot(s.x-m.x, s.y-m.y) < monsterBody(m).r+9){
         c.hitShips.push(s);
         damageShip(s, m.type.dmg + 5, m.type.name + '冲撞');
       }
@@ -9576,7 +9583,7 @@ function monsterSkills(m, dt){
       const s = (m.type.speed || 20) * 2.5 * dt;
       m.x += dx/d*Math.min(d, s); m.y += dy/d*Math.min(d, s);
     }
-    if(!m.dash.hit && Math.hypot(boat.x - m.x, boat.y - m.y) < 14){
+    if(!m.dash.hit && Math.hypot(boat.x - m.x, boat.y - m.y) < monsterBody(m).r+4){
       m.dash.hit = true;
       damageBoat(5, '蛇行突进', 0.1);
     }
@@ -9599,6 +9606,7 @@ function monsterSkills(m, dt){
 
 function startBossLeash(m){
   if(!m || !m.boss) return;
+  monsterActions.delete(m);
   m.state = 'leash';
   m.target = null;
   m.targetIsBoat = false;
@@ -9635,6 +9643,7 @@ function updateMonster(dt){
   }
   if(!monster) return;
   const m = monster;
+  tickMonsterAction(m,dt);
   if(m.boss){
     if(m.state === 'leash'){
       const hx = m.homeX, hy = m.homeY;
@@ -9644,7 +9653,7 @@ function updateMonster(dt){
       } else {
         const sp = Math.min(ld, Math.max(90, (m.type.speed || 20) * 2.4) * dt);
         m.x += ldx / ld * sp; m.y += ldy / ld * sp;
-        collideIslands(m, 10);
+        collideIslands(m, monsterBody(m).r);
       }
       return;
     }
@@ -9666,6 +9675,7 @@ function updateMonster(dt){
       m.life -= dt;
       if(m.life <= 0){
         clearBossFx();
+        sinkMonster(m);
         monster = null;
         banner('🐙 ' + m.type.name + '潜回了深海');
       }
@@ -9680,6 +9690,7 @@ function updateMonster(dt){
   if(!t){
     if(m.boss){ startBossLeash(m); return; }
     clearBossFx();
+    sinkMonster(m);
     monster = null;
     banner('🐙 ' + m.type.name + '消失在了远海');
     return;
@@ -9702,6 +9713,7 @@ function updateMonster(dt){
   m.life -= dt;
   if(m.life <= 0){
     clearBossFx();
+    sinkMonster(m);
     monster = null;
     banner('🐙 ' + m.type.name + '放弃了，潜回深海');
     return;
@@ -9717,11 +9729,12 @@ function updateMonster(dt){
     const s = Math.min(tdd, chase*dt);
     m.x += tdx/tdd*s; m.y += tdy/tdd*s;
   }
-  collideIslands(m, 10); // 海怪也不能上岸
+  collideIslands(m, monsterBody(m).r); // 海怪也不能上岸
   monsterSkills(m, dt);
   m.atkT -= dt;
   if(!m.charge && d < 36 && m.atkT <= 0){
     m.atkT = m.boss && m.hp <= m.maxHp/2 ? 1.7 : 2.2;
+    cueMonsterAction(m,'bite');
     const dmg = m.type.dmg || 4;
     if(t === boat){
       boat.hp -= dmg;
@@ -9741,6 +9754,7 @@ function updateMonster(dt){
 function killMonster(){
   clearBossFx();
   const m = monster;
+  sinkMonster(m,true);
   floatText(m.x, m.y - 8, '击退' + m.type.name + '！', '#ffd94a');
   if(!m.boss){
     state.res.wood += 4; state.res.fiber += 2; state.res.food += 3;
@@ -13756,76 +13770,97 @@ function paintIslandBeast(b,t,growth){
 }
 
 function drawBeast(b, t){
+  if(b.isBoss)return drawIslandColossus(b,t);
   if(b.hp <= 0){beastMotion.delete(b);return;}
   const x = Math.round(b.x - cam.x), y = Math.round(b.y - cam.y);
-  castDayShadow(x,y,b.isBoss?20:11,b.isBoss?23:11);
-  drawHitFlash(b,x,y,b.isBoss?14:7);
-  const boss = !!b.isBoss, finalB = !!b.isFinal;
-  const growth = boss ? 0 : (b.growth || 0);
-  const seed = b.seed || 0;
-  if(finalB){
-    ctx.save();
-    ctx.globalAlpha = 0.18 + 0.06*Math.sin(t*3);
-    ctx.fillStyle = '#b05ae0'; ell(x, y, 24, 17);
-    ctx.globalAlpha = 0.10;
-    ell(x, y, 34, 24);
-    ctx.restore();
-  }
+  const growth=b.growth||0;
+  castDayShadow(x,y,11,11);
+  drawHitFlash(b,x,y,7);
   ctx.fillStyle = 'rgba(0,0,0,0.2)';
-  ell(x, y + (boss ? 4 : 2), finalB ? 17 : boss ? 11 : 5*(1+0.25*growth), finalB ? 6 : boss ? 4 : 2*(1+0.25*growth));
+  ell(x,y+2,5*(1+0.25*growth),2*(1+0.25*growth));
   ctx.save();
-  ctx.translate(x, y);
-  if(boss) ctx.scale(finalB ? 3.0 : 2.0, finalB ? 3.0 : 2.0);
-  else ctx.scale(1+0.25*growth,1+0.25*growth);
-  if(b.flip < 0) ctx.scale(-1, 1);
-  if(!boss){
-    paintIslandBeast(b,t,growth);
-  } else {
-    const bob = Math.round(Math.sin(t*3 + seed)*0.5);
-    // 巨兽 / 深渊之主
-    if(finalB){
-      ctx.fillStyle = '#2a1436';
-      ctx.fillRect(-11, -2+bob, 4, 2); ctx.fillRect(-13, 0+bob, 4, 2); ctx.fillRect(-11, 2+bob, 3, 2);
-      ctx.fillRect(7, -1+bob, 4, 2); ctx.fillRect(9, 1+bob, 4, 2); ctx.fillRect(8, 3+bob, 3, 2);
-    }
-    ctx.fillStyle = finalB ? '#3a1b4a' : '#5a1f2e'; ctx.fillRect(-6, -4+bob, 12, 7);
-    ctx.fillStyle = finalB ? '#5a2e72' : '#7a2f3f'; ctx.fillRect(-5, -6+bob, 10, 3);
-    ctx.fillStyle = finalB ? '#281238' : '#421522'; ctx.fillRect(-6, 1+bob, 12, 2);
-    ctx.fillStyle = finalB ? '#6a3d86' : '#9a4a58'; ctx.fillRect(2, -7+bob, 5, 5);
-    ctx.fillStyle = '#e8d8b0'; ctx.fillRect(2, -9+bob, 1, 3); ctx.fillRect(5, -9+bob, 1, 3);
-    ctx.fillStyle = finalB ? '#ff6a8a' : '#ff3a3a'; ctx.fillRect(4, -6+bob, 2, 1);
-    ctx.fillStyle = '#f0e0c8'; ctx.fillRect(6, -4+bob, 2, 1); ctx.fillRect(5, -2+bob, 2, 1);
-    ctx.fillStyle = finalB ? '#2a1436' : '#3a1018'; ctx.fillRect(-5, 3+bob, 2, 2); ctx.fillRect(3, 3+bob, 2, 2);
-    ctx.fillStyle = finalB ? '#c07bff' : '#b04a5a';
-    ctx.fillRect(-4, -3+bob, 1, 1); ctx.fillRect(-1, -5+bob, 1, 1); ctx.fillRect(1, -3+bob, 1, 1);
-    if(finalB){
-      ctx.fillStyle = '#ffd94a';
-      ctx.fillRect(-3, -11+bob, 6, 1);
-      ctx.fillRect(-3, -13+bob, 1, 2); ctx.fillRect(-1, -14+bob, 1, 3);
-      ctx.fillRect(1, -14+bob, 1, 3); ctx.fillRect(3, -13+bob, 1, 2);
-      ctx.fillStyle = '#ff7a9a'; ctx.fillRect(-2, -7+bob, 1, 1); ctx.fillRect(0, -8+bob, 1, 1);
-      ctx.fillStyle = 'rgba(200,120,255,0.55)';
-      ctx.fillRect(-9, -10+bob+Math.round(Math.sin(t*4)*1), 2, 2);
-      ctx.fillRect(6, -11+bob+Math.round(Math.cos(t*4)*1), 2, 2);
-    } else if(b.aggro){
-      ctx.fillStyle = '#ff5a4a'; ctx.fillRect(0, -12+bob, 1, 2); ctx.fillRect(0, -9+bob, 1, 1);
-    }
-  }
+  ctx.translate(x,y);
+  ctx.scale((b.flip<0?-1:1)*(1+0.25*growth),1+0.25*growth);
+  paintIslandBeast(b,t,growth);
   ctx.restore();
-  // 血条与名字
-  const maxH = b.maxHp || (boss ? 80 : 4);
-  const w = finalB ? 40 : boss ? 26 : 10+4*growth;
-  const barY = Math.round(y - (finalB ? 48 : boss ? 31 : 16+4*growth));
-  if(boss)worldLabel(finalB?'深渊之主 · 阶段'+(b.phase||1):'巨兽',x,barY-3,finalB?'#e2b4ff':'#ffe9a8',7);
+  const maxH=b.maxHp||4,w=10+4*growth,barY=Math.round(y-16-4*growth);
   ctx.fillStyle = 'rgba(0,0,0,0.55)';
   ctx.fillRect(Math.round(x-w/2)-1, barY-1, w+2, 4);
   ctx.fillStyle = '#5a1a1a'; ctx.fillRect(Math.round(x-w/2), barY, w, 2);
-  ctx.fillStyle = finalB ? '#c27bff' : '#e04040';
+  ctx.fillStyle = '#e04040';
   ctx.fillRect(Math.round(x-w/2), barY, Math.max(1, Math.round(w*b.hp/maxH)), 2);
-  if(b.aggro && !boss){
+  if(b.aggro){
     ctx.fillStyle = '#ff5a4a'; ctx.font = canvasFont(7,700); ctx.textAlign = 'center';
     ctx.fillText('!', x, barY - 3);
   }
+}
+
+// 巨兽的足底不随上身抬升。深渊化后肩部裂开，第二阶段长角，第三阶段露出熔核。
+function paintColossus(b,p){
+  const final=b.isFinal,phase=p.phase,px=tideBrush(ctx,p.flash);
+  const ink='#180f24',armor=final?'#48305e':'#763236',scale=final?'#875ca2':'#b45337';
+  const light=final?(phase>=3?'#ff714d':'#e49aff'):'#ffb458',ivory='#ffebbc';
+  const foot=-monsterBody(b).cy,reach=final?3:0,slam=['slamGround','abyssRing'].includes(p.skill);
+  for(const dir of [-1,1]){
+    const x=dir*(7+reach)+dir*p.step,y=foot-(dir*p.step>0?2:0);
+    px(ink,x-5,y-12,10,13);px(armor,x-4,y-11,8,10);
+    px(scale,x-4,y-8,8,3);px(ink,x-4,y-3,10,4);
+    for(let i=0;i<3;i++)px(ivory,x-3+i*3,y-2,2,2);
+  }
+  ctx.translate(Math.round(p.thrust/2),p.brace?-2:slam&&p.open?2:0);
+  if(final){
+    for(let j=0;j<5;j++){
+      const x=-17+j*6,top=-13-(j%2)*3-phase;
+      px(ink,x,top,5,15);px(scale,x+1,top,3,9);px(light,x+1,top,2,4);
+      if(phase>=2)px(ivory,x,top-2,2,3);
+    }
+  }
+  px(ink,-14,-8,26,14);px(ink,-11,-12,20,21);
+  px(armor,-13,-7,24,12);px(armor,-10,-11,18,18);
+  for(let j=0;j<3;j++){
+    px(ink,-11+j,-10+j*5,13,4);px(scale,-10+j,-10+j*5,11,3);
+    px(light,-10+j,-10+j*5,6);
+  }
+  px(ink,-6,-3,7,8);px(light,-5,-2,5,6);
+  px(phase>=3?'#fff87e':ink,-4,-1,3,4);
+  for(const dir of [-1,1]){
+    const x=dir*(12+reach)+(dir>0?p.thrust:0),y=(slam&&p.wind?-7:p.open&&slam?3:0)-dir*p.step;
+    px(ink,x-5,y-6,10,15);px(armor,x-4,y-5,8,13);
+    px(scale,x-4,y-5,8,5);px(light,x-3,y-5,5);
+    px(ink,x-5,y+3,10,6);
+    for(let i=0;i<3;i++)px(ivory,x-4+i*3,y+4,2,4);
+  }
+  ctx.translate(6+Math.round(p.thrust/2),-5-(p.skill==='warcry'||p.skill==='callBeasts'?3:0));
+  for(const dir of [-1,1]){
+    const x=dir*5;
+    px(ink,x-2,-9,5,8);px(ivory,x-1,-9,3,6);px(ivory,x+dir*2,-10,2,4);
+    if(phase>=2)px(light,x+dir*3,-12,2,5);
+  }
+  px(ink,-7,-5,15,12);px(scale,-6,-4,13,8);px(armor,-5,-2,12,6);
+  px(ink,-4,-2,11,4);px(light,-5,-3,5,2);px(light,3,-3,5,2);
+  px('#ffed79',-3,0,3,2);px('#ffed79',4,0,3,2);
+  if(final){px(ink,0,-6,3,5);px(light,1,-6,1,4)}
+  px(ink,-2,3,11,p.open?7:4);px('#b32a3c',0,4,8,p.open?4:1);
+  px(ivory,-1,3,2,4);px(ivory,6,3,2,4);px(ivory,1,p.open?8:5,4);
+}
+let visibleColossus=null;
+function drawIslandColossus(b,t){
+  if(b.hp<=0){beastMotion.delete(b);return}
+  visibleColossus=b;
+  const body=monsterBody(b),x=Math.round(b.x-cam.x),y=Math.round(b.y-cam.y);
+  const p=monsterPose(b,t),walk=islandBeastPose(b,t);
+  p.phase=b.phase||1;p.step=walk.step;
+  p.brace=p.wind||b.aggro&&b.atkT>0&&b.atkT<.25;
+  p.open=p.open||walk.key==='attack';
+  p.thrust=walk.thrust||(p.brace?-2:0);
+  castDayShadow(x,y,body.r,body.h-6);
+  drawHitFlash(b,x,y+body.cy,body.r);
+  ctx.fillStyle='rgba(12,8,20,.35)';ell(x,y,body.r,5);
+  ctx.save();ctx.imageSmoothingEnabled=false;
+  ctx.translate(x,y+body.cy);ctx.scale(b.flip<0?-1:1,1);
+  ctx.save();paintColossus(b,p);ctx.restore();paintMonsterCast(ctx,p,body.r);
+  ctx.restore();
+  monsterHealth(b,x,y+body.cy,b.isFinal?'#ebbaff':'#ffc775',b.isFinal?'深渊之主 · 阶段'+p.phase:'巨兽');
 }
 function drawCaptainFigure(t,pose={key:'idle',frame:sailorFrame('idle',t)}){
   ctx.fillStyle='rgba(0,0,0,0.25)';ell(0,1,4,1.5);
@@ -14319,114 +14354,273 @@ function drawPirate(p, t){
   ctx.fillRect(Math.round(x-w/2), barY, Math.max(1, Math.round(w * Math.max(0, p.hp) / Math.max(1, p.maxHp || k.hp))), 2);
   if(p.maxArmor){ctx.fillStyle='#172f42';ctx.fillRect(Math.round(x-w/2),barY+4,w,2);ctx.fillStyle='#8fd3ff';ctx.fillRect(Math.round(x-w/2),barY+4,Math.round(w*Math.max(0,p.armor||0)/p.maxArmor),2)}
 }
-function drawMonster(m, t){
-  const x = Math.round(m.x - cam.x), y = Math.round(m.y - cam.y);
-  drawHitFlash(m,x,y,15);
-  const id = m.type ? m.type.id : 'kraken';
-  const col = m.type ? m.type.color : '#2a6a4a';
-  const light = '#8fe0c8';
-  if(m.state === 'warn'){
-    ctx.fillStyle = 'rgba(8,34,54,0.62)';
-    ell(x, y, 14, 6);
-    ctx.fillStyle = 'rgba(160,225,255,0.28)';
-    ell(x, y, 9, 3);
-    ctx.fillStyle = col;
-    ctx.fillRect(x-2, y-8, 4, 5); ctx.fillRect(x-4, y-7, 2, 3); ctx.fillRect(x+2, y-6, 2, 2);
-    ctx.fillStyle = 'rgba(200,240,255,0.5)';
-    ctx.fillRect(x-1, y-5, 1, 2);
-    ctx.font = canvasFont(9,700); ctx.textAlign = 'center'; ctx.fillStyle = '#ffd94a';
-    ctx.fillText('!', x, y-13);
+// 预警和释放使用战斗时钟。近战可与范围技重合，单独保留咬合帧。
+const monsterActions=new WeakMap();
+const monsterWarnTime={
+  charge:1.25,shockRings:1.2,vortex:1,waveLine:1.5,waterJets:1.2,
+  dash:.8,coil:1,undertow:1.1,slamGround:1.3,abyssRing:1.4,abyssJets:1.4
+};
+function cueMonsterAction(m,id){
+  let a=monsterActions.get(m);
+  if(!a)monsterActions.set(m,a={bite:0,casts:[]});
+  if(id==='bite')a.bite=.22;
+  else a.casts.push({id,left:monsterWarnTime[id]||0});
+}
+function tickMonsterAction(m,dt){
+  const a=monsterActions.get(m);
+  if(!a)return;
+  a.bite=Math.max(0,a.bite-dt);
+  for(let i=a.casts.length-1;i>=0;i--)if((a.casts[i].left-=dt)<-.36)a.casts.splice(i,1);
+}
+function monsterPose(m,t){
+  const actions=monsterActions.get(m),casts=actions?.casts;
+  const cast=casts?.find(c=>c.left<=0) || casts?.[0];
+  const rushing=m.charge||m.dash;
+  const next=m.skills?.find(s=>(s.ready??s.t)<=.36 && !monsterWarnTime[s.id] && !m.casting);
+  const skill=rushing?(m.charge?'charge':'dash'):cast?.id||next?.id||(m.shellT>0?'shell':'');
+  const wind=!rushing && (cast?cast.left>0:!!next);
+  const bite=(actions?.bite||0)/.22;
+  const beat=t*(rushing?16:m.state==='active'?8:4)+(m.seed||0);
+  const brace=wind || !bite && m.state==='active' && m.atkT<=.28 && m.target &&
+    Math.hypot(m.x-m.target.x,m.y-m.target.y)<42;
+  return {beat,skill,wind,brace,bite,flash:m.flashT>0,phase:m.boss&&m.hp<=m.maxHp/2?2:1,
+    open:bite>0||!!skill&&!wind,thrust:rushing?3:brace?-2:Math.round(bite*4)};
+}
+
+// 所有图层以腹部为原点。鳍、颌、螯与骨冠各自运动，外缘只用整数像素。
+function tideBrush(c,flash){
+  return (color,x,y,w=1,h=1)=>{
+    c.fillStyle=flash?'#fff8de':color;
+    c.fillRect(Math.round(x),Math.round(y),w,h);
+  };
+}
+function tideSpine(px,x,y,r,base,rim){
+  px('#0d1a30',x-r,y-r+1,2*r+1,2*r-1);
+  px('#0d1a30',x-r+1,y-r,2*r-1,2*r+1);
+  px(base,x-r+1,y-r+1,2*r-1,2*r-1);
+  px(rim,x-r+1,y-r+1,2*r-1);
+}
+function paintTideBody(c,id,p){
+  const {beat,skill,wind,brace,open,thrust,phase}=p;
+  const px=tideBrush(c,p.flash),ink='#0d1a30',bone='#fff2cf';
+  const wave=Math.sin(beat),eye=phase>1?'#ff5838':'#ffdc62';
+  const lift=brace?-2:open?1:0;
+  if(id==='shark'){
+    // 断刃背鳍、叉尾、鲨鳃和咬合的白腹。
+    const tail=wave*2;
+    for(let i=0;i<6;i++){
+      px(ink,-16+i,tail-6+i,2,3);px('#437691',-15+i,tail-5+i,1,2);
+      px(ink,-14+i,tail+4-i,2,2);
+      px('#78b1bd',-13+i,tail+4-i);
+    }
+    for(let i=0;i<6;i++){
+      px(ink,i-6,-10+i,i+2,2);px('#558ca4',i-5,-9+i,i+1);
+    }
+    px(ink,-11,-3,19,6);px(ink,-6,-5,14,10);px(ink,-3,-6,8);
+    px('#326185',-10,-2,16,4);px('#538fa9',-6,-4,13,5);
+    px('#a4d7d9',-4,-5,10);px('#d6e6d9',-6,2,14,2);
+    for(let i=0;i<3;i++)px('#183c5a',i*2,-2,1,3-i%2);
+    px(ink,-5,3,6,2);px('#375674',-6,4,5,2);px(ink,-7,6,4);
+    c.translate(thrust,lift);
+    px(ink,5,-5,6,9);px(ink,9,-4,5,4);px(ink,13,-3,2,3);
+    px('#619fb3',5,-4,6,4);px('#8ec7ce',10,-3,3,2);
+    px(ink,7,-3,3,2);px(eye,8,-2,2);
+    px(ink,7,0,7,open?5:2);px('#ba4253',8,1,5,open?3:1);
+    for(let i=0;i<3;i++)px(bone,8+2*i,0,1,open?2:1);
+    px(ink,6,open?4:2,8,2);px(bone,7,open?4:2,6);
+  }else if(id==='eel'||id==='leviathan'||id==='serpent'){
+    // 盲鳗是一条柔软的发光带，利维坦有叠甲与帆棘，海蛇盘曲后昂首。
+    const eel=id==='eel',sea=id==='leviathan';
+    const base=eel?'#677728':sea?'#264c84':'#29677b';
+    const rim=eel?'#d7eb67':sea?'#65b6e2':'#74ead7';
+    const glint=eel?'#fff890':sea?'#d1f3ff':'#cefff1';
+    const hx=(eel?9:sea?10:4)+thrust,hy=(eel?0:sea?-2:-4)+lift;
+    const n=eel?16:sea?20:24;
+    for(let i=0;i<=n;i++){
+      const f=i/n,tail=1-f;
+      const x=eel||sea?hx-(eel?25:32)*tail: f<.54?-15+f*42+wave*2:
+        hx+Math.sin(tail*13)*-7;
+      const y=eel||sea?hy*f+Math.sin(beat-9*f)*tail*(eel?5:8):
+        f<.54?8-Math.sin(f*6)*2:hy+(8-hy)*tail/.46;
+      const r=eel?2+Math.floor(2*f):sea?2+Math.floor(5*f):2+Math.floor(3*f);
+      if(sea&&i%3===0){
+        for(let j=0;j<5;j++){
+          px(ink,x-5+j,y-r-5+j,2+j,2);
+          px(phase>1?'#ff7851':rim,x-4+j,y-r-5+j,1+j);
+        }
+      }
+      tideSpine(px,x,y,r,base,rim);
+      if(i%3===0)px(glint,x-1,y,2,2);
+      if(!eel)px(sea?'#5090bd':'#81c2c6',x-1,y+r-1,2);
+    }
+    c.translate(hx,hy);
+    if(eel){
+      px(ink,-2,-5,7,10);px('#8e9a34',-2,-4,6,8);
+      px(glint,0,-3,2);px(ink,2,-4,4,8);px('#a53d51',3,-3,2,6);
+      for(let j=-1;j<=1;j++){
+        px(bone,3,j*2,open?3:1);px(rim,4+Math.abs(j),j*4,3);
+      }
+      px(rim,0,-7,1,3);px(glint,0,-7,3);
+    }else{
+      for(let j=0;j<3;j++){
+        const k=sea?j*3:j*2;
+        px(ink,-8+k,-9+j,3,5);px(glint,-8+k,-9+j,1,3);
+        px(rim,-7+k,-7+j,3,4);
+      }
+      px(ink,-5,-6,12,11);px(ink,6,-4,4,5);
+      px(base,-4,-5,10,8);px(rim,-3,-5,8,2);px(rim,5,-3,4,2);
+      px(ink,0,-3,5,3);px(sea?eye:'#baffff',1,-2,3);px(glint,3,-3);
+      px(ink,1,0,9,open?6:3);px('#b43862',2,1,7,open?4:1);
+      px(bone,3,0,2,3);px(bone,7,0,1,open?3:2);
+      px(ink,0,open?5:2,9,2);px(glint,1,open?5:2,7);
+      if(!sea){px('#ff95ae',8,open?4:2,5);px('#ff95ae',12,open?5:3,2)}
+    }
+  }else if(id==='kraken'){
+    const base=phase>1?'#ac3650':'#6e3675',rim=phase>1?'#ff8551':'#d67395';
+    for(const dir of [-1,1])for(let arm=0;arm<4;arm++){
+      for(let j=0;j<10;j++){
+        const f=j/9,x=dir*(2+arm+f*(6+arm*3))+thrust*f;
+        const y=3+Math.sin(beat+arm+f*5)*3+f*(9-4*arm-(wind?7:0));
+        tideSpine(px,x,y,j>6?1:2,base,rim);
+        if(j%2===1)px('#ffd2a8',x,y+1,2);
+      }
+    }
+    c.translate(thrust,lift);
+    px(ink,-6,-12,12,18);px(ink,-9,-9,18,13);px(ink,-4,-14,8,3);
+    px(base,-5,-11,10,16);px(base,-8,-8,16,11);
+    px(rim,-5,-10,9,3);px(rim,-7,-8,3,5);px('#ffd5ac',-4,-10,4);
+    for(const dir of [-1,1]){
+      px(ink,dir*5-3,-4,6,5);px(eye,dir*5-2,-3,4,3);px(ink,dir*5,-3,1,3);
+      px(rim,dir*3-1,-5,3);px(bone,dir*5,-7,1,1);
+    }
+    px(ink,-3,1,6,open?7:4);px('#f29d5f',-2,1,4,2);px(bone,-1,3,2);
+    if(open)px(rim,-2,6,4);
+  }else if(id==='crab'){
+    const shell=skill==='shell',rim=shell?'#d1edff':'#ffc570',base=shell?'#628198':'#c44a32';
+    for(const dir of [-1,1]){
+      for(let j=0;j<3;j++){
+        const knee=dir*(11+j*2),dy=3+j*2+Math.round(wave*dir*(j===1?1:-1));
+        px(ink,knee-3,dy-3,6,4);px(base,knee-2,dy-2,4,2);
+        px(ink,knee+dir*3-1,dy,3,4);px(rim,knee+dir*3-1,dy,2);
+      }
+    }
+    px(ink,-12,-5,24,10);px(ink,-9,-9,18,16);
+    px(base,-11,-4,22,8);px(base,-8,-8,16,12);
+    px('#ed8044',-7,-7,14,3);px(rim,-6,-7,9);
+    for(let i=-1;i<=1;i++){px(ink,i*6-1,-11,3,4);px(rim,i*6,-11,1,3)}
+    px('#742c30',-8,1,16,4);px(rim,-3,3,6);
+    for(const dir of [-1,1]){
+      px(ink,dir*4-2,-4,5,4);px(eye,dir*4,-3,2,2);
+      c.save();c.translate(dir*(shell?6:14)+(dir>0?thrust:0),lift+(dir<0?2:0));c.scale(dir,1);
+      px(ink,-5,-6,11,10);px(base,-4,-5,9,8);px(rim,-3,-5,7);
+      const gap=brace?4:open?0:2;
+      px(ink,-5,-9-gap,5,6);px(base,-4,-8-gap,4,5);px(bone,-2,-9-gap,2);
+      px(ink,2,-8,4,5);px(rim,3,-7,2,4);px(bone,2,-8,2);
+      c.restore();
+    }
+  }
+}
+
+// 起手收拢、释放外扩。画在躯干附近，真实危险区域仍交给 drawZone。
+function paintMonsterCast(c,p,r){
+  if(!p.skill)return;
+  const px=tideBrush(c,false),s=p.skill;
+  const spread=r+(p.wind?-3:2);
+  const cold=['waterJets','abyssJets','waveLine','storm','abyssStorm'].includes(s);
+  const color=cold?'#b9f6ff':s==='venom'?'#c3fa59':s==='inkFan'?'#df9fff':'#ffda83';
+  for(let i=0;i<7;i++){
+    const a=i*.9+p.beat*.4,x=Math.cos(a)*spread,y=Math.sin(a)*spread*.65;
+    if(s==='charge'||s==='dash')px(color,-spread-i%3,i*2-6,p.wind?3:8);
+    else if(s==='storm'||s==='abyssStorm')px(color,i*4-12,-r+i%2*3,2,4);
+    else if(s==='waterJets'||s==='abyssJets')px(color,i*4-12,5-i%3*3,1,p.wind?3:9);
+    else if(s==='waveLine')px(color,spread-i%3,i*3-9,3,3);
+    else if(s==='inkFan'||s==='venom')px(color,spread-i%2*3,(i-3)*(p.wind?1:3),2,2);
+    else if(s==='shell')px(color,i*3-9,-9+Math.abs(3-i),3,2);
+    else if(s==='warcry'||s==='callBeasts')px(s==='warcry'?color:'#ff9265',spread+i%2*4,i*3-12,2,2);
+    else if(s==='coil'||s==='vortex'||s==='undertow')px('#8ce8ff',x,y*(s==='coil'?.5:1),4,1);
+    else px(s==='abyssRing'?'#e496ff':color,x,Math.sin(a)*4+r*.6,3,p.wind?1:3);
+  }
+}
+function monsterHealth(m,x,y,color,label){
+  const body=monsterBody(m),w=body.w,top=y-Math.ceil(body.h/2)-6;
+  worldLabel(label,x,top-3,color,m.boss||m.isBoss?7:6);
+  ctx.fillStyle='#121426';ctx.fillRect(x-w/2-1,top-1,w+2,4);
+  ctx.fillStyle='#562339';ctx.fillRect(x-w/2,top,w,2);
+  ctx.fillStyle=m.isBoss?color:'#8bdf74';
+  ctx.fillRect(x-w/2,top,Math.max(1,Math.round(w*m.hp/(m.maxHp||m.type?.hp||m.hp))),2);
+}
+function seaMonsterFacing(m){
+  return (m.charge?.dx??((m.state==='leash'?m.homeX:m.dash?.x??m.target?.x??boat.x)-m.x))<0?-1:1;
+}
+function drawMonster(m,t){
+  const body=monsterBody(m),x=Math.round(m.x-cam.x),y=Math.round(m.y-cam.y);
+  const p=monsterPose(m,t),warn=m.state==='warn',home=m.state==='leash';
+  ctx.save();ctx.translate(x,y);ctx.scale(seaMonsterFacing(m),1);ctx.imageSmoothingEnabled=false;
+  ctx.fillStyle='rgba(4,26,48,.48)';ell(0,4,body.w/2,body.r*.47);
+  if(warn||home){
+    ctx.beginPath();ctx.rect(-32,-24,64,26);ctx.clip();
+    ctx.translate(0,Math.round((warn?Math.min(1,m.t):.5)*body.h*.28));
+    ctx.globalAlpha=warn?.68:.87;
+  }
+  ctx.save();paintTideBody(ctx,m.type?.id||'kraken',p);ctx.restore();
+  paintMonsterCast(ctx,p,body.r);
+  ctx.restore();
+  const px=tideBrush(ctx,false);
+  for(let i=0;i<5;i++){
+    const dx=i*body.w/5-body.w/2;
+    px('rgba(202,247,255,.75)',x+dx,y+(warn?2:body.r*.5)+Math.sin(p.beat+i),i%2?3:5);
+  }
+  if(warn){
+    worldLabel('! '+m.type.name,x,y-body.h/2-3,'#ffe283',7);
     return;
   }
-  // 水面阴影
-  ctx.fillStyle = 'rgba(4,34,62,0.38)';
-  ell(x, y+5, 14, 5);
-  ctx.fillStyle = 'rgba(120,220,255,0.22)';
-  ell(x, y+4, 10, 3);
-  if(id === 'kraken'){
-    for(let i=0;i<5;i++){
-      const a = t*1.5 + m.seed + i*1.25;
-      const tx = x + Math.round(Math.cos(a)*10), ty = y + Math.round(Math.sin(a)*5) + 2;
-      ctx.fillStyle = col; ctx.fillRect(tx-1, ty-3, 3, 6);
-      ctx.fillStyle = light; ctx.fillRect(tx-1, ty-3, 1, 3);
-      ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(tx+1, ty-1, 1, 2);
-    }
-    ctx.fillStyle = '#1f5140'; ell(x, y-2, 7, 5);
-    ctx.fillStyle = col; ell(x-1, y-4, 6, 4);
-    ctx.fillStyle = light; ctx.fillRect(x-4, y-5, 3, 2);
-    ctx.fillStyle = '#ffd94a'; ctx.fillRect(x-3, y-3, 2, 1); ctx.fillRect(x+2, y-3, 2, 1);
-    ctx.fillStyle = '#f0e0c8'; ctx.fillRect(x-1, y, 3, 1);
-    ctx.fillStyle = '#a060ff'; ctx.fillRect(x-5, y+1, 1, 1); ctx.fillRect(x+4, y+1, 1, 1);
-  } else if(id === 'leviathan'){
-    for(let i=0;i<4;i++){
-      const bx = x - 13 + i*7, by = y - 2 + Math.round(Math.sin(t*2.4 + m.seed + i*0.9)*2);
-      ctx.fillStyle = i%2 ? col : '#2e4a72'; ell(bx, by, 6, 3);
-      ctx.fillStyle = light; ctx.fillRect(bx-3, by-2, 3, 1);
-      ctx.fillStyle = '#1e3352'; ctx.fillRect(bx-2, by+1, 4, 1);
-    }
-    ctx.fillStyle = '#2e4a72'; ell(x+10, y-4, 6, 4);
-    ctx.fillStyle = col; ell(x+11, y-5, 4, 3);
-    ctx.fillStyle = '#f0e0c8'; ctx.fillRect(x+11, y-9, 1, 3); ctx.fillRect(x+14, y-9, 1, 3);
-    ctx.fillStyle = '#ffd94a'; ctx.fillRect(x+12, y-5, 2, 1);
-    ctx.fillStyle = '#d8f4ff'; ctx.fillRect(x+7, y-8, 1, 2);
-    ctx.fillStyle = '#5a8ad0'; ctx.fillRect(x+5, y+2, 2, 2); ctx.fillRect(x+11, y+2, 2, 2);
-  } else if(id === 'serpent'){
-    for(let i=0;i<4;i++){
-      const bx = x - 10 + i*6, by = y - 1 - (i%2)*3 + Math.round(Math.sin(t*3 + m.seed + i)*1);
-      ctx.fillStyle = col; ell(bx, by, 4, 2);
-      ctx.fillStyle = '#2e2a5a'; ctx.fillRect(bx-2, by+1, 4, 1);
-      ctx.fillStyle = light; ctx.fillRect(bx-2, by-2, 2, 1);
-    }
-    ctx.fillStyle = '#4a3a7a'; ell(x+10, y-4, 5, 3);
-    ctx.fillStyle = col; ell(x+11, y-5, 4, 2);
-    ctx.fillStyle = '#ffd94a'; ctx.fillRect(x+12, y-5, 1, 1);
-    ctx.fillStyle = '#b0f0e6'; ctx.fillRect(x+8, y-7, 1, 3); ctx.fillRect(x+10, y-8, 1, 2);
-    ctx.fillStyle = '#d8f4ff'; ctx.fillRect(x+5, y+2, 2, 2);
-  } else if(id === 'shark'){
-    ctx.fillStyle = '#38586a'; ell(x-2, y-2, 10, 3);
-    ctx.fillStyle = col; ell(x+5, y-3, 6, 3);
-    ctx.fillStyle = '#c0d8df'; ctx.fillRect(x-6, y, 12, 1);
-    ctx.fillStyle = col;
-    ctx.beginPath(); ctx.moveTo(x-1, y-4); ctx.lineTo(x-5, y-10); ctx.lineTo(x+3, y-4); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(x-10, y-2); ctx.lineTo(x-16, y-7); ctx.lineTo(x-14, y+3); ctx.fill();
-    ctx.fillStyle = '#f4e8c8'; ctx.fillRect(x+9, y-4, 1, 1);
-  } else if(id === 'eel'){
-    for(let i=0;i<5;i++){
-      const ex = x-12+i*5, ey = y-2+Math.round(Math.sin(t*4+m.seed+i)*2);
-      ctx.fillStyle = i%2 ? col : '#59663d'; ell(ex, ey, 4, 2);
-    }
-    ctx.fillStyle = '#dce8a8'; ctx.fillRect(x+10, y-4, 1, 1);
-    ctx.fillStyle = '#394525'; ctx.fillRect(x+12, y-1, 4, 1);
-  } else {
-    // 远古巨蟹
-    for(let i=0;i<3;i++){
-      ctx.fillStyle = '#6a3a24';
-      ctx.fillRect(x-11, y-1+i*2, 4, 1); ctx.fillRect(x+7, y-1+i*2, 4, 1);
-      ctx.fillRect(x-5, y+3, 1, 2); ctx.fillRect(x+4, y+3, 1, 2);
-    }
-    ctx.fillStyle = '#7a452a'; ell(x, y-1, 8, 5);
-    ctx.fillStyle = col; ell(x, y-3, 7, 4);
-    ctx.fillStyle = light; ctx.fillRect(x-4, y-5, 3, 2);
-    ctx.fillStyle = '#6a3a24'; ctx.fillRect(x-13, y-3, 4, 3); ctx.fillRect(x+9, y-3, 4, 3);
-    ctx.fillStyle = '#ffd94a'; ctx.fillRect(x-13, y-2, 2, 1); ctx.fillRect(x+11, y-2, 2, 1);
-    ctx.fillStyle = '#1e1e2a'; ctx.fillRect(x-3, y-7, 1, 2); ctx.fillRect(x+2, y-7, 1, 2);
-    ctx.fillStyle = '#ffd94a'; ctx.fillRect(x-3, y-8, 1, 1); ctx.fillRect(x+2, y-8, 1, 1);
-  }
-  // 水花
-  if(Math.sin(t*2.8 + m.seed) > 0.3){
-    ctx.fillStyle = 'rgba(220,245,255,0.65)';
-    ctx.fillRect(x-13, y+5, 3, 1); ctx.fillRect(x+10, y+4, 2, 1);
-  }
-  // 血条与名字
-  const w = m.boss ? 38 : 26, barY = Math.round(y - 20);
-  const bossStateTag = m.boss && m.state === 'leash' ? ' · 返回领地' : (m.boss && m.state === 'idle' && m.hp < m.maxHp ? ' · 回血中' : '');
-  worldLabel((m.boss?'☠ ':'')+(m.type?m.type.name:'海怪')+bossStateTag,x,barY-3,m.boss?'#ffd94a':'#c8f0e0',m.boss?7:6);
-  ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(Math.round(x-w/2)-1, barY-1, w+2, 4);
-  ctx.fillStyle = '#5a1a1a'; ctx.fillRect(Math.round(x-w/2), barY, w, 2);
-  ctx.fillStyle = '#5ee05a';
-  ctx.fillRect(Math.round(x-w/2), barY, Math.max(1, Math.round(w*m.hp/(m.maxHp || 14))), 2);
+  const tag=home?' · 返回领地':m.state==='idle'&&m.hp<m.maxHp?' · 回血中':p.phase>1?' · 狂暴':'';
+  monsterHealth(m,x,y,m.boss?'#ffd94a':'#c8f0e0',(m.boss?'☠ ':'')+(m.type?.name||'海怪')+tag);
 }
-// 驻守小人：简化版劳作小人（走腿/俯身挥手）
+
+function drawCaveGuardian(c,f,x,y,t){
+  const body=monsterBody(f),dead=f.hp<=0;
+  const bite=dead?0:f.lunge/.2,brace=!bite && f.atkT<.28 && f.target && Math.hypot(f.target.x-f.x,f.target.y-f.y)<=f.range+2;
+  const moving=f.target && Math.hypot(f.target.x-f.x,f.target.y-f.y)>f.range;
+  const fall=dead?Math.min(1,1-f.flash/.2+(boarding?.result?(1.6-boarding.resultT)*4:0)):0;
+  c.save();c.translate(x,y);c.imageSmoothingEnabled=false;
+  c.fillStyle='rgba(5,15,28,.55)';c.fillRect(-body.r,0,body.r*2,3);
+  c.scale(f.target&&f.target.x>f.x?1:-1,1);
+  if(dead){c.globalAlpha=1-.75*fall;c.scale(1,1-.8*fall)}
+  c.translate(0,body.cy);
+  paintTideBody(c,f.guardian,{beat:t*(moving?10:4),phase:1,flash:!dead&&f.flash>0,
+    open:bite>0,brace,thrust:dead?-4:brace?-2:Math.round(5*bite)});
+  c.restore();
+  if(dead)return;
+  const w=body.w,top=y+body.cy-body.h/2-5;
+  c.fillStyle='#170f24';c.fillRect(x-w/2-1,top-1,w+2,4);
+  c.fillStyle='#ff8f8f';c.fillRect(x-w/2,top,Math.ceil(f.hp*w/f.maxHp),2);
+}
+
+// 死亡后实体立即退出战斗，只保留短暂的像素残影。
+const monsterFalls=[];
+function sinkMonster(m,killed=false){
+  monsterFalls.push({m,killed,start:null});
+  if(monsterFalls.length>4)monsterFalls.shift();
+}
+function drawMonsterFalls(t){
+  for(let i=monsterFalls.length-1;i>=0;i--){
+    const fall=monsterFalls[i],{m,killed}=fall;
+    fall.start??=t;
+    const f=(t-fall.start)/.55;
+    if(f>=1||f<0||m.isBoss&&m.hp>0){monsterFalls.splice(i,1);continue}
+    const body=monsterBody(m),x=Math.round(m.x-cam.x),y=Math.round(m.y-cam.y);
+    ctx.save();ctx.translate(x,y);ctx.globalAlpha=1-f;
+    ctx.scale(m.isBoss?m.flip||1:seaMonsterFacing(m),1-.8*f);
+    ctx.translate(0,body.cy);
+    const p={beat:t*6,flash:killed&&f<.15,thrust:-2,phase:m.phase||1,open:true,step:0};
+    if(m.isBoss)paintColossus(m,p);
+    else paintTideBody(ctx,m.type.id,p);
+    ctx.restore();
+    const px=tideBrush(ctx,false);
+    for(let j=0;j<10;j++)px(killed?'#ffda8e':'#a8e2fb',x+Math.sin(j*5)*body.r*(1+f),y-(1-f)*(j%4)*4,2,1);
+  }
+}
 // 船员游戏图集。每个动作按四种外观分行，偏移量相对脚底。
 const sailorStrips={
   attack:{"frames":10,"row":0,"w":64,"h":32,"dx":-22,"dy":-31},
@@ -15337,7 +15531,10 @@ function render(t){
   if(showReticle){
     const candidates=[];for(const p of pirates)if(p.hp>0)candidates.push(p);if(monster&&monster.state==='active')candidates.push(monster);
     for(const o of islands){for(const b of o.beasts)if(b.hp>0)candidates.push(b);if(o.boss&&o.boss.hp>0)candidates.push(o.boss)}
-    for(const e of candidates)if(Math.hypot(e.x-mouse.wx,e.y-mouse.wy)<12&&Math.hypot(e.x-boat.x,e.y-boat.y)<=150){lock=true;break}
+    for(const e of candidates){
+      const onBody=e.isBoss||e.isMonster?monsterInSight(e,mouse.wx,mouse.wy):Math.hypot(e.x-mouse.wx,e.y-mouse.wy)<12;
+      if(onBody&&Math.hypot(e.x-boat.x,e.y-boat.y)<=150){lock=true;break}
+    }
   }
   if(pointerVisible&&!touchAiming){ctx.fillStyle='#050505';ctx.beginPath();ctx.arc(x,y,2,0,Math.PI*2);ctx.fill()}
   if(showReticle){

@@ -1,7 +1,8 @@
 // 战斗只移动真实坐标。陆地与甲板共用体型和软避让，船长、塔哨不受推力。
 function combatRadius(f){
-  if(f.isFinal || f.guardian==='crab') return 17;
-  if(f.isBoss || f.guardian || f.kind==='bear') return 15;
+  if(f.isBoss || f.guardian)return monsterBody(f).r;
+  if(f.isFinal)return monsterBodies.abyss.r;
+  if(f.kind==='bear')return 15;
   if(f.kind || (f.beastUnit && !f.isRaider)) return 10;
   return 7.5;
 }

@@ -145,7 +145,7 @@ function updateBoarding(dt){
           tgt.flash = 0.2;
           if(!atSea && side===1 && tgt.hp<=0)settleBattleFalls(b);
           if(f.ranged){
-            const shot={x:f.x,y:f.y,tx:tgt.x,ty:tgt.y,life:.18,max:.18,side};
+            const shot={x:f.x,y:f.y,tx:tgt.x,ty:tgt.y+(tgt.guardian?monsterBody(tgt).cy+4:0),life:.18,max:.18,side};
             b.shots.push(shot);
             if(!f.kind && !f.guardian)markMusketShot(f,shot,dx,dy);
           }else f.lunge = 0.2;

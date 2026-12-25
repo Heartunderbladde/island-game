@@ -1,3 +1,7 @@
+function monsterInSight(m,x,y){
+  const body=monsterBody(m);
+  return Math.hypot(m.x-x,m.y+body.cy-y)<body.r;
+}
 function updateCannonballs(dt){
   cannonT = Math.max(0, cannonT - dt);
   updateAutoFire();
@@ -10,7 +14,7 @@ function updateCannonballs(dt){
     if(hitTutorialBuoy(ball.x,ball.y)){ cannonballs.splice(i,1); continue; }
     let hit = null, hitIsland = null;
     for(const p of pirates){if(p.hp>0&&Math.hypot(p.x-ball.x,p.y-ball.y)<8){hit=p;break}}
-    if(!hit&&monster&&monster.state==='active'&&Math.hypot(monster.x-ball.x,monster.y-ball.y)<9)hit=monster;
+    if(!hit&&monster&&monster.state==='active'&&monsterInSight(monster,ball.x,ball.y))hit=monster;
     if(!hit){
       for(const o of islands){
         for(const b of o.beasts){if(b.hp>0&&Math.hypot(b.x-ball.x,b.y-ball.y)<6){hit=b;hitIsland=o;break}}
@@ -18,7 +22,7 @@ function updateCannonballs(dt){
           const cb = o.campBuildings.find(b => b.hp > 0 && Math.hypot(b.x-ball.x,b.y-ball.y)<10);
           if(cb){ hit=cb; hitIsland=o; }
         }
-        if(!hit&&o.boss&&o.boss.hp>0&&Math.hypot(o.boss.x-ball.x,o.boss.y-ball.y)<10){hit=o.boss;hitIsland=o}
+        if(!hit&&o.boss&&o.boss.hp>0&&monsterInSight(o.boss,ball.x,ball.y)){hit=o.boss;hitIsland=o}
         if(hit)break;
       }
     }

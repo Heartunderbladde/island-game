@@ -111,7 +111,10 @@ function render(t){
   if(showReticle){
     const candidates=[];for(const p of pirates)if(p.hp>0)candidates.push(p);if(monster&&monster.state==='active')candidates.push(monster);
     for(const o of islands){for(const b of o.beasts)if(b.hp>0)candidates.push(b);if(o.boss&&o.boss.hp>0)candidates.push(o.boss)}
-    for(const e of candidates)if(Math.hypot(e.x-mouse.wx,e.y-mouse.wy)<12&&Math.hypot(e.x-boat.x,e.y-boat.y)<=150){lock=true;break}
+    for(const e of candidates){
+      const onBody=e.isBoss||e.isMonster?monsterInSight(e,mouse.wx,mouse.wy):Math.hypot(e.x-mouse.wx,e.y-mouse.wy)<12;
+      if(onBody&&Math.hypot(e.x-boat.x,e.y-boat.y)<=150){lock=true;break}
+    }
   }
   if(pointerVisible&&!touchAiming){ctx.fillStyle='#050505';ctx.beginPath();ctx.arc(x,y,2,0,Math.PI*2);ctx.fill()}
   if(showReticle){

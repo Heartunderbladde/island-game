@@ -2,6 +2,20 @@ const NORMAL_MONSTERS = [
   {id: 'shark', name: '礁鲨', hp: 10, dmg: 3, speed: 24, color: '#52798a'},
   {id: 'eel',   name: '盲鳗', hp: 12, dmg: 2, speed: 27, color: '#7a8a52'}
 ];
+// 水面坐标是躯干中心，陆战坐标为落脚点。r 与陆战既有 combatRadius 一致。
+const monsterBodies = {
+  shark:     {w:32,h:20,cy:0,r:10},
+  eel:       {w:34,h:18,cy:0,r:9},
+  kraken:    {w:44,h:34,cy:0,r:15},
+  leviathan: {w:48,h:36,cy:0,r:16},
+  serpent:   {w:36,h:26,cy:-11,r:15},
+  crab:      {w:42,h:24,cy:-9,r:17},
+  beast:     {w:38,h:32,cy:-12,r:15},
+  abyss:     {w:46,h:42,cy:-16,r:17}
+};
+function monsterBody(m){
+  return monsterBodies[m.guardian || (m.isBoss ? (m.isFinal?'abyss':'beast') : m.type?.id)] || monsterBodies.kraken;
+}
 const BOSS_LEASH_RADIUS = 620;
 const seaGuardians = MONSTER_TYPES.filter(t=>!t.caveTarget);
 const bossLairs = seaGuardians.map((type, i) => ({
@@ -101,15 +115,17 @@ function fireMonsterSkill(m, id){
   const src = m.type.name;
   const enraged = m.hp <= m.maxHp/2;
   const a = monsterAim(m);
+  if(id==='coil' && Math.hypot(a.x-m.x,a.y-m.y)>80)return;
+  cueMonsterAction(m,id);
   if(id === 'shockRings'){
     const n = m.type.id === 'crab' ? (enraged ? 3 : 2) : (enraged ? 4 : 3);
     const dmg = m.type.id === 'crab' ? 6 : 5;
     for(let i = 0; i < n; i++){
-      addZone({type: 'ring', x: m.x, y: m.y, r: 20 + i*60, warn: 1.2 + i*0.3,
+      addZone({type: 'ring', x: m.x, y: m.y, r: 20 + i*60, warn: monsterWarnTime[id] + i*0.3,
         activeT: 0.2, dmg: dmg, leak: 0.22, speed: 150, maxR: 480,
         src: src + '·海渊震荡', color: '255,240,160'});
     }
-    floatText(m.x, m.y - 14, '海渊震荡', '#ffd94a');
+    floatText(m.x, m.y - monsterBody(m).h/2 - 20, '海渊震荡', '#ffd94a');
     SFX.play('monster');
   } else if(id === 'vortex'){
     const n = enraged ? 3 : 2;
@@ -117,11 +133,11 @@ function fireMonsterSkill(m, id){
       const ang = i === 0 ? 0 : rnd(0, Math.PI*2);
       const d = i === 0 ? 0 : rnd(40, 90);
       const vx = a.x + Math.cos(ang)*d, vy = a.y + Math.sin(ang)*d;
-      addZone({type: 'circle', x: vx, y: vy, r: 55, warn: 1.0, activeT: 0.2,
+      addZone({type: 'circle', x: vx, y: vy, r: 55, warn: monsterWarnTime[id], activeT: 0.2,
         src: src + '·触手漩涡', color: '120,180,255',
         onFire: z => bossVortexes.push({x: z.x, y: z.y, r: 55, life: 4, slowMul: 0.55, pull: 22, dps: 2})});
     }
-    floatText(m.x, m.y - 14, '触手漩涡', '#8fd3ff');
+    floatText(m.x, m.y - monsterBody(m).h/2 - 20, '触手漩涡', '#8fd3ff');
   } else if(id === 'inkFan'){
     const base = Math.atan2(a.y - m.y, a.x - m.x);
     for(let i = 0; i < 5; i++){
@@ -129,7 +145,7 @@ function fireMonsterSkill(m, id){
       bossShots.push({x: m.x, y: m.y, dx: Math.cos(ang), dy: Math.sin(ang),
         speed: 90, dmg: 3, color: '120,90,180', r: 7, src: src + '·墨潮', leak: 0});
     }
-    floatText(m.x, m.y - 14, '墨潮弹幕', '#b48fe0');
+    floatText(m.x, m.y - monsterBody(m).h/2 - 20, '墨潮弹幕', '#b48fe0');
     SFX.play('pirate');
   } else if(id === 'storm'){
     bossStormT = enraged ? 12 : 10;
@@ -138,37 +154,35 @@ function fireMonsterSkill(m, id){
   } else if(id === 'waveLine'){
     const ang = Math.atan2(a.y - m.y, a.x - m.x);
     addZone({type: 'line', x: m.x, y: m.y, a: ang, len: 500, w: 90,
-      warn: 1.5, activeT: 0.3, dmg: 9, leak: 0.35,
+      warn: monsterWarnTime[id], activeT: 0.3, dmg: 9, leak: 0.35,
       src: src + '·巨浪冲撞', color: '140,220,255'});
-    floatText(m.x, m.y - 14, '巨浪冲撞', '#8fd3ff');
+    floatText(m.x, m.y - monsterBody(m).h/2 - 20, '巨浪冲撞', '#8fd3ff');
   } else if(id === 'waterJets'){
     const n = enraged ? 4 : 3;
     for(let i = 0; i < n; i++){
       const ang = rnd(0, Math.PI*2), d = i === 0 ? 0 : rnd(20, 70);
       addZone({type: 'circle', x: a.x + Math.cos(ang)*d, y: a.y + Math.sin(ang)*d,
-        r: 36, warn: 1.2, activeT: 0.25, dmg: 6, leak: 0,
+        r: 36, warn: monsterWarnTime[id], activeT: 0.25, dmg: 6, leak: 0,
         src: src + '·水柱喷发', color: '140,220,255'});
     }
   } else if(id === 'charge'){
     const ang = Math.atan2(a.y - m.y, a.x - m.x);
     addZone({type: 'line', x: m.x, y: m.y, a: ang, len: 340, w: 48,
-      warn: 1.25, activeT: 0.1, dmg: 0, src: src + '·蓄势冲撞', color: '255,190,90',
+      warn: monsterWarnTime[id], activeT: 0.1, dmg: 0, src: src + '·蓄势冲撞', color: '255,190,90',
       onFire: z => {
         m.charge = {dx: Math.cos(z.a), dy: Math.sin(z.a), t: 1.05, hitBoat: false, hitShips: []};
-        floatText(m.x, m.y - 16, '冲撞！', '#ffb060');
+        floatText(m.x, m.y - monsterBody(m).h/2 - 20, '冲撞！', '#ffb060');
         SFX.play('monster');
       }});
-    floatText(m.x, m.y - 16, '蓄势冲撞', '#ffd94a');
+    floatText(m.x, m.y - monsterBody(m).h/2 - 20, '蓄势冲撞', '#ffd94a');
   } else if(id === 'dash'){
     const ang = Math.atan2(a.y - m.y, a.x - m.x);
     addZone({type: 'line', x: m.x, y: m.y, a: ang, len: 500, w: 40,
-      warn: 0.8, activeT: 0.1, dmg: 0, src: src + '·蛇行突进', color: '255,160,160',
+      warn: monsterWarnTime[id], activeT: 0.1, dmg: 0, src: src + '·蛇行突进', color: '255,160,160',
       onFire: z => { m.dash = {x: a.x, y: a.y, t: 1.8, hit: false}; }});
-    floatText(m.x, m.y - 14, '蛇行突进', '#ff8f8f');
+    floatText(m.x, m.y - monsterBody(m).h/2 - 20, '蛇行突进', '#ff8f8f');
   } else if(id === 'coil'){
-    const d = Math.hypot(a.x - m.x, a.y - m.y);
-    if(d > 80) return; // 距离不够不放
-    addZone({type: 'circle', x: a.x, y: a.y, r: 60, warn: 1.0, activeT: 0.2,
+    addZone({type: 'circle', x: a.x, y: a.y, r: 60, warn: monsterWarnTime[id], activeT: 0.2,
       src: src + '·死亡缠绕', color: '255,120,120',
       onFire: z => {
         if(Math.hypot(boat.x - z.x, boat.y - z.y) < 60 && boatStatus.rootImmT <= 0){
@@ -178,7 +192,7 @@ function fireMonsterSkill(m, id){
           floatText(boat.x, boat.y - 12, '🐍 被缠绕！', '#ff8f8f');
         }
       }});
-    floatText(m.x, m.y - 14, '死亡缠绕', '#ff8f8f');
+    floatText(m.x, m.y - monsterBody(m).h/2 - 20, '死亡缠绕', '#ff8f8f');
   } else if(id === 'venom'){
     const base = Math.atan2(a.y - m.y, a.x - m.x);
     for(let i = 0; i < 3; i++){
@@ -189,14 +203,14 @@ function fireMonsterSkill(m, id){
     }
   } else if(id === 'shell'){
     m.shellT = 5;
-    floatText(m.x, m.y - 14, '铁甲重壳', '#ffd94a');
+    floatText(m.x, m.y - monsterBody(m).h/2 - 20, '铁甲重壳', '#ffd94a');
     SFX.play('build');
   } else if(id === 'undertow'){
-    addZone({type: 'circle', x: m.x, y: m.y, r: 220, warn: 1.1, activeT: 0.2,
+    addZone({type: 'circle', x: m.x, y: m.y, r: 220, warn: monsterWarnTime[id], activeT: 0.2,
       src: src + '·海床暗流', color: '120,180,255',
       onFire: z => bossVortexes.push({x: z.x, y: z.y, r: 220, life: 2.5,
         slowMul: 0.7, pull: 40, dps: 0})});
-    floatText(m.x, m.y - 14, '海床暗流', '#8fd3ff');
+    floatText(m.x, m.y - monsterBody(m).h/2 - 20, '海床暗流', '#8fd3ff');
   }
 }
 let coilDpsT = 0;
@@ -208,15 +222,15 @@ function monsterSkills(m, dt){
     c.t -= dt;
     const sp = Math.max(260, m.type.speed * 7) * dt;
     m.x += c.dx * sp; m.y += c.dy * sp;
-    collideIslands(m, 10);
-    if(!c.hitBoat && !state.docked && Math.hypot(boat.x-m.x, boat.y-m.y) < 24){
+    collideIslands(m, monsterBody(m).r);
+    if(!c.hitBoat && !state.docked && Math.hypot(boat.x-m.x, boat.y-m.y) < monsterBody(m).r+10){
       c.hitBoat = true;
       damageBoat(m.type.dmg + 4, m.type.name + '冲撞', 0.3);
       boat.x += c.dx * 18; boat.y += c.dy * 18;
     }
     for(const s of ships.slice()){
       if(c.hitShips.indexOf(s) >= 0) continue;
-      if(Math.hypot(s.x-m.x, s.y-m.y) < 23){
+      if(Math.hypot(s.x-m.x, s.y-m.y) < monsterBody(m).r+9){
         c.hitShips.push(s);
         damageShip(s, m.type.dmg + 5, m.type.name + '冲撞');
       }
@@ -238,7 +252,7 @@ function monsterSkills(m, dt){
       const s = (m.type.speed || 20) * 2.5 * dt;
       m.x += dx/d*Math.min(d, s); m.y += dy/d*Math.min(d, s);
     }
-    if(!m.dash.hit && Math.hypot(boat.x - m.x, boat.y - m.y) < 14){
+    if(!m.dash.hit && Math.hypot(boat.x - m.x, boat.y - m.y) < monsterBody(m).r+4){
       m.dash.hit = true;
       damageBoat(5, '蛇行突进', 0.1);
     }
@@ -261,6 +275,7 @@ function monsterSkills(m, dt){
 
 function startBossLeash(m){
   if(!m || !m.boss) return;
+  monsterActions.delete(m);
   m.state = 'leash';
   m.target = null;
   m.targetIsBoat = false;
@@ -297,6 +312,7 @@ function updateMonster(dt){
   }
   if(!monster) return;
   const m = monster;
+  tickMonsterAction(m,dt);
   if(m.boss){
     if(m.state === 'leash'){
       const hx = m.homeX, hy = m.homeY;
@@ -306,7 +322,7 @@ function updateMonster(dt){
       } else {
         const sp = Math.min(ld, Math.max(90, (m.type.speed || 20) * 2.4) * dt);
         m.x += ldx / ld * sp; m.y += ldy / ld * sp;
-        collideIslands(m, 10);
+        collideIslands(m, monsterBody(m).r);
       }
       return;
     }
@@ -328,6 +344,7 @@ function updateMonster(dt){
       m.life -= dt;
       if(m.life <= 0){
         clearBossFx();
+        sinkMonster(m);
         monster = null;
         banner('🐙 ' + m.type.name + '潜回了深海');
       }
@@ -342,6 +359,7 @@ function updateMonster(dt){
   if(!t){
     if(m.boss){ startBossLeash(m); return; }
     clearBossFx();
+    sinkMonster(m);
     monster = null;
     banner('🐙 ' + m.type.name + '消失在了远海');
     return;
@@ -364,6 +382,7 @@ function updateMonster(dt){
   m.life -= dt;
   if(m.life <= 0){
     clearBossFx();
+    sinkMonster(m);
     monster = null;
     banner('🐙 ' + m.type.name + '放弃了，潜回深海');
     return;
@@ -379,11 +398,12 @@ function updateMonster(dt){
     const s = Math.min(tdd, chase*dt);
     m.x += tdx/tdd*s; m.y += tdy/tdd*s;
   }
-  collideIslands(m, 10); // 海怪也不能上岸
+  collideIslands(m, monsterBody(m).r); // 海怪也不能上岸
   monsterSkills(m, dt);
   m.atkT -= dt;
   if(!m.charge && d < 36 && m.atkT <= 0){
     m.atkT = m.boss && m.hp <= m.maxHp/2 ? 1.7 : 2.2;
+    cueMonsterAction(m,'bite');
     const dmg = m.type.dmg || 4;
     if(t === boat){
       boat.hp -= dmg;
@@ -403,6 +423,7 @@ function updateMonster(dt){
 function killMonster(){
   clearBossFx();
   const m = monster;
+  sinkMonster(m,true);
   floatText(m.x, m.y - 8, '击退' + m.type.name + '！', '#ffd94a');
   if(!m.boss){
     state.res.wood += 4; state.res.fiber += 2; state.res.food += 3;

@@ -25,6 +25,11 @@ function drawZone(z, t){
   ctx.setLineDash([]);
 }
 function drawBossFx(t){
+  if(visibleColossus?.hp<=0){
+    sinkMonster(visibleColossus,true);
+    visibleColossus=null;
+  }
+  drawMonsterFalls(t);
   for(const z of bossZones) drawZone(z, t);
   for(const r of bossRings){
     const x = Math.round(r.x - cam.x), y = Math.round(r.y - cam.y);
@@ -54,6 +59,7 @@ function drawBossFx(t){
   }
 }
 function clearBossFx(){
+  monsterFalls.length=0;
   bossZones.length = 0;
   bossRings.length = 0;
   bossVortexes.length = 0;

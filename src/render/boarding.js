@@ -46,6 +46,7 @@ function drawBoarding(t){
   }
   const drawFighter = (f, i) => {
     let x = Math.round(ox+f.x), y = Math.round(oy+f.y);
+    if(f.guardian)return drawCaveGuardian(ctx,f,x,y,t);
     if(f.hp <= 0){
       if(!f.side && (f.casualty==='wounded' || f.battleWound || f.c.battleWound) &&
         paintArenaSailor(ctx,f,x,y,t))return;
@@ -61,27 +62,6 @@ function drawBoarding(t){
       return;
     }
     if(!f.side && paintArenaSailor(ctx,f,x,y,t))return;
-    if(f.guardian){
-      ctx.save();ctx.translate(x,y);
-      const rect=(x,y,w,h,color)=>{ctx.fillStyle=f.flash>0?'#ffffff':color;ctx.fillRect(x,y,w,h)};
-      if(f.guardian==='crab'){
-        for(const side of [-1,1]){
-          for(let j=0;j<3;j++)rect(side*(8+j*2)-2,-7+j*3,4,3,'#d4744b');
-          rect(side*13-4,-15,8,7,'#d65a35');rect(side*13-2,-16,4,4,'#273d4b');
-        }
-        rect(-10,-11,20,10,'#a74732');rect(-7,-14,14,5,'#e6834f');rect(-5,-13,8,2,'#ffcd80');
-      }else{
-        for(let j=0;j<10;j++){
-          const dx=Math.round(4*Math.sin(t*3+j*.58));
-          rect(dx-4,-j*2,9,4,'#4b9ca8');rect(dx-2,-j*2,4,2,'#b2ddcf');
-        }
-        rect(-8,-20,16,9,'#358496');rect(-7,-12,2,4,'#edf6ff');rect(4,-12,2,4,'#edf6ff');
-      }
-      const eye=f.guardian==='crab'?-10:-18;
-      rect(-5,eye,3,2,'#ffe5a0');rect(2,eye,3,2,'#ffe5a0');
-      rect(-13,-25,26,3,'#321d22');rect(-13,-25,Math.max(1,Math.round(f.hp*26/f.maxHp)),2,'#ff8f8f');
-      ctx.restore();return;
-    }
     if(f.side){paintPirate(ctx,f,x,y,t);return}
     const look=sailorLookFor(f.c,f.c.isCaptain ?? f.c.idx===0);
     ctx.save();ctx.translate(x,y);ctx.scale(PERSON_SCALE,PERSON_SCALE);ctx.translate(-x,-y);
@@ -112,8 +92,8 @@ function drawBoarding(t){
   for(const [i,e] of order.entries()){
     const x=ox+e.x,y=oy+e.y-8;
     ctx.strokeStyle=i===0?'#ffe5a0':'#8fd3ff';ctx.lineWidth=1;
-    const w=b.caveRun?(e.kind==='bear'?21:17):b.cave?7:10;
-    const h=b.caveRun?(e.kind==='bear'?19:13):b.cave?9:13;
+    const w=e.guardian?monsterBody(e).w/2:b.caveRun?(e.kind==='bear'?21:17):b.cave?7:10;
+    const h=e.guardian?monsterBody(e).h-9:b.caveRun?(e.kind==='bear'?19:13):b.cave?9:13;
     ctx.strokeRect(x-w,y-h,w*2,h+11);
     ctx.fillText('①②③④⑤'[i]||i+1,x+w+4,y-h+5);
   }

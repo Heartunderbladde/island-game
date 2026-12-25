@@ -27,14 +27,15 @@ function jetsHitCrew(z, dmgBase){
 }
 function fireIslandBossSkill(b, o, id){
   const finalBoss = !!b.isFinal;
+  if(id!=='callBeasts' || o.beasts.length<5)cueMonsterAction(b,id);
   const name = finalBoss ? '深渊之主' : '巨兽';
   if(id === 'slamGround'){
     for(let i = 0; i < 2; i++){
       const radius = 40 + i*50;
-      addZone({type: 'ring', x: b.x, y: b.y, r: radius, warn: 1.3 + i*0.2, activeT: 0.2,
+      addZone({type: 'ring', x: b.x, y: b.y, r: radius, warn: monsterWarnTime[id] + i*0.2, activeT: 0.2,
         color: '255,200,120', onFire: z => groundRing(b, o, z, radius)});
     }
-    floatText(b.x, b.y - 10, '震地冲击', '#ffd94a');
+    floatText(b.x, b.y - monsterBody(b).h - 16, '震地冲击', '#ffd94a');
     SFX.play('monster');
   } else if(id === 'warcry'){
     crewSlowT = 4;
@@ -45,17 +46,17 @@ function fireIslandBossSkill(b, o, id){
       const p = sampleOn(o, 12);
       o.beasts.push({x: p.x, y: p.y, tx: p.x, ty: p.y, hp: 4, wt: 0, cool: 0, atkT: 0,
         respawnT: 0, aggro: false, flip: 1, seed: Math.random()*10});
-      floatText(b.x, b.y - 10, '唤兽！', '#ff8f8f');
+      floatText(b.x, b.y - monsterBody(b).h - 16, '唤兽！', '#ff8f8f');
       banner('🐗 ' + name + '召唤了野兽增援！');
     }
   } else if(id === 'abyssRing'){
     const n = b.phase >= 3 ? 3 : 2;
     for(let i = 0; i < n; i++){
       const radius = 50 + i*50;
-      addZone({type: 'ring', x: b.x, y: b.y, r: radius, warn: 1.4 + i*0.2, activeT: 0.2,
+      addZone({type: 'ring', x: b.x, y: b.y, r: radius, warn: monsterWarnTime[id] + i*0.2, activeT: 0.2,
         color: '190,90,255', onFire: z => groundRing(b, o, z, radius)});
     }
-    floatText(b.x, b.y - 12, '深渊震荡', '#c27bff');
+    floatText(b.x, b.y - monsterBody(b).h - 16, '深渊震荡', '#c27bff');
     SFX.play('breach');
   } else if(id === 'abyssStorm'){
     bossStormT = 8;
@@ -66,7 +67,7 @@ function fireIslandBossSkill(b, o, id){
     const n = Math.min(targets.length, 2 + (b.phase >= 3 ? 1 : 0));
     for(let i = 0; i < n; i++){
       const c = targets[i];
-      addZone({type: 'circle', x: c.x, y: c.y, r: 40, warn: 1.4, activeT: 0.25,
+      addZone({type: 'circle', x: c.x, y: c.y, r: 40, warn: monsterWarnTime[id], activeT: 0.25,
         color: '140,220,255', onFire: z => jetsHitCrew(z, 10)});
     }
     banner('🌊 ' + name + '召唤水柱！');
@@ -75,6 +76,7 @@ function fireIslandBossSkill(b, o, id){
 function islandBossSkills(b, o, dt){
   const finalBoss = !!b.isFinal;
   if(b.hp <= 0) return;
+  tickMonsterAction(b,dt);
   if(!b.skills){
     if(finalBoss){
       b.skills = [
