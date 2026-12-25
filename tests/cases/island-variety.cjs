@@ -20,15 +20,21 @@ module.exports=async({run,p})=>{
       check(arr.length===count && natural.length===count-4 && arr.filter(o=>o.fortScale).length===4,'island count');
       for(const [i,o] of arr.entries()){
         check(arr.slice(0,i).every(q=>Math.hypot(q.x-o.x,q.y-o.y)>q.R+o.R),'separate islands');
-        if(o.shape) check(!maskContact(o,WORLD_W/2,WORLD_H/2,20),'spawn clearance');
+        if(o.shape){
+          check(!maskContact(o,WORLD_W/2,WORLD_H/2,20),'spawn clearance');
+          check(!maskContact(o,WORLD_W/2,WORLD_H/2,48),'48 units of open water at spawn');
+          check(!maskPlayerBerth(o,WORLD_W/2,WORLD_H/2,26),'start outside docking range');
+          check(Math.abs(o.R/o.baseRadius-1.3*1.2)<1e-6,'natural islands grow another 20%');
+        }
         if(mapSeed!==1 || count!==16) continue;
         if(!o.shape){
           check(o.R===radii[i] && o.fortScale===radii[i]/512,'original fortress');
           continue;
         }
-        // 在世界坐标中等步长采样同一 mask，比较可走面积与横纵跨度。
+        // 以上一版的实际半径为基线，采样同一 mask，比较可走面积与横纵跨度。
+        const previous=radii[i]*1.3;
         const measure=island=>{
-          const s=radii[i]/90;
+          const s=previous/90;
           let area=0,left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;
           for(let y=-120;y<=120;y++)for(let x=-120;x<=120;x++){
             if(!island.shape.main[islandPixel(island,island.x+x*s,island.y+y*s)])continue;
@@ -36,8 +42,8 @@ module.exports=async({run,p})=>{
           }
           return [right-left,bottom-top,area];
         };
-        const old=measure({...o,islandScale:radii[i]/o.shape.radius}),now=measure(o);
-        check(now.every((n,j)=>Math.abs(n/old[j]-(j===2?1.69:1.3))<.04),'mask dimensions and area');
+        const old=measure({...o,islandScale:previous/o.shape.radius}),now=measure(o);
+        check(now.every((n,j)=>Math.abs(n/old[j]-(j===2?1.44:1.2))<.04),'mask dimensions and area');
         check(Math.abs(o.baseRadius-radii[i])<.001,'original resource radius');
       }
       check(new Set(natural.map(o=>o.shape)).size===8,'all shapes');
@@ -49,6 +55,8 @@ module.exports=async({run,p})=>{
         check(t!==natural[i-1]?.shape && Math.abs(o.R-t.radius*o.islandScale)<.01,'scale and variety');
         check(!o.guardian || t.slots.cave,'guardian template');
         if(!o.scenery) layoutNaturalIsland(o,['lumber','quarry','distillery','ranch']);
+        check(maskBankDirection(o,o.portSite) && o.buildSites.filter(s=>s.type==='ranch')
+          .every(s=>fishingDirection(o,s)),'dock and fishing bank '+t.id);
         const fires=o.scenery.filter(q=>q.role==='camp');
         check(fires.length===1 && fires[0].id==='landmark_campfire_camp' &&
           fires[0].x===o.firePos.x && fires[0].y===o.firePos.y,'one campfire');
@@ -105,7 +113,7 @@ module.exports=async({run,p})=>{
       check(signatures[0]===signatures[2] && signatures[1]!==signatures[0],'seed');
       Math.random=seededRandom(mapSeed);
       verify(makeIslands(17),17);
-      // 此种子有单格半对角线超过 3 的岛，可复现放大后的斜向停泊边界。
+      // 此种子包含放大后第三圈岸格超过 13 的大岛，同时覆盖斜向停泊。
       mapSeed=26;Math.random=seededRandom(mapSeed);
       verify(makeIslands());
     }finally{mapSeed=seed;Math.random=random}

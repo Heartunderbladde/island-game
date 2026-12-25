@@ -38,16 +38,17 @@ function prepareIslandMask(t){
     const dist=(k%w+.5-dx)**2+(Math.floor(k/w)+.5-dy)**2;
     if(dist<closest){closest=dist;anchor=k}
   }
-  const main=flood(anchor), cells=[], shore=[];
+  const main=flood(anchor), cells=[], shore=[], innerShore=[];
   for(let i=0;i<n;i++){
     const k=queue[i];
     if(depth[k]===1 && sides.some(d=>sea[k+d])) shore.push(k);
+    if(depth[k]===2) innerShore.push(k);
     if(depth[k]>=3 && k%2===0 && Math.floor(k/w)%2===0) cells.push(k);
   }
   shore.sort((a,b)=>Math.atan2(Math.floor(a/w)-h/2,a%w-w/2)-Math.atan2(Math.floor(b/w)-h/2,b%w-w/2));
   // 同面积下，深湾、细长岬角都会增加外岸长度。初始岛还需要营火位。
   const startScore=hasLake || !t.slots.camp ? Infinity : shore.length**2/n;
-  Object.assign(t,{rows,land,main,depth,sea,anchor,radius,cells,shore,startScore});
+  Object.assign(t,{rows,land,main,depth,sea,anchor,radius,cells,shore,innerShore,startScore});
 }
 for(const t of ISLAND_ART.shapes) prepareIslandMask(t);
 
@@ -180,7 +181,9 @@ function maskBankDirection(o,p){
   return null;
 }
 function maskBank(o,obstacles){
-  const {cells,depth}=o.shape;
+  // 大岛的第三圈岸格可能已超过 13 个世界单位，改在第二圈找码头和捕鱼场。
+  const {depth}=o.shape;
+  const cells=3*o.islandScale>13 ? o.shape.innerShore : o.shape.cells;
   let best=null,score=-Infinity;
   for(let i=0;i<cells.length;i+=3){
     const k=cells[i],inset=depth[k]*o.islandScale;

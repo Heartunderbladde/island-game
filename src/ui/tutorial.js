@@ -218,12 +218,17 @@ function drawTutorialGuideLine(sx,sy,tx,ty,t){
 function drawTutorial(t){
   if(!tutorial.active)return;
   if(tutorial.step<=1){
-    let o=islands[0],bd=Infinity;for(const q of islands){const d=Math.hypot(q.x-boat.x,q.y-boat.y);if(d<bd){bd=d;o=q}}
-    const sp=islandShorePoint(o,boat.x,boat.y,10),x=Math.round(sp.x-cam.x),y=Math.round(sp.y-cam.y);
-    drawTutorialGuideLine(boat.x-cam.x,boat.y-cam.y,x,y,t);
+    const o=nearIsl || tutorialTargetIsland();
+    const sp=o && playerDockPoint(o);
+    if(!sp)return;
+    const x=Math.round(sp.x-cam.x),y=Math.round(sp.y-cam.y);
+    const bx=boat.x-cam.x,by=boat.y-cam.y;
+    drawTutorialGuideLine(bx,by,x,y,t);
     ctx.strokeStyle='rgba(255,217,122,'+(0.55+0.35*Math.sin(t*4)).toFixed(2)+')';ctx.setLineDash([4,3]);
     ctx.beginPath();ctx.arc(x,y,15+Math.sin(t*3)*2,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);
-    worldLabel('目标岛',x,y-20,'#ffe5a0',8);
+    // 靠岸后避开船体、血条与船长名字，只挪文字，圈心仍是实际泊位。
+    const beside=Math.abs(x-bx)<36 && y>by-24 && y<by+56;
+    worldLabel('目标岛',beside?x+(x<bx?-34:34):x,beside?y+3:y-20,'#ffe5a0',8);
   }
   if(tutorial.step===6&&tutorialBuoy){
     const x=Math.round(tutorialBuoy.x-cam.x),y=Math.round(tutorialBuoy.y-cam.y);

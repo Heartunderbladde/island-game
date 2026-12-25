@@ -23,6 +23,10 @@ function toggleDockPanel(){
   updateHUD();
   updatePrompt();
 }
+// 新手指引与实际停靠共用同一水面落点，固定栈桥仍用于货船等航线。
+function playerDockPoint(o){
+  return o.shape ? maskPlayerBerth(o,boat.x,boat.y) : islandShorePoint(o,boat.x,boat.y,10);
+}
 function toggleDock(){
   if(state.docked){
     if(crew.some(c => c.st === 'explore')){ banner('🕳 有船员还在洞穴里，等他们回来才能起航！'); return; }
@@ -31,7 +35,7 @@ function toggleDock(){
   if(!nearIsl) return;
   resetRallyFx();
   const o = nearIsl;
-  const sp=o.shape ? maskPlayerBerth(o,boat.x,boat.y) : islandShorePoint(o,boat.x,boat.y,10);
+  const sp=playerDockPoint(o);
   if(!sp) return;
   const lp=sp.landing || islandShorePoint(o,boat.x,boat.y,-8);
   o.landingPos={x:lp.x,y:lp.y};

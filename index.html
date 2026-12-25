@@ -3650,16 +3650,17 @@ function prepareIslandMask(t){
     const dist=(k%w+.5-dx)**2+(Math.floor(k/w)+.5-dy)**2;
     if(dist<closest){closest=dist;anchor=k}
   }
-  const main=flood(anchor), cells=[], shore=[];
+  const main=flood(anchor), cells=[], shore=[], innerShore=[];
   for(let i=0;i<n;i++){
     const k=queue[i];
     if(depth[k]===1 && sides.some(d=>sea[k+d])) shore.push(k);
+    if(depth[k]===2) innerShore.push(k);
     if(depth[k]>=3 && k%2===0 && Math.floor(k/w)%2===0) cells.push(k);
   }
   shore.sort((a,b)=>Math.atan2(Math.floor(a/w)-h/2,a%w-w/2)-Math.atan2(Math.floor(b/w)-h/2,b%w-w/2));
   // 同面积下，深湾、细长岬角都会增加外岸长度。初始岛还需要营火位。
   const startScore=hasLake || !t.slots.camp ? Infinity : shore.length**2/n;
-  Object.assign(t,{rows,land,main,depth,sea,anchor,radius,cells,shore,startScore});
+  Object.assign(t,{rows,land,main,depth,sea,anchor,radius,cells,shore,innerShore,startScore});
 }
 for(const t of ISLAND_ART.shapes) prepareIslandMask(t);
 
@@ -3792,7 +3793,9 @@ function maskBankDirection(o,p){
   return null;
 }
 function maskBank(o,obstacles){
-  const {cells,depth}=o.shape;
+  // 大岛的第三圈岸格可能已超过 13 个世界单位，改在第二圈找码头和捕鱼场。
+  const {depth}=o.shape;
+  const cells=3*o.islandScale>13 ? o.shape.innerShore : o.shape.cells;
   let best=null,score=-Infinity;
   for(let i=0;i<cells.length;i+=3){
     const k=cells[i],inset=depth[k]*o.islandScale;
@@ -3841,14 +3844,15 @@ function setIslandShape(o,j,index){
   o.layoutSeed=mapSeed^Math.imul(index+1,0x13a5ba1d);
   // 岛心、要塞、资源池和节点数已经按原地图生成。只放大自然岛的世界坐标。
   o.baseRadius??=o.R;
-  o.R=o.baseRadius*1.3;
+  // 在上一版 1.3 倍的长宽上再放大 20%，读档时始终从原半径计算。
+  o.R=o.baseRadius*1.56;
   o.islandScale=o.R/t.radius;
   o.propScale=Math.min(.78,.38+o.baseRadius/t.radius*.16);
-  // 极近的出生岛只在实际陆地侵入出生船净空时沿原方向让开。
-  const cx=WORLD_W/2,cy=WORLD_H/2,d=Math.hypot(o.x-cx,o.y-cy);
-  if(d<o.R+24 && maskContact(o,cx,cy,24)){
-    o.x=cx+(o.x-cx)*(o.R+24)/d;
-    o.y=cy+(o.y-cy)*(o.R+24)/d;
+  // 给初始船和目标圈留出水面，避免岛屿扩张后开局就在停靠范围内。
+  const cx=WORLD_W/2,cy=WORLD_H/2,d=Math.hypot(o.x-cx,o.y-cy),gap=48;
+  if(d<o.R+gap && maskContact(o,cx,cy,gap)){
+    o.x=cx+(o.x-cx)*(o.R+gap)/d;
+    o.y=cy+(o.y-cy)*(o.R+gap)/d;
   }
   o.coast=o.carve=o.lagoon=null;
   o.patches=[];o.ground=[];o.deco=[];
@@ -5040,6 +5044,10 @@ function toggleDockPanel(){
   updateHUD();
   updatePrompt();
 }
+// 新手指引与实际停靠共用同一水面落点，固定栈桥仍用于货船等航线。
+function playerDockPoint(o){
+  return o.shape ? maskPlayerBerth(o,boat.x,boat.y) : islandShorePoint(o,boat.x,boat.y,10);
+}
 function toggleDock(){
   if(state.docked){
     if(crew.some(c => c.st === 'explore')){ banner('🕳 有船员还在洞穴里，等他们回来才能起航！'); return; }
@@ -5048,7 +5056,7 @@ function toggleDock(){
   if(!nearIsl) return;
   resetRallyFx();
   const o = nearIsl;
-  const sp=o.shape ? maskPlayerBerth(o,boat.x,boat.y) : islandShorePoint(o,boat.x,boat.y,10);
+  const sp=playerDockPoint(o);
   if(!sp) return;
   const lp=sp.landing || islandShorePoint(o,boat.x,boat.y,-8);
   o.landingPos={x:lp.x,y:lp.y};
@@ -16887,12 +16895,17 @@ function drawTutorialGuideLine(sx,sy,tx,ty,t){
 function drawTutorial(t){
   if(!tutorial.active)return;
   if(tutorial.step<=1){
-    let o=islands[0],bd=Infinity;for(const q of islands){const d=Math.hypot(q.x-boat.x,q.y-boat.y);if(d<bd){bd=d;o=q}}
-    const sp=islandShorePoint(o,boat.x,boat.y,10),x=Math.round(sp.x-cam.x),y=Math.round(sp.y-cam.y);
-    drawTutorialGuideLine(boat.x-cam.x,boat.y-cam.y,x,y,t);
+    const o=nearIsl || tutorialTargetIsland();
+    const sp=o && playerDockPoint(o);
+    if(!sp)return;
+    const x=Math.round(sp.x-cam.x),y=Math.round(sp.y-cam.y);
+    const bx=boat.x-cam.x,by=boat.y-cam.y;
+    drawTutorialGuideLine(bx,by,x,y,t);
     ctx.strokeStyle='rgba(255,217,122,'+(0.55+0.35*Math.sin(t*4)).toFixed(2)+')';ctx.setLineDash([4,3]);
     ctx.beginPath();ctx.arc(x,y,15+Math.sin(t*3)*2,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);
-    worldLabel('目标岛',x,y-20,'#ffe5a0',8);
+    // 靠岸后避开船体、血条与船长名字，只挪文字，圈心仍是实际泊位。
+    const beside=Math.abs(x-bx)<36 && y>by-24 && y<by+56;
+    worldLabel('目标岛',beside?x+(x<bx?-34:34):x,beside?y+3:y-20,'#ffe5a0',8);
   }
   if(tutorial.step===6&&tutorialBuoy){
     const x=Math.round(tutorialBuoy.x-cam.x),y=Math.round(tutorialBuoy.y-cam.y);

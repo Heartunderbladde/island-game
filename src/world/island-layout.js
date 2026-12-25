@@ -36,14 +36,15 @@ function setIslandShape(o,j,index){
   o.layoutSeed=mapSeed^Math.imul(index+1,0x13a5ba1d);
   // 岛心、要塞、资源池和节点数已经按原地图生成。只放大自然岛的世界坐标。
   o.baseRadius??=o.R;
-  o.R=o.baseRadius*1.3;
+  // 在上一版 1.3 倍的长宽上再放大 20%，读档时始终从原半径计算。
+  o.R=o.baseRadius*1.56;
   o.islandScale=o.R/t.radius;
   o.propScale=Math.min(.78,.38+o.baseRadius/t.radius*.16);
-  // 极近的出生岛只在实际陆地侵入出生船净空时沿原方向让开。
-  const cx=WORLD_W/2,cy=WORLD_H/2,d=Math.hypot(o.x-cx,o.y-cy);
-  if(d<o.R+24 && maskContact(o,cx,cy,24)){
-    o.x=cx+(o.x-cx)*(o.R+24)/d;
-    o.y=cy+(o.y-cy)*(o.R+24)/d;
+  // 给初始船和目标圈留出水面，避免岛屿扩张后开局就在停靠范围内。
+  const cx=WORLD_W/2,cy=WORLD_H/2,d=Math.hypot(o.x-cx,o.y-cy),gap=48;
+  if(d<o.R+gap && maskContact(o,cx,cy,gap)){
+    o.x=cx+(o.x-cx)*(o.R+gap)/d;
+    o.y=cy+(o.y-cy)*(o.R+gap)/d;
   }
   o.coast=o.carve=o.lagoon=null;
   o.patches=[];o.ground=[];o.deco=[];
