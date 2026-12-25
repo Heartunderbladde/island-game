@@ -99,6 +99,8 @@ function renderGearPanel(force){
       (n > 0 ? ('<select data-eqsel="' + g.id + '">' + crewOptions + '</select>' +
         '<button class="btnMini" data-equip="' + g.id + '">装备</button>') :
         '<span class="tip">无空闲船员</span>') +
+      '<button class="btnMini" data-gear-discard="'+g.id+'" title="永久丢弃，不返还资源" '+
+        'style="min-width:6em;color:#ff8f8f;border-color:#ff8f8f">丢弃</button>'+
       '</span></div>';
   }).join('');
   // 船体装备槽与船用装备库
@@ -146,6 +148,29 @@ function renderGearPanel(force){
     ' · 损失船员 ' + (state.stats.crewLost || 0) +
     ' · 潮汐密钥 ' + trophyCount() + '/4</div>';
   $('crewRoster').scrollTop=rosterScroll;
+  // 确认仅属于本次渲染的这一张卡片。换装、重新开面板时不继承。
+  let pendingDiscard=null;
+  function cancelDiscard(){
+    if(pendingDiscard) pendingDiscard.textContent='丢弃';
+    pendingDiscard=null;
+  }
+  $('gearPanel').querySelectorAll('[data-eqsel]').forEach(s=>s.onchange=cancelDiscard);
+  $('gearPanel').querySelectorAll('[data-gear-discard]').forEach(b=>b.onclick=()=>{
+    if(!gearOpen || !b.isConnected) return;
+    if(pendingDiscard!==b){
+      cancelDiscard();
+      pendingDiscard=b;
+      b.textContent='确认丢弃';
+      return;
+    }
+    cancelDiscard();
+    const id=b.dataset.gearDiscard;
+    const i=state.gear.findIndex(g=>g.id===id);
+    if(i<0 || Object.values(state.equip).some(e=>e?.weapon?.id===id || e?.armor?.id===id)) return;
+    const [removed]=state.gear.splice(i,1);
+    toast('已丢弃 '+removed.name);
+    save(); updateHUD(); renderGearPanel(true);
+  });
   $('gearPanel').querySelectorAll('[data-discard]').forEach(b=>b.onclick=()=>{
     const k=b.dataset.discard;
     if(!(state.items[k]>0)) return;
