@@ -40,6 +40,7 @@ function spawnCrate(x, y, tier, marked){
     life: marked ? 120 : [150, 190, 240][tier], tier: tier, name: kindNames[tier], loot: loot,
     item: item, gear: gear, sgear: sgear, seed: Math.random()*10, marked: !!marked
   });
+  return crates[crates.length-1];
 }
 function rollSeaCrateTier(roll){
   // 自然海面刷新：基础 90% / 中级 9.5% / 高级 0.5%；Boss、事件指定箱不走这里
@@ -56,7 +57,11 @@ function updateCrates(dt){
     c.life -= dt;
     c.x += c.vx*dt; c.y += c.vy*dt;
     if(c.life <= 0){ crates.splice(i, 1); continue; }
-    if(Math.hypot(c.x-boat.x, c.y-boat.y) < 12){
+    const reached=c.shore
+      ? state.docked===c.shore && crew.some(w=>w.hp>0 && !w.aboard && !w.hidden && !w.rallyBoarded &&
+          !w.battleWound && !(w.delay>0) && insideIsland(c.shore,w.x,w.y) && Math.hypot(c.x-w.x,c.y-w.y)<12)
+      : Math.hypot(c.x-boat.x,c.y-boat.y)<12;
+    if(reached){
       const parts = [];
       Object.keys(c.loot).forEach(k => { gainRes(k, c.loot[k]); parts.push(RES_CN[k] + '+' + c.loot[k]); });
       if(c.item === 'relic'){

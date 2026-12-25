@@ -6330,11 +6330,16 @@ function checkStrongholdClear(o){
   const g1 = rollGear(1, null, 1);
   if(!addGear(g1)) state.res.wood += 12;
   dropPickup(o, o.campCenter.x, o.campCenter.y, 'relic', 1);
-  spawnCampChest(o, o.campCenter.x, o.campCenter.y - 10, 1);
-  spawnCampChest(o, o.campCenter.x + 10, o.campCenter.y, 2);
+  // 中央栈桥左右两侧，避开主楼、酒馆和清剿遗物。
+  for(const tier of [1,2]){
+    const p=fortWorld(o,tier===1?480:544,400);
+    const chest=spawnCrate(p.x,p.y,tier,true);
+    chest.shore=o;
+    chest.vx=chest.vy=0;
+  }
   SFX.play('goal');
   addJournalEvent('pirate-base-clear-' + islands.indexOf(o), 'milestone', '清剿黑帆海盗根据地：' + o.name, '击退了盘踞在岛上的黑帆海盗守军，缴获了海盗藏宝箱与大批补给。');
-  banner('🏴‍☠️ 清剿「' + o.name + '」成功！海盗被赶走，两只海盗藏宝箱已飘到岛边海面（另有资源+材料入账）！', 3);
+  banner('🏴‍☠️ 清剿「' + o.name + '」成功！海盗被赶走，两只海盗藏宝箱已放在中央栈桥，走近即可收取（另有资源+材料入账）！', 3);
   save(); updateHUD();
   return true;
 }
@@ -9446,6 +9451,7 @@ function spawnCrate(x, y, tier, marked){
     life: marked ? 120 : [150, 190, 240][tier], tier: tier, name: kindNames[tier], loot: loot,
     item: item, gear: gear, sgear: sgear, seed: Math.random()*10, marked: !!marked
   });
+  return crates[crates.length-1];
 }
 function rollSeaCrateTier(roll){
   // 自然海面刷新：基础 90% / 中级 9.5% / 高级 0.5%；Boss、事件指定箱不走这里
@@ -9462,7 +9468,11 @@ function updateCrates(dt){
     c.life -= dt;
     c.x += c.vx*dt; c.y += c.vy*dt;
     if(c.life <= 0){ crates.splice(i, 1); continue; }
-    if(Math.hypot(c.x-boat.x, c.y-boat.y) < 12){
+    const reached=c.shore
+      ? state.docked===c.shore && crew.some(w=>w.hp>0 && !w.aboard && !w.hidden && !w.rallyBoarded &&
+          !w.battleWound && !(w.delay>0) && insideIsland(c.shore,w.x,w.y) && Math.hypot(c.x-w.x,c.y-w.y)<12)
+      : Math.hypot(c.x-boat.x,c.y-boat.y)<12;
+    if(reached){
       const parts = [];
       Object.keys(c.loot).forEach(k => { gainRes(k, c.loot[k]); parts.push(RES_CN[k] + '+' + c.loot[k]); });
       if(c.item === 'relic'){

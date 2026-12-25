@@ -51,6 +51,23 @@ module.exports = async (ctx) => {
       beastDeath(o, g);
     }
     check(o.campChestDone && !checkStrongholdClear(o), "clear once");
+    const rewards=crates.filter(r=>r.shore===o);
+    check(rewards.map(r=>r.tier).join()==='1,2','two shore rewards');
+    for(const r of rewards){
+      check(insideIsland(o,r.x,r.y) && !r.vx && !r.vy && landRoute(o,c,r.x,r.y),'reachable pier');
+      check(Math.hypot(r.x-boat.x,r.y-boat.y)>12,'ship stays away');
+    }
+    const [first,last]=rewards, beforeStone=state.res.stone;
+    Object.assign(c,{x:first.x-14,y:first.y,route:null});
+    for(let i=0;i<5;i++){
+      moveTo(c,first.x,first.y,32,.05,o);
+      updateCrates(.05);
+    }
+    check(!crates.includes(first) && state.res.stone>=beforeStone+first.loot.stone,'captain collects loot');
+    check(crates.includes(last),'second chest remains');
+    Object.assign(crew[1],{x:last.x,y:last.y,aboard:false,delay:0});
+    updateCrates(.05);
+    check(!crates.includes(last),'crew collects loot');
     Object.assign(c, {
       x: b.x,
       y: b.y,
@@ -63,7 +80,7 @@ module.exports = async (ctx) => {
     check(b.hp < b.maxHp, "captain");
     const before = crates.length;
     damageCampBuilding(o, b, 100, c);
-    check(b.ruined && crates.length === before + 1, "demolition");
+    check(b.ruined && !crates.at(-1).shore && crates.length === before + 1, "demolition");
     const target = o.campBuildings[1],
       hp = target.hp;
     state.up.cannon = 1;
