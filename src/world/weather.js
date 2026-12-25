@@ -15,6 +15,15 @@ const WEATHER_NEXT = {
 };
 // 雷暴状态：单场劈死人数上限与首劈延迟
 let stormDeaths = 0;
+// 天气切换立即挡住直射光，环境光在约一秒内过渡。云量不参与天气抽取或存档。
+let cloudCover=0;
+function overcastWeather(){
+  return weather==='rain' || weather==='storm' || bossStormT>0;
+}
+function updateCloudCover(dt){
+  const target=weather==='storm'||bossStormT>0?1:weather==='rain'?.68:0;
+  cloudCover+=Math.max(-dt*.8,Math.min(dt*.8,target-cloudCover));
+}
 function updateWeather(dt){
   weatherT -= dt;
   if(weatherT <= 0){
@@ -31,6 +40,7 @@ function updateWeather(dt){
       banner('⛈ 雷暴来临！多数闪电会劈空，可按 E 起航避开岛上落雷');
     }
   }
+  updateCloudCover(dt);
   if(weather === 'storm'){
     lightningT -= dt;
     if(lightningT <= 0){

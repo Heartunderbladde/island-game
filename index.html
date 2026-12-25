@@ -9797,6 +9797,15 @@ const WEATHER_NEXT = {
 };
 // 雷暴状态：单场劈死人数上限与首劈延迟
 let stormDeaths = 0;
+// 天气切换立即挡住直射光，环境光在约一秒内过渡。云量不参与天气抽取或存档。
+let cloudCover=0;
+function overcastWeather(){
+  return weather==='rain' || weather==='storm' || bossStormT>0;
+}
+function updateCloudCover(dt){
+  const target=weather==='storm'||bossStormT>0?1:weather==='rain'?.68:0;
+  cloudCover+=Math.max(-dt*.8,Math.min(dt*.8,target-cloudCover));
+}
 function updateWeather(dt){
   weatherT -= dt;
   if(weatherT <= 0){
@@ -9813,6 +9822,7 @@ function updateWeather(dt){
       banner('⛈ 雷暴来临！多数闪电会劈空，可按 E 起航避开岛上落雷');
     }
   }
+  updateCloudCover(dt);
   if(weather === 'storm'){
     lightningT -= dt;
     if(lightningT <= 0){
@@ -11874,6 +11884,22 @@ function nightAlpha(){
   if(dayTime < 0.08) return MAX_A * (1 - (dayTime - 0.02) / 0.06); // 清晨渐亮
   return 0;                                                    // 白天
 }
+// 光照只读取游戏时钟。正午在白昼中点，日出在东侧，投影落向西侧。
+function sceneDaylight(){
+  const ramp=(a,b)=>Math.max(0,Math.min(1,(dayTime-a)/(b-a)));
+  const azimuth=Math.PI*ramp(.05,.72),altitude=Math.sin(azimuth);
+  const night=nightAlpha()/.34;
+  const dawn=ramp(.018,.065)*(1-ramp(.065,.27));
+  const dusk=ramp(.45,.685)*(1-ramp(.685,.79));
+  const clear=1-Math.min(1,cloudCover/.68);
+  const direct=overcastWeather()?0:ramp(.05,.064)*(1-ramp(.696,.72))*clear;
+  const length=.24+1.5*(1-altitude);
+  const warm=dawn+dusk;
+  const reflection=[129+126*warm,227-24*warm,241-122*warm].map(Math.round).join(',');
+  const highlight='rgb('+[210+45*warm,252-24*warm,255-106*warm].map(Math.round).join(',')+')';
+  return {night,dawn,dusk,direct,clear,reflection,highlight,cloud:cloudCover,
+    sunX:Math.cos(azimuth),shadowX:-Math.cos(azimuth)*length,shadowY:(.42+.45*altitude)*length};
+}
 function gainRes(k, n){
   state.res[k] += n;
   dayGained[k] += n;
@@ -12311,7 +12337,27 @@ function buildBurst(x, y){
 function ell(x, y, rx, ry){
   ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI*2); ctx.fill();
 }
-function drawWaves(t){
+function drawDaylitSea(t,light){
+  const w=viewW(),h=viewH(),{sunX,dawn,dusk,direct,cloud,night}=light;
+  ctx.fillStyle='#1c6ea8';
+  ctx.fillRect(0,0,w,h);
+  if(cloud || night){
+    ctx.fillStyle='rgba(12,41,69,'+Math.min(.7,cloud*.48+night*.38)+')';
+    ctx.fillRect(0,0,w,h);
+  }
+  // 低角度时，迎光一侧的水面出现窄而断续的反光带，不画天空或日盘。
+  const warm=dawn+dusk,axis=w*(.5+.32*sunX),width=w*.23;
+  if(direct>0){
+    const band=ctx.createLinearGradient(axis-width,0,axis+width,0);
+    const color=light.reflection;
+    band.addColorStop(0,'rgba('+color+',0)');
+    band.addColorStop(.5,'rgba('+color+','+direct*(.08+.2*warm)+')');
+    band.addColorStop(1,'rgba('+color+',0)');
+    ctx.fillStyle=band;ctx.fillRect(0,0,w,h);
+  }
+  drawWaves(t,light,axis,width);
+}
+function drawWaves(t,light,axis,width){
   const gs = 20;
   const gx0 = Math.floor(cam.x/gs), gy0 = Math.floor(cam.y/gs);
   for(let gy = gy0; gy <= gy0 + Math.ceil(viewH()/gs) + 1; gy++){
@@ -12328,12 +12374,21 @@ function drawWaves(t){
         ctx.fillRect(x, y, 4, 1);
         continue;
       }
-      ctx.fillStyle = h < 0.12 ? '#7fd4f5' : h < 0.34 ? '#4ba9dc' : '#2f88bc';
+      const glint=light.direct*Math.max(0,1-Math.abs(x-axis)/width);
+      ctx.fillStyle='rgba(157,201,220,.26)';
       ctx.fillRect(x, y, 3, 1);
-      if(h < 0.12 && phase > 0.45){
-        ctx.fillRect(x+1, y-1, 2, 1);
-        ctx.fillStyle = 'rgba(255,255,255,0.35)';
-        ctx.fillRect(x+2, y-2, 1, 1);
+      if(light.direct){
+        ctx.globalAlpha=light.direct;
+        ctx.fillStyle=h<.12?'#7fd4f5':h<.34?'#4ba9dc':'#2f88bc';
+        ctx.fillRect(x,y,3,1);
+        ctx.globalAlpha=1;
+      }
+      if(glint>0 && phase>.1){
+        ctx.fillStyle=light.highlight;
+        ctx.globalAlpha=glint*(.45+phase*.55);
+        ctx.fillRect(x-1,y,3+Math.round(5*glint),1);
+        if(phase>.55)ctx.fillRect(x+Math.round(light.sunX*2),y-2,2,1);
+        ctx.globalAlpha=1;
       }
     }
   }
@@ -12373,10 +12428,6 @@ function drawRain(t){
     ctx.fillRect(x, y, 2, 1);
     ctx.fillRect(x-1, y-1, 1, 1);
     ctx.fillRect(x+2, y-1, 1, 1);
-  }
-  if(storm){
-    ctx.fillStyle = 'rgba(10,20,40,0.18)';
-    ctx.fillRect(0, 0, viewW(), viewH());
   }
 }
 function drawLightning(){
@@ -13583,6 +13634,7 @@ function drawRaider(b,t){
   if(b.hp<=0)return;
   const x=Math.round(b.x-cam.x),y=Math.round(b.y-cam.y);
   const platform=y-(b.platformHeight||0);
+  castDayShadow(x,y,10,16+(b.platformHeight||0));
   if(b.tower){
     ctx.fillStyle='#281b1e';ctx.fillRect(x-13,y+3,26,4);
     ctx.fillStyle='#ff9e60';ctx.fillRect(x-12,y+4,Math.ceil(24*b.hp/b.maxHp),2);
@@ -13706,6 +13758,7 @@ function paintIslandBeast(b,t,growth){
 function drawBeast(b, t){
   if(b.hp <= 0){beastMotion.delete(b);return;}
   const x = Math.round(b.x - cam.x), y = Math.round(b.y - cam.y);
+  castDayShadow(x,y,b.isBoss?20:11,b.isBoss?23:11);
   drawHitFlash(b,x,y,b.isBoss?14:7);
   const boss = !!b.isBoss, finalB = !!b.isFinal;
   const growth = boss ? 0 : (b.growth || 0);
@@ -14838,8 +14891,9 @@ function drawRepairTools(w,t,x,y){
 }
 function drawGWorker(w, t){
   if(w.hidden || w.aboard || (w.buildJob && !sailorHurt(w)))return;
-  if(!sailorHurt(w) && atProductionPost(w)){ drawProductionWorker(w,t); return; }
   const x = Math.round((w._visX ?? w.x) - cam.x), y = Math.round((w._visY ?? w.y) - cam.y);
+  castDayShadow(x,y,7,14);
+  if(!sailorHurt(w) && atProductionPost(w)){ drawProductionWorker(w,t); return; }
   if(x < -48 || x > viewW()+48 || y < -48 || y > viewH()+48) return;
   const guard=w.patrol && !w.repair;
   const f = w.repair?.phase==='fix'||w.st==='rest'?0:Math.floor(t*8+w.seed)%2;
@@ -14960,6 +15014,7 @@ function drawCrew(c, t){
   if(o){
     if(!insideIsland(o, c.x, c.y) || !insideIsland(o, vx, vy)) return;
   }
+  castDayShadow(vx-cam.x,vy-cam.y,8,15);
   if(c.isCaptain){ drawCaptainAshore(c, t); return; }
   const x = Math.round(vx - cam.x), y = Math.round(vy - cam.y);
   ctx.save();ctx.translate(x,y);ctx.scale(PERSON_SCALE,PERSON_SCALE);ctx.translate(-x,-y);
@@ -15169,21 +15224,97 @@ function drawCrate(c, t){
     ctx.fillStyle = '#ffffff'; ctx.fillRect(x, y-8+bob, 1, 1);
   }
 }
+let frameLight=null;
+// 同一投影中的像素条只填充一次，防止半透明颜色重复叠加。
+function castDayShadow(x,y,width,height){
+  if(!frameLight?.direct || x<-64 || y<-64 || x>viewW()+64 || y>viewH()+64)return;
+  const {direct,shadowX,shadowY}=frameLight;
+  const dx=height*shadowX,dy=height*shadowY;
+  const steps=Math.ceil(Math.max(Math.abs(dx),dy)),depth=Math.max(2,Math.round(width*.32));
+  ctx.save();
+  ctx.fillStyle='#071626';
+  ctx.globalAlpha*=direct*.32;
+  ctx.beginPath();
+  for(let i=0;i<=steps;i++){
+    const u=i/steps,w=Math.round(width*(u<.2?.68:u>.8?.78:1));
+    ctx.rect(Math.round(x+dx*u-w/2),Math.round(y+dy*u),w,depth);
+  }
+  ctx.fill();
+  ctx.restore();
+}
+function islandDaylight(o){
+  if(!frameLight.direct || Math.abs(o.x-cam.x-viewW()/2)>o.R+viewW()/2+60 ||
+     Math.abs(o.y-cam.y-viewH()/2)>o.R+viewH()/2+60)return;
+  const {sunX,direct,highlight}=frameLight;
+  // 只描主岛朝向光源的外海岸格，保留内湖、沙滩和礁石原色。
+  if(o.shape){
+    const {shore,sea,w}=o.shape,s=Math.max(1,Math.round(o.islandScale));
+    ctx.save();
+    ctx.fillStyle=highlight;
+    for(const k of shore){
+      const facing=(sea[k+1]-sea[k-1])*sunX+(sea[k-w]-sea[k+w])*(1-.7*Math.abs(sunX));
+      if(facing<=0)continue;
+      const p=islandCellPoint(o,k),x=Math.round(p.x-cam.x),y=Math.round(p.y-cam.y);
+      if(x<-s || x>viewW()+s || y<-s || y>viewH()+s)continue;
+      ctx.globalAlpha=direct*Math.min(.8,.65*facing);
+      if(sea[k-w])ctx.fillRect(x-(s>>1),y-(s>>1),s,1);
+      if(sea[k+1] || sea[k-1])ctx.fillRect(x+(sea[k+1]?1:-1)*(s>>1),y-(s>>1),1,s);
+    }
+    ctx.restore();
+    for(const q of o.scenery||[])if(q.role==='trees')castDayShadow(q.x-cam.x,q.y-cam.y,7,12);
+  }
+  for(const b of o.buildings)if(b.pos && !b.ruined)castDayShadow(b.pos.x-cam.x,b.pos.y-cam.y,22,24);
+  for(const p of [o.smithyPos,o.armoryPos,o.dockPos])if(p)castDayShadow(p.x-cam.x,p.y-cam.y,19,20);
+  for(const b of o.campBuildings||[])if(b.hp>0)castDayShadow(b.x-cam.x,b.y-cam.y+3,22,24);
+}
+function drawAmbientLight(light){
+  const {dawn,dusk,night,cloud,clear}=light;
+  const tint=(rgb,alpha)=>{
+    if(alpha<=0)return;
+    ctx.fillStyle='rgba('+rgb+','+alpha+')';
+    ctx.fillRect(0,0,viewW(),viewH());
+  };
+  tint('255,174,83',dawn*.24*clear);
+  tint('255,111,46',dusk*.28*clear);
+  tint('90,118,139',cloud*.36);
+  tint('6,20,49',night*.43+cloud*.12);
+  if(!night)return;
+  // 火堆与窗口用几层低透明度的像素暖色，夜幕下仍看得清。
+  function lamplight(p,r){
+    const x=Math.round(p.x-cam.x),y=Math.round(p.y-cam.y)-4;
+    if(x<-r || y<-r || x>viewW()+r || y>viewH()+r)return;
+    ctx.fillStyle='rgba(255,160,49,'+night*.105+')';
+    for(let i=r;i>=3;i-=Math.ceil(r/3)){
+      const h=Math.round(i*.6);
+      for(let j=-h;j<=h;j++){
+        const w=Math.round(i*Math.sqrt(1-j*j/(h*h)));
+        ctx.fillRect(x-w,y+j,2*w+1,1);
+      }
+    }
+  }
+  ctx.save();
+  ctx.globalCompositeOperation='lighter';
+  for(const o of islands){
+    if(o.firePos)lamplight(o.firePos,16);
+    for(const b of o.buildings)if(b.pos && !b.ruined)lamplight(b.pos,7);
+  }
+  ctx.restore();
+}
 function render(t){
   ctx.save();
   ctx.scale(RENDER_SCALE*viewScale, RENDER_SCALE*viewScale);
-  ctx.fillStyle = weather === 'storm' ? '#155a88' : '#1c6ea8';
-  ctx.fillRect(0, 0, viewW(), viewH());
-  drawWaves(t);
+  frameLight=sceneDaylight();
+  drawDaylitSea(t,frameLight);
   drawWind(t);
-  for(const o of islands) drawIsland(o, t);
+  for(const o of islands){drawIsland(o,t);islandDaylight(o)}
   for(const c of crates) drawCrate(c, t);
   for(const p of wake)drawMainWake(p);
-  for(const s of ships) drawShip(s, t);
-  for(const p of pirates) drawPirate(p, t);
+  for(const s of ships){castDayShadow(s.x-cam.x,s.y-cam.y,17,19);drawShip(s,t)}
+  for(const p of pirates){castDayShadow(p.x-cam.x,p.y-cam.y,19,22);drawPirate(p,t)}
   drawBossFx(t);
   drawTutorial(t);
   if(monster) drawMonster(monster, t);
+  castDayShadow(boat.x-cam.x,boat.y-cam.y,16,21);
   drawBoat(t);
   drawAutoNavWorld(t);
   if(nearIsl && !state.docked){
@@ -15262,11 +15393,8 @@ function render(t){
     ctx.beginPath(); ctx.arc(Math.round(f.x-cam.x), Math.round(f.y-cam.y), f.r, 0, Math.PI*2); ctx.stroke();
   }
   if(weather === 'rain' || weather === 'storm') drawRain(t);
-  const nightA = nightAlpha();
-  if(nightA > 0){ // 夜幕（随时间渐变）
-    ctx.fillStyle = 'rgba(8,12,40,' + nightA.toFixed(3) + ')';
-    ctx.fillRect(0, 0, viewW(), viewH());
-  }
+  drawAmbientLight(frameLight);
+  frameLight=null;
   drawLightning();
   if(lightningFlash > 0){
     ctx.fillStyle = 'rgba(230,245,255,' + Math.min(0.55, lightningFlash*1.4).toFixed(2) + ')';
@@ -15375,7 +15503,10 @@ function updateHUD(){
   $('rWater').className = thirsty() ? 'warn' : '';
   $('hungerWarn').textContent = hungry() || thirsty() ? ' ⚠ 缺' + (hungry()?'食物':'') + (hungry()&&thirsty()?'和':'') + (thirsty()?'水':'') + '，采集变慢' : '';
   $('omenInfo').textContent = ev.omenId ? '🧭 ' + OMENS[ev.omenId].icon + OMENS[ev.omenId].name : '';
-  $('weather').textContent = WEATHER_CN[weather] + windHudStatus() + ' · ' + (isNight() ? '🌙' : '☀') + '第' + day + '天' +
+  const cloudy=overcastWeather();
+  const phase=cloudy?(isNight()?'夜间 ':'白昼 '):(isNight()?'🌙':'☀');
+  const forecast=weather==='sunny'?(cloudy?'阴天':'晴朗'):WEATHER_CN[weather];
+  $('weather').textContent = forecast + windHudStatus() + ' · ' + phase + '第' + day + '天' +
     (bossStormT > 0 ? ' ⛈风暴' + Math.ceil(bossStormT) + 's' : '') +
     (boatStatus.slowT > 0 ? ' 🌊减速' + Math.ceil(boatStatus.slowT) + 's' : '') +
     (boatStatus.rootT > 0 ? ' 🪝缠绕' + Math.ceil(boatStatus.rootT) + 's' : '') +

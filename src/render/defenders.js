@@ -63,6 +63,7 @@ function drawRaider(b,t){
   if(b.hp<=0)return;
   const x=Math.round(b.x-cam.x),y=Math.round(b.y-cam.y);
   const platform=y-(b.platformHeight||0);
+  castDayShadow(x,y,10,16+(b.platformHeight||0));
   if(b.tower){
     ctx.fillStyle='#281b1e';ctx.fillRect(x-13,y+3,26,4);
     ctx.fillStyle='#ff9e60';ctx.fillRect(x-12,y+4,Math.ceil(24*b.hp/b.maxHp),2);
@@ -186,6 +187,7 @@ function paintIslandBeast(b,t,growth){
 function drawBeast(b, t){
   if(b.hp <= 0){beastMotion.delete(b);return;}
   const x = Math.round(b.x - cam.x), y = Math.round(b.y - cam.y);
+  castDayShadow(x,y,b.isBoss?20:11,b.isBoss?23:11);
   drawHitFlash(b,x,y,b.isBoss?14:7);
   const boss = !!b.isBoss, finalB = !!b.isFinal;
   const growth = boss ? 0 : (b.growth || 0);

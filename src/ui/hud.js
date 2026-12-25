@@ -19,7 +19,10 @@ function updateHUD(){
   $('rWater').className = thirsty() ? 'warn' : '';
   $('hungerWarn').textContent = hungry() || thirsty() ? ' ⚠ 缺' + (hungry()?'食物':'') + (hungry()&&thirsty()?'和':'') + (thirsty()?'水':'') + '，采集变慢' : '';
   $('omenInfo').textContent = ev.omenId ? '🧭 ' + OMENS[ev.omenId].icon + OMENS[ev.omenId].name : '';
-  $('weather').textContent = WEATHER_CN[weather] + windHudStatus() + ' · ' + (isNight() ? '🌙' : '☀') + '第' + day + '天' +
+  const cloudy=overcastWeather();
+  const phase=cloudy?(isNight()?'夜间 ':'白昼 '):(isNight()?'🌙':'☀');
+  const forecast=weather==='sunny'?(cloudy?'阴天':'晴朗'):WEATHER_CN[weather];
+  $('weather').textContent = forecast + windHudStatus() + ' · ' + phase + '第' + day + '天' +
     (bossStormT > 0 ? ' ⛈风暴' + Math.ceil(bossStormT) + 's' : '') +
     (boatStatus.slowT > 0 ? ' 🌊减速' + Math.ceil(boatStatus.slowT) + 's' : '') +
     (boatStatus.rootT > 0 ? ' 🪝缠绕' + Math.ceil(boatStatus.rootT) + 's' : '') +

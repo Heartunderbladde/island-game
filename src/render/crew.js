@@ -27,8 +27,9 @@ function drawRepairTools(w,t,x,y){
 }
 function drawGWorker(w, t){
   if(w.hidden || w.aboard || (w.buildJob && !sailorHurt(w)))return;
-  if(!sailorHurt(w) && atProductionPost(w)){ drawProductionWorker(w,t); return; }
   const x = Math.round((w._visX ?? w.x) - cam.x), y = Math.round((w._visY ?? w.y) - cam.y);
+  castDayShadow(x,y,7,14);
+  if(!sailorHurt(w) && atProductionPost(w)){ drawProductionWorker(w,t); return; }
   if(x < -48 || x > viewW()+48 || y < -48 || y > viewH()+48) return;
   const guard=w.patrol && !w.repair;
   const f = w.repair?.phase==='fix'||w.st==='rest'?0:Math.floor(t*8+w.seed)%2;
@@ -149,6 +150,7 @@ function drawCrew(c, t){
   if(o){
     if(!insideIsland(o, c.x, c.y) || !insideIsland(o, vx, vy)) return;
   }
+  castDayShadow(vx-cam.x,vy-cam.y,8,15);
   if(c.isCaptain){ drawCaptainAshore(c, t); return; }
   const x = Math.round(vx - cam.x), y = Math.round(vy - cam.y);
   ctx.save();ctx.translate(x,y);ctx.scale(PERSON_SCALE,PERSON_SCALE);ctx.translate(-x,-y);

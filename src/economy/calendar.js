@@ -13,6 +13,22 @@ function nightAlpha(){
   if(dayTime < 0.08) return MAX_A * (1 - (dayTime - 0.02) / 0.06); // 清晨渐亮
   return 0;                                                    // 白天
 }
+// 光照只读取游戏时钟。正午在白昼中点，日出在东侧，投影落向西侧。
+function sceneDaylight(){
+  const ramp=(a,b)=>Math.max(0,Math.min(1,(dayTime-a)/(b-a)));
+  const azimuth=Math.PI*ramp(.05,.72),altitude=Math.sin(azimuth);
+  const night=nightAlpha()/.34;
+  const dawn=ramp(.018,.065)*(1-ramp(.065,.27));
+  const dusk=ramp(.45,.685)*(1-ramp(.685,.79));
+  const clear=1-Math.min(1,cloudCover/.68);
+  const direct=overcastWeather()?0:ramp(.05,.064)*(1-ramp(.696,.72))*clear;
+  const length=.24+1.5*(1-altitude);
+  const warm=dawn+dusk;
+  const reflection=[129+126*warm,227-24*warm,241-122*warm].map(Math.round).join(',');
+  const highlight='rgb('+[210+45*warm,252-24*warm,255-106*warm].map(Math.round).join(',')+')';
+  return {night,dawn,dusk,direct,clear,reflection,highlight,cloud:cloudCover,
+    sunX:Math.cos(azimuth),shadowX:-Math.cos(azimuth)*length,shadowY:(.42+.45*altitude)*length};
+}
 function gainRes(k, n){
   state.res[k] += n;
   dayGained[k] += n;

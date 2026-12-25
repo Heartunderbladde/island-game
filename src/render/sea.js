@@ -2,7 +2,27 @@
 function ell(x, y, rx, ry){
   ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI*2); ctx.fill();
 }
-function drawWaves(t){
+function drawDaylitSea(t,light){
+  const w=viewW(),h=viewH(),{sunX,dawn,dusk,direct,cloud,night}=light;
+  ctx.fillStyle='#1c6ea8';
+  ctx.fillRect(0,0,w,h);
+  if(cloud || night){
+    ctx.fillStyle='rgba(12,41,69,'+Math.min(.7,cloud*.48+night*.38)+')';
+    ctx.fillRect(0,0,w,h);
+  }
+  // 低角度时，迎光一侧的水面出现窄而断续的反光带，不画天空或日盘。
+  const warm=dawn+dusk,axis=w*(.5+.32*sunX),width=w*.23;
+  if(direct>0){
+    const band=ctx.createLinearGradient(axis-width,0,axis+width,0);
+    const color=light.reflection;
+    band.addColorStop(0,'rgba('+color+',0)');
+    band.addColorStop(.5,'rgba('+color+','+direct*(.08+.2*warm)+')');
+    band.addColorStop(1,'rgba('+color+',0)');
+    ctx.fillStyle=band;ctx.fillRect(0,0,w,h);
+  }
+  drawWaves(t,light,axis,width);
+}
+function drawWaves(t,light,axis,width){
   const gs = 20;
   const gx0 = Math.floor(cam.x/gs), gy0 = Math.floor(cam.y/gs);
   for(let gy = gy0; gy <= gy0 + Math.ceil(viewH()/gs) + 1; gy++){
@@ -19,12 +39,21 @@ function drawWaves(t){
         ctx.fillRect(x, y, 4, 1);
         continue;
       }
-      ctx.fillStyle = h < 0.12 ? '#7fd4f5' : h < 0.34 ? '#4ba9dc' : '#2f88bc';
+      const glint=light.direct*Math.max(0,1-Math.abs(x-axis)/width);
+      ctx.fillStyle='rgba(157,201,220,.26)';
       ctx.fillRect(x, y, 3, 1);
-      if(h < 0.12 && phase > 0.45){
-        ctx.fillRect(x+1, y-1, 2, 1);
-        ctx.fillStyle = 'rgba(255,255,255,0.35)';
-        ctx.fillRect(x+2, y-2, 1, 1);
+      if(light.direct){
+        ctx.globalAlpha=light.direct;
+        ctx.fillStyle=h<.12?'#7fd4f5':h<.34?'#4ba9dc':'#2f88bc';
+        ctx.fillRect(x,y,3,1);
+        ctx.globalAlpha=1;
+      }
+      if(glint>0 && phase>.1){
+        ctx.fillStyle=light.highlight;
+        ctx.globalAlpha=glint*(.45+phase*.55);
+        ctx.fillRect(x-1,y,3+Math.round(5*glint),1);
+        if(phase>.55)ctx.fillRect(x+Math.round(light.sunX*2),y-2,2,1);
+        ctx.globalAlpha=1;
       }
     }
   }
@@ -64,10 +93,6 @@ function drawRain(t){
     ctx.fillRect(x, y, 2, 1);
     ctx.fillRect(x-1, y-1, 1, 1);
     ctx.fillRect(x+2, y-1, 1, 1);
-  }
-  if(storm){
-    ctx.fillStyle = 'rgba(10,20,40,0.18)';
-    ctx.fillRect(0, 0, viewW(), viewH());
   }
 }
 function drawLightning(){

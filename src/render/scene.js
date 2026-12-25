@@ -1,18 +1,94 @@
+let frameLight=null;
+// 同一投影中的像素条只填充一次，防止半透明颜色重复叠加。
+function castDayShadow(x,y,width,height){
+  if(!frameLight?.direct || x<-64 || y<-64 || x>viewW()+64 || y>viewH()+64)return;
+  const {direct,shadowX,shadowY}=frameLight;
+  const dx=height*shadowX,dy=height*shadowY;
+  const steps=Math.ceil(Math.max(Math.abs(dx),dy)),depth=Math.max(2,Math.round(width*.32));
+  ctx.save();
+  ctx.fillStyle='#071626';
+  ctx.globalAlpha*=direct*.32;
+  ctx.beginPath();
+  for(let i=0;i<=steps;i++){
+    const u=i/steps,w=Math.round(width*(u<.2?.68:u>.8?.78:1));
+    ctx.rect(Math.round(x+dx*u-w/2),Math.round(y+dy*u),w,depth);
+  }
+  ctx.fill();
+  ctx.restore();
+}
+function islandDaylight(o){
+  if(!frameLight.direct || Math.abs(o.x-cam.x-viewW()/2)>o.R+viewW()/2+60 ||
+     Math.abs(o.y-cam.y-viewH()/2)>o.R+viewH()/2+60)return;
+  const {sunX,direct,highlight}=frameLight;
+  // 只描主岛朝向光源的外海岸格，保留内湖、沙滩和礁石原色。
+  if(o.shape){
+    const {shore,sea,w}=o.shape,s=Math.max(1,Math.round(o.islandScale));
+    ctx.save();
+    ctx.fillStyle=highlight;
+    for(const k of shore){
+      const facing=(sea[k+1]-sea[k-1])*sunX+(sea[k-w]-sea[k+w])*(1-.7*Math.abs(sunX));
+      if(facing<=0)continue;
+      const p=islandCellPoint(o,k),x=Math.round(p.x-cam.x),y=Math.round(p.y-cam.y);
+      if(x<-s || x>viewW()+s || y<-s || y>viewH()+s)continue;
+      ctx.globalAlpha=direct*Math.min(.8,.65*facing);
+      if(sea[k-w])ctx.fillRect(x-(s>>1),y-(s>>1),s,1);
+      if(sea[k+1] || sea[k-1])ctx.fillRect(x+(sea[k+1]?1:-1)*(s>>1),y-(s>>1),1,s);
+    }
+    ctx.restore();
+    for(const q of o.scenery||[])if(q.role==='trees')castDayShadow(q.x-cam.x,q.y-cam.y,7,12);
+  }
+  for(const b of o.buildings)if(b.pos && !b.ruined)castDayShadow(b.pos.x-cam.x,b.pos.y-cam.y,22,24);
+  for(const p of [o.smithyPos,o.armoryPos,o.dockPos])if(p)castDayShadow(p.x-cam.x,p.y-cam.y,19,20);
+  for(const b of o.campBuildings||[])if(b.hp>0)castDayShadow(b.x-cam.x,b.y-cam.y+3,22,24);
+}
+function drawAmbientLight(light){
+  const {dawn,dusk,night,cloud,clear}=light;
+  const tint=(rgb,alpha)=>{
+    if(alpha<=0)return;
+    ctx.fillStyle='rgba('+rgb+','+alpha+')';
+    ctx.fillRect(0,0,viewW(),viewH());
+  };
+  tint('255,174,83',dawn*.24*clear);
+  tint('255,111,46',dusk*.28*clear);
+  tint('90,118,139',cloud*.36);
+  tint('6,20,49',night*.43+cloud*.12);
+  if(!night)return;
+  // 火堆与窗口用几层低透明度的像素暖色，夜幕下仍看得清。
+  function lamplight(p,r){
+    const x=Math.round(p.x-cam.x),y=Math.round(p.y-cam.y)-4;
+    if(x<-r || y<-r || x>viewW()+r || y>viewH()+r)return;
+    ctx.fillStyle='rgba(255,160,49,'+night*.105+')';
+    for(let i=r;i>=3;i-=Math.ceil(r/3)){
+      const h=Math.round(i*.6);
+      for(let j=-h;j<=h;j++){
+        const w=Math.round(i*Math.sqrt(1-j*j/(h*h)));
+        ctx.fillRect(x-w,y+j,2*w+1,1);
+      }
+    }
+  }
+  ctx.save();
+  ctx.globalCompositeOperation='lighter';
+  for(const o of islands){
+    if(o.firePos)lamplight(o.firePos,16);
+    for(const b of o.buildings)if(b.pos && !b.ruined)lamplight(b.pos,7);
+  }
+  ctx.restore();
+}
 function render(t){
   ctx.save();
   ctx.scale(RENDER_SCALE*viewScale, RENDER_SCALE*viewScale);
-  ctx.fillStyle = weather === 'storm' ? '#155a88' : '#1c6ea8';
-  ctx.fillRect(0, 0, viewW(), viewH());
-  drawWaves(t);
+  frameLight=sceneDaylight();
+  drawDaylitSea(t,frameLight);
   drawWind(t);
-  for(const o of islands) drawIsland(o, t);
+  for(const o of islands){drawIsland(o,t);islandDaylight(o)}
   for(const c of crates) drawCrate(c, t);
   for(const p of wake)drawMainWake(p);
-  for(const s of ships) drawShip(s, t);
-  for(const p of pirates) drawPirate(p, t);
+  for(const s of ships){castDayShadow(s.x-cam.x,s.y-cam.y,17,19);drawShip(s,t)}
+  for(const p of pirates){castDayShadow(p.x-cam.x,p.y-cam.y,19,22);drawPirate(p,t)}
   drawBossFx(t);
   drawTutorial(t);
   if(monster) drawMonster(monster, t);
+  castDayShadow(boat.x-cam.x,boat.y-cam.y,16,21);
   drawBoat(t);
   drawAutoNavWorld(t);
   if(nearIsl && !state.docked){
@@ -91,11 +167,8 @@ function render(t){
     ctx.beginPath(); ctx.arc(Math.round(f.x-cam.x), Math.round(f.y-cam.y), f.r, 0, Math.PI*2); ctx.stroke();
   }
   if(weather === 'rain' || weather === 'storm') drawRain(t);
-  const nightA = nightAlpha();
-  if(nightA > 0){ // 夜幕（随时间渐变）
-    ctx.fillStyle = 'rgba(8,12,40,' + nightA.toFixed(3) + ')';
-    ctx.fillRect(0, 0, viewW(), viewH());
-  }
+  drawAmbientLight(frameLight);
+  frameLight=null;
   drawLightning();
   if(lightningFlash > 0){
     ctx.fillStyle = 'rgba(230,245,255,' + Math.min(0.55, lightningFlash*1.4).toFixed(2) + ')';
