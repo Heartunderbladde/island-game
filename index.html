@@ -3849,7 +3849,7 @@ function setIslandShape(o,j,index){
   }
 }
 function naturalBuildingPlot(o,occupied){
-  const fixed=[o.jetty.landing,o.portSite,o.guardianGate,o.campPos,...occupied].filter(Boolean);
+  const fixed=[o.jetty.landing,o.portSite,o.guardianGate,o.campPos,o.firePos,...occupied].filter(Boolean);
   let best,score=-Infinity;
   for(let i=0;i<90;i++){
     const p=sampleOn(o,21);
@@ -3877,6 +3877,14 @@ function layoutNaturalIsland(o,types){
       if(value>score){score=value;best=p}
       if(!target && d>=2) break;
     }
+    // 小岛上最后几棵树可能错过余下的空位，必放物件再沿主岛格点查漏。
+    if(!optional && gap(best,r)<0){
+      for(const k of t.cells){
+        if(t.depth[k]*o.islandScale<inset) continue;
+        const p=islandCellPoint(o,k);
+        if(gap(p,r)>=0){best=p;break}
+      }
+    }
     return best && reserve(best,r);
   }
   function prop(id,p,r,role){
@@ -3894,7 +3902,11 @@ function layoutNaturalIsland(o,types){
   }
   o.cavePos=o.cave?place(18,worldSlot('cave')||worldSlot('ruin')):null;
   prop('landmark_cave_open',o.cavePos,18,'cave');
-  o.campPos=place(13,worldSlot('camp'));
+  // 给火堆和第一圈座位预留一整片空地，树、工位与资源点随后避让。
+  o.firePos=place(39,worldSlot('camp'));
+  o.campSeats=null;
+  prop('landmark_campfire_camp',o.firePos,10,'camp');
+  o.campPos=place(13);
   if(o.smithy) o.smithyPos=place(19,o.smithyPos);
   if(o.armory) o.armoryPos=place(19,o.armoryPos);
   const saved=[...(o.buildSites||[])],remaining=o.buildings.slice();
@@ -3912,22 +3924,8 @@ function layoutNaturalIsland(o,types){
   for(const b of remaining){
     b.pos=b.type==='ranch'?reserve(maskBank(o,occupied),18):place(18,b.pos,12);
   }
-  // 已保存的建筑/工位可跳过寻位，不影响下一阶段的地标、树木与资源随机流。
-  rng=seededRandom(o.layoutSeed^0x6bb3a51);
+  // 已保存的建筑/工位可跳过寻位，不影响树木与资源随机流。
   const density=Math.min(.85,.32+o.R/850);
-  const marks={wreck:'shipwreck_ribs',ruin:rng()<.5?'ruin_arch':'ruin_obelisk',chest:'treasure_mound',tidepool:'tidepool_lush'};
-  let budget=o.R<235 && !t.slots.wreck?1:2;
-  if(t.slots.camp && (o.R>230 || o===startingIsland)){
-    prop('landmark_tent_canvas',o.campPos,13,'camp');
-    prop('landmark_campfire_camp',place(10,{x:o.campPos.x+25,y:o.campPos.y+5},8,true),10,'camp');
-    budget--;
-  }
-  const order=t.biome==='sandbar'?['tidepool','wreck','chest']:Object.keys(marks);
-  for(const key of order){
-    if(!budget || !t.slots[key]) continue;
-    const p=place(15,worldSlot(key),10,true);
-    if(p){prop('landmark_'+marks[key],p,15,key);budget--}
-  }
   rng=seededRandom(o.layoutSeed^0x51ff19);
   const biome=ISLAND_ART.scatter[t.biome],pick=list=>list[Math.floor(rng()*list.length)];
   let ore=0;
@@ -3943,7 +3941,7 @@ function layoutNaturalIsland(o,types){
     props.push({...p,r,tree,id:large?pick(biome.trees):null,role:'trees'});
   }
   for(const [group,count] of [['rocks','rock_count'],['foliage','foliage_count'],['shore','shore_count']]){
-    for(let i=0;i<Math.round(biome[count]*density);i++){
+    for(let i=0;i<Math.round(biome[count]*density*.5);i++){
       const id=pick(biome[group]),r=Math.ceil(ISLAND_ART.sprites[id].w*scale/2)+1;
       if(group!=='shore'){prop(id,place(r,null,6,true),r,group);continue}
       for(let j=0;j<70;j++){
@@ -6751,7 +6749,7 @@ function newShoreTarget(c){
     c.tx = spot.x; c.ty = spot.y; c.st = 'toPickup'; c.pk = pk; return;
   }
   if(!o)return;
-  const pick=pickRes(o,c);if(!pick){c.st='wait';c.t=3;return}
+  const pick=pickRes(o,c);if(!pick){c.pick=null;c.pk=null;c.st='wait';c.t=3;return}
   c.pick=pick;
   const nodes=o.nodes.filter(n=>n.kind===pick&&o.res[pick]>0);
   if(pick==='wood' && o.res.wood>0){
@@ -6922,11 +6920,59 @@ function tryCoveredRetreat(c, b){
   banner('🛡 ' + (cover.idx+1) + '号船员挡住敌人，掩护 ' + (c.idx+1) + '号回船疗伤');
   return true;
 }
+// 对坐、错圈排座。只在资源采空后生成，座位由现有陆地寻路抵达。
+function campfireSeats(o){
+  const seats=[],fire=o.firePos;
+  const obstacles=[o.campPos,o.portSite,o.smithyPos,o.armoryPos,...o.buildSites,
+    ...o.scenery.filter(q=>!q.node && q.role!=='camp')].filter(Boolean);
+  for(let ring=0;seats.length<100 && ring<10;ring++){
+    const r=33+ring*19,n=10+ring*6;
+    for(let i=0;i<n;i++){
+      const a=(Math.floor(i/2)+(ring%2)*.5)*2*Math.PI/n+(i%2)*Math.PI;
+      const x=fire.x+r*Math.cos(a),y=fire.y+r*Math.sin(a);
+      if(!o.shape.main[islandPixel(o,x,y)] ||
+        obstacles.some(q=>Math.hypot(q.x-x,q.y-y)<(q.r||14)+5)) continue;
+      seats.push({x,y,face:x>fire.x?-1:1});
+    }
+  }
+  return seats;
+}
+function syncCampfire(o,threats){
+  const quiet=o.shape && !o.pirateBase && o.firePos && !rally.active &&
+    !Object.values(o.res).some(v=>v>0) && !threats.length &&
+    !o.beasts.some(b=>b.hp>0 && (b.aggro || b.provokeT>0)) && !(o.boss?.hp>0) &&
+    !crew.some(c=>c.st==='fight') && !o.garrisonCrew?.some(g=>g.st==='fight');
+  const waiting=[],taken=new Set();
+  for(const c of crew){
+    const idle=quiet && !c.isCaptain && c.st==='wait' && !c.aboard && !c.hidden && !(c.delay>0) &&
+      !c.battleWound && c.hp>=crewMaxHp(c) && !c.carry && !c.target && !c.buildJob &&
+      !c.repair && !c.assignment && !c.post && !c.patrol && !nearestPickup(c,220);
+    if(c.campSeat && (!idle || !o.campSeats?.includes(c.campSeat))){
+      c.campSeat=null;c.campAge=0;c.ukulele=false;
+      if(c.st==='wait'){c.route=null;c.t=0}
+    }
+    if(idle){
+      waiting.push(c);
+      if(c.campSeat) taken.add(c.campSeat);
+    }
+  }
+  if(!waiting.length) return;
+  const seats=o.campSeats??=campfireSeats(o);
+  let next=0,players=waiting.length>=6?2:1;
+  for(const c of waiting){
+    if(!c.campSeat){
+      while(taken.has(seats[next])) next++;
+      c.campSeat=seats[next++];c.campAge=0;
+    }
+    c.ukulele=!!c.campSeat && players-->0;
+  }
+}
 function updateCrew(dt){
   updateBattleWounds(dt);
   if(!state.docked) return;
   const o = state.docked;
   const threats=o.beasts.filter(b=>b.hp>0 && (b.isRaider || (b.isCampPirate && (b.aggro || b.provokeT>0))));
+  syncCampfire(o,threats);
   for(const c of crew){
     if(c.rallyBoarded){ c.x = boat.x; c.y = boat.y; continue; }
     if(c.battleWound)continue;
@@ -7009,6 +7055,13 @@ function updateCrew(dt){
         c.st = 'shore'; newShoreTarget(c);
       }
     } else if(c.st === 'wait'){
+      if(c.campSeat){
+        const {x,y}=c.campSeat;
+        if(moveTo(c,x,y,crewSpd(),dt,o)){
+          c.x=x;c.y=y;c.campAge+=dt;
+        }
+        continue;
+      }
       c.t -= dt;
       if(c.t <= 0){ c.st = 'shore'; newShoreTarget(c); }
     } else if(c.st === 'fight'){
@@ -10860,7 +10913,7 @@ function spreadIslandPeopleVisuals(){
       s={island:o};peopleVisuals.set(p,s);
     }
     // 船长和生产工位使用真实锚点，与各自的绘制入口一致。
-    if(p.isCaptain || atProductionPost(p))reservePeopleSpot(p,s,p.x,p.y);
+    if(p.isCaptain || p.campAge>0 || atProductionPost(p))reservePeopleSpot(p,s,p.x,p.y);
     else if(s.lx===p.x && s.ly===p.y)reservePeopleSpot(p,s,s.x,s.y);
     else if(s.lx!==undefined && Math.abs(p.x-s.lx)+Math.abs(p.y-s.ly)<PEOPLE_GAP)peopleMoving.push(p);
     else peopleArriving.push(p);
@@ -14432,8 +14485,30 @@ function paintHurtSailor(c,p,t,x,y,face=1,scale=1,captain=false){
   c.restore();
   return true;
 }
+function paintCampfireSailor(p,t,x,y){
+  const {w,h,dx,dy}=sailorStrips.idle,source=sailorStripImage(p.idx,'idle',false);
+  const frame=sailorFrame('idle',t,p.phase),sit=Math.min(1,p.campAge*4);
+  ctx.save();
+  ctx.translate(x,y);ctx.scale(p.campSeat.face/PERSON_SCALE,1/PERSON_SCALE);
+  ctx.imageSmoothingEnabled=false;
+  // 保留本人的头发和制服，落座时收腿，鞋尖朝向火堆。
+  const drop=Math.round(3*sit),height=Math.min(h,-dy-drop);
+  ctx.drawImage(source.image,frame*w,source.y,w,height,dx,dy+drop,w,height);
+  if(sit>.5){
+    ctx.fillStyle='#171424';ctx.fillRect(-4,-2,11,3);ctx.fillRect(3,-4,4,3);
+    ctx.fillStyle='#374464';ctx.fillRect(-3,-2,7,2);ctx.fillRect(3,-3,3,2);
+    ctx.fillStyle='#c4874c';ctx.fillRect(6,-2,2,2);
+    if(p.ukulele){
+      ctx.translate(0,drop-1);
+      paintCaptainPastime(ctx,{action:'ukulele',age:p.campAge%5},frame);
+    }
+  }
+  ctx.restore();
+  return true;
+}
 function paintWorldSailor(person,t,x,y){
   if(sailorHurt(person))return paintHurtSailor(ctx,person,t,x,y,sailorMotion.get(person)?.face??1,1/PERSON_SCALE,person.isCaptain);
+  if(person.st==='wait' && person.campAge>0 && sailorAtlas.naturalWidth) return paintCampfireSailor(person,t,x,y);
   const pose=sailorPose(person,t);
   const gun=person.st==='fight' && crewWeapon(person)?.type==='musket' &&
     musketPose(person,person.target?.hp>0 && person.atkT<.32 &&
@@ -14716,7 +14791,8 @@ function drawCrew(c, t){
     ctx.fillStyle = '#ffd94a'; ctx.fillRect(x-5, y-8, 1, 2);
     ctx.fillStyle = '#ff9a3a'; ctx.fillRect(x-5, y-9, 1, 1);
   }
-  // 血条（一直显示，濒死时闪烁）
+  // 围坐时满血条会遮住后排的脸和琴，受伤仍立即显示。
+  if(c.st==='wait' && c.campAge>0 && c.hp>=crewMaxHp(c)){ctx.restore();return}
   const maxHpCrew = crewMaxHp(c);
   const barY = y - (c.battleWound?19:c.carry?25:c.st==='fight'||c.st==='gather'?21:17);
   const ratio = Math.max(0, c.hp) / Math.max(1, maxHpCrew);

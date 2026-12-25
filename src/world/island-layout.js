@@ -46,7 +46,7 @@ function setIslandShape(o,j,index){
   }
 }
 function naturalBuildingPlot(o,occupied){
-  const fixed=[o.jetty.landing,o.portSite,o.guardianGate,o.campPos,...occupied].filter(Boolean);
+  const fixed=[o.jetty.landing,o.portSite,o.guardianGate,o.campPos,o.firePos,...occupied].filter(Boolean);
   let best,score=-Infinity;
   for(let i=0;i<90;i++){
     const p=sampleOn(o,21);
@@ -74,6 +74,14 @@ function layoutNaturalIsland(o,types){
       if(value>score){score=value;best=p}
       if(!target && d>=2) break;
     }
+    // 小岛上最后几棵树可能错过余下的空位，必放物件再沿主岛格点查漏。
+    if(!optional && gap(best,r)<0){
+      for(const k of t.cells){
+        if(t.depth[k]*o.islandScale<inset) continue;
+        const p=islandCellPoint(o,k);
+        if(gap(p,r)>=0){best=p;break}
+      }
+    }
     return best && reserve(best,r);
   }
   function prop(id,p,r,role){
@@ -91,7 +99,11 @@ function layoutNaturalIsland(o,types){
   }
   o.cavePos=o.cave?place(18,worldSlot('cave')||worldSlot('ruin')):null;
   prop('landmark_cave_open',o.cavePos,18,'cave');
-  o.campPos=place(13,worldSlot('camp'));
+  // 给火堆和第一圈座位预留一整片空地，树、工位与资源点随后避让。
+  o.firePos=place(39,worldSlot('camp'));
+  o.campSeats=null;
+  prop('landmark_campfire_camp',o.firePos,10,'camp');
+  o.campPos=place(13);
   if(o.smithy) o.smithyPos=place(19,o.smithyPos);
   if(o.armory) o.armoryPos=place(19,o.armoryPos);
   const saved=[...(o.buildSites||[])],remaining=o.buildings.slice();
@@ -109,22 +121,8 @@ function layoutNaturalIsland(o,types){
   for(const b of remaining){
     b.pos=b.type==='ranch'?reserve(maskBank(o,occupied),18):place(18,b.pos,12);
   }
-  // 已保存的建筑/工位可跳过寻位，不影响下一阶段的地标、树木与资源随机流。
-  rng=seededRandom(o.layoutSeed^0x6bb3a51);
+  // 已保存的建筑/工位可跳过寻位，不影响树木与资源随机流。
   const density=Math.min(.85,.32+o.R/850);
-  const marks={wreck:'shipwreck_ribs',ruin:rng()<.5?'ruin_arch':'ruin_obelisk',chest:'treasure_mound',tidepool:'tidepool_lush'};
-  let budget=o.R<235 && !t.slots.wreck?1:2;
-  if(t.slots.camp && (o.R>230 || o===startingIsland)){
-    prop('landmark_tent_canvas',o.campPos,13,'camp');
-    prop('landmark_campfire_camp',place(10,{x:o.campPos.x+25,y:o.campPos.y+5},8,true),10,'camp');
-    budget--;
-  }
-  const order=t.biome==='sandbar'?['tidepool','wreck','chest']:Object.keys(marks);
-  for(const key of order){
-    if(!budget || !t.slots[key]) continue;
-    const p=place(15,worldSlot(key),10,true);
-    if(p){prop('landmark_'+marks[key],p,15,key);budget--}
-  }
   rng=seededRandom(o.layoutSeed^0x51ff19);
   const biome=ISLAND_ART.scatter[t.biome],pick=list=>list[Math.floor(rng()*list.length)];
   let ore=0;
@@ -140,7 +138,7 @@ function layoutNaturalIsland(o,types){
     props.push({...p,r,tree,id:large?pick(biome.trees):null,role:'trees'});
   }
   for(const [group,count] of [['rocks','rock_count'],['foliage','foliage_count'],['shore','shore_count']]){
-    for(let i=0;i<Math.round(biome[count]*density);i++){
+    for(let i=0;i<Math.round(biome[count]*density*.5);i++){
       const id=pick(biome[group]),r=Math.ceil(ISLAND_ART.sprites[id].w*scale/2)+1;
       if(group!=='shore'){prop(id,place(r,null,6,true),r,group);continue}
       for(let j=0;j<70;j++){

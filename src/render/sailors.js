@@ -313,8 +313,30 @@ function paintHurtSailor(c,p,t,x,y,face=1,scale=1,captain=false){
   c.restore();
   return true;
 }
+function paintCampfireSailor(p,t,x,y){
+  const {w,h,dx,dy}=sailorStrips.idle,source=sailorStripImage(p.idx,'idle',false);
+  const frame=sailorFrame('idle',t,p.phase),sit=Math.min(1,p.campAge*4);
+  ctx.save();
+  ctx.translate(x,y);ctx.scale(p.campSeat.face/PERSON_SCALE,1/PERSON_SCALE);
+  ctx.imageSmoothingEnabled=false;
+  // 保留本人的头发和制服，落座时收腿，鞋尖朝向火堆。
+  const drop=Math.round(3*sit),height=Math.min(h,-dy-drop);
+  ctx.drawImage(source.image,frame*w,source.y,w,height,dx,dy+drop,w,height);
+  if(sit>.5){
+    ctx.fillStyle='#171424';ctx.fillRect(-4,-2,11,3);ctx.fillRect(3,-4,4,3);
+    ctx.fillStyle='#374464';ctx.fillRect(-3,-2,7,2);ctx.fillRect(3,-3,3,2);
+    ctx.fillStyle='#c4874c';ctx.fillRect(6,-2,2,2);
+    if(p.ukulele){
+      ctx.translate(0,drop-1);
+      paintCaptainPastime(ctx,{action:'ukulele',age:p.campAge%5},frame);
+    }
+  }
+  ctx.restore();
+  return true;
+}
 function paintWorldSailor(person,t,x,y){
   if(sailorHurt(person))return paintHurtSailor(ctx,person,t,x,y,sailorMotion.get(person)?.face??1,1/PERSON_SCALE,person.isCaptain);
+  if(person.st==='wait' && person.campAge>0 && sailorAtlas.naturalWidth) return paintCampfireSailor(person,t,x,y);
   const pose=sailorPose(person,t);
   const gun=person.st==='fight' && crewWeapon(person)?.type==='musket' &&
     musketPose(person,person.target?.hp>0 && person.atkT<.32 &&

@@ -24,6 +24,15 @@ module.exports=async({run,p})=>{
         check(t!==natural[i-1]?.shape && Math.abs(o.R-t.radius*o.islandScale)<.01,'scale and variety');
         check(!o.guardian || t.slots.cave,'guardian template');
         if(!o.scenery) layoutNaturalIsland(o,['lumber','quarry','distillery','ranch']);
+        const fires=o.scenery.filter(q=>q.role==='camp');
+        check(fires.length===1 && fires[0].id==='landmark_campfire_camp' &&
+          fires[0].x===o.firePos.x && fires[0].y===o.firePos.y,'one campfire');
+        check(o.scenery.every(q=>['camp','dock','guardian','cave','node','trees','rocks','foliage','shore'].includes(q.role)),'no decorative landmarks');
+        const biome=ISLAND_ART.scatter[t.biome];
+        for(const [role,key] of [['rocks','rock_count'],['foliage','foliage_count'],['shore','shore_count']]){
+          check(o.scenery.filter(q=>q.role===role).length<=Math.round(biome[key]*Math.min(.85,.32+o.R/850)/2),'sparse '+role);
+        }
+        check(campfireSeats(o).filter(p=>Math.hypot(p.x-o.firePos.x,p.y-o.firePos.y)<34).length===10,'first ring '+t.id);
         const {raw,edge,landing}=o.jetty;
         check(insideIsland(o,landing.x,landing.y) && Math.hypot(edge.x-raw.x,edge.y-raw.y)<24*o.islandScale,'dock anchor '+t.id);
         const sp=islandShorePoint(o,o.x,o.y,10);

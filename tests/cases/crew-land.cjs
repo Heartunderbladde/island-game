@@ -117,4 +117,51 @@ module.exports = async (ctx) => {
     findNear();toggleDock();
     check(!nearIsl && !state.docked && !maskPlayerBerth(lake,boat.x,boat.y),'no inland lake');
   });
+  await run(async()=>{
+    const o=startingIsland;
+    await sailorAtlas.decode();
+    Object.assign(boat,islandShorePoint(o,o.x,o.y,12));
+    o.beasts=[];o.boss=null;pickups.length=0;
+    state.up.crew=12;
+    findNear();toggleDock();
+    leaveGarrison();updateGarrison(.05);
+    const ai=crew.filter(c=>!c.isCaptain);
+    check(ai.length===10 && o.garrisonCrew[0].patrol,'ten free plus patrol');
+    const tick=n=>{for(let i=0;i<n;i++) updateCrew(.05)};
+    tick(3);
+    check(crew.every(c=>!c.campSeat),'work before rest');
+    for(const k in o.res)o.res[k]=0;
+    refreshGatherers();
+    for(let i=0;i<1400 && !ai.every(c=>c.campAge>1);i++)tick(1);
+    check(ai.every(c=>c.campAge>1 && c.st==='wait' && !c.carry && insideIsland(o,c.x,c.y) &&
+      Math.hypot(c.x-o.firePos.x,c.y-o.firePos.y)<34),'ten gathered');
+    check(!captainUnit().campSeat && !o.garrisonCrew[0].campSeat,'no captain or patrol');
+    const players=()=>ai.filter(c=>c.ukulele).map(c=>c.idx);
+    const duo=players();
+    tick(20);
+    check(duo.length===2 && duo.join()===players().join(),'stable duet');
+    check(ai.every(c=>ai.every(b=>b===c || Math.hypot(b.x-c.x,b.y-c.y)>17)),'separate seats');
+    const before={x:cam.x,y:cam.y},paint=paintCaptainPastime;
+    let instruments=0;
+    try{
+      cam.x=o.firePos.x-90;cam.y=o.firePos.y-90;
+      spreadIslandPeopleVisuals();
+      paintCaptainPastime=(ctx,pose,frame)=>{
+        if(pose.action==='ukulele')instruments++;
+        paint(ctx,pose,frame);
+      };
+      drawIsland(o,1);for(const c of ai)drawCrew(c,1);
+      check(instruments===2,'only two instruments drawn');
+    }finally{paintCaptainPastime=paint;Object.assign(cam,before)}
+    ai[0].st='explore';ai[0].hidden=true;
+    ai[1].hp--;ai[2].buildJob={};
+    tick(1);
+    check(ai.slice(0,3).every(c=>!c.campSeat && !c.ukulele),'busy or hurt');
+    o.res.wood=8;tick(1);
+    check(!ai.some(c=>c.campSeat || c.ukulele) && ai[4].pick==='wood','resources return');
+    o.res.wood=0;refreshGatherers();tick(2);
+    check(ai[4].campSeat,'rest again');
+    o.beasts=[{...o.firePos,hp:100,aggro:true,isRaider:true}];tick(1);
+    check(!ai.some(c=>c.campSeat || c.ukulele) && ai[4].st==='fight','danger interrupts');
+  });
 };

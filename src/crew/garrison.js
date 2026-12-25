@@ -327,7 +327,7 @@ function spreadIslandPeopleVisuals(){
       s={island:o};peopleVisuals.set(p,s);
     }
     // 船长和生产工位使用真实锚点，与各自的绘制入口一致。
-    if(p.isCaptain || atProductionPost(p))reservePeopleSpot(p,s,p.x,p.y);
+    if(p.isCaptain || p.campAge>0 || atProductionPost(p))reservePeopleSpot(p,s,p.x,p.y);
     else if(s.lx===p.x && s.ly===p.y)reservePeopleSpot(p,s,s.x,s.y);
     else if(s.lx!==undefined && Math.abs(p.x-s.lx)+Math.abs(p.y-s.ly)<PEOPLE_GAP)peopleMoving.push(p);
     else peopleArriving.push(p);

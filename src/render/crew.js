@@ -254,7 +254,8 @@ function drawCrew(c, t){
     ctx.fillStyle = '#ffd94a'; ctx.fillRect(x-5, y-8, 1, 2);
     ctx.fillStyle = '#ff9a3a'; ctx.fillRect(x-5, y-9, 1, 1);
   }
-  // 血条（一直显示，濒死时闪烁）
+  // 围坐时满血条会遮住后排的脸和琴，受伤仍立即显示。
+  if(c.st==='wait' && c.campAge>0 && c.hp>=crewMaxHp(c)){ctx.restore();return}
   const maxHpCrew = crewMaxHp(c);
   const barY = y - (c.battleWound?19:c.carry?25:c.st==='fight'||c.st==='gather'?21:17);
   const ratio = Math.max(0, c.hp) / Math.max(1, maxHpCrew);
