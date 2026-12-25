@@ -25,7 +25,7 @@ function loop(ts){
     updateBoarding(dt); drawBoarding(t);
     requestAnimationFrame(loop); return;
   }
-  if(gearOpen){ // 装备面板打开时暂停游戏时间与全部场景模拟；面板DOM交互仍可正常使用
+  if(gearOpen || $('garrisonPanel').open){ // 管理配装时暂停世界，保留面板交互
     requestAnimationFrame(loop);
     return;
   }

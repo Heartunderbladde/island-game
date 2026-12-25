@@ -1,3 +1,63 @@
+function openGarrisonPanel(){
+  if(!state.docked) return;
+  const panel=$('garrisonPanel');
+  syncGarrisonRoster();
+  renderGarrisonPanel();
+  panel.querySelector('.closeX').onclick=()=>panel.close();
+  panel.onkeydown=e=>e.stopPropagation();
+  panel.onclose=()=>{ updateDockPanel(true); updateMobileHud(); };
+  panel.showModal();
+  panel.scrollTop=0;
+  updateMobileHud();
+}
+function renderGarrisonPanel(){
+  const o=state.docked, list=$('garrisonRoster');
+  const posts=o.buildings.map((b,i)=>isProductionPost(b) ? '#'+(i+1)+' '+BUILDINGS[b.type].name+' Lv.'+(b.level||1) : '');
+  const full=state.gear.length>=GEAR_CAP;
+  const gearOptions={};
+  for(const slot of ['weapon','armor']){
+    gearOptions[slot]=state.gear.filter(g=>g.slot===slot).map(g=>
+      '<option value="'+escapeCaptainHtml(g.id)+'">'+escapeCaptainHtml(g.name+' · '+gearStatText(g))+'</option>').join('');
+  }
+  function slotRow(g,slot,label){
+    const item=equipOf(g,slot);
+    return '<div class="garrisonSlot"><span>'+label+' · '+(item?escapeCaptainHtml(item.name):'空')+'</span>'+
+      '<select aria-label="'+label+'" data-gslot="'+slot+'" '+(gearOptions[slot]?'':'disabled')+'>'+
+      '<option value="">'+(gearOptions[slot]?'选择'+label:'库中暂无'+label)+'</option>'+gearOptions[slot]+'</select>'+
+      (item?'<button class="btnMini" data-goff="'+slot+'" '+(full?'disabled':'')+'>卸下</button>':'')+'</div>';
+  }
+  list.innerHTML='<div class="sectionTitle">'+escapeCaptainHtml(o.name)+' · '+o.garrison+' 人驻守</div>'+
+    (!o.garrison ? '<div class="tip">本岛暂无驻守船员。请在岛屿面板选择「留1人驻守」。</div>' :
+    '<div class="tip">自动分配生产与巡逻。改派已有人负责的建筑，原负责人将回到自动。战斗、休整和维修优先。</div>'+
+    (full?'<div class="tip">装备库已满，腾出空位后才能卸下。</div>':'')+
+    o.garrisonCrew.map((g,i)=>{
+      const post=g.repair?.building || g.post || g.assignment;
+      const duty=posts[o.buildings.indexOf(post)] || (g.patrol?'巡逻':'');
+      return '<div class="crewRow" data-guard="'+i+'"><div class="garrisonDuty"><b>船员 '+(g.idx+1)+' · '+garrisonDuty(g)+
+        (duty && duty!==garrisonDuty(g)?' · '+duty:'')+'</b>'+
+        '<label>岗位 <select data-gpost><option value="auto">自动</option>'+
+        '<option value="patrol" '+(g.assignment==='patrol'?'selected':'')+'>巡逻</option>'+
+        posts.map((name,j)=>name?'<option value="'+j+'" '+(g.assignment===o.buildings[j]?'selected':'')+'>'+name+'</option>':'').join('')+
+        '</select></label></div><div class="tip">攻击 '+crewAtk(g)+' · 生命 '+Math.ceil(g.hp)+' / '+crewMaxHp(g)+' · 护甲 '+crewDefense(g)+'</div>'+
+        slotRow(g,'weapon','武器')+slotRow(g,'armor','护甲')+'</div>';
+    }).join(''));
+  list.querySelectorAll('[data-guard]').forEach(row=>{
+    const g=o.garrisonCrew[+row.dataset.guard];
+    row.querySelector('[data-gpost]').onchange=({target})=>{
+      setGarrisonDuty(o,g,target.value==='auto'?null:target.value==='patrol'?'patrol':o.buildings[+target.value]);
+      renderGarrisonPanel();
+    };
+    row.querySelectorAll('[data-gslot]').forEach(s=>s.onchange=()=>{
+      const item=state.gear.find(x=>x.id===s.value && x.slot===s.dataset.gslot);
+      if(item && equipGear(item,g.idx)) renderGarrisonPanel();
+    });
+    row.querySelectorAll('[data-goff]').forEach(b=>b.onclick=()=>{
+      if(state.gear.length<GEAR_CAP) unequipGear(g.idx,b.dataset.goff);
+      renderGarrisonPanel();
+    });
+  });
+}
+
 function renderGearPanel(force){
   const posts=crewAssignments();
   const sig = JSON.stringify(state.items) + itemSlots() + JSON.stringify(state.gear) + JSON.stringify(state.equip) +

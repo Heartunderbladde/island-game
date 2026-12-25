@@ -201,6 +201,18 @@ button:not(:disabled):hover{background:#3a86c8;border-color:var(--ui-gold);}
 /* ---------- 装备面板 ---------- */
 #gearPanel{left:50%;top:50%;transform:translate(-50%,-50%);width:min(94%,800px);
   max-height:86%;overflow-y:auto;z-index:20;}
+#garrisonPanel{position:fixed;inset:auto;left:50%;top:50%;transform:translate(-50%,-50%);margin:0;
+  width:min(92vw,680px);max-height:82dvh;color:var(--ui-text);overflow-y:auto;overscroll-behavior:contain;}
+#garrisonPanel::backdrop{background:rgba(7,22,38,.58);}
+#garrisonPanel h3{min-height:36px;background:#071626;}
+#garrisonPanel .closeX{top:0;right:0;}
+#garrisonPanel select:hover{border-color:var(--ui-gold);}
+.garrisonDuty,.garrisonSlot{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:space-between;margin:5px 0;}
+.garrisonDuty b{color:var(--ui-gold);}
+.garrisonSlot span{flex:1 0 10em;}
+.garrisonSlot select{min-width:0;flex:2 1 14em;}
+.mobile-ui .garrisonSlot span{flex-basis:100%;}
+.mobile-ui .garrisonDuty{display:grid;justify-content:stretch;}
 .gearCard{display:flex;align-items:center;gap:10px;background:var(--ui-card);
   border:1px solid var(--rar,#365f85);border-radius:6px;padding:7px 10px;margin:5px 0;}
 .gearCard.glow{box-shadow:0 0 10px var(--rar);}
@@ -713,6 +725,10 @@ body.inCave #wrap{visibility:hidden}
     <div id="eventPanel" class="panel"></div>
     <div id="upPanel" class="panel"></div>
     <div id="gearPanel" class="panel"></div>
+    <dialog id="garrisonPanel" class="panel" aria-labelledby="garrisonTitle">
+      <h3 id="garrisonTitle">驻守管理<button class="closeX" aria-label="关闭驻守面板">×</button></h3>
+      <div id="garrisonRoster"></div>
+    </dialog>
     <div id="lorePanel" class="panel"></div>
     <div id="techPanel" class="panel"></div>
     <div id="intelPanel" class="panel" role="dialog" aria-label="望远镜岛屿情报"></div>
@@ -1984,6 +2000,8 @@ function save(){
       trophies: state.trophies, pos: [boat.x, boat.y], hp: boat.hp, leak: boat.leak,
       day: day, dayTime: dayTime, stats: state.stats, torchMode: state.torchMode,
       isl: islands.map(i => ({sites: i.buildSites, res: i.res, garrison: i.garrison, stock: i.stock, caveCd: i.caveCd, caveExplored: !!i.caveExplored,
+        garrisonPosts: i.garrison ? i.garrisonCrew?.map(g =>
+          g.assignment==='patrol' ? 'patrol' : g.assignment ? i.buildings.indexOf(g.assignment) : null) : undefined,
         dock: i.dock, dockPos: i.dockPos, smithy: !!i.smithy, smithyPos: i.smithyPos,
         armory: !!i.armory, armoryPos: i.armoryPos,
         bossFinal: !!(i.boss && i.boss.isFinal),
@@ -2158,6 +2176,18 @@ function load(){
     ev.nextT = rnd(30, 55); // 读档后首次事件延后
     ev.active = null;
     rescueCaptain(); // 旧档保底：船上不能没人
+    if(d.isl?.some(r=>Array.isArray(r.garrisonPosts))){
+      syncGarrisonRoster();
+      islands.forEach((o,i)=>{
+        const posts=d.isl[i]?.garrisonPosts;
+        if(!Array.isArray(posts)) return;
+        o.garrisonCrew.forEach((g,j)=>{
+          const v=posts[j];
+          g.assignment=v==='patrol' ? v : Number.isInteger(v) ? o.buildings[v] : null;
+        });
+        syncGarrisonDuties(o);
+      });
+    }
     state.finalWon = !!d.finalWon;
     if(state.finalWon && !state.stats.islandBossKills) state.stats.islandBossKills = 1;
     if(!state.stats.guardKills && islands.some(i=>i.pirateBase && (i.campChestDone ||
@@ -5815,9 +5845,10 @@ function closeMobileMenu(){
   $('mMenuBtn').setAttribute('aria-expanded', 'false');
 }
 function mobileModalOpen(){
-  return !!(upOpen || gearOpen || techOpen || loreOpen || intelOpen || $('dockPanel').style.display === 'block');
+  return !!(upOpen || gearOpen || techOpen || loreOpen || intelOpen || $('garrisonPanel').open || $('dockPanel').style.display === 'block');
 }
 function mobileCloseModals(){
+  $('garrisonPanel').close();
   upOpen = false; gearOpen = false; techOpen = false; loreOpen = false; intelOpen = false;
   for(const id of ['upPanel','gearPanel','techPanel','lorePanel','intelPanel']) $(id).style.display = 'none';
   $('dockPanel').style.display = 'none';
@@ -7997,18 +8028,39 @@ function syncGarrisonRoster(){
     }
     if(o.garrisonCrew.length>o.garrison)o.garrisonCrew.length=o.garrison;
     if(!o.garrisonCrew.length) continue;
-    // 固定编制，临时战斗或休整不改变其它人的分工。
-    const slots=o.buildings.filter(isProductionPost).length;
-    for(let i=0;i<o.garrisonCrew.length;i++){
-      const g=o.garrisonCrew[i], patrol=i>=slots;
-      if(g.patrol===patrol) continue;
+    syncGarrisonDuties(o);
+  }
+  let slot=activeCrew();for(const o of islands)for(const g of o.garrisonCrew){g.idx=slot++;const mh=crewMaxHp(g);g.hp=Math.min(mh,g.hp||mh)}
+}
+// assignment 只表示手选岗位。运行时保留建筑引用，避免移除建筑后错派到同一序号。
+function syncGarrisonDuties(o){
+  const free=new Set(o.buildings.filter(isProductionPost));
+  for(const g of o.garrisonCrew){
+    if(g.assignment && g.assignment!=='patrol' && !free.delete(g.assignment)) g.assignment=null;
+  }
+  // 固定编制，临时战斗、维修或休整不改变其它人的分工。
+  let slots=free.size;
+  o.garrisonCrew.forEach((g,i)=>{
+    const patrol=g.assignment ? g.assignment==='patrol' : slots--<=0;
+    if(g.patrol!==patrol){
       g.patrol=patrol;
       g.patrolPoint=null;
       g.patrolAngle=i*2.4;
+    }
+    if(g.post && (patrol || (g.assignment ? g.post!==g.assignment : !free.has(g.post)))){
       g.working=false; g.post=null;
     }
+  });
+}
+function setGarrisonDuty(o,g,assignment){
+  if(assignment && assignment!=='patrol'){
+    if(!o.buildings.includes(assignment) || !isProductionPost(assignment)) return;
+    for(const other of o.garrisonCrew) if(other.assignment===assignment) other.assignment=null;
   }
-  let slot=activeCrew();for(const o of islands)for(const g of o.garrisonCrew){g.idx=slot++;const mh=crewMaxHp(g);g.hp=Math.min(mh,g.hp||mh)}
+  g.assignment=assignment;
+  syncGarrisonDuties(o);
+  updateGWorkers(o,0);
+  save();
 }
 function isProductionPost(b){return BUILDINGS[b.type]?.interval && buildingIsActive(b)}
 function isGarrisonWorker(g){return g.hp>0 && g.st==='work' && !g.patrol && !g.repair}
@@ -8081,14 +8133,19 @@ function updateGWorkers(o, dt){
   const posts=o.buildings.filter(isProductionPost);
   const free=new Set(posts);
   for(const w of o.garrisonCrew){
+    if(!w.assignment || w.assignment==='patrol') continue;
+    if(!free.delete(w.assignment)){ w.assignment=null; continue; }
+    if(isGarrisonWorker(w) && w.post!==w.assignment) assignProductionPost(o,w,w.assignment);
+  }
+  for(const w of o.garrisonCrew){
     if(!w.post) continue;
-    if(isGarrisonWorker(w) && free.delete(w.post)) continue;
+    if(isGarrisonWorker(w) && (w.post===w.assignment || free.delete(w.post))) continue;
     w.post=null; w.working=false;
   }
   for(const w of o.garrisonCrew){
     if(w.st!=='work'||w.hp<=0||w.repair)continue;
-    if(w.patrol){ patrolIsland(o,w,dt); continue; }
-    if(free.size && (!w.post || (w.working && w.t<=0))){
+    if(w.patrol){ if(dt) patrolIsland(o,w,dt); continue; }
+    if(!w.assignment && free.size && (!w.post || (w.working && w.t<=0))){
       const start=o.nextPost||0;
       for(let n=0;n<posts.length;n++){
         const i=(start+n)%posts.length, b=posts[i];
@@ -8099,6 +8156,7 @@ function updateGWorkers(o, dt){
         break;
       }
     }
+    if(!dt) continue;
     if(w.working){ w.t-=dt; continue; }
     if(w.post && walkGarrison(o,w,{x:w.tx,y:w.ty},26,dt)){w.working=true; w.t=12}
   }
@@ -12024,6 +12082,7 @@ function updateDockPanel(force){
   html += '<div class="btnRow">' +
     '<button id="btnGarr">留1人驻守(' + o.garrison + ')</button>' +
     '<button id="btnGarrOut" ' + (o.garrison ? '' : 'disabled') + '>撤回1人</button>' +
+    '<button id="btnGarrison" aria-controls="garrisonPanel">驻守管理</button>' +
     (o.cave ? '<button id="btnCave" ' + (o.caveExplored || o.caveCd>0 ? 'disabled>'+caveStatus(o) : '>探索洞穴') + '</button>' : '') +
     '</div>';
   if(o.garrison) html += '<div class="tip">驻守 '+o.garrison+' 人 · '+duties.text+'</div>'+
@@ -12101,6 +12160,7 @@ function updateDockPanel(force){
   html += shipDockHtml(o);
   const prevDockScroll = $('dockPanel').scrollTop;
   $('dockPanel').innerHTML = html;
+  $('btnGarrison').onclick = openGarrisonPanel;
   $('dockPanel').scrollTop = prevDockScroll;
 }
 
@@ -12338,7 +12398,7 @@ const panelManager = {
     if(ro){
       for(const it of this.items.values()){
         const obs = new ro(() => this.syncItem(it));
-        obs.observe(it.el, {attributes: true, attributeFilter: ['style', 'class']});
+        obs.observe(it.el, {attributes: true, attributeFilter: ['style', 'class', 'open']});
         it.obs = obs;
       }
     }
@@ -12555,6 +12615,66 @@ function closeTopLayerByEsc(){
   return true;
 }
 panelManager.init();
+function openGarrisonPanel(){
+  if(!state.docked) return;
+  const panel=$('garrisonPanel');
+  syncGarrisonRoster();
+  renderGarrisonPanel();
+  panel.querySelector('.closeX').onclick=()=>panel.close();
+  panel.onkeydown=e=>e.stopPropagation();
+  panel.onclose=()=>{ updateDockPanel(true); updateMobileHud(); };
+  panel.showModal();
+  panel.scrollTop=0;
+  updateMobileHud();
+}
+function renderGarrisonPanel(){
+  const o=state.docked, list=$('garrisonRoster');
+  const posts=o.buildings.map((b,i)=>isProductionPost(b) ? '#'+(i+1)+' '+BUILDINGS[b.type].name+' Lv.'+(b.level||1) : '');
+  const full=state.gear.length>=GEAR_CAP;
+  const gearOptions={};
+  for(const slot of ['weapon','armor']){
+    gearOptions[slot]=state.gear.filter(g=>g.slot===slot).map(g=>
+      '<option value="'+escapeCaptainHtml(g.id)+'">'+escapeCaptainHtml(g.name+' · '+gearStatText(g))+'</option>').join('');
+  }
+  function slotRow(g,slot,label){
+    const item=equipOf(g,slot);
+    return '<div class="garrisonSlot"><span>'+label+' · '+(item?escapeCaptainHtml(item.name):'空')+'</span>'+
+      '<select aria-label="'+label+'" data-gslot="'+slot+'" '+(gearOptions[slot]?'':'disabled')+'>'+
+      '<option value="">'+(gearOptions[slot]?'选择'+label:'库中暂无'+label)+'</option>'+gearOptions[slot]+'</select>'+
+      (item?'<button class="btnMini" data-goff="'+slot+'" '+(full?'disabled':'')+'>卸下</button>':'')+'</div>';
+  }
+  list.innerHTML='<div class="sectionTitle">'+escapeCaptainHtml(o.name)+' · '+o.garrison+' 人驻守</div>'+
+    (!o.garrison ? '<div class="tip">本岛暂无驻守船员。请在岛屿面板选择「留1人驻守」。</div>' :
+    '<div class="tip">自动分配生产与巡逻。改派已有人负责的建筑，原负责人将回到自动。战斗、休整和维修优先。</div>'+
+    (full?'<div class="tip">装备库已满，腾出空位后才能卸下。</div>':'')+
+    o.garrisonCrew.map((g,i)=>{
+      const post=g.repair?.building || g.post || g.assignment;
+      const duty=posts[o.buildings.indexOf(post)] || (g.patrol?'巡逻':'');
+      return '<div class="crewRow" data-guard="'+i+'"><div class="garrisonDuty"><b>船员 '+(g.idx+1)+' · '+garrisonDuty(g)+
+        (duty && duty!==garrisonDuty(g)?' · '+duty:'')+'</b>'+
+        '<label>岗位 <select data-gpost><option value="auto">自动</option>'+
+        '<option value="patrol" '+(g.assignment==='patrol'?'selected':'')+'>巡逻</option>'+
+        posts.map((name,j)=>name?'<option value="'+j+'" '+(g.assignment===o.buildings[j]?'selected':'')+'>'+name+'</option>':'').join('')+
+        '</select></label></div><div class="tip">攻击 '+crewAtk(g)+' · 生命 '+Math.ceil(g.hp)+' / '+crewMaxHp(g)+' · 护甲 '+crewDefense(g)+'</div>'+
+        slotRow(g,'weapon','武器')+slotRow(g,'armor','护甲')+'</div>';
+    }).join(''));
+  list.querySelectorAll('[data-guard]').forEach(row=>{
+    const g=o.garrisonCrew[+row.dataset.guard];
+    row.querySelector('[data-gpost]').onchange=({target})=>{
+      setGarrisonDuty(o,g,target.value==='auto'?null:target.value==='patrol'?'patrol':o.buildings[+target.value]);
+      renderGarrisonPanel();
+    };
+    row.querySelectorAll('[data-gslot]').forEach(s=>s.onchange=()=>{
+      const item=state.gear.find(x=>x.id===s.value && x.slot===s.dataset.gslot);
+      if(item && equipGear(item,g.idx)) renderGarrisonPanel();
+    });
+    row.querySelectorAll('[data-goff]').forEach(b=>b.onclick=()=>{
+      if(state.gear.length<GEAR_CAP) unequipGear(g.idx,b.dataset.goff);
+      renderGarrisonPanel();
+    });
+  });
+}
+
 function renderGearPanel(force){
   const posts=crewAssignments();
   const sig = JSON.stringify(state.items) + itemSlots() + JSON.stringify(state.gear) + JSON.stringify(state.equip) +
@@ -13676,7 +13796,7 @@ function loop(ts){
     updateBoarding(dt); drawBoarding(t);
     requestAnimationFrame(loop); return;
   }
-  if(gearOpen){ // 装备面板打开时暂停游戏时间与全部场景模拟；面板DOM交互仍可正常使用
+  if(gearOpen || $('garrisonPanel').open){ // 管理配装时暂停世界，保留面板交互
     requestAnimationFrame(loop);
     return;
   }

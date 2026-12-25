@@ -193,6 +193,18 @@ button:not(:disabled):hover{background:#3a86c8;border-color:var(--ui-gold);}
 /* ---------- 装备面板 ---------- */
 #gearPanel{left:50%;top:50%;transform:translate(-50%,-50%);width:min(94%,800px);
   max-height:86%;overflow-y:auto;z-index:20;}
+#garrisonPanel{position:fixed;inset:auto;left:50%;top:50%;transform:translate(-50%,-50%);margin:0;
+  width:min(92vw,680px);max-height:82dvh;color:var(--ui-text);overflow-y:auto;overscroll-behavior:contain;}
+#garrisonPanel::backdrop{background:rgba(7,22,38,.58);}
+#garrisonPanel h3{min-height:36px;background:#071626;}
+#garrisonPanel .closeX{top:0;right:0;}
+#garrisonPanel select:hover{border-color:var(--ui-gold);}
+.garrisonDuty,.garrisonSlot{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:space-between;margin:5px 0;}
+.garrisonDuty b{color:var(--ui-gold);}
+.garrisonSlot span{flex:1 0 10em;}
+.garrisonSlot select{min-width:0;flex:2 1 14em;}
+.mobile-ui .garrisonSlot span{flex-basis:100%;}
+.mobile-ui .garrisonDuty{display:grid;justify-content:stretch;}
 .gearCard{display:flex;align-items:center;gap:10px;background:var(--ui-card);
   border:1px solid var(--rar,#365f85);border-radius:6px;padding:7px 10px;margin:5px 0;}
 .gearCard.glow{box-shadow:0 0 10px var(--rar);}

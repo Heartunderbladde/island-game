@@ -12,18 +12,39 @@ function syncGarrisonRoster(){
     }
     if(o.garrisonCrew.length>o.garrison)o.garrisonCrew.length=o.garrison;
     if(!o.garrisonCrew.length) continue;
-    // 固定编制，临时战斗或休整不改变其它人的分工。
-    const slots=o.buildings.filter(isProductionPost).length;
-    for(let i=0;i<o.garrisonCrew.length;i++){
-      const g=o.garrisonCrew[i], patrol=i>=slots;
-      if(g.patrol===patrol) continue;
+    syncGarrisonDuties(o);
+  }
+  let slot=activeCrew();for(const o of islands)for(const g of o.garrisonCrew){g.idx=slot++;const mh=crewMaxHp(g);g.hp=Math.min(mh,g.hp||mh)}
+}
+// assignment 只表示手选岗位。运行时保留建筑引用，避免移除建筑后错派到同一序号。
+function syncGarrisonDuties(o){
+  const free=new Set(o.buildings.filter(isProductionPost));
+  for(const g of o.garrisonCrew){
+    if(g.assignment && g.assignment!=='patrol' && !free.delete(g.assignment)) g.assignment=null;
+  }
+  // 固定编制，临时战斗、维修或休整不改变其它人的分工。
+  let slots=free.size;
+  o.garrisonCrew.forEach((g,i)=>{
+    const patrol=g.assignment ? g.assignment==='patrol' : slots--<=0;
+    if(g.patrol!==patrol){
       g.patrol=patrol;
       g.patrolPoint=null;
       g.patrolAngle=i*2.4;
+    }
+    if(g.post && (patrol || (g.assignment ? g.post!==g.assignment : !free.has(g.post)))){
       g.working=false; g.post=null;
     }
+  });
+}
+function setGarrisonDuty(o,g,assignment){
+  if(assignment && assignment!=='patrol'){
+    if(!o.buildings.includes(assignment) || !isProductionPost(assignment)) return;
+    for(const other of o.garrisonCrew) if(other.assignment===assignment) other.assignment=null;
   }
-  let slot=activeCrew();for(const o of islands)for(const g of o.garrisonCrew){g.idx=slot++;const mh=crewMaxHp(g);g.hp=Math.min(mh,g.hp||mh)}
+  g.assignment=assignment;
+  syncGarrisonDuties(o);
+  updateGWorkers(o,0);
+  save();
 }
 function isProductionPost(b){return BUILDINGS[b.type]?.interval && buildingIsActive(b)}
 function isGarrisonWorker(g){return g.hp>0 && g.st==='work' && !g.patrol && !g.repair}
@@ -96,14 +117,19 @@ function updateGWorkers(o, dt){
   const posts=o.buildings.filter(isProductionPost);
   const free=new Set(posts);
   for(const w of o.garrisonCrew){
+    if(!w.assignment || w.assignment==='patrol') continue;
+    if(!free.delete(w.assignment)){ w.assignment=null; continue; }
+    if(isGarrisonWorker(w) && w.post!==w.assignment) assignProductionPost(o,w,w.assignment);
+  }
+  for(const w of o.garrisonCrew){
     if(!w.post) continue;
-    if(isGarrisonWorker(w) && free.delete(w.post)) continue;
+    if(isGarrisonWorker(w) && (w.post===w.assignment || free.delete(w.post))) continue;
     w.post=null; w.working=false;
   }
   for(const w of o.garrisonCrew){
     if(w.st!=='work'||w.hp<=0||w.repair)continue;
-    if(w.patrol){ patrolIsland(o,w,dt); continue; }
-    if(free.size && (!w.post || (w.working && w.t<=0))){
+    if(w.patrol){ if(dt) patrolIsland(o,w,dt); continue; }
+    if(!w.assignment && free.size && (!w.post || (w.working && w.t<=0))){
       const start=o.nextPost||0;
       for(let n=0;n<posts.length;n++){
         const i=(start+n)%posts.length, b=posts[i];
@@ -114,6 +140,7 @@ function updateGWorkers(o, dt){
         break;
       }
     }
+    if(!dt) continue;
     if(w.working){ w.t-=dt; continue; }
     if(w.post && walkGarrison(o,w,{x:w.tx,y:w.ty},26,dt)){w.working=true; w.t=12}
   }

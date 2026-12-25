@@ -8,6 +8,8 @@ function save(){
       trophies: state.trophies, pos: [boat.x, boat.y], hp: boat.hp, leak: boat.leak,
       day: day, dayTime: dayTime, stats: state.stats, torchMode: state.torchMode,
       isl: islands.map(i => ({sites: i.buildSites, res: i.res, garrison: i.garrison, stock: i.stock, caveCd: i.caveCd, caveExplored: !!i.caveExplored,
+        garrisonPosts: i.garrison ? i.garrisonCrew?.map(g =>
+          g.assignment==='patrol' ? 'patrol' : g.assignment ? i.buildings.indexOf(g.assignment) : null) : undefined,
         dock: i.dock, dockPos: i.dockPos, smithy: !!i.smithy, smithyPos: i.smithyPos,
         armory: !!i.armory, armoryPos: i.armoryPos,
         bossFinal: !!(i.boss && i.boss.isFinal),
@@ -182,6 +184,18 @@ function load(){
     ev.nextT = rnd(30, 55); // 读档后首次事件延后
     ev.active = null;
     rescueCaptain(); // 旧档保底：船上不能没人
+    if(d.isl?.some(r=>Array.isArray(r.garrisonPosts))){
+      syncGarrisonRoster();
+      islands.forEach((o,i)=>{
+        const posts=d.isl[i]?.garrisonPosts;
+        if(!Array.isArray(posts)) return;
+        o.garrisonCrew.forEach((g,j)=>{
+          const v=posts[j];
+          g.assignment=v==='patrol' ? v : Number.isInteger(v) ? o.buildings[v] : null;
+        });
+        syncGarrisonDuties(o);
+      });
+    }
     state.finalWon = !!d.finalWon;
     if(state.finalWon && !state.stats.islandBossKills) state.stats.islandBossKills = 1;
     if(!state.stats.guardKills && islands.some(i=>i.pirateBase && (i.campChestDone ||

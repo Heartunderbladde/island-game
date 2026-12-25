@@ -177,9 +177,10 @@ function closeMobileMenu(){
   $('mMenuBtn').setAttribute('aria-expanded', 'false');
 }
 function mobileModalOpen(){
-  return !!(upOpen || gearOpen || techOpen || loreOpen || intelOpen || $('dockPanel').style.display === 'block');
+  return !!(upOpen || gearOpen || techOpen || loreOpen || intelOpen || $('garrisonPanel').open || $('dockPanel').style.display === 'block');
 }
 function mobileCloseModals(){
+  $('garrisonPanel').close();
   upOpen = false; gearOpen = false; techOpen = false; loreOpen = false; intelOpen = false;
   for(const id of ['upPanel','gearPanel','techPanel','lorePanel','intelPanel']) $(id).style.display = 'none';
   $('dockPanel').style.display = 'none';

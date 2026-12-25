@@ -14,7 +14,7 @@ const panelManager = {
     if(ro){
       for(const it of this.items.values()){
         const obs = new ro(() => this.syncItem(it));
-        obs.observe(it.el, {attributes: true, attributeFilter: ['style', 'class']});
+        obs.observe(it.el, {attributes: true, attributeFilter: ['style', 'class', 'open']});
         it.obs = obs;
       }
     }

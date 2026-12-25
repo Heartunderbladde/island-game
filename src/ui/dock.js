@@ -79,6 +79,7 @@ function updateDockPanel(force){
   html += '<div class="btnRow">' +
     '<button id="btnGarr">留1人驻守(' + o.garrison + ')</button>' +
     '<button id="btnGarrOut" ' + (o.garrison ? '' : 'disabled') + '>撤回1人</button>' +
+    '<button id="btnGarrison" aria-controls="garrisonPanel">驻守管理</button>' +
     (o.cave ? '<button id="btnCave" ' + (o.caveExplored || o.caveCd>0 ? 'disabled>'+caveStatus(o) : '>探索洞穴') + '</button>' : '') +
     '</div>';
   if(o.garrison) html += '<div class="tip">驻守 '+o.garrison+' 人 · '+duties.text+'</div>'+
@@ -156,6 +157,7 @@ function updateDockPanel(force){
   html += shipDockHtml(o);
   const prevDockScroll = $('dockPanel').scrollTop;
   $('dockPanel').innerHTML = html;
+  $('btnGarrison').onclick = openGarrisonPanel;
   $('dockPanel').scrollTop = prevDockScroll;
 }
 
