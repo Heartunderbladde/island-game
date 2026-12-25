@@ -5,7 +5,7 @@ function makeBattleTeam(team){
   for(let i = 0; i < n; i++){
     const c = {idx: team[i].idx, x: boat.x, y: boat.y};
     const maxHp = crewMaxHp(c), w = crewWeapon(c);
-    ours.push({c, side: 0, hp: maxHp, maxHp, atkT: rnd(0.25, 0.75),
+    ours.push({c, originalIdx:c.idx, side: 0, hp: maxHp, maxHp, atkT: rnd(0.25, 0.75),
       cd: crewAtkCd(c), range: Math.min(54, Math.max(9, crewAtkRange(c)*0.65)),
       ranged: !!(w && w.type === 'musket'), speed: 18,
       x: 22 + (i%2)*10, y: formationY(i, n), flash: 0, lunge: 0});
@@ -51,6 +51,7 @@ function startBoarding(p){
 }
 function queueBoardingEnd(win){
   if(!boarding || boarding.result) return;
+  if(boarding.caveRun || boarding.cave)settleBattleFalls(boarding);
   boarding.result = win ? 'win' : 'lose';
   boarding.resultT = 1.6;
   boarding.shots.length = 0;
@@ -117,6 +118,7 @@ function updateBoarding(dt){
           const survivorFloor = atSea && side === 1 && ourAlive.length === 1 && enAlive.length > 1 ? 1 : 0;
           tgt.hp = Math.max(survivorFloor, tgt.hp - dmg);
           tgt.flash = 0.2;
+          if(!atSea && side===1 && tgt.hp<=0)settleBattleFalls(b);
           if(f.ranged){
             const shot={x:f.x,y:f.y,tx:tgt.x,ty:tgt.y,life:.18,max:.18,side};
             b.shots.push(shot);
@@ -151,23 +153,14 @@ function endBoarding(win){
   if(boarding.cave) return finishGuardianFight(win);
   const p = boarding.p;
   if(window.__dbgLog) window.__dbgLog(win ? 'end-win' : 'end-lose');
-  const down = boarding.ours.filter(o => o.hp <= 0).length;
-  const casualties = boarding.ours.filter(o => o.hp <= 0 && o.c.idx > 0).length;
-  if(casualties){
-    crewDied(casualties);
-    state.stats.crewLost = (state.stats.crewLost || 0) + casualties;
-  }
-  const casualtyTxt = casualties ? '，' + casualties + ' 名船员战死' : '';
+  settleBattleFalls(boarding);
+  const losses=battleLossText(boarding);
+  const casualtyTxt=losses?'，'+losses:'';
   if(win){
     banner('⚔ 接舷战胜利！' + (p.event ? '黑帆' : '') + '海盗船受创撤退' + casualtyTxt + '！');
     p.retreat = true;
     p.hp = Math.min(p.hp, 1);
     spawnCrate(p.x, p.y, 1);
-    if(down > 0){
-      // 挂彩船员只是受挫：短暂效率下降，绝不永久减员
-      crewSlowT = Math.max(crewSlowT, 6);
-      floatText(boat.x, boat.y - 12, down + ' 名船员挂彩（短暂效率下降）', '#ff8f8f');
-    }
   } else {
     const hullRatio = p.event ? 0.45 : (p.kind.id === 'galleon' ? 0.40 : 0.30);
     const hullDamage = damageBoat(Math.ceil(maxHp()*hullRatio), '海盗接舷破坏', 0.35);
@@ -177,7 +170,7 @@ function endBoarding(win){
       if(amt > 0){ state.res[k] -= amt; stealTxt.push(RES_CN[k] + '-' + amt); }
     }
     banner('⚔ 接舷战败！船体耐久-' + hullDamage + '，幸存船员撤回舱内。' + (stealTxt.length ? '海盗抢走 ' + stealTxt.join(' ') : '海盗离开了') +
-      casualtyTxt + (down > 0 ? '，' + down + ' 名船员挂彩' : ''));
+      casualtyTxt);
     crewSlowT = Math.max(crewSlowT, 10);
     p.retreat = true;
   }

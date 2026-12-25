@@ -21,6 +21,8 @@ function chooseCaveParty(o){
   showCaveParty(o,true);
 }
 function showCaveParty(o,exploring){
+  // 岸上遇袭后可能有空缺编号，出战前按现有随船名单对齐。
+  if(crew.some((c,i)=>c.idx!==i))syncMainCrewRoster();
   const dialog=$('partyDialog');
   if(dialog.open)return;
   $('guardianBrief').hidden=exploring;
@@ -71,6 +73,8 @@ function showCaveParty(o,exploring){
 }
 function finishGuardianFight(win){
   const o=boarding.cave;
+  settleBattleFalls(boarding);
+  const losses=battleLossText(boarding);
   boarding=null;
   $('wrap').inert=false;
   $('caveBackdrop').hidden=true;
@@ -82,6 +86,7 @@ function finishGuardianFight(win){
     crewSlowT=Math.max(crewSlowT,10);
     banner('队伍撤回，行动减速 10 秒。调整配装后可重新挑战。');
   }
+  if(losses)banner((win?'守卫已击败。':'队伍撤回，减速 10 秒。')+losses);
   $('dockPanel').style.display='block';
   updateDockPanel(true);updateHUD();save();
 }

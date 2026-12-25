@@ -4,7 +4,7 @@ function useMedkit(){
   state.items.medkit--;
   for(const c of crew){
     c.hp = crewMaxHp(c);
-    if(c.st === 'injured' || c.st === 'down'){ c.st = 'rest'; c.t = 1; }
+    if(!c.battleWound && (c.st === 'injured' || c.st === 'down')){ c.st = 'rest'; c.t = 1; }
   }
   floatText(boat.x, boat.y - 10, '💊 全员恢复', '#6fce62');
   save(); updateHUD();

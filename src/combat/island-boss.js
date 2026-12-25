@@ -151,6 +151,8 @@ function killCrewInCombat(c, source){
   crew.splice(i,1);
   state.stats.crewLost = (state.stats.crewLost || 0) + 1;
   crewDied(1);
+  // 岸上同时发生减员时，也要保留其余船员各自的战伤倒计时。
+  if(state.docked && Object.keys(state.battleWounds).length)syncMainCrewRoster();
   const sourceName = typeof source === 'string' ? source : source && source.isCampPirate ? '海盗守卫' : source && source.isRaider ? '登岛海盗' : source && source.isBoss ? '岛屿 Boss' : '野兽';
   floatText(c.x,c.y-10,'☠ 船员战死','#ff8f8f');
   banner('☠ 一名船员被' + sourceName + '击杀！当前船员 ' + crewCount() + ' 人');

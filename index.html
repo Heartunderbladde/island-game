@@ -783,12 +783,13 @@ body.inCave #wrap{visibility:hidden}
   <h3 id="partyHeading"></h3>
   <div id="guardianBrief">
   <p class="tip">选 1–5 名随船人员，在 45 秒内击败守卫和两名随从，夺取密钥和两个高级秘宝箱。</p>
-  <p class="tip">全队倒下或超时会撤回。船员行动减速 10 秒，不减员、不损失物资或船体耐久，可立即重试。</p>
+  <p class="tip">全队倒下或超时会撤回。行动减速 10 秒，不损失物资或船体耐久，可立即重试。</p>
   </div>
   <div id="exploreBrief" hidden>
     <p class="tip">选 1–5 人探索四层洞穴，约需 2–3 分钟。队员血量逐层保留，倒下后本次不能再战。</p>
     <p class="tip">每战限时 45 秒。全队倒下或超时会丢失探索背包，120 秒后可重试。商人处购买的物品保留。</p>
   </div>
+  <p class="tip">船长不会战死。其他船员倒下时，各有 50% 概率战死或战伤，战伤需恢复 60 秒。</p>
   <div id="partyList"></div>
   <div class="battleOrders"><button id="partyCancel">返回</button><button id="partyFight">进入洞穴</button></div>
 </dialog>
@@ -1966,6 +1967,7 @@ const state = {
   tech: {researched: {}, active: null, progress: 0},
   labGuide: {unlocked: false, active: false, done: false, skipped: false, step: 0, houseUpgraded: false},
   roles: {},
+  battleWounds: {}, // 随船编号 → 剩余恢复秒数，航行中也计时
   questsDone: 0,
   journal: {entries: [], seq: 1},
   captainName: '',
@@ -2003,6 +2005,7 @@ function save(){
   try{
     localStorage.setItem(SAVE_KEY, JSON.stringify({
       res: state.res, up: state.up, items: state.items, gear: state.gear,
+      battleWounds: Object.keys(state.battleWounds).length?state.battleWounds:undefined,
       equip: state.equip, gearSeq: gearSeq, relics: state.relics,
       shipGear: state.shipGear, shipEquip: state.shipEquip,
       trophies: state.trophies, pos: [boat.x, boat.y], hp: boat.hp, leak: boat.leak,
@@ -2184,6 +2187,12 @@ function load(){
     ev.nextT = rnd(30, 55); // 读档后首次事件延后
     ev.active = null;
     rescueCaptain(); // 旧档保底：船上不能没人
+    state.battleWounds={};
+    for(const [id,left] of Object.entries(d.battleWounds||{})){
+      const idx=Number(id);
+      if(Number.isInteger(idx) && idx>0 && idx<activeCrew() && Number.isFinite(left) && left>0)
+        state.battleWounds[idx]=Math.min(left,BATTLE_RECOVERY);
+    }
     if(d.isl?.some(r=>Array.isArray(r.garrisonPosts))){
       syncGarrisonRoster();
       islands.forEach((o,i)=>{
@@ -2461,10 +2470,11 @@ function combatPower(idx){
 }
 function availableFighters(){
   return Array.from({length:activeCrew()},(_,idx)=>({idx,power:combatPower(idx)}))
+    .filter(f=>!state.battleWounds[f.idx])
     .sort((a,b)=>b.power-a.power || a.idx-b.idx);
 }
 function crewAssignments(){
-  const labels=Array(activeCrew()).fill('随船');
+  const labels=Array.from({length:activeCrew()},(_,i)=>state.battleWounds[i]?'战伤恢复中':'随船');
   for(const o of islands) for(let i=0;i<o.garrison;i++){
     const g=o.garrisonCrew?.[i];
     labels.push('驻守'+(g?' · '+garrisonDuty(g):'')+' · '+o.name);
@@ -3014,7 +3024,7 @@ function useMedkit(){
   state.items.medkit--;
   for(const c of crew){
     c.hp = crewMaxHp(c);
-    if(c.st === 'injured' || c.st === 'down'){ c.st = 'rest'; c.t = 1; }
+    if(!c.battleWound && (c.st === 'injured' || c.st === 'down')){ c.st = 'rest'; c.t = 1; }
   }
   floatText(boat.x, boat.y - 10, '💊 全员恢复', '#6fce62');
   save(); updateHUD();
@@ -3770,7 +3780,7 @@ function buildWorkshop(o, kind){
 function healAtClinic(o){
   if(!o||!o.buildings.some(b=>b.type==='clinic'))return;
   const cost={food:6,water:4};if(!pay(cost))return;
-  const patients=crew.concat(o.garrisonCrew||[]);for(const c of patients){c.hp=Math.min(crewMaxHp(c),Math.max(1,c.hp)+12);if(c.st==='down'||c.st==='injured'){c.st='rest';c.t=3}}
+  const patients=crew.concat(o.garrisonCrew||[]);for(const c of patients){c.hp=Math.min(crewMaxHp(c),Math.max(1,c.hp)+12);if(!c.battleWound && (c.st==='down'||c.st==='injured')){c.st='rest';c.t=3}}
   banner('⚕ 诊所完成救治：本岛船员恢复生命，伤员可重新休整');SFX.play('pickup');save();updateDockPanel(true);
 }
 function forgeGear(o, station, type, q){
@@ -3871,6 +3881,7 @@ function toggleGoal(key){
 function buildShip(o){
   if(!o.dock || ships.length >= totalDocks() || !canAfford(SHIP_COST)) return;
   if(activeCrew() < 2){ banner('🚢 需要至少 2 名空闲船员：1 名随货船出海，1 名留在主船'); return; }
+  if(!availableFighters().some(f=>f.idx>0)){banner('🚢 船员仍在战伤恢复中');return}
   pay(SHIP_COST);
   const sp = islandShorePoint(o, boat.x, boat.y, 20);
   const hp = shipMaxHp();
@@ -4387,7 +4398,7 @@ function spawnCrew(){
                isCaptain: isCap, aboard: false};
     if(isCap) initCaptainAshore(c, o);
     c.hp = crewMaxHp(c);
-    if(!isCap) newShoreTarget(c);
+    if(!isCap && !applyBattleWound(c)) newShoreTarget(c);
     crew.push(c);
   }
 }
@@ -4398,13 +4409,24 @@ function appendAboardCrew(){
   const c={x:spawn.x,y:spawn.y,st:'shore',tx:0,ty:0,t:0,carry:null,pick:null,delay:0.4,
     idx:i,phase:rnd(0,6),hp:CREW_HP,atkT:0,target:null,hidden:false,isCaptain:isCap,aboard:false};
   if(isCap) initCaptainAshore(c, o);
-  c.hp=crewMaxHp(c);if(!isCap)newShoreTarget(c);crew.push(c);
+  c.hp=crewMaxHp(c);if(!isCap && !applyBattleWound(c))newShoreTarget(c);crew.push(c);
 }
 function syncMainCrewRoster(){
-  let n=activeCrew();
-  while(crew.length>n){let i=crew.length-1;while(i>0&&crew[i].aboard)i--;if(i<=0&&crew[i]&&crew[i].aboard)break;crew.splice(i,1)}
+  if(!state.docked)return;
+  const n=activeCrew();
+  while(crew.length>n){
+    const i=crew.findLastIndex(c=>!c.isCaptain && !c.aboard && !c.battleWound);
+    if(i<0)break;
+    crew.splice(i,1);
+  }
   while(crew.length<n)appendAboardCrew();
-  for(let i=0;i<crew.length;i++)crew[i].idx=i;
+  // 调派健康船员后，战伤随本人移动，不能传给顶上来的替补。
+  const wounds={};
+  for(let i=0;i<crew.length;i++){
+    if(crew[i].battleWound)wounds[i]=state.battleWounds[crew[i].idx];
+    crew[i].idx=i;
+  }
+  state.battleWounds=wounds;
 }
 // 同时站在资源点/工位的船员与驻守小人按 6 人一组分散站位，避免完全重叠成一个人
 function islandSpreadSpot(o, x, y, slot, base){
@@ -4594,10 +4616,12 @@ function tryCoveredRetreat(c, b){
   return true;
 }
 function updateCrew(dt){
+  updateBattleWounds(dt);
   if(!state.docked) return;
   const o = state.docked;
   for(const c of crew){
     if(c.rallyBoarded){ c.x = boat.x; c.y = boat.y; continue; }
+    if(c.battleWound)continue;
     if(c.caveRest && c.st==='rest'){
       c.t-=dt;
       if(c.t>0)continue;
@@ -4941,7 +4965,7 @@ function updateCampPirateGuard(o, b, defenders, dt){
   if(b.hp <= 0) return;
   let target = null, best = Infinity;
   for(const c of defenders){
-    if(!c || c.hp <= 0 || c.hidden || c.aboard || c.delay > 0 || c.st === 'explore' || !insideIsland(o,c.x,c.y)) continue;
+    if(!c || c.battleWound || c.hp <= 0 || c.hidden || c.aboard || c.delay > 0 || c.st === 'explore' || !insideIsland(o,c.x,c.y)) continue;
     const d = Math.hypot(c.x - b.x, c.y - b.y);
     const score = b.target === c ? d * .8 : d;
     if(score < best){ best = score; target = c; }
@@ -5187,6 +5211,8 @@ function killCrewInCombat(c, source){
   crew.splice(i,1);
   state.stats.crewLost = (state.stats.crewLost || 0) + 1;
   crewDied(1);
+  // 岸上同时发生减员时，也要保留其余船员各自的战伤倒计时。
+  if(state.docked && Object.keys(state.battleWounds).length)syncMainCrewRoster();
   const sourceName = typeof source === 'string' ? source : source && source.isCampPirate ? '海盗守卫' : source && source.isRaider ? '登岛海盗' : source && source.isBoss ? '岛屿 Boss' : '野兽';
   floatText(c.x,c.y-10,'☠ 船员战死','#ff8f8f');
   banner('☠ 一名船员被' + sourceName + '击杀！当前船员 ' + crewCount() + ' 人');
@@ -6261,6 +6287,75 @@ $('battleCanvas').addEventListener('pointerdown',e=>{
   pickBattleTarget(boarding,(e.clientX-rect.left)*270/rect.width,(e.clientY-rect.top)*142/rect.height);
 });
 $('clearOrders').onclick=()=>issueOrder(boarding,null);
+// 洞穴和接舷共用。战斗副本记录结局，只有随船编号和剩余秒数进入存档。
+const BATTLE_RECOVERY=60;
+function applyBattleWound(c){
+  const left=state.battleWounds[c.idx];
+  if(!left || c.isCaptain)return false;
+  Object.assign(c,{battleWound:true,st:'injured',t:left,delay:0,caveRest:false,
+    target:null,route:null,pk:null,pick:null,walking:false,crossing:false});
+  return true;
+}
+function updateBattleWounds(dt){
+  for(const idx in state.battleWounds){
+    const left=state.battleWounds[idx]-dt;
+    const c=crew[+idx];
+    if(left>1e-8){
+      state.battleWounds[idx]=left;
+      if(c && !rally.active)c.t=left;
+      continue;
+    }
+    delete state.battleWounds[idx];
+    if(!c)continue;
+    delete c.battleWound;
+    if(rally.active || c.aboard)continue;
+    c.t=0;c.delay=0;c.st=c.carry?'boat':'shore';
+    if(!c.carry)newShoreTarget(c);
+  }
+}
+function removeBattleMember(idx,team){
+  // 在同一次压缩中保留幸存者的配装、岗位和计时。空出的末槽照旧保留，不入库、不掉落。
+  const last=crewCount()-1;
+  for(const slots of [state.equip,state.roles,state.battleWounds]){
+    const old=slots[idx];
+    for(let i=idx;i<last;i++){
+      if(slots[i+1]!==undefined)slots[i]=slots[i+1];
+      else delete slots[i];
+    }
+    if(old!==undefined && slots!==state.battleWounds)slots[last]=old;
+    else delete slots[last];
+  }
+  const pos=crew.findIndex(c=>c.idx===idx);
+  if(pos!==-1)crew.splice(pos,1);
+  for(const c of crew)if(c.idx>idx)c.idx--;
+  for(const f of team)if(f.casualty!=='dead' && f.c.idx>idx)f.c.idx--;
+  crewDied(1);
+  state.stats.crewLost++;
+  syncGarrisonRoster();
+}
+function settleBattleFalls(b){
+  const team=b.caveRun?caveRun.team:b.ours;
+  const fallen=b.ours.filter(f=>f.hp<=0 && f.c.idx>0 && !f.casualty);
+  if(!fallen.length)return;
+  for(const f of fallen){
+    f.casualty=Math.random()<.5?'dead':'wounded';
+    if(f.casualty==='wounded'){
+      state.battleWounds[f.c.idx]=BATTLE_RECOVERY;
+      const c=crew.find(c=>c.idx===f.c.idx);
+      if(c)applyBattleWound(c);
+    }
+  }
+  // 先完成全部掷骰，再从高到低移除战死者，低位编号保持有效。
+  for(const f of fallen.filter(f=>f.casualty==='dead').sort((a,b)=>b.c.idx-a.c.idx)){
+    removeBattleMember(f.c.idx,team);
+  }
+  save();updateHUD();
+}
+function battleLossText(b){
+  const dead=b.ours.filter(f=>f.casualty==='dead').length;
+  const hurt=b.ours.filter(f=>f.casualty==='wounded').length;
+  return [dead && dead+' 人战死',hurt && hurt+' 人战伤，恢复需 60 秒'].filter(Boolean).join('，');
+}
 function formationY(i,n){ return n===1 ? 38 : 12+i*52/(n-1); }
 function makeBattleTeam(team){
   const n=team.length;
@@ -6268,7 +6363,7 @@ function makeBattleTeam(team){
   for(let i = 0; i < n; i++){
     const c = {idx: team[i].idx, x: boat.x, y: boat.y};
     const maxHp = crewMaxHp(c), w = crewWeapon(c);
-    ours.push({c, side: 0, hp: maxHp, maxHp, atkT: rnd(0.25, 0.75),
+    ours.push({c, originalIdx:c.idx, side: 0, hp: maxHp, maxHp, atkT: rnd(0.25, 0.75),
       cd: crewAtkCd(c), range: Math.min(54, Math.max(9, crewAtkRange(c)*0.65)),
       ranged: !!(w && w.type === 'musket'), speed: 18,
       x: 22 + (i%2)*10, y: formationY(i, n), flash: 0, lunge: 0});
@@ -6314,6 +6409,7 @@ function startBoarding(p){
 }
 function queueBoardingEnd(win){
   if(!boarding || boarding.result) return;
+  if(boarding.caveRun || boarding.cave)settleBattleFalls(boarding);
   boarding.result = win ? 'win' : 'lose';
   boarding.resultT = 1.6;
   boarding.shots.length = 0;
@@ -6380,6 +6476,7 @@ function updateBoarding(dt){
           const survivorFloor = atSea && side === 1 && ourAlive.length === 1 && enAlive.length > 1 ? 1 : 0;
           tgt.hp = Math.max(survivorFloor, tgt.hp - dmg);
           tgt.flash = 0.2;
+          if(!atSea && side===1 && tgt.hp<=0)settleBattleFalls(b);
           if(f.ranged){
             const shot={x:f.x,y:f.y,tx:tgt.x,ty:tgt.y,life:.18,max:.18,side};
             b.shots.push(shot);
@@ -6414,23 +6511,14 @@ function endBoarding(win){
   if(boarding.cave) return finishGuardianFight(win);
   const p = boarding.p;
   if(window.__dbgLog) window.__dbgLog(win ? 'end-win' : 'end-lose');
-  const down = boarding.ours.filter(o => o.hp <= 0).length;
-  const casualties = boarding.ours.filter(o => o.hp <= 0 && o.c.idx > 0).length;
-  if(casualties){
-    crewDied(casualties);
-    state.stats.crewLost = (state.stats.crewLost || 0) + casualties;
-  }
-  const casualtyTxt = casualties ? '，' + casualties + ' 名船员战死' : '';
+  settleBattleFalls(boarding);
+  const losses=battleLossText(boarding);
+  const casualtyTxt=losses?'，'+losses:'';
   if(win){
     banner('⚔ 接舷战胜利！' + (p.event ? '黑帆' : '') + '海盗船受创撤退' + casualtyTxt + '！');
     p.retreat = true;
     p.hp = Math.min(p.hp, 1);
     spawnCrate(p.x, p.y, 1);
-    if(down > 0){
-      // 挂彩船员只是受挫：短暂效率下降，绝不永久减员
-      crewSlowT = Math.max(crewSlowT, 6);
-      floatText(boat.x, boat.y - 12, down + ' 名船员挂彩（短暂效率下降）', '#ff8f8f');
-    }
   } else {
     const hullRatio = p.event ? 0.45 : (p.kind.id === 'galleon' ? 0.40 : 0.30);
     const hullDamage = damageBoat(Math.ceil(maxHp()*hullRatio), '海盗接舷破坏', 0.35);
@@ -6440,7 +6528,7 @@ function endBoarding(win){
       if(amt > 0){ state.res[k] -= amt; stealTxt.push(RES_CN[k] + '-' + amt); }
     }
     banner('⚔ 接舷战败！船体耐久-' + hullDamage + '，幸存船员撤回舱内。' + (stealTxt.length ? '海盗抢走 ' + stealTxt.join(' ') : '海盗离开了') +
-      casualtyTxt + (down > 0 ? '，' + down + ' 名船员挂彩' : ''));
+      casualtyTxt);
     crewSlowT = Math.max(crewSlowT, 10);
     p.retreat = true;
   }
@@ -8573,6 +8661,7 @@ function grantCaveLoot(drop){
 function finishCaveBattle(win){
   const r=caveRun;
   const timeout=boarding.ours.some(f=>f.hp>0);
+  settleBattleFalls(boarding);
   boarding=null;
   if(!win)return settleCaveRun(false,timeout?'战斗超时':'全队倒下');
   if(r.room==='boss'){
@@ -8632,8 +8721,9 @@ function settleCaveRun(win,reason){
     r.note='已带回全部战利品，本岛洞穴探索完毕。';
   }else{
     r.island.caveCd=120;
-    r.note=reason+'，探索背包丢失。队员休整 8 秒，120 秒后可重试。';
+    r.note=reason+'，探索背包丢失。幸存队员休整 8 秒，120 秒后可重试。';
     for(const f of r.team){
+      if(f.casualty)continue;
       const c=crew.find(c=>c.idx===f.c.idx);
       if(c)Object.assign(c,{st:'rest',t:8,delay:0,caveRest:true,target:null,route:null,walking:false});
     }
@@ -9060,7 +9150,7 @@ function renderCaveRoom(){
   $('battleOrders').hidden=phase!=='fight';
   $('battleCanvas').setAttribute('aria-label',phase==='fight'?'点选敌人安排集火顺序':title);
   $('caveRoster').innerHTML=r.team.map(f=>{
-    const name=f.c.idx===0?escapeCaptainHtml(captainDisplayName()):'船员 '+(f.c.idx+1);
+    const name=f.originalIdx===0?escapeCaptainHtml(captainDisplayName()):'船员 '+(f.originalIdx+1);
     return '<div><span>'+name+'</span><b></b><i></i></div>';
   }).join('');
   updateCaveInfo();
@@ -9072,7 +9162,7 @@ function updateCaveInfo(){
     if(row.dataset.hp===String(hp))return;
     row.dataset.hp=hp;
     row.classList.toggle('fallen',!hp);
-    row.querySelector('b').textContent=hp?hp+' / '+f.maxHp:'倒下';
+    row.querySelector('b').textContent=hp?hp+' / '+f.maxHp:f.casualty==='dead'?'战死':f.casualty==='wounded'?'战伤 60 秒':'倒下';
     row.querySelector('i').style.width=(100*f.hp/f.maxHp)+'%';
   });
   if(r.phase==='walk'){
@@ -9128,6 +9218,8 @@ function chooseCaveParty(o){
   showCaveParty(o,true);
 }
 function showCaveParty(o,exploring){
+  // 岸上遇袭后可能有空缺编号，出战前按现有随船名单对齐。
+  if(crew.some((c,i)=>c.idx!==i))syncMainCrewRoster();
   const dialog=$('partyDialog');
   if(dialog.open)return;
   $('guardianBrief').hidden=exploring;
@@ -9178,6 +9270,8 @@ function showCaveParty(o,exploring){
 }
 function finishGuardianFight(win){
   const o=boarding.cave;
+  settleBattleFalls(boarding);
+  const losses=battleLossText(boarding);
   boarding=null;
   $('wrap').inert=false;
   $('caveBackdrop').hidden=true;
@@ -9189,6 +9283,7 @@ function finishGuardianFight(win){
     crewSlowT=Math.max(crewSlowT,10);
     banner('队伍撤回，行动减速 10 秒。调整配装后可重新挑战。');
   }
+  if(losses)banner((win?'守卫已击败。':'队伍撤回，减速 10 秒。')+losses);
   $('dockPanel').style.display='block';
   updateDockPanel(true);updateHUD();save();
 }

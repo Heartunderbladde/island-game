@@ -36,6 +36,7 @@ combat/cannon.js
 combat/raids.js
 combat/pirate-skills.js
 combat/targeting.js
+combat/casualties.js
 combat/boarding.js
 render/boarding.js
 combat/pirates.js

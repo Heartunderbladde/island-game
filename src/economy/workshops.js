@@ -67,7 +67,7 @@ function buildWorkshop(o, kind){
 function healAtClinic(o){
   if(!o||!o.buildings.some(b=>b.type==='clinic'))return;
   const cost={food:6,water:4};if(!pay(cost))return;
-  const patients=crew.concat(o.garrisonCrew||[]);for(const c of patients){c.hp=Math.min(crewMaxHp(c),Math.max(1,c.hp)+12);if(c.st==='down'||c.st==='injured'){c.st='rest';c.t=3}}
+  const patients=crew.concat(o.garrisonCrew||[]);for(const c of patients){c.hp=Math.min(crewMaxHp(c),Math.max(1,c.hp)+12);if(!c.battleWound && (c.st==='down'||c.st==='injured')){c.st='rest';c.t=3}}
   banner('⚕ 诊所完成救治：本岛船员恢复生命，伤员可重新休整');SFX.play('pickup');save();updateDockPanel(true);
 }
 function forgeGear(o, station, type, q){

@@ -34,6 +34,7 @@ module.exports = async (ctx) => {
   });
   await p.reload();
   await p.evaluate((j) => {
+    check(!Object.keys(state.battleWounds).length,"old save has no battle wounds");
     const o = islands[j];
     check(o.stock.stone===17 && o.stock.water===0 && !o.stock.wood,'legacy partial island stock');
     const s=ships[0];

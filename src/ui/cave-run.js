@@ -73,7 +73,7 @@ function renderCaveRoom(){
   $('battleOrders').hidden=phase!=='fight';
   $('battleCanvas').setAttribute('aria-label',phase==='fight'?'点选敌人安排集火顺序':title);
   $('caveRoster').innerHTML=r.team.map(f=>{
-    const name=f.c.idx===0?escapeCaptainHtml(captainDisplayName()):'船员 '+(f.c.idx+1);
+    const name=f.originalIdx===0?escapeCaptainHtml(captainDisplayName()):'船员 '+(f.originalIdx+1);
     return '<div><span>'+name+'</span><b></b><i></i></div>';
   }).join('');
   updateCaveInfo();
@@ -85,7 +85,7 @@ function updateCaveInfo(){
     if(row.dataset.hp===String(hp))return;
     row.dataset.hp=hp;
     row.classList.toggle('fallen',!hp);
-    row.querySelector('b').textContent=hp?hp+' / '+f.maxHp:'倒下';
+    row.querySelector('b').textContent=hp?hp+' / '+f.maxHp:f.casualty==='dead'?'战死':f.casualty==='wounded'?'战伤 60 秒':'倒下';
     row.querySelector('i').style.width=(100*f.hp/f.maxHp)+'%';
   });
   if(r.phase==='walk'){

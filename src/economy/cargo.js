@@ -2,6 +2,7 @@
 function buildShip(o){
   if(!o.dock || ships.length >= totalDocks() || !canAfford(SHIP_COST)) return;
   if(activeCrew() < 2){ banner('🚢 需要至少 2 名空闲船员：1 名随货船出海，1 名留在主船'); return; }
+  if(!availableFighters().some(f=>f.idx>0)){banner('🚢 船员仍在战伤恢复中');return}
   pay(SHIP_COST);
   const sp = islandShorePoint(o, boat.x, boat.y, 20);
   const hp = shipMaxHp();

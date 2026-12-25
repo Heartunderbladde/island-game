@@ -111,13 +111,17 @@ module.exports = async (ctx) => {
     ]);
     const before = assets();
     boarding.ours.forEach((f) => (f.hp = 0));
-    drive();
+    const random=Math.random;
+    Math.random=()=>.75;
+    try{drive()}finally{Math.random=random}
+    check(crew.filter(c=>c.battleWound).length===4 && availableFighters().length===4,"four survivors recovering");
     check(
       assets() === before && crewSlowT === 10 && !o.caveCd &&
         !o.caveExplored && !$("btnGuardian").disabled && !$("wrap").inert &&
         state.docked === o && $("dockPanel").style.display === "block",
-      "defeat costs only a temporary slowdown",
+      "wounds and temporary slowdown preserve assets",
     );
+    updateCrew(60);
     for (let i = 0; i < 5; i++)
       state.equip[i] = {
         weapon: makeGear("musket", 4),

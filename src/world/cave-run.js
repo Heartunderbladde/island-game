@@ -130,6 +130,7 @@ function grantCaveLoot(drop){
 function finishCaveBattle(win){
   const r=caveRun;
   const timeout=boarding.ours.some(f=>f.hp>0);
+  settleBattleFalls(boarding);
   boarding=null;
   if(!win)return settleCaveRun(false,timeout?'战斗超时':'全队倒下');
   if(r.room==='boss'){
@@ -189,8 +190,9 @@ function settleCaveRun(win,reason){
     r.note='已带回全部战利品，本岛洞穴探索完毕。';
   }else{
     r.island.caveCd=120;
-    r.note=reason+'，探索背包丢失。队员休整 8 秒，120 秒后可重试。';
+    r.note=reason+'，探索背包丢失。幸存队员休整 8 秒，120 秒后可重试。';
     for(const f of r.team){
+      if(f.casualty)continue;
       const c=crew.find(c=>c.idx===f.c.idx);
       if(c)Object.assign(c,{st:'rest',t:8,delay:0,caveRest:true,target:null,route:null,walking:false});
     }

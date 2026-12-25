@@ -21,10 +21,11 @@ function combatPower(idx){
 }
 function availableFighters(){
   return Array.from({length:activeCrew()},(_,idx)=>({idx,power:combatPower(idx)}))
+    .filter(f=>!state.battleWounds[f.idx])
     .sort((a,b)=>b.power-a.power || a.idx-b.idx);
 }
 function crewAssignments(){
-  const labels=Array(activeCrew()).fill('随船');
+  const labels=Array.from({length:activeCrew()},(_,i)=>state.battleWounds[i]?'战伤恢复中':'随船');
   for(const o of islands) for(let i=0;i<o.garrison;i++){
     const g=o.garrisonCrew?.[i];
     labels.push('驻守'+(g?' · '+garrisonDuty(g):'')+' · '+o.name);

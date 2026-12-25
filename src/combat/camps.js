@@ -92,7 +92,7 @@ function updateCampPirateGuard(o, b, defenders, dt){
   if(b.hp <= 0) return;
   let target = null, best = Infinity;
   for(const c of defenders){
-    if(!c || c.hp <= 0 || c.hidden || c.aboard || c.delay > 0 || c.st === 'explore' || !insideIsland(o,c.x,c.y)) continue;
+    if(!c || c.battleWound || c.hp <= 0 || c.hidden || c.aboard || c.delay > 0 || c.st === 'explore' || !insideIsland(o,c.x,c.y)) continue;
     const d = Math.hypot(c.x - b.x, c.y - b.y);
     const score = b.target === c ? d * .8 : d;
     if(score < best){ best = score; target = c; }

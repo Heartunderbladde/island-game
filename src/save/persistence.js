@@ -3,6 +3,7 @@ function save(){
   try{
     localStorage.setItem(SAVE_KEY, JSON.stringify({
       res: state.res, up: state.up, items: state.items, gear: state.gear,
+      battleWounds: Object.keys(state.battleWounds).length?state.battleWounds:undefined,
       equip: state.equip, gearSeq: gearSeq, relics: state.relics,
       shipGear: state.shipGear, shipEquip: state.shipEquip,
       trophies: state.trophies, pos: [boat.x, boat.y], hp: boat.hp, leak: boat.leak,
@@ -184,6 +185,12 @@ function load(){
     ev.nextT = rnd(30, 55); // 读档后首次事件延后
     ev.active = null;
     rescueCaptain(); // 旧档保底：船上不能没人
+    state.battleWounds={};
+    for(const [id,left] of Object.entries(d.battleWounds||{})){
+      const idx=Number(id);
+      if(Number.isInteger(idx) && idx>0 && idx<activeCrew() && Number.isFinite(left) && left>0)
+        state.battleWounds[idx]=Math.min(left,BATTLE_RECOVERY);
+    }
     if(d.isl?.some(r=>Array.isArray(r.garrisonPosts))){
       syncGarrisonRoster();
       islands.forEach((o,i)=>{

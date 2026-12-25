@@ -16,6 +16,7 @@ const state = {
   tech: {researched: {}, active: null, progress: 0},
   labGuide: {unlocked: false, active: false, done: false, skipped: false, step: 0, houseUpgraded: false},
   roles: {},
+  battleWounds: {}, // 随船编号 → 剩余恢复秒数，航行中也计时
   questsDone: 0,
   journal: {entries: [], seq: 1},
   captainName: '',

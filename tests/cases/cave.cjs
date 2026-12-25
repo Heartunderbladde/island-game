@@ -202,11 +202,14 @@ module.exports = async ({ p, run, width, pointAtEnemy, shot }) => {
   await action("skip");
   await run(() => {
     for (const f of boarding.ours) f.hp = 0;
-    finishFight();
+    const random=Math.random;
+    Math.random=()=>.75;
+    try{finishFight()}finally{Math.random=random}
+    check(caveRun.team.every(f=>!f.c.idx || f.casualty==='wounded'),"individual wound rolls");
     check(caveRun.note.includes("全队倒下") && !state.docked.caveExplored &&
-      state.docked.caveCd === 120 && inventory() === beforeLoss, "wipe without casualties");
+      state.docked.caveCd === 120 && inventory() === beforeLoss, "wounds preserve inventory");
     returnFromCave();
-    updateCrew(8);
+    updateCrew(60);
     updateCaveCooldowns(120);
     for (let i = 0; i < 4; i++) state.equip[i] = {
       weapon: makeGear("musket", 1), armor: makeGear("armor", 1)
@@ -221,6 +224,9 @@ module.exports = async ({ p, run, width, pointAtEnemy, shot }) => {
     check(boarding.ours.length === 5 && boarding.enemies.length === 3, "five-person battle");
     window.beforeWin = inventory();
     boarding.ours[4].hp = 0;
+    const random=Math.random;
+    Math.random=()=>.75;
+    try{settleBattleFalls(boarding)}finally{Math.random=random}
     // Set a precise wound at the end of combat so a random spider cannot kill the healer's target.
     for (let i = 0; i < 1000 && !boarding.result; i++) updateCaveRun(.05);
     check(boarding.result === "win", "automatic beast victory");

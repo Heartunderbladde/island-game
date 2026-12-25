@@ -18,7 +18,7 @@ function spawnCrew(){
                isCaptain: isCap, aboard: false};
     if(isCap) initCaptainAshore(c, o);
     c.hp = crewMaxHp(c);
-    if(!isCap) newShoreTarget(c);
+    if(!isCap && !applyBattleWound(c)) newShoreTarget(c);
     crew.push(c);
   }
 }
@@ -29,13 +29,24 @@ function appendAboardCrew(){
   const c={x:spawn.x,y:spawn.y,st:'shore',tx:0,ty:0,t:0,carry:null,pick:null,delay:0.4,
     idx:i,phase:rnd(0,6),hp:CREW_HP,atkT:0,target:null,hidden:false,isCaptain:isCap,aboard:false};
   if(isCap) initCaptainAshore(c, o);
-  c.hp=crewMaxHp(c);if(!isCap)newShoreTarget(c);crew.push(c);
+  c.hp=crewMaxHp(c);if(!isCap && !applyBattleWound(c))newShoreTarget(c);crew.push(c);
 }
 function syncMainCrewRoster(){
-  let n=activeCrew();
-  while(crew.length>n){let i=crew.length-1;while(i>0&&crew[i].aboard)i--;if(i<=0&&crew[i]&&crew[i].aboard)break;crew.splice(i,1)}
+  if(!state.docked)return;
+  const n=activeCrew();
+  while(crew.length>n){
+    const i=crew.findLastIndex(c=>!c.isCaptain && !c.aboard && !c.battleWound);
+    if(i<0)break;
+    crew.splice(i,1);
+  }
   while(crew.length<n)appendAboardCrew();
-  for(let i=0;i<crew.length;i++)crew[i].idx=i;
+  // 调派健康船员后，战伤随本人移动，不能传给顶上来的替补。
+  const wounds={};
+  for(let i=0;i<crew.length;i++){
+    if(crew[i].battleWound)wounds[i]=state.battleWounds[crew[i].idx];
+    crew[i].idx=i;
+  }
+  state.battleWounds=wounds;
 }
 // 同时站在资源点/工位的船员与驻守小人按 6 人一组分散站位，避免完全重叠成一个人
 function islandSpreadSpot(o, x, y, slot, base){
@@ -225,10 +236,12 @@ function tryCoveredRetreat(c, b){
   return true;
 }
 function updateCrew(dt){
+  updateBattleWounds(dt);
   if(!state.docked) return;
   const o = state.docked;
   for(const c of crew){
     if(c.rallyBoarded){ c.x = boat.x; c.y = boat.y; continue; }
+    if(c.battleWound)continue;
     if(c.caveRest && c.st==='rest'){
       c.t-=dt;
       if(c.t>0)continue;
