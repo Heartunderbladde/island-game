@@ -19,7 +19,10 @@ function drawBoarding(t){
   ctx.fillText((b.cave?b.cave.guardian.name+' · 洞穴战  ':'⚔ 甲板接舷战  ') + b.ours.length + 'v' + b.enemies.length, px+W/2, py+13);
   ctx.font = canvasFont(7); ctx.fillStyle = '#a9c7de';
   ctx.fillText('蓝方 ' + ao + ' 人  ·  '+(b.cave?'守卫 ':'海盗 ') + ae + ' 人  ·  ' + Math.ceil(Math.max(0,45-b.t)) + 's', px+W/2, py+25);
-  if(b.cave){
+  const id=b.cave?.guardian.id;
+  if(id==='serpent'||id==='crab'){
+    drawGuardianHall(ctx,id==='serpent',t);
+  }else if(b.cave){
     ctx.fillStyle='#273d4b';ctx.fillRect(12,36,246,82);
     for(let i=0;i<28;i++){
       const x=12+i*9,h=4+(i*7)%13;
@@ -115,3 +118,38 @@ function drawBoarding(t){
   }
 }
 
+
+function drawGuardianHall(c,snake,t){
+  const px=tideBrush(c,false);
+  c.save();c.beginPath();c.rect(12,36,246,82);c.clip();
+  px(snake?'#103639':'#492631',12,36,246,82);
+  for(let i=0;i<18;i++){
+    const h=12+i*17%23,x=12+i*14;
+    px(snake?'#215958':'#7c3934',x,36,13,h);
+    px(snake?'#397664':'#ad5533',x,36,9,h-6);
+    px(snake?'#173f42':'#552b30',x+4,36,2,h-4);
+    if(snake){
+      px('#76ac83',x+2,36+h,2,6+i%4);
+      if(i%4===1)px('#85c9a4',x+2,42+h+(t*9+i)%12,1,2);
+    }else for(let j=0;j<3;j++)px('#e99456',x+j*3,38+h-j*2,2,4);
+  }
+  // 遗骸留在后墙，战士脚下只留低对比度沉积纹与潮线。
+  c.save();c.translate(207,55);c.globalAlpha=.62;c.scale(1.36,1.1);
+  paintLairRelic(c,snake);c.restore();
+  for(let i=0;i<4;i++){
+    if(snake){
+      for(let j=0;j<10;j++){
+        const x=22+i*35+Math.floor(j*j*.21),y=36+j*4;
+        px('#44675a',x,y,9,6);px('#94a782',x+1,y,4,5);
+      }
+    }else for(let j=0;j<3;j++)for(let k=0;k<7;k++){
+      const x=31+i*39+j*5-k*2,y=42+k*3;
+      px('#391d27',x,y,4,4);px('#b15c3e',x,y,1,3);
+    }
+  }
+  px(snake?'#193e40':'#492e30',12,76,246,42);
+  for(let i=0;i<32;i++)px(snake?'#25504b':'#623b35',13+i*47%235,78+i*19%34,9,2);
+  px(snake?'#1b6a59':'#295261',12,111,246,7);
+  for(let i=0;i<16;i++)px(snake?'#6fc990':'#ed9053',12+i*16,111+Math.sin(t+i)*2,12,1);
+  c.restore();
+}

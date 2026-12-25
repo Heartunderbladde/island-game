@@ -9115,7 +9115,10 @@ function drawBoarding(t){
   ctx.fillText((b.cave?b.cave.guardian.name+' · 洞穴战  ':'⚔ 甲板接舷战  ') + b.ours.length + 'v' + b.enemies.length, px+W/2, py+13);
   ctx.font = canvasFont(7); ctx.fillStyle = '#a9c7de';
   ctx.fillText('蓝方 ' + ao + ' 人  ·  '+(b.cave?'守卫 ':'海盗 ') + ae + ' 人  ·  ' + Math.ceil(Math.max(0,45-b.t)) + 's', px+W/2, py+25);
-  if(b.cave){
+  const id=b.cave?.guardian.id;
+  if(id==='serpent'||id==='crab'){
+    drawGuardianHall(ctx,id==='serpent',t);
+  }else if(b.cave){
     ctx.fillStyle='#273d4b';ctx.fillRect(12,36,246,82);
     for(let i=0;i<28;i++){
       const x=12+i*9,h=4+(i*7)%13;
@@ -9211,6 +9214,41 @@ function drawBoarding(t){
   }
 }
 
+
+function drawGuardianHall(c,snake,t){
+  const px=tideBrush(c,false);
+  c.save();c.beginPath();c.rect(12,36,246,82);c.clip();
+  px(snake?'#103639':'#492631',12,36,246,82);
+  for(let i=0;i<18;i++){
+    const h=12+i*17%23,x=12+i*14;
+    px(snake?'#215958':'#7c3934',x,36,13,h);
+    px(snake?'#397664':'#ad5533',x,36,9,h-6);
+    px(snake?'#173f42':'#552b30',x+4,36,2,h-4);
+    if(snake){
+      px('#76ac83',x+2,36+h,2,6+i%4);
+      if(i%4===1)px('#85c9a4',x+2,42+h+(t*9+i)%12,1,2);
+    }else for(let j=0;j<3;j++)px('#e99456',x+j*3,38+h-j*2,2,4);
+  }
+  // 遗骸留在后墙，战士脚下只留低对比度沉积纹与潮线。
+  c.save();c.translate(207,55);c.globalAlpha=.62;c.scale(1.36,1.1);
+  paintLairRelic(c,snake);c.restore();
+  for(let i=0;i<4;i++){
+    if(snake){
+      for(let j=0;j<10;j++){
+        const x=22+i*35+Math.floor(j*j*.21),y=36+j*4;
+        px('#44675a',x,y,9,6);px('#94a782',x+1,y,4,5);
+      }
+    }else for(let j=0;j<3;j++)for(let k=0;k<7;k++){
+      const x=31+i*39+j*5-k*2,y=42+k*3;
+      px('#391d27',x,y,4,4);px('#b15c3e',x,y,1,3);
+    }
+  }
+  px(snake?'#193e40':'#492e30',12,76,246,42);
+  for(let i=0;i<32;i++)px(snake?'#25504b':'#623b35',13+i*47%235,78+i*19%34,9,2);
+  px(snake?'#1b6a59':'#295261',12,111,246,7);
+  for(let i=0;i<16;i++)px(snake?'#6fc990':'#ed9053',12+i*16,111+Math.sin(t+i)*2,12,1);
+  c.restore();
+}
 function updatePirates(dt){
   if(tutorial.active) return;
   pirateT -= dt;
@@ -13483,6 +13521,8 @@ function drawNaturalIsland(o,x,y,t){
   ctx.save();
   ctx.imageSmoothingEnabled=false;
   if(img.naturalWidth) ctx.drawImage(img,x-w*s/2,y-h*s/2,w*s,h*s);
+  const lair=guardianLandscape(o);
+  if(lair)drawGuardianShore(o,lair,x,y,t);
   for(const q of o.scenery){
     if(q.node){
       if(o.res[q.node.kind]>0) drawResourceNode(q.node,t);
@@ -13497,6 +13537,7 @@ function drawNaturalIsland(o,x,y,t){
     const dw=Math.round(a.w*sc),dh=Math.round(a.h*sc);
     const px=Math.round(q.x-cam.x-dw/2),py=Math.round(q.y-cam.y-dh*(dock ? .5:.86));
     ctx.drawImage(a.img,frame*a.w,0,a.w,a.h,px,py,dw,dh);
+    if(q.role==='guardian' && lair)drawGuardianArch(o,lair.snake);
   }
   ctx.restore();
 }
@@ -13582,6 +13623,134 @@ function drawIslandOccupants(o,t){
       ctx.fillStyle = '#8a6a1a'; ctx.fillRect(px, py-1+bob, 1, 2);
     }
   }
+}
+
+// 岛图不参与摆位。缓存随布局数组失效，避开全部可交互位置，保留原地图随机流。
+const guardianLandscapes=new WeakMap();
+function guardianLandscape(o){
+  const id=o.guardian?.id;
+  if(id!=='serpent'&&id!=='crab')return null;
+  const old=guardianLandscapes.get(o);
+  if(old?.props===o.scenery && old.id===id && old.buildings===o.buildings.length)return old;
+  const snake=id==='serpent',t=o.shape;
+  const occupied=[...o.scenery,...o.buildSites,...o.buildings.map(b=>b.pos),o.campPos,
+    o.portSite,o.smithyPos,o.armoryPos,o.jetty.landing,{...o.firePos,r:39}].filter(Boolean);
+  let landmark,best=-Infinity;
+  for(let i=0;i<t.cells.length;i+=Math.max(1,Math.floor(t.cells.length/600))){
+    const k=t.cells[i],p=islandCellPoint(o,k);
+    let room=t.depth[k]*o.islandScale;
+    for(const q of occupied){
+      room=Math.min(room,Math.hypot(p.x-q.x,p.y-q.y)-(q.r||28));
+      if(room<=best)break;
+    }
+    if(room>best){best=room;landmark={...p,r:Math.min(60,Math.floor(room))}}
+  }
+  const coast=document.createElement('canvas');
+  coast.width=t.w;coast.height=t.h;
+  const g=coast.getContext('2d');
+  // 泡沫在水下，岩地沿真实轮廓分层，留出原岛图的纹理。
+  g.fillStyle=snake?'#45cfad':'#ff975a';
+  for(const k of t.shore)g.fillRect(k%t.w-2,Math.floor(k/t.w)-2,5,5);
+  for(let k=0;k<t.main.length;k++)if(t.main[k]){
+    g.fillStyle=t.depth[k]<4?(snake?'#086155':'#ac3b21'):(snake?'#136453':'#b34d33');
+    g.fillRect(k%t.w,Math.floor(k/t.w),1,1);
+  }
+  const reefs=[];
+  for(let i=0;i<t.shore.length && reefs.length<6;i++){
+    const p=islandCellPoint(o,t.shore[i]);
+    if(occupied.every(q=>Math.hypot(q.x-p.x,q.y-p.y)>(q.r||25)+18) &&
+      reefs.every(q=>Math.hypot(q.x-p.x,q.y-p.y)>o.R*.65))reefs.push(p);
+  }
+  const result={id,snake,landmark,coast,reefs,props:o.scenery,buildings:o.buildings.length};
+  guardianLandscapes.set(o,result);
+  return result;
+}
+function paintLairRelic(c,snake){
+  const px=tideBrush(c,false);
+  if(snake){
+    // 盘骨的下弧、节状脊椎和从两侧合拢的肋骨。
+    for(let i=0;i<23;i++){
+      const a=-.8+i*.24,x=16*Math.cos(a),y=9*Math.sin(a);
+      px('#17373f',x-3,y-3,7,7);px('#84ae97',x-2,y-3,5,5);
+      px('#e0f2be',x-2,y-3,4,2);
+      if(i%2)continue;
+      for(let j=0;j<5;j++){
+        const dx=x-Math.cos(a)*j*j*.23;
+        px('#193e3c',dx-2,y-j*2-3,4,3);px('#daedbf',dx-1,y-j*2-3,2,3);
+      }
+    }
+    px('#19343a',6,0,14,12);px('#c5dfb5',7,-1,12,11);px('#edffdb',9,0,8,2);
+    for(const x of [8,15]){
+      px('#164644',x,3,4,4);px('#8ed78b',x+1,4,2);
+      px('#fff5ce',x,9,3,5);px('#fff5ce',x+1,14,1,2);
+    }
+  }else{
+    // 断螯沉入潮池，一长一短的钳尖与锯齿内缘。
+    for(let j=0;j<3;j++){
+      px('#49212b',-18+j*5,4-j*3,10,12);px('#ae4026',-17+j*5,5-j*3,8,9);
+      px('#ffaf63',-16+j*5,5-j*3,6,2);
+    }
+    px('#391f2b',-10,-7,23,19);px('#973028',-9,-6,21,16);
+    px('#e15b2d',-7,-8,17,12);px('#ffb455',-5,-8,13,2);
+    for(let j=0;j<6;j++){
+      px('#451f2b',-9+j*2,-7-j*2,9,5);
+      px('#fa7439',-8+j*2,-7-j*2,7,4);px('#ffd599',-7+j*2,-7-j*2,4);
+      px('#4f2530',8+j,3-j*2,7,5);px('#cd492a',9+j,3-j*2,5,4);
+      if(j%2)px('#ffefb7',7+j,4-j*2,3,2);
+    }
+    px('#ffe9af',5,-18,6,3);px('#ffe9af',14,-9,4,3);
+    px('#ff9962',-4,-3,6,3);px('#ffb667',-6,1,3,2);
+  }
+}
+function drawGuardianShore(o,theme,x,y,t){
+  const {snake,landmark:p,coast,reefs}=theme,s=o.islandScale;
+  const px=tideBrush(ctx,false);
+  ctx.save();ctx.globalAlpha=.34;
+  ctx.drawImage(coast,x-coast.width*s/2,y-coast.height*s/2,coast.width*s,coast.height*s);
+  ctx.restore();
+  for(const q of reefs){
+    const rx=q.x-cam.x,ry=q.y-cam.y;
+    px(snake?'#7be2b6':'#ffa25d',rx-12,ry,22,2);
+    for(let j=0;j<3;j++){
+      const dx=rx-8+j*7,h=j===1?14:8;
+      px(snake?'#175158':'#6a2730',dx-2,ry-h,5,h);
+      px(snake?'#c9edbd':'#eb7743',dx-1,ry-h,3,h-2);
+      px(snake?'#f1ffd9':'#ffce74',dx,ry-h-2,2,4);
+    }
+    px('#fff3ce',rx-6+Math.sin(t)*4,ry+4,8);
+  }
+  if(!p||p.r<10)return;
+  ctx.save();ctx.translate(Math.round(p.x-cam.x),Math.round(p.y-cam.y));
+  ctx.scale(p.r/25,p.r/25);
+  ctx.fillStyle=snake?'#163e3b':'#6b322e';ell(0,3,22,15);
+  ctx.fillStyle=snake?'#309977':'#3b6875';ell(0,4,20,13);
+  ctx.fillStyle=snake?'#62d893':'#ffac62';ell(0,6,15,8);
+  paintLairRelic(ctx,snake);
+  for(let i=0;i<6;i++)px(snake?'#afffe0':'#ffdb92',i*7-18,12-(t*6+i*7)%28,2,2);
+  ctx.restore();
+}
+function drawGuardianArch(o,snake){
+  const px=tideBrush(ctx,false);
+  ctx.save();ctx.translate(Math.round(o.guardianGate.x-cam.x),Math.round(o.guardianGate.y-cam.y));
+  ctx.scale(o.propScale,o.propScale);
+  for(const sign of [-1,1]){
+    ctx.save();ctx.scale(sign,1);
+    for(let j=0;j<6;j++){
+      const x=2+j*3,y=-39+Math.floor(j*j*.7);
+      px(snake?'#153d38':'#59212c',x-4,y,9,9);
+      px(snake?'#54947e':'#cc492d',x-3,y+1,7,6);
+      px(snake?'#cdffc1':'#ffbb68',x-3,y+1,6,2);
+      if(!snake)px('#ffbc68',x,y-4,2,6);
+    }
+    if(snake){
+      px('#efffd1',9,-27,4,10);px('#d2efb6',10,-17,2,5);
+      px('#e3f57f',3,-34,3,2);
+    }else{
+      px('#82272a',14,-20,8,16);px('#ef6c38',15,-19,5,12);px('#ffcf79',13,-23,4,7);
+    }
+    ctx.restore();
+  }
+  ctx.restore();
 }
 function drawGarrison(o){
   if(!o.campPos)o.campPos=fixedCampPoint(o);
