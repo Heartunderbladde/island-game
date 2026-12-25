@@ -6,15 +6,40 @@ module.exports=async({run,p})=>{
     check(t.shore.length**2/area<22 && area/t.radius**2>1.15,'compact coast without deep bays');
     check(t.startScore===Math.min(...ISLAND_ART.shapes.map(s=>s.startScore)),'simplest camp island');
     check(Object.values(startingIsland.max).filter(v=>v>0).length===5,'full starting resources');
-    for(const q of [startingIsland.jetty.landing,startingIsland.campPos])
+    for(const q of [startingIsland.jetty.landing,startingIsland.campPos,startingIsland.firePos])
       check(t.main[islandPixel(startingIsland,q.x,q.y)],'safe landing and camp');
   };
   await run(verifyStart);
   await run(()=>{
     const seed=mapSeed,random=Math.random;
-    const verify=arr=>{
+    // 放大前种子 1 的实测外接半径，保留原索引以独立验证尺寸和要塞。
+    const radii=[198.965,336.424,260.676,464.826,344.285,371.797,372.867,256,
+      515.945,392.906,256,234.017,344.581,311.237,256,384];
+    const verify=(arr,count=16)=>{
       const natural=arr.filter(o=>o.shape);
-      check(arr.length===16 && natural.length===12 && arr.filter(o=>o.fortScale).length===4,'island count');
+      check(arr.length===count && natural.length===count-4 && arr.filter(o=>o.fortScale).length===4,'island count');
+      for(const [i,o] of arr.entries()){
+        check(arr.slice(0,i).every(q=>Math.hypot(q.x-o.x,q.y-o.y)>q.R+o.R),'separate islands');
+        if(o.shape) check(!maskContact(o,WORLD_W/2,WORLD_H/2,20),'spawn clearance');
+        if(mapSeed!==1 || count!==16) continue;
+        if(!o.shape){
+          check(o.R===radii[i] && o.fortScale===radii[i]/512,'original fortress');
+          continue;
+        }
+        // 在世界坐标中等步长采样同一 mask，比较可走面积与横纵跨度。
+        const measure=island=>{
+          const s=radii[i]/90;
+          let area=0,left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;
+          for(let y=-120;y<=120;y++)for(let x=-120;x<=120;x++){
+            if(!island.shape.main[islandPixel(island,island.x+x*s,island.y+y*s)])continue;
+            area++;left=Math.min(x,left);right=Math.max(x,right);top=Math.min(y,top);bottom=Math.max(y,bottom);
+          }
+          return [right-left,bottom-top,area];
+        };
+        const old=measure({...o,islandScale:radii[i]/o.shape.radius}),now=measure(o);
+        check(now.every((n,j)=>Math.abs(n/old[j]-(j===2?1.69:1.3))<.04),'mask dimensions and area');
+        check(Math.abs(o.baseRadius-radii[i])<.001,'original resource radius');
+      }
       check(new Set(natural.map(o=>o.shape)).size===8,'all shapes');
       const distance=o=>Math.hypot(o.x-WORLD_W/2,o.y-WORLD_H/2);
       const first=arr.reduce((a,b)=>distance(a)<distance(b)?a:b);
@@ -30,15 +55,27 @@ module.exports=async({run,p})=>{
         check(o.scenery.every(q=>['camp','dock','guardian','cave','node','trees','rocks','foliage','shore'].includes(q.role)),'no decorative landmarks');
         const biome=ISLAND_ART.scatter[t.biome];
         for(const [role,key] of [['rocks','rock_count'],['foliage','foliage_count'],['shore','shore_count']]){
-          check(o.scenery.filter(q=>q.role===role).length<=Math.round(biome[key]*Math.min(.85,.32+o.R/850)/2),'sparse '+role);
+          check(o.scenery.filter(q=>q.role===role).length<=Math.round(biome[key]*Math.min(.85,.32+o.baseRadius/850)/2),'sparse '+role);
         }
         check(campfireSeats(o).filter(p=>Math.hypot(p.x-o.firePos.x,p.y-o.firePos.y)<34).length===10,'first ring '+t.id);
         const {raw,edge,landing}=o.jetty;
         check(insideIsland(o,landing.x,landing.y) && Math.hypot(edge.x-raw.x,edge.y-raw.y)<24*o.islandScale,'dock anchor '+t.id);
         const sp=islandShorePoint(o,o.x,o.y,10);
         check(!maskContact(o,sp.x,sp.y,10) && Math.hypot(sp.x-edge.x,sp.y-edge.y)<26,'berth');
+        for(let j=0;j<8;j++){
+          const dx=Math.cos(j*Math.PI/4),dy=Math.sin(j*Math.PI/4);
+          let d=Infinity,point;
+          for(const k of t.shore){
+            const q=islandCellPoint(o,k),dist=-dx*q.x-dy*q.y;
+            if(dist<d){d=dist;point=q}
+          }
+          const x=point.x+dx*18,y=point.y+dy*18;
+          if(maskContact(o,x,y,10)) continue;
+          const berth=maskPlayerBerth(o,x,y,26);
+          check(berth && !maskContact(o,berth.x,berth.y,10) && t.main[islandPixel(o,berth.cx,berth.cy)],'outer '+t.id+' '+j+' '+o.islandScale);
+        }
         for(const k of Object.keys(o.max)){
-          const base=Math.max(3,Math.min(8,Math.round(o.R/120)));
+          const base=Math.max(3,Math.min(8,Math.round(o.baseRadius/120)));
           check(o.nodes.filter(n=>n.kind===k).length===(o.max[k]?base+Number(k==='wood'):0),'node count '+k);
         }
         for(const q of [...o.scenery,...o.buildSites,...o.beasts,o.portSite]){
@@ -66,6 +103,11 @@ module.exports=async({run,p})=>{
         signatures.push(verify(makeIslands()));
       }
       check(signatures[0]===signatures[2] && signatures[1]!==signatures[0],'seed');
+      Math.random=seededRandom(mapSeed);
+      verify(makeIslands(17),17);
+      // 此种子有单格半对角线超过 3 的岛，可复现放大后的斜向停泊边界。
+      mapSeed=26;Math.random=seededRandom(mapSeed);
+      verify(makeIslands());
     }finally{mapSeed=seed;Math.random=random}
     for(const o of islands.filter(o=>o.shape)){
       const p=o.jetty.landing;
@@ -83,6 +125,7 @@ module.exports=async({run,p})=>{
     old.buildings=[{type:'lumber',level:3,pos:{x:1,y:1}}];
     old.garrison=1;old.dock=true;old.dockPos={x:0,y:0};old.caveExplored=true;
     old.sites.forEach(s=>s.x=s.y=1);
+    d.isl.push({stock:{wood:27},caveExplored:true});
     suppressSave=true;
     localStorage.setItem(SAVE_KEY,JSON.stringify(d));
   });
@@ -92,5 +135,6 @@ module.exports=async({run,p})=>{
     const o=startingIsland,b=o.buildings[0];
     check(b.level===3 && o.garrison===1 && o.caveExplored && o.buildSites.some(s=>slotBuilding(o,s)===b),'migrated binding');
     check([...o.buildSites,o.dockPos,b.pos].every(q=>insideIsland(o,q.x,q.y)),'migrated coordinates');
+    check(islands.length===17 && islands[16].stock.wood===27 && islands[16].caveExplored,'legacy seventeenth island');
   });
 };

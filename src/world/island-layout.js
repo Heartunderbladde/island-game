@@ -34,8 +34,17 @@ function assignIslandShapes(arr,start,boss){
 function setIslandShape(o,j,index){
   const t=o.shape=ISLAND_ART.shapes[j];
   o.layoutSeed=mapSeed^Math.imul(index+1,0x13a5ba1d);
+  // 岛心、要塞、资源池和节点数已经按原地图生成。只放大自然岛的世界坐标。
+  o.baseRadius??=o.R;
+  o.R=o.baseRadius*1.3;
   o.islandScale=o.R/t.radius;
-  o.propScale=Math.min(.78,.38+o.islandScale*.16);
+  o.propScale=Math.min(.78,.38+o.baseRadius/t.radius*.16);
+  // 极近的出生岛只在实际陆地侵入出生船净空时沿原方向让开。
+  const cx=WORLD_W/2,cy=WORLD_H/2,d=Math.hypot(o.x-cx,o.y-cy);
+  if(d<o.R+24 && maskContact(o,cx,cy,24)){
+    o.x=cx+(o.x-cx)*(o.R+24)/d;
+    o.y=cy+(o.y-cy)*(o.R+24)/d;
+  }
   o.coast=o.carve=o.lagoon=null;
   o.patches=[];o.ground=[];o.deco=[];
   o.jetty=maskDock(o);
@@ -122,7 +131,7 @@ function layoutNaturalIsland(o,types){
     b.pos=b.type==='ranch'?reserve(maskBank(o,occupied),18):place(18,b.pos,12);
   }
   // 已保存的建筑/工位可跳过寻位，不影响树木与资源随机流。
-  const density=Math.min(.85,.32+o.R/850);
+  const density=Math.min(.85,.32+o.baseRadius/850);
   rng=seededRandom(o.layoutSeed^0x51ff19);
   const biome=ISLAND_ART.scatter[t.biome],pick=list=>list[Math.floor(rng()*list.length)];
   let ore=0;

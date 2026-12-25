@@ -141,7 +141,9 @@ function maskPlayerBerth(o,x,y,range=Infinity){
   const jetty=maskShorePoint(o,x,y,10);
   if(jetty.dist<=8 && open(jetty.x,jetty.y))
     return {...jetty,landing:o.jetty.landing,dir:o.jetty.dir};
-  const candidates=[],limit=(range+14)**2;
+  // 放大后大岛单格的半对角线可能超过 3，斜向停泊也要给船体留足半径。
+  const offset=10+Math.max(3,Math.SQRT1_2*o.islandScale+.1);
+  const candidates=[],limit=(range+offset)**2;
   for(const k of t.shore){
     const edge=islandCellPoint(o,k),d=(edge.x-x)**2+(edge.y-y)**2;
     if(d<limit) candidates.push({edge,d});
@@ -150,9 +152,9 @@ function maskPlayerBerth(o,x,y,range=Infinity){
   for(const {edge,d} of candidates){
     const len=Math.sqrt(d),dx=(x-edge.x)/len,dy=(y-edge.y)/len;
     // 优先沿来船方向贴岸。窄湾中若外移会碰到对岸，保留已有的安全净空。
-    const p={x:edge.x+dx*13,y:edge.y+dy*13};
+    const p={x:edge.x+dx*offset,y:edge.y+dy*offset};
     if(maskContact(o,p.x,p.y,10)){
-      if(len>14 || maskContact(o,x,y,10)) continue;
+      if(len>offset+1 || maskContact(o,x,y,10)) continue;
       p.x=x;p.y=y;
     }
     if(!open(p.x,p.y)) continue;
