@@ -14,13 +14,13 @@ function renderTechPanel(force){
       const bd=BUILDINGS[r.id],reqTech=bd&&bd.tech?TECHS[bd.tech]:null;
       const known=productionBlueprintKnown(bd);
       const techNote=reqTech?(hasTech(bd.tech)?'已研究「'+reqTech.name+'」':'<span class="techReason">需先研究科技「'+reqTech.name+'」</span>'):'';
-      return '<div class="blueprintCard'+(built||known?' done':'')+'"><b>'+r.icon+' '+r.name+'</b>'+(known?'<span class="tag ok">已解锁</span>':'')+'<div class="techMeta">'+r.desc+'<br>'+(techNote?techNote+'<br>':'')+'建筑卡片 · 已建 '+built+' · '+(bd&&bd.tech&&!hasTech(bd.tech)?'研究解锁后':'')+'停靠岛屿建造</div><div class="chips">'+reqChips(r.cost)+'</div>'+(known&&state.docked?'<button data-blueprint="'+r.id+'">前往建造</button>':'')+'</div>';
+      return '<div class="blueprintCard'+(built||known?' done':'')+'"><b>'+r.icon+' '+r.name+'</b>'+(known?'<span class="tag ok">已解锁</span>':'')+'<div class="techMeta">'+r.desc+'<br>'+(techNote?techNote+'<br>':'')+'建筑卡片 · 已建 '+built+' · '+(bd&&bd.tech&&!hasTech(bd.tech)?'研究解锁后':'')+'停靠岛屿建造</div><div class="chips">'+materialChips(r.cost)+'</div>'+(known&&state.docked?'<button data-blueprint="'+r.id+'">前往建造</button>':'')+'</div>';
     }
     const done=hasTech(r.id),working=state.tech.active===r.id,why=done||working?'':researchBlockReason(r.id),dis=done||working||!!why;
     const btnHtml=done?'<span class="tag ok">✓ 已研究</span>':working?'<span class="tag ok">研究中</span>':
       '<button data-research="'+r.id+'" '+(dis?'disabled':'')+(why?' title="'+why+'"':'')+'>研究</button>'+(why?'<span class="techReason">'+why+'</span>':'');
     return '<div class="blueprintCard'+(done?' done':working?' researching':'')+'"><b>'+r.icon+' '+r.name+'</b>'+
-      '<div class="techMeta">'+r.desc+'<br>研究时间 '+r.time+' 秒</div><div class="chips">'+reqChips(r.cost)+'</div>'+
+      '<div class="techMeta">'+r.desc+'<br>研究时间 '+r.time+' 秒</div><div class="chips">'+materialChips(r.cost)+'</div>'+
       '<div class="techActions">'+btnHtml+'</div></div>';
   }).join('')+'</div>';
   if(hasTech('cartography'))html+='<div class="secTitle">🗺 潮汐守卫航路</div><div class="tip">'+MONSTER_TYPES.map(m=>

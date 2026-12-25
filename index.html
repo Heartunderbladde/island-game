@@ -119,6 +119,9 @@ button:not(:disabled):hover{background:#3a86c8;border-color:var(--ui-gold);}
 .row{display:flex;align-items:center;gap:8px;margin:4px 0;}
 .row.pick{cursor:pointer;border-radius:4px;padding:2px 4px;margin-left:-4px;margin-right:-4px;}
 .row.pick:hover{background:rgba(90,140,190,.18);}
+.portIcon{height:1.25em;width:auto;vertical-align:-.23em;image-rendering:pixelated;pointer-events:none;}
+.portIcon.leaf{margin-right:.15em;}
+.portIcon.crown{height:1em;vertical-align:-.1em;}
 .resName{width:3em;flex:none;color:var(--ui-text);}
 .mark{width:1.1em;text-align:center;flex:none;}
 .mark.normal{color:#6a8aa8;}
@@ -9592,6 +9595,196 @@ function drawLightning(){
   ctx.stroke();
   ctx.restore();
 }
+// DD0193 选品。按原像素网格取样，补齐轮廓，点号留透明。仅在初始化时栅格化。
+const portArt = (()=>{
+  function tile(colors, rows){
+    const c=document.createElement('canvas');
+    c.width=rows[0].length*2;
+    c.height=rows.length*2;
+    const g=c.getContext('2d');
+    rows.forEach((row,y)=>{
+      for(let x=0;x<row.length;x++){
+        if(row[x]==='.')continue;
+        g.fillStyle=colors[row.charCodeAt(x)-65];
+        g.fillRect(x*2,y*2,2,2);
+      }
+    });
+    return c;
+  }
+  function icon(name, colors, rows){
+    const c=tile(colors,rows);
+    return '<img class="portIcon '+name+'" alt="" draggable="false" src="'+c.toDataURL()+'">';
+  }
+  const steel=['#071626','#edf6ff','#91bccf','#486c86','#351f29','#b45736','#ffa653'];
+  const greens=['#092938','#469763','#217161','#b6e479'];
+  return {
+    // 01
+    wrench:icon('wrench',steel,[
+      '.........AAA...',
+      '........ABBA...',
+      '.......ABCA....',
+      '.......ABCA..AA',
+      '.......ABCCAACA',
+      '......AADCCCCCA',
+      '.....ADCADCCCA.',
+      '....ADBCCAAAA..',
+      '...ADBCCDA.....',
+      '..ADBCCDA......',
+      '.ADBCCDA.......',
+      'ADCCCDA........',
+      'ADACDA.........',
+      'ADDDA..........',
+      '.AAA...........'
+    ]),
+    // 03
+    leaf:icon('leaf',greens,[
+      '....A....',
+      '...ADA...',
+      '..ADDBA..',
+      '.ABDDBCA.',
+      '.ADBDCBA.',
+      'ABDDDBBCA',
+      'ADBDDBCBA',
+      'ADDBDCBBA',
+      'ABDDDBBCA',
+      'ADBDDBCBA',
+      '.ADBDCBA.',
+      '.ADDDBBA.',
+      '..ADDBA..',
+      '...ADA...',
+      '....A....',
+      '....A....'
+    ]),
+    // 07
+    tools:icon('tools',steel,[
+      '...AAA........AA.',
+      '...ABBA......ABCA',
+      '....ACBA....ABCDA',
+      'AA..ACBA....ACDA.',
+      'ABAACCBA...ADAA..',
+      'ABCCCCDA..ACA....',
+      '.ABCCDABAACA.....',
+      '..AAAADCBAA......',
+      '......ADCBA......',
+      '....EEFADCBAAAA..',
+      '...EFGGFADADBBBA.',
+      '..EFGGGE.ADCCCCBA',
+      '.EFGGGFE.ACCCAACA',
+      'EFGGGFE..ACCA..AA',
+      'EFEGFE...ABCA....',
+      'EFFFE.....ABCA...',
+      '.EEE.......AAA...'
+    ]),
+    // 08
+    saw:icon('saw',steel,[
+      '.............AA',
+      '............ABA',
+      '...........ACA.',
+      '..........ABDA.',
+      '.........ACDA..',
+      '........ACBDA..',
+      '.......ABBDA...',
+      '......ACBBDA...',
+      '.....ACBBBA....',
+      '...EACBBBDA....',
+      '..EFFABBDA.....',
+      '.EFEEFABDA.....',
+      'EGE..EGAA......',
+      'EEE..EGE.......',
+      '..EEEGE........',
+      '...EGE.........',
+      '...EE..........'
+    ]),
+    // 09
+    sprig:icon('sprig',greens,[
+      '......AAA......',
+      '.....ABDCA.....',
+      '.....ACBBA.....',
+      '.....ADBCA.....',
+      'AAA..ACCCA..AAA',
+      'ACBA..ABA..ABCA',
+      'ABCCA.ABA.ACCBA',
+      '.ABBBA.B.ABBBA.',
+      '..AAAACDCAAAA..',
+      '......ADA......',
+      '.AAAAADDDAAAAA.',
+      'ABCBA.CDA.CBCBA',
+      '.AAA.AACAA.AAA.',
+      '....AA.A.AA....',
+      '...ABA.A.ABA...',
+      '..AAA..A..AAA..'
+    ]),
+    // 06
+    crown:icon('crown',['#532e25','#efb54e','#bd6831','#fff2bb'],[
+      '.......A.......',
+      '.A....ABA....A.',
+      'ABA...ABA...ABA',
+      'ABBA.ABBBA.ABBA',
+      'ABBBABDBBBABBBA',
+      '.ABBBDDBBBBBBA.',
+      '.ACBBBBBBBBBCA.',
+      '..ACBDBBBBBCA..',
+      '..ACCBBCBCCCA..',
+      '..ACBDDBBBBCA..',
+      '...AAAAAAAAA...'
+    ]),
+    // 10
+    blue:tile(['#12304a','#54afe5','#b0ecff','#376fb3','#ffb565','#ffe5a0','#16483d','#71ca79'],[
+      '..AAA.AA.AAA...',
+      '.ABCCABBACCBA..',
+      '.ACCBADDABCCA..',
+      '.ACBBBAABBBCA..',
+      '..AABAEEABAA...',
+      '.ABDAEFFEADBA..',
+      '.ABDAEFFEADBA..',
+      '..AABAEEABAA...',
+      '.ACBBBAABBBCA..',
+      '.ACCBADDABCCA..',
+      '.ABCCABBACCBA..',
+      '..AAA.AA.AAA...',
+      '......GG....GG.',
+      '......HG...GHHG',
+      '...G..HG..G.GG.',
+      '..GHG.HG.G.....',
+      '..GHG.HG.G.G...',
+      '...G..HGG.GHG..',
+      '.GG.G.HG...GG..',
+      'GHHGG.HG.......',
+      '.GG..GHG.......',
+      '......HG.......',
+      '......HG.......',
+      '......HG.......'
+    ]),
+    // 11
+    amber:tile(['#803e28','#ffc857','#e97f34','#542d26','#16483d','#8ac457','#ffe5a0'],[
+      '......A.A......',
+      '...A.ABABA.A...',
+      '..ABACGBGCABA..',
+      '.ABGBCBBBCBGBA.',
+      '..ABBCCBCCBBA..',
+      '.ACCCDCDCDCCCA.',
+      'ABGBCCDDDCCBGBA',
+      '.ABBBDDDDDBBBA.',
+      'ABGBCCDDDCCBGBA',
+      '.ACCCDCDCDCCCA.',
+      '..ABBCCBCCBBA..',
+      '.ABGBCGBGCBGBA.',
+      '..ABACBBBCABA..',
+      '...A.ABABA.A...',
+      '......AEA......',
+      '......EEE...EEE',
+      '......EFE..EFFE',
+      '......EFE.EFFFE',
+      'EEE...EFE.EFFE.',
+      'EFFE..EFEEEEE..',
+      'EFFFE.EFE......',
+      '.EFFE.EFE......',
+      '..EEEEEFE......',
+      '......EFE......',
+      '......EFE......'
+    ])
+  };
+})();
 function drawPatch(p, t){
   const px = Math.round(p.x - cam.x), py = Math.round(p.y - cam.y);
   if(px < -4 || px > viewW()+4 || py < -4 || py > viewH()+4) return;
@@ -10360,11 +10553,17 @@ function drawIsland(o, t){
   // 树、资源点、装饰
   for(const tr of o.trees) drawTree(tr, o.x, o.y, t);
   for(const n of o.nodes) if(o.res[n.kind] > 0) drawResourceNode(n, t);
+  // 复用种子生成的装饰点，不消耗地图随机数。花在人物和建筑下层。
+  let blooms=0;
   for(const dc of o.deco){
     const dx = Math.round(x+dc.dx), dy = Math.round(y+dc.dy);
-    if(dx < -8 || dx > viewW()+8 || dy < -8 || dy > viewH()+8) continue;
+    const flower=dc.kind!=='rock' && blooms++%2===0;
+    if(dx < -8 || dx > viewW()+8 || dy < -8 || dy > viewH()+14) continue;
     ctx.fillStyle = 'rgba(0,0,0,0.14)'; ell(dx, dy+2, 3, 1.5);
-    if(dc.kind === 'rock'){
+    if(flower){
+      const tile=(Math.round(o.x+o.y)+(blooms>>1))%2 ? portArt.blue : portArt.amber;
+      ctx.drawImage(tile,dx-4,dy+2-tile.height/4,tile.width/4,tile.height/4);
+    } else if(dc.kind === 'rock'){
       ctx.fillStyle = '#7f8288'; ctx.fillRect(dx-2, dy-2, 5, 3);
       ctx.fillStyle = '#b0b4ba'; ctx.fillRect(dx-1, dy-2, 3, 1);
       ctx.fillStyle = '#5a5e64'; ctx.fillRect(dx-2, dy, 5, 1);
@@ -11813,6 +12012,16 @@ for(const panel of [$('dockPanel'),$('intelPanel')]){
   });
 }
 // ================= UI =================
+// 只替换 HUD 的图案，保留数字节点和原有事件绑定。
+const fiberLabel=$('rFiber').parentElement;
+fiberLabel.firstChild.textContent='纤维 ';
+fiberLabel.insertAdjacentHTML('afterbegin',portArt.leaf);
+$('itFix').innerHTML=portArt.wrench+'<span></span>';
+
+function materialChips(cost){
+  return reqChips(cost).replace('纤维',portArt.leaf+'纤维');
+}
+
 function updateHUD(){
   $('rWood').textContent  = state.res.wood;
   $('rStone').textContent = state.res.stone;
@@ -11847,7 +12056,7 @@ function updateHUD(){
   med.textContent = '💊×' + state.items.medkit;
   keg.textContent = '💣×' + state.items.keg;
   const repair=hullRepairQuote();
-  fix.textContent = state.items.fixkit || !repair.needed ? '🔧×'+state.items.fixkit : repair.wood?'🔧 '+repair.wood+'木':'🔧 缺木';
+  fix.lastElementChild.textContent = state.items.fixkit || !repair.needed ? '×'+state.items.fixkit : repair.wood?' '+repair.wood+'木':' 缺木';
   med.className = 'chip item' + (state.items.medkit ? '' : ' zero');
   keg.className = 'chip item' + (state.items.keg ? '' : ' zero');
   fix.className = 'chip item' + (repair.needed && (state.items.fixkit || repair.wood) ? '' : ' zero');
@@ -12013,6 +12222,9 @@ function shipDockHtml(o){
   return h+cargoPanelHtml(o);
 }
 let dockSig = '';
+function buildingIcon(type){
+  return type==='lumber' ? portArt.saw : type==='fiberworks' ? portArt.sprig : BUILDINGS[type].icon;
+}
 function goalButton(key){
   const selected = goal===key;
   const label = (selected?'取消采集目标，':'设为采集目标，')+goalInfo(key).name;
@@ -12066,7 +12278,7 @@ function updateDockPanel(force){
     const pct = o.max[k] ? o.res[k]/o.max[k]*100 : 0;
     const needed = target && target.cost[k]>state.res[k];
     return '<div class="row pick'+(needed?' goalRow':'')+'" data-k="' + k + '" role="button" tabindex="0" aria-label="调整' + RES_CN[k] + '采集优先级">' +
-      '<span class="resName">' + RES_CN[k] + '</span>' +
+      '<span class="resName">' + (k==='fiber'?portArt.leaf:'') + RES_CN[k] + '</span>' +
       (target?'<span class="mark" title="目标所需材料">'+(needed?'🎯':'')+'</span>':'')+
       '<span class="mark ' + prio[k] + '">' + MARK[prio[k]] + '</span>' +
       '<div class="bar"><i style="width:' + pct.toFixed(0) + '%"></i></div>' +
@@ -12077,11 +12289,11 @@ function updateDockPanel(force){
     ? ' · <span style="color:#ffc857">🦴 伤员 ' + hurt.map(c => Math.ceil(c.t) + 's').join(' ') + '</span>' : '';
   html += '<div class="tip">船员 ' + busy + '/' + crew.length + ' 工作' + hurtTxt + ' · 野兽 ' + beastsAlive + '/' + o.beasts.filter(b=>!b.isRaider&&!b.isCampPirate).length +
     (raidersAlive ? ' · <span style="color:#ff8f8f">☠ 登岛海盗 ' + raidersAlive + '</span>' : '') +
-    (bossAlive ? ' · <span style="color:#ff6a6a">'+((o.boss.isFinal?'👑深渊':'👑巨兽'))+' ' + o.boss.hp + '/' + o.boss.maxHp + '</span>' : '') +
+    (bossAlive ? ' · <span style="color:#ff6a6a">'+portArt.crown+(o.boss.isFinal?'深渊':'巨兽')+' ' + o.boss.hp + '/' + o.boss.maxHp + '</span>' : '') +
     ' · 船炮 ' + cannonInfo + '</div>';
   if(target){
     html += '<div class="cardHead goalSummary"><b>🎯 '+target.name+'</b><button class="btnMini" data-g="'+goal+'">取消目标</button></div>' +
-      '<div class="chips">' + reqChips(target.cost) + '</div>';
+      '<div class="chips">' + materialChips(target.cost) + '</div>';
     const hint = goalBlockHint(target.cost);
     if(hint) html += '<div class="cardSub">'+hint+'</div>';
   }
@@ -12113,7 +12325,7 @@ function updateDockPanel(force){
     if(!def) return '<div class="secTitle">未知建筑 ×'+rows.length+'</div>';
     rows.sort(({b:a},{b})=>(b.level||1)-(a.level||1) ||
       (a.pos?.x||0)-(b.pos?.x||0) || (a.pos?.y||0)-(b.pos?.y||0));
-    return '<div class="sectionTitle" data-group="'+type+'">'+def.icon+' '+def.name+' ×'+rows.length+'</div>'+
+    return '<div class="sectionTitle" data-group="'+type+'">'+buildingIcon(type)+' '+def.name+' ×'+rows.length+'</div>'+
       rows.map(({b,bi})=>builtCard(b,bi)).join('');
   }).join('') || '<div class="tip dim">还没有建筑。</div>';
   function builtCard(b,bi){
@@ -12125,7 +12337,7 @@ function updateDockPanel(force){
       const materialText=items=>Object.keys(items).map(k=>RES_CN[k]+' '+items[k]).join('、');
       const phase=duties.job?.building===b ? {fetch:'取料中',carry:'搬运中',fix:'施工中'}[duties.job.phase] : '等待派人';
       const status=raidersAlive?'先击退登岛海盗':Object.keys(missing).length?'还缺'+materialText(missing):phase;
-      maintenance='<div class="cardSub" style="color:#ffc857">自动维修 · '+status+'<br>耗材 '+materialText(cost)+'</div>';
+      maintenance='<div class="cardSub" style="color:#ffc857">'+portArt.tools+'自动维修 · '+status+'<br>耗材 '+materialText(cost)+'</div>';
     }
     const hpCol=ratio>.55?'#6fce62':ratio>.25?'#ffc857':'#ff5f56';
     const hpHtml='<div class="cardSub">耐久 '+Math.ceil(b.hp)+' / '+b.maxHp+'</div>'+
@@ -12134,9 +12346,9 @@ function updateDockPanel(force){
       const cost=repairCostFor(b),problem=repairProblem(o,b);
       return '<div class="card locked"><div class="cardHead"><span class="cardTitle">'+def.name+
         ' <span class="lvTag">Lv.'+lv+' · 废墟</span></span><span class="cardActions">'+
-        '<button data-repair="'+bi+'" title="'+(problem||'按累计投入的50%原地修复')+'" '+(problem?'disabled':'')+'>修复</button>'+
+        '<button data-repair="'+bi+'" title="'+(problem||'按累计投入的50%原地修复')+'" '+(problem?'disabled':'')+'>'+portArt.wrench+'修复</button>'+
         '</span></div><div class="cardSub">原有功能已停止；修复后恢复原等级与满耐久</div>'+
-        maintenance+'<div class="chips">'+reqChips(cost)+'</div>'+
+        maintenance+'<div class="chips">'+materialChips(cost)+'</div>'+
         '<div class="cardSub" style="color:'+(problem?'#ff8f8f':'#9fe08a')+'">手动修复 · '+(problem||'材料齐备，可以修复')+'</div></div>';
     }
     const maxed=lv>=BUILD_MAX_LEVEL,locked=!maxed&&buildingMaxed(b);
@@ -12150,7 +12362,7 @@ function updateDockPanel(force){
       '</span></div>'+hpHtml+maintenance+converterStatusHtml(b)+
       '<div class="cardSub">'+buildingDesc(b.type,lv)+(b.type==='house'?' · 当前容量+'+houseCapacity(b):'')+'</div>'+
       (b.type==='clinic'?'<div class="btnRow"><button data-heal="'+bi+'">救治（食物6 水4）</button></div>':'')+
-      (maxed?'':'<div class="chips">'+reqChips(uc)+'</div>')+'</div>';
+      (maxed?'':'<div class="chips">'+materialChips(uc)+'</div>')+'</div>';
   }
   html += '<div class="secTitle">🛠 营地与生产建筑</div>';
   html += Object.keys(BUILDINGS).map(k => {
@@ -12162,11 +12374,11 @@ function updateDockPanel(force){
     const tagHtml=needTech?'需研究':slotFull?'槽位已满':dis?(def.tech?'已解锁 · 缺材料':'缺材料'):'可建造';
     const key='build:'+k;
     return '<div class="card'+(goal===key?' goalRow':'')+'">' +
-      '<div class="cardHead"><span class="cardTitle">'+def.icon+' '+def.name+'</span>' +
+      '<div class="cardHead"><span class="cardTitle">'+buildingIcon(k)+' '+def.name+'</span>' +
       '<span class="tag '+(dis?'lock':'ok')+'">'+tagHtml+'</span>'+
       '<span class="cardActions">'+goalButton(key)+'<button data-b="'+k+'" '+(dis?'disabled':'')+bTitle+'>建造</button></span></div>'+
       '<div class="cardSub">'+(needTech?'<span class="techReason">需先研究「'+TECHS[def.tech].name+'」</span><br>':'')+buildingDesc(k)+(slotInfo?('<br><span style="color:'+(slotInfo.free[k]>0?'#ffb347':'#ff8f8f')+'">本岛资源点：'+(slotInfo.free[k])+' / '+(slotInfo.total[k])+' 空闲'+(slotInfo.free[k]>0?'（橙色光点处可建）':'（已用完，去其它岛找橙色光点）')+'</span>'):'')+'</div>'+
-      '<div class="chips">'+reqChips(def.cost)+'</div></div>';
+      '<div class="chips">'+materialChips(def.cost)+'</div></div>';
   }).join('');
   html += workshopHtml(o);
   html += shipDockHtml(o);
@@ -12178,7 +12390,7 @@ function updateDockPanel(force){
 
 let techOpen=false,techSig='';
 function blueprintList(){
-  const rows=Object.keys(BUILDINGS).map(id=>({id,kind:'building',pop:BUILDINGS[id].unlock,icon:BUILDINGS[id].icon,name:BUILDINGS[id].name,cost:BUILDINGS[id].cost,desc:buildingDesc(id)}));
+  const rows=Object.keys(BUILDINGS).map(id=>({id,kind:'building',pop:BUILDINGS[id].unlock,icon:buildingIcon(id),name:BUILDINGS[id].name,cost:BUILDINGS[id].cost,desc:buildingDesc(id)}));
   rows.push({id:'smithy',kind:'building',pop:30,icon:'⚒',name:'铁匠铺',cost:SMITHY_COST,desc:'锻造长剑与护甲，建立抗伤基础。'},
     {id:'dock',kind:'building',pop:35,icon:'⚓',name:'船坞',cost:DOCK_COST,desc:'建造货船，开设双向航线或向船长送货。'},
     {id:'armory',kind:'building',pop:40,icon:'🗡',name:'武器铺',cost:ARMORY_COST,desc:'锻造火枪，组建远程输出船员。'});
@@ -12201,13 +12413,13 @@ function renderTechPanel(force){
       const bd=BUILDINGS[r.id],reqTech=bd&&bd.tech?TECHS[bd.tech]:null;
       const known=productionBlueprintKnown(bd);
       const techNote=reqTech?(hasTech(bd.tech)?'已研究「'+reqTech.name+'」':'<span class="techReason">需先研究科技「'+reqTech.name+'」</span>'):'';
-      return '<div class="blueprintCard'+(built||known?' done':'')+'"><b>'+r.icon+' '+r.name+'</b>'+(known?'<span class="tag ok">已解锁</span>':'')+'<div class="techMeta">'+r.desc+'<br>'+(techNote?techNote+'<br>':'')+'建筑卡片 · 已建 '+built+' · '+(bd&&bd.tech&&!hasTech(bd.tech)?'研究解锁后':'')+'停靠岛屿建造</div><div class="chips">'+reqChips(r.cost)+'</div>'+(known&&state.docked?'<button data-blueprint="'+r.id+'">前往建造</button>':'')+'</div>';
+      return '<div class="blueprintCard'+(built||known?' done':'')+'"><b>'+r.icon+' '+r.name+'</b>'+(known?'<span class="tag ok">已解锁</span>':'')+'<div class="techMeta">'+r.desc+'<br>'+(techNote?techNote+'<br>':'')+'建筑卡片 · 已建 '+built+' · '+(bd&&bd.tech&&!hasTech(bd.tech)?'研究解锁后':'')+'停靠岛屿建造</div><div class="chips">'+materialChips(r.cost)+'</div>'+(known&&state.docked?'<button data-blueprint="'+r.id+'">前往建造</button>':'')+'</div>';
     }
     const done=hasTech(r.id),working=state.tech.active===r.id,why=done||working?'':researchBlockReason(r.id),dis=done||working||!!why;
     const btnHtml=done?'<span class="tag ok">✓ 已研究</span>':working?'<span class="tag ok">研究中</span>':
       '<button data-research="'+r.id+'" '+(dis?'disabled':'')+(why?' title="'+why+'"':'')+'>研究</button>'+(why?'<span class="techReason">'+why+'</span>':'');
     return '<div class="blueprintCard'+(done?' done':working?' researching':'')+'"><b>'+r.icon+' '+r.name+'</b>'+
-      '<div class="techMeta">'+r.desc+'<br>研究时间 '+r.time+' 秒</div><div class="chips">'+reqChips(r.cost)+'</div>'+
+      '<div class="techMeta">'+r.desc+'<br>研究时间 '+r.time+' 秒</div><div class="chips">'+materialChips(r.cost)+'</div>'+
       '<div class="techActions">'+btnHtml+'</div></div>';
   }).join('')+'</div>';
   if(hasTech('cartography'))html+='<div class="secTitle">🗺 潮汐守卫航路</div><div class="tip">'+MONSTER_TYPES.map(m=>
@@ -12312,9 +12524,9 @@ function renderIntelPanel(force){
       const it = i.byType[t], def = BUILDINGS[t];
       return (def ? def.name : t) + ' Lv' + it.maxLv + (it.n > 1 ? '×' + it.n : '');
     }).join('、') + (Object.keys(i.byType).length > 5 ? ' 等' : '') || '无建筑';
-    const repairLine = i.repairState ? '<div class="cardSub" style="color:#ffc857">🔧 受损 '+i.damaged+' 座'+
+    const repairLine = i.repairState ? '<div class="cardSub" style="color:#ffc857">'+portArt.tools+' 受损 '+i.damaged+' 座'+
       (i.ruins?' · 废墟 '+i.ruins+' 座（'+i.ruinsTypes.slice(0,4).join('、')+'）':'')+' · '+i.repairState+'</div>' : '';
-    const bossLine = i.bossAlive ? ' · 👑 Boss 存活（HP ' + i.bossHp + '/' + i.bossMax + (i.bossAggro ? '，活跃' : '') + '）' : '';
+    const bossLine = i.bossAlive ? ' · '+portArt.crown+' Boss 存活（HP ' + i.bossHp + '/' + i.bossMax + (i.bossAggro ? '，活跃' : '') + '）' : '';
     const caveLine = (o.cave ? ' · 🕳 洞穴' + caveStatus(o) : '') +
       (o.guardian ? ' · 守卫洞穴 ' + (state.trophies[o.guardian.id] ? '✓ 已封印' : o.guardian.stars+' 停靠后可挑战') : '');
     return '<div class="card intelCard' + cls + '">' +
@@ -12833,7 +13045,7 @@ function hullRepairRow(){
   const status='耐久 '+Math.ceil(boat.hp)+' / '+maxHp()+(boat.leak?' · 漏水':'');
   const label=!q.needed?'船体完好':!q.wood?'修船缺木材':'用 '+q.wood+' 木材修船'+(q.hp?' +'+Number(q.hp.toFixed(1)):'');
   return '<div class="cardHead hullRepair"><span class="cardSub">'+status+'</span>'+
-    '<button id="btnWoodRepair" '+(q.wood?'':'disabled')+' title="每份木材修复 2 点耐久，每次最多 20 点，同时堵漏">'+label+'</button></div>';
+    '<button id="btnWoodRepair" '+(q.wood?'':'disabled')+' title="每份木材修复 2 点耐久，每次最多 20 点，同时堵漏">'+portArt.wrench+label+'</button></div>';
 }
 function renderUpPanel(force){
   const cannonHint = tutorial.active && tutorial.step===5 && !state.up.cannon ? tutorialCannonHint(true) : '';
@@ -12858,7 +13070,7 @@ function renderUpPanel(force){
   const trophyHtml = '<div class="tip">🗝 潮汐密钥（' + trophyCount() + '/4）：' +
     MONSTER_TYPES.map(m => '<span style="color:' + (state.trophies[m.id] ? '#9fe08a' : '#5a6a7a') + '">' +
       m.trophy + '·' + TROPHY_KEYS[m.id] + (state.trophies[m.id] ? '✓' : '✗') + '</span>').join(' ') +
-    (trophyCount() >= 4 ? (islands.some(o=>o.boss&&o.boss.isFinal)?' → 👑 深渊之主已苏醒！':' → 四钥齐聚，需完成方舟解析') : ' → 集齐可挑战深渊之主') + '</div>';
+    (trophyCount() >= 4 ? (islands.some(o=>o.boss&&o.boss.isFinal)?' → '+portArt.crown+' 深渊之主已苏醒！':' → 四钥齐聚，需完成方舟解析') : ' → 集齐可挑战深渊之主') + '</div>';
   const pop=populationStatus();
   const housingHtml = mobileMode
     ? '<div class="upMetaCompact">🏠 人口 '+crewCount()+'/'+pop.cap+'（'+pop.reason+'）· 下次出生食物 '+pop.cost.food+' 水 '+pop.cost.water+' / 30秒 · 全人口消耗食物/50秒、水/36秒</div>'
@@ -12876,7 +13088,7 @@ function renderUpPanel(force){
           '</span></div>' +
         (stageText?'<div class="cardSub" style="color:#ffe5a0">外观：'+stageText+(max?'':' → 下一形态 '+nextText)+'</div>':'')+
         '<div class="cardSub">' + (max ? '已满级' : UP_INFO[k].desc(l)) + (highLocked?'<div class="techReason">'+highLocked+'</div>':'') + '</div>' +
-        (max ? '' : '<div class="chips">' + reqChips(upCost(k)) + '</div>') +
+        (max ? '' : '<div class="chips">' + materialChips(upCost(k)) + '</div>') +
         (k==='hull'?hullRepairRow():'')+
         (k==='cannon' && cannonHint ? '<div class="goalHint">新手教程 · '+cannonHint+'</div>' : '') +
         '</div>';

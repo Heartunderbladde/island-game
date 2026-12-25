@@ -3,7 +3,7 @@ function hullRepairRow(){
   const status='耐久 '+Math.ceil(boat.hp)+' / '+maxHp()+(boat.leak?' · 漏水':'');
   const label=!q.needed?'船体完好':!q.wood?'修船缺木材':'用 '+q.wood+' 木材修船'+(q.hp?' +'+Number(q.hp.toFixed(1)):'');
   return '<div class="cardHead hullRepair"><span class="cardSub">'+status+'</span>'+
-    '<button id="btnWoodRepair" '+(q.wood?'':'disabled')+' title="每份木材修复 2 点耐久，每次最多 20 点，同时堵漏">'+label+'</button></div>';
+    '<button id="btnWoodRepair" '+(q.wood?'':'disabled')+' title="每份木材修复 2 点耐久，每次最多 20 点，同时堵漏">'+portArt.wrench+label+'</button></div>';
 }
 function renderUpPanel(force){
   const cannonHint = tutorial.active && tutorial.step===5 && !state.up.cannon ? tutorialCannonHint(true) : '';
@@ -28,7 +28,7 @@ function renderUpPanel(force){
   const trophyHtml = '<div class="tip">🗝 潮汐密钥（' + trophyCount() + '/4）：' +
     MONSTER_TYPES.map(m => '<span style="color:' + (state.trophies[m.id] ? '#9fe08a' : '#5a6a7a') + '">' +
       m.trophy + '·' + TROPHY_KEYS[m.id] + (state.trophies[m.id] ? '✓' : '✗') + '</span>').join(' ') +
-    (trophyCount() >= 4 ? (islands.some(o=>o.boss&&o.boss.isFinal)?' → 👑 深渊之主已苏醒！':' → 四钥齐聚，需完成方舟解析') : ' → 集齐可挑战深渊之主') + '</div>';
+    (trophyCount() >= 4 ? (islands.some(o=>o.boss&&o.boss.isFinal)?' → '+portArt.crown+' 深渊之主已苏醒！':' → 四钥齐聚，需完成方舟解析') : ' → 集齐可挑战深渊之主') + '</div>';
   const pop=populationStatus();
   const housingHtml = mobileMode
     ? '<div class="upMetaCompact">🏠 人口 '+crewCount()+'/'+pop.cap+'（'+pop.reason+'）· 下次出生食物 '+pop.cost.food+' 水 '+pop.cost.water+' / 30秒 · 全人口消耗食物/50秒、水/36秒</div>'
@@ -46,7 +46,7 @@ function renderUpPanel(force){
           '</span></div>' +
         (stageText?'<div class="cardSub" style="color:#ffe5a0">外观：'+stageText+(max?'':' → 下一形态 '+nextText)+'</div>':'')+
         '<div class="cardSub">' + (max ? '已满级' : UP_INFO[k].desc(l)) + (highLocked?'<div class="techReason">'+highLocked+'</div>':'') + '</div>' +
-        (max ? '' : '<div class="chips">' + reqChips(upCost(k)) + '</div>') +
+        (max ? '' : '<div class="chips">' + materialChips(upCost(k)) + '</div>') +
         (k==='hull'?hullRepairRow():'')+
         (k==='cannon' && cannonHint ? '<div class="goalHint">新手教程 · '+cannonHint+'</div>' : '') +
         '</div>';

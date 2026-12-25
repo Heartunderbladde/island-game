@@ -82,11 +82,17 @@ function drawIsland(o, t){
   // 树、资源点、装饰
   for(const tr of o.trees) drawTree(tr, o.x, o.y, t);
   for(const n of o.nodes) if(o.res[n.kind] > 0) drawResourceNode(n, t);
+  // 复用种子生成的装饰点，不消耗地图随机数。花在人物和建筑下层。
+  let blooms=0;
   for(const dc of o.deco){
     const dx = Math.round(x+dc.dx), dy = Math.round(y+dc.dy);
-    if(dx < -8 || dx > viewW()+8 || dy < -8 || dy > viewH()+8) continue;
+    const flower=dc.kind!=='rock' && blooms++%2===0;
+    if(dx < -8 || dx > viewW()+8 || dy < -8 || dy > viewH()+14) continue;
     ctx.fillStyle = 'rgba(0,0,0,0.14)'; ell(dx, dy+2, 3, 1.5);
-    if(dc.kind === 'rock'){
+    if(flower){
+      const tile=(Math.round(o.x+o.y)+(blooms>>1))%2 ? portArt.blue : portArt.amber;
+      ctx.drawImage(tile,dx-4,dy+2-tile.height/4,tile.width/4,tile.height/4);
+    } else if(dc.kind === 'rock'){
       ctx.fillStyle = '#7f8288'; ctx.fillRect(dx-2, dy-2, 5, 3);
       ctx.fillStyle = '#b0b4ba'; ctx.fillRect(dx-1, dy-2, 3, 1);
       ctx.fillStyle = '#5a5e64'; ctx.fillRect(dx-2, dy, 5, 1);

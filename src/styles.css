@@ -111,6 +111,9 @@ button:not(:disabled):hover{background:#3a86c8;border-color:var(--ui-gold);}
 .row{display:flex;align-items:center;gap:8px;margin:4px 0;}
 .row.pick{cursor:pointer;border-radius:4px;padding:2px 4px;margin-left:-4px;margin-right:-4px;}
 .row.pick:hover{background:rgba(90,140,190,.18);}
+.portIcon{height:1.25em;width:auto;vertical-align:-.23em;image-rendering:pixelated;pointer-events:none;}
+.portIcon.leaf{margin-right:.15em;}
+.portIcon.crown{height:1em;vertical-align:-.1em;}
 .resName{width:3em;flex:none;color:var(--ui-text);}
 .mark{width:1.1em;text-align:center;flex:none;}
 .mark.normal{color:#6a8aa8;}

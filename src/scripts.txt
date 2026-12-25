@@ -54,6 +54,7 @@ economy/calendar.js
 world/navigation.js
 render/effects.js
 render/sea.js
+render/pixel-icons.js
 render/resources.js
 render/buildings.js
 render/production.js

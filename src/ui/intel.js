@@ -78,9 +78,9 @@ function renderIntelPanel(force){
       const it = i.byType[t], def = BUILDINGS[t];
       return (def ? def.name : t) + ' Lv' + it.maxLv + (it.n > 1 ? '×' + it.n : '');
     }).join('、') + (Object.keys(i.byType).length > 5 ? ' 等' : '') || '无建筑';
-    const repairLine = i.repairState ? '<div class="cardSub" style="color:#ffc857">🔧 受损 '+i.damaged+' 座'+
+    const repairLine = i.repairState ? '<div class="cardSub" style="color:#ffc857">'+portArt.tools+' 受损 '+i.damaged+' 座'+
       (i.ruins?' · 废墟 '+i.ruins+' 座（'+i.ruinsTypes.slice(0,4).join('、')+'）':'')+' · '+i.repairState+'</div>' : '';
-    const bossLine = i.bossAlive ? ' · 👑 Boss 存活（HP ' + i.bossHp + '/' + i.bossMax + (i.bossAggro ? '，活跃' : '') + '）' : '';
+    const bossLine = i.bossAlive ? ' · '+portArt.crown+' Boss 存活（HP ' + i.bossHp + '/' + i.bossMax + (i.bossAggro ? '，活跃' : '') + '）' : '';
     const caveLine = (o.cave ? ' · 🕳 洞穴' + caveStatus(o) : '') +
       (o.guardian ? ' · 守卫洞穴 ' + (state.trophies[o.guardian.id] ? '✓ 已封印' : o.guardian.stars+' 停靠后可挑战') : '');
     return '<div class="card intelCard' + cls + '">' +

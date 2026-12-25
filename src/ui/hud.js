@@ -1,4 +1,14 @@
 // ================= UI =================
+// 只替换 HUD 的图案，保留数字节点和原有事件绑定。
+const fiberLabel=$('rFiber').parentElement;
+fiberLabel.firstChild.textContent='纤维 ';
+fiberLabel.insertAdjacentHTML('afterbegin',portArt.leaf);
+$('itFix').innerHTML=portArt.wrench+'<span></span>';
+
+function materialChips(cost){
+  return reqChips(cost).replace('纤维',portArt.leaf+'纤维');
+}
+
 function updateHUD(){
   $('rWood').textContent  = state.res.wood;
   $('rStone').textContent = state.res.stone;
@@ -33,7 +43,7 @@ function updateHUD(){
   med.textContent = '💊×' + state.items.medkit;
   keg.textContent = '💣×' + state.items.keg;
   const repair=hullRepairQuote();
-  fix.textContent = state.items.fixkit || !repair.needed ? '🔧×'+state.items.fixkit : repair.wood?'🔧 '+repair.wood+'木':'🔧 缺木';
+  fix.lastElementChild.textContent = state.items.fixkit || !repair.needed ? '×'+state.items.fixkit : repair.wood?' '+repair.wood+'木':' 缺木';
   med.className = 'chip item' + (state.items.medkit ? '' : ' zero');
   keg.className = 'chip item' + (state.items.keg ? '' : ' zero');
   fix.className = 'chip item' + (repair.needed && (state.items.fixkit || repair.wood) ? '' : ' zero');
