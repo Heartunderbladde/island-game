@@ -1,18 +1,10 @@
-function drawGarrison(o, t){
+function drawGarrison(o){
   if(!o.campPos)o.campPos=fixedCampPoint(o);
   const sp = o.campPos;
   const cx = Math.round(sp.x - cam.x);
   const cy = Math.round(sp.y - cam.y);
   if(cx < -30 || cx > viewW()+30 || cy < -30 || cy > viewH()+30) return;
-  ctx.fillStyle = 'rgba(0,0,0,0.18)'; ell(cx, cy+3, 13, 4);
-  ctx.fillStyle = '#6a4a2a'; ctx.fillRect(cx-9, cy-17, 1, 19);
-  ctx.fillStyle = '#ffd94a'; ctx.fillRect(cx-8, cy-17, 7, 4);
-  ctx.fillStyle = '#d8b45a'; ctx.fillRect(cx-8, cy-13, 7, 1);
-  // 小帐篷
-  ctx.fillStyle = '#7a5230'; ctx.fillRect(cx-11, cy-5, 15, 6);
-  ctx.fillStyle = '#a97646'; ctx.fillRect(cx-9, cy-7, 11, 3);
-  ctx.fillStyle = '#5a3a1e'; ctx.fillRect(cx-4, cy-3, 3, 3);
-  worldLabel('驻守×' + o.garrison,cx,cy-20,'#ffe9a8',6);
+  worldLabel('驻守×' + o.garrison,cx,cy-6,'#ffe9a8',7);
 }
 // 岛上与甲板共用足底、衣摆与手腕锚点。岛上以实际位移和冷却回升判断动作。
 function piratePose(b,t,land){

@@ -83,7 +83,7 @@ function drawIslandOccupants(o,t){
 
   for(const b of o.beasts){ if(b.isRaider || b.isCampPirate) drawRaider(b,t); else drawBeast(b,t); }
   if(o.boss) drawBeast(o.boss, t);
-  if(o.garrison > 0) drawGarrison(o, t);
+  if(o.garrison > 0) drawGarrison(o);
   // 建筑画完再画驻守者，避免屋顶和工作台挡住手上的动作。
   for(const w of o.garrisonCrew||[]){
     if(insideIsland(o,w._visX??w.x,w._visY??w.y)) drawGWorker(w,t);

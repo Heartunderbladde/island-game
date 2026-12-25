@@ -25,6 +25,31 @@ module.exports = async ({ p, run, dock, shot }) => {
     updateConstruction(2.1);
     o.garrison=3;
     updateGarrison(.05);
+    const {x,y}=cam,label=worldLabel;
+    const pixels=()=>ctx.getImageData(0,0,ctx.canvas.width,ctx.canvas.height).data;
+    try{
+      cam.x=o.campPos.x-120;cam.y=o.campPos.y-90;
+      drawIsland(o,0);
+      let count=0;
+      worldLabel=(text,...args)=>{
+        if(text==='驻守×3') count++;
+        else label(text,...args);
+      };
+      drawIsland(o,0);
+      check(count===1,'visible guard count');
+      const before=pixels();
+      drawGarrison(o);
+      check(pixels().every((v,i)=>v===before[i]),'no hut, flag or shadow behind label');
+      worldLabel=label;
+      drawGarrison(o);
+      check(pixels().some((v,i)=>v!==before[i]),'count paints on island');
+      worldLabel=(text,...args)=>{
+        check(!text.startsWith('驻守×'),'no empty guard marker');
+        label(text,...args);
+      };
+      o.garrison=0;
+      drawIsland(o,0);
+    }finally{worldLabel=label;cam.x=x;cam.y=y;o.garrison=3}
     const w=makeGear('sword',2), a=makeGear('armor',3);
     addGear(w); addGear(a);
     updateDockPanel(true);
