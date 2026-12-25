@@ -5,8 +5,8 @@
 - 状态：待执行，等用户交给 Codex。
 - 游戏代码基线：`main@1a8c9e7`；任务文档在本文件所在的 `main` 上。
 - 分支：从最新 `origin/main` 开 `codex/20261225-island-variety-batch`，不覆盖已有工作。
-- 目标：用有机岛屿模板替换自然岛的圆环切片生成；修海盗岛木板移动时的晃眼问题；海盗岛船员全部改为翻宝藏且不出现资源点/可采资源外观；船长可在岸上用套索捞取近处漂浮宝箱；四座海盗要塞差异化生成与配置；最后统一合并 `main`。
-- 顺序：P1 → P2 → P3 → P4 → P5 → P6。每任务单独 commit，全部完成后执行 P6，不等确认。
+- 目标：用有机岛屿模板替换自然岛的圆环切片生成；修海盗岛木板移动时的晃眼问题；海盗岛船员全部改为翻宝藏且不出现资源点/可采资源外观；船长可在岸上用套索捞取近处漂浮宝箱；四座海盗要塞差异化生成与配置；海上海盗船换成素材库黑帆海盗船并加大白骷髅；最后统一合并 `main`。
+- 顺序：P1 → P2 → P3 → P4 → P5 → P6 → P7。每任务单独 commit；除 P6 授权门禁外不等确认，全部完成后执行 P7。
 
 ## 任务
 
@@ -17,7 +17,8 @@
 | P3 | 3 | [20261225-pirate-crew-treasure.md](20261225-pirate-crew-treasure.md) | 海盗岛无资源点；船员/驻守全部翻宝藏 |
 | P4 | 4 | [20261225-pirate-crate-lasso.md](20261225-pirate-crate-lasso.md) | 船长岸上套索捞取近处漂浮宝箱 |
 | P5 | 5 | [20261225-pirate-variants.md](20261225-pirate-variants.md) | 四座海盗要塞差异化生成与配置 |
-| P6 | 收尾 | 本文件下方 | 全量回归、合并 main、推送、确认 Pages |
+| P6 | 6 | [20261225-pirate-ship-art.md](20261225-pirate-ship-art.md) | 海上海盗船换素材库黑帆船，放大白骷髅 |
+| P7 | 收尾 | 本文件下方 | 全量回归、合并 main、推送、确认 Pages |
 
 ## 先行必读
 
@@ -27,7 +28,7 @@ P1 开始前必须读素材包三份文件：
 - `E:\island_variety_pack\island_templates.json`
 - `E:\island_variety_pack\manifest.json`
 
-需要核对画面时再看 `previews/preview_all_islands_grid.png`；不要把 `decorated/`、`previews/` 当运行素材，也不要复制整包进游戏仓库。P2-P5 不要求通读此包，只读各自任务单列出的文件。
+需要核对画面时再看 `previews/preview_all_islands_grid.png`；不要把 `decorated/`、`previews/` 当运行素材，也不要复制整包进游戏仓库。P2-P5 不要求通读此包，只读各自任务单列出的文件。P6 另需读素材库的 `README.md` 与 `ships/D-003.2/catalog.md`。
 
 ## 边界
 
@@ -36,20 +37,21 @@ P1 开始前必须读素材包三份文件：
 - P1 保留普通岛现有的可采资源逻辑与资源数量；不要把采集节点删掉。P3 才清除海盗岛的资源点与采集行为。
 - P3 的「船员」包括登岛 AI 船员与驻守 AI 船员；战斗、受伤、休整、维修等非采集状态不强行覆盖。P4 只处理海上漂浮箱（`crate.shore` 为假的箱子），不改变已上岸的箱子与船长陆上普通攻击。
 - P5 使用现有海盗要塞素材包生成 4 个结构主题，不允许只做镜像或只换装饰；每座仍保留军械坊/赃物仓/私酒坊对应的功能和两座瞭望塔等现有玩法接口。复用时保持 P2 的锐利采样/缓存修复与 P3 的无资源点、藏宝点规则。
+- **授权门禁（P6）**：`asset-library/ships/D-003.2/` 目前只有 FLA/预览和评估记录，没有授权凭证；素材库 README 明确要求未确认网页发布/商用/二创许可前，不得把原包、导出图或成品写进公开仓库/发布页。P6 必须先得到用户明确确认；未确认时只能做本地预览，不得提交 P6 资源，不得执行 P7 公开合并。P6 也不得把 FLA/预览/授权文件提交进 `island-game`。
 - 不要改 UI 主框架、存档键、教程主流程、海怪/海盗船/货船系统或其它任务范围；需要扩大范围先停下报告。
 
 ## 省 token 的执行约定
 
-1. 一个工作树一个写入者；沿 `codex/20261225-island-variety-batch`，一任务一 commit；P6 才合并 `main`。
+1. 一个工作树一个写入者；沿 `codex/20261225-island-variety-batch`，一任务一 commit；P7 才合并 `main`。
 2. 启动只读 `AGENTS.md`、本文件、当前任务单；P1 才加读三份 `island_variety_pack` 文档。按顺序做完一个再读下一个，不读旧任务单或素材包历史/临时文件。
 3. 不默认读 `index.html`、`dist/`、`ui-audit/`、`screenshots/`、`docs/history/`；先 `rg` 定位，再只读目标片段；不把整张 base64、整张 JPG、整张图集或整段日志贴进上下文。
 4. 只嵌入实际运行需要的图片/动画条/坐标（base/mask/props/必要动画）；运行时保持单文件、离线、无外链。
-5. 每个任务只跑任务单列出的功能 case + `node scripts/build.mjs --check`；全量回归只在 P6 跑一次，不贴完整日志。
+5. 每个任务只跑任务单列出的功能 case + `node scripts/build.mjs --check`；全量回归只在 P7 跑一次，不贴完整日志。
 6. 改 UI 前读 `DESIGN.md`；不请求人工批准。只有测试失败/真实阻塞才暂停。
 
-## P6：收尾
+## P7：收尾
 
-1. 确认工作区干净、分支基于最新 `origin/main`；`main` 有变化先 rebase 并适配。
+1. 确认 P6 的素材授权已由用户明确确认，工作区干净、分支基于最新 `origin/main`；`main` 有变化先 rebase 并适配。
 2. 运行：
 
 ```powershell
@@ -75,8 +77,8 @@ git push origin main
 ## 交接提示词
 
 ```text
-先读 AGENTS.md 和 docs/tasks/20261225-island-variety-batch.md；P1 开始前先读总纲列出的三份 island_variety_pack 文档。
-从最新 origin/main 开 codex/20261225-island-variety-batch，按顺序连续完成 P1-P5，每个任务单独 commit，不等确认。
-全部完成后按总纲 P6 跑全量回归、合并 main 并推送。
+先读 AGENTS.md 和 docs/tasks/20261225-island-variety-batch.md；P1 开始前先读总纲列出的三份 island_variety_pack 文档；P6 前读素材库 README 和 D-003.2 catalog。
+从最新 origin/main 开 codex/20261225-island-variety-batch，按顺序连续完成 P1-P6，每个任务单独 commit，不等确认；P6 必须先得到用户对 D-003.2 网页发布/二创许可的明确确认，未确认就停在 P5 并报告。
+全部完成后按总纲 P7 跑全量回归、合并 main 并推送。
 每次只读 AGENTS.md、总纲和当前任务单；不要读旧任务单、index.html、dist、docs/history 或素材包历史/临时文件。
 ```
