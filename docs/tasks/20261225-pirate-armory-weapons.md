@@ -2,11 +2,11 @@
 
 - 日期：2026-12-25
 - 实现：Codex
-- 读取范围：先读 `AGENTS.md`、总纲和本任务单；只读 `src/world/camps.js` 的 `forge` 定义/据点建筑、`src/combat/camps.js` 的清剿/建筑损坏、`src/economy/equipment.js` 的装备类型/属性、`src/economy/workshops.js` 的正统武器铺、`src/ui/dock.js` 的海盗寨交互、`src/save/persistence.js` 的营地保存；测试 `camp.cjs`、`roster.cjs`、`migration.cjs`。不要读生成页面/历史。
+- 读取范围：先读 `AGENTS.md`、总纲和本任务单；只读 `src/world/camps.js` 的 `forge`/`campBuildings`、P0 的 `black_sail_armory` 场景实体、`src/combat/camps.js` 的清剿/建筑损坏、`src/economy/equipment.js` 的装备类型/属性、`src/economy/workshops.js` 的正统武器铺、`src/ui/dock.js` 的海盗寨交互、`src/save/persistence.js` 的营地保存；测试 `camp.cjs`、`roster.cjs`、`migration.cjs`。不要读生成页面/历史。
 
 ## 目标
 
-让海盗岛的 **黑帆军械坊**（现有 `forge`）成为真正的清剿回报和可交互设施：
+让海盗岛上的 **黑帆军械坊**（P0 已用 `black_sail_armory` 替换现有 `forge`）成为真正的清剿回报和可交互设施：
 
 - 清剿完海盗岛守军/瞭望塔后，如果军械坊仍在且未被摧毁，可以在停靠/海盗寨界面**占领**它；占领状态持久化，读档后仍属于玩家。已摧毁的军械坊要明确显示“已毁，无法占领”，不要静默允许。旧档中已经清剿但军械坊尚存的基地，也需要能走占领流程。
 - 占领后可在这里**制造两种海盗专属武器**（可反复制造；每次消耗资源并进入现有装备库流程，装备库满时走既有折返规则）：
@@ -21,7 +21,7 @@
 - 不改正规武器铺/铁匠铺的配方、稀有度、数值、科技或建筑解锁。
 - 不改海盗岛守卫/瞭望塔战斗（P4）或奖励宝箱（P2）。
 - 不改枪火/钩击的通用战斗动画；若新武器复用现有类别，沿用现有表现即可。
-- 不实现 GATE 的海盗岛场景/建筑美术重设计；若它已进入当前分支，按现有接口适配军械坊入口。
+- 不替换 P0 已接入的完整要塞场景、军械坊动画或布局层级；只在其上增加占领/制造交互。
 
 ## 验收
 
