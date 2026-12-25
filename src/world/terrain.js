@@ -245,6 +245,12 @@ function fixedCampPoint(o, obstacles=[]){
   return fallback || sampleOn(o,8);
 }
 function crewLanding(o){
+  if(o.shape){
+    const q=o.landingPos;
+    if(q && o.shape.main[islandPixel(o,q.x,q.y)] && Math.hypot(q.x-boat.x,q.y-boat.y)<30) return q;
+    const berth=maskPlayerBerth(o,boat.x,boat.y);
+    return o.landingPos={...(berth?.landing || o.jetty.landing)};
+  }
   if(o.landingPos&&insideIsland(o,o.landingPos.x,o.landingPos.y))return o.landingPos;
   const p=o.fortScale ? fortNearest(o,boat.x,boat.y) : islandShorePoint(o,boat.x,boat.y,-8);
   o.landingPos=insideIsland(o,p.x,p.y)?{x:p.x,y:p.y}:fixedCampPoint(o);

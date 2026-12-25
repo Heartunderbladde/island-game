@@ -130,6 +130,44 @@ function maskShorePoint(o,x,y,margin){
   if(margin>=0) pushOffMask(o,p,margin);
   return {...p,cx:landing.x,cy:landing.y,dist:Math.hypot(p.x-x,p.y-y),inside:insideIsland(o,x,y)};
 }
+// 只给玩家选泊位。shore 是主岛与外海相邻的岸格，不含内湖和卫星礁。
+function maskPlayerBerth(o,x,y,range=Infinity){
+  const t=o.shape;
+  function open(px,py){
+    const k=islandPixel(o,px,py);
+    return k<0 || t.sea[k];
+  }
+  if(!open(x,y)) return null;
+  const jetty=maskShorePoint(o,x,y,10);
+  if(jetty.dist<=8 && open(jetty.x,jetty.y))
+    return {...jetty,landing:o.jetty.landing,dir:o.jetty.dir};
+  const candidates=[],limit=(range+14)**2;
+  for(const k of t.shore){
+    const edge=islandCellPoint(o,k),d=(edge.x-x)**2+(edge.y-y)**2;
+    if(d<limit) candidates.push({edge,d});
+  }
+  candidates.sort((a,b)=>a.d-b.d);
+  for(const {edge,d} of candidates){
+    const len=Math.sqrt(d),dx=(x-edge.x)/len,dy=(y-edge.y)/len;
+    // 优先沿来船方向贴岸。窄湾中若外移会碰到对岸，保留已有的安全净空。
+    const p={x:edge.x+dx*13,y:edge.y+dy*13};
+    if(maskContact(o,p.x,p.y,10)){
+      if(len>14 || maskContact(o,x,y,10)) continue;
+      p.x=x;p.y=y;
+    }
+    if(!open(p.x,p.y)) continue;
+    const dist=Math.hypot(x-p.x,y-p.y);
+    if(dist>=range) continue;
+    let landing=edge;
+    for(let inset=1;inset<=10;inset++){
+      const q={x:edge.x-dx*inset,y:edge.y-dy*inset};
+      if(!t.main[islandPixel(o,q.x,q.y)]) break;
+      landing=q;
+    }
+    return {...p,landing,cx:landing.x,cy:landing.y,dir:{x:dx,y:dy},dist};
+  }
+  return null;
+}
 function maskBankDirection(o,p){
   const depth=o.shape.depth[islandPixel(o,p.x,p.y)]*o.islandScale;
   if(depth<5 || depth>15) return null;

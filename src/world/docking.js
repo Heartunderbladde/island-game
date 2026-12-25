@@ -6,7 +6,8 @@ function findNear(){
   for(const o of islands){
     if(Math.hypot(o.x-boat.x, o.y-boat.y) > o.R + 60) continue;
     // 只有贴近真实沙滩边才能泊船
-    const sp = islandShorePoint(o, boat.x, boat.y, 12);
+    const sp = o.shape ? maskPlayerBerth(o,boat.x,boat.y,26) : islandShorePoint(o,boat.x,boat.y,12);
+    if(!sp) continue;
     if((!o.shape && sp.inside) || sp.dist < 26){
       if(sp.dist < bd){ bd = sp.dist; best = o; }
     }
@@ -30,8 +31,10 @@ function toggleDock(){
   if(!nearIsl) return;
   resetRallyFx();
   const o = nearIsl;
-  const lp=islandShorePoint(o,boat.x,boat.y,-8);o.landingPos={x:lp.x,y:lp.y};
-  const sp = islandShorePoint(o, boat.x, boat.y, 10);
+  const sp=o.shape ? maskPlayerBerth(o,boat.x,boat.y) : islandShorePoint(o,boat.x,boat.y,10);
+  if(!sp) return;
+  const lp=sp.landing || islandShorePoint(o,boat.x,boat.y,-8);
+  o.landingPos={x:lp.x,y:lp.y};
   boat.x = sp.x; boat.y = sp.y; // 贴住真实沙滩边停泊
   boat.vx = boat.vy = 0;
   boat.angle = Math.atan2(sp.y-sp.cy, sp.x-sp.cx);

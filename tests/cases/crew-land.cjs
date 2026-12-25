@@ -88,4 +88,33 @@ module.exports = async (ctx) => {
     await p.mouse.click(point.x,point.y);
     await run(()=>check(captainUnit().atkT>0,'normal click attack'));
   }
+  await run(()=>{
+    undock();
+    const o=startingIsland,t=o.shape;
+    for(let i=0;i<8;i++){
+      const dx=Math.cos(i*Math.PI/4),dy=Math.sin(i*Math.PI/4);
+      const dot=p=>dx*(p.x-o.x)+dy*(p.y-o.y);
+      const edge=t.shore.map(k=>islandCellPoint(o,k)).reduce((a,b)=>dot(a)>dot(b)?a:b);
+      boat.x=edge.x+dx*18;boat.y=edge.y+dy*18;
+      findNear();
+      check(nearIsl===o,'near coast '+i);
+      toggleDock();
+      check(state.docked===o && !maskContact(o,boat.x,boat.y,10),'safe berth '+i);
+      const lp=crewLanding(o);
+      check(t.main[islandPixel(o,lp.x,lp.y)] && Math.hypot(lp.x-edge.x,lp.y-edge.y)<26,'same shore '+i);
+      check(crew.every(c=>insideIsland(o,c.x,c.y) && Math.hypot(c.x-lp.x,c.y-lp.y)<24),'local crew '+i);
+      o.landingPos=o.jetty.landing;
+      const restored=crewLanding(o);
+      check(Math.hypot(restored.x-boat.x,restored.y-boat.y)<30,'stale landing');
+      undock();
+    }
+    boat.x=o.x+o.R+100;boat.y=o.y;
+    findNear();toggleDock();
+    check(!nearIsl && !state.docked,'too far');
+    const lake=islands.find(a=>a.shape?.land.some((v,k)=>!v&&!a.shape.sea[k]));
+    const k=lake.shape.land.findIndex((v,j)=>!v&&!lake.shape.sea[j]);
+    Object.assign(boat,islandCellPoint(lake,k));
+    findNear();toggleDock();
+    check(!nearIsl && !state.docked && !maskPlayerBerth(lake,boat.x,boat.y),'no inland lake');
+  });
 };
