@@ -2,10 +2,6 @@ for(const asset of Object.values(FORT_ASSETS)){
   asset.img = new Image();
   asset.img.src = asset.src;
 }
-const fortLayers = {};
-for(const layer of ['reef','water_entity','entity','overhead']){
-  fortLayers[layer]=FORT_LAYOUT.placements.filter(p=>p.layer===layer).sort((a,b)=>a.y-b.y);
-}
 function fortSprite(c,id,x,y,t){
   const {img,w,h,pivot,frames,fps}=FORT_ASSETS[id];
   const frame=Math.floor(t*fps)%frames;
@@ -33,12 +29,12 @@ function fortPlanks(c,tx,ty,vertical){
   c.restore();
 }
 // 三帧水面共用地形底图缓存，避免每帧重画数百块瓦片。
-const fortBackgrounds=[];
-function fortBackground(t){
+function fortBackground(o,t){
+  const {backgrounds:fortBackgrounds,layers:fortLayers,cells:fortCells}=o.fort;
   const key=Math.floor(t*FORT_ASSETS.tile_water_deep.fps)%3;
   if(fortBackgrounds[key]) return fortBackgrounds[key];
   const canvas=document.createElement('canvas');
-  const {width_px,height_px,width_tiles,height_tiles,terrain,legend,bridges,stairs}=FORT_LAYOUT;
+  const {width_px,height_px,width_tiles,height_tiles,terrain,legend,bridges,stairs}=o.fort;
   canvas.width=width_px; canvas.height=height_px;
   const c=canvas.getContext('2d');
   c.imageSmoothingEnabled=false;
@@ -70,14 +66,14 @@ function fortBackground(t){
   }
   for(const {id,tx,ty} of [...bridges,...stairs]) fortSprite(c,id,(tx+.5)*FORT_TILE,(ty+1)*FORT_TILE,t);
   for(const p of [...fortLayers.reef,...fortLayers.water_entity]) fortSprite(c,p.id,p.x,p.y,t);
-  for(const {id,tx,ty} of FORT_LAYOUT.walls) fortSprite(c,id,(tx+.5)*FORT_TILE,(ty+1)*FORT_TILE,t);
+  for(const {id,tx,ty} of o.fort.walls) fortSprite(c,id,(tx+.5)*FORT_TILE,(ty+1)*FORT_TILE,t);
   return fortBackgrounds[key]=canvas;
 }
 const fortLights={black_sail_armory:22,watchtower_beacon:79,prop_brazier:20,prop_campfire:12,skull_sea_gate:42};
 // 缩放级别可为小数。先合成相机和要塞变换，再把整层原点对齐到画布像素。
 function fortTransform(o,x,y){
   const m=ctx.getTransform(),s=o.fortScale;
-  const left=x-FORT_LAYOUT.width_px*s/2,top=y-FORT_LAYOUT.height_px*s/2;
+  const left=x-o.fort.width_px*s/2,top=y-o.fort.height_px*s/2;
   ctx.setTransform(m.a*s,0,0,m.d*s,Math.round(m.e+left*m.a),Math.round(m.f+top*m.d));
 }
 function drawFortress(o,x,y,t){
@@ -85,11 +81,11 @@ function drawFortress(o,x,y,t){
   ctx.save();
   ctx.imageSmoothingEnabled=false;
   fortTransform(o,x,y);
-  ctx.drawImage(fortBackground(t),0,0);
+  ctx.drawImage(fortBackground(o,t),0,0);
+  const fortLayers=o.fort.layers;
   const lights=[],structures=campStructures(o);
   for(const q of o.treasure) fortSprite(ctx,q.left?'prop_treasure_chest_closed':'prop_treasure_chest_open',q.u,q.v,t);
   for(const layer of [fortLayers.entity,fortLayers.overhead]) for(const p of layer){
-    if(p.id.startsWith('prop_treasure_chest')) continue;
     const b=structures.find(b=>FORT_BUILDINGS[b.type]===p.id);
     const fallen=p.id==='watchtower_beacon' && !o.beasts.some(g=>g.tower===p.role && g.hp>0);
     if(fallen || (b && (b.ruined || b.hp<=0))){

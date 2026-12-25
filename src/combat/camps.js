@@ -62,16 +62,16 @@ function checkStrongholdClear(o){
   const g1 = rollGear(1, null, 1);
   if(!addGear(g1)) state.res.wood += 12;
   dropPickup(o, o.campCenter.x, o.campCenter.y, 'relic', 1);
-  // 中央栈桥左右两侧，避开主楼、酒馆和清剿遗物。
+  // 每个主题预留两处清剿奖励位，与守卫和藏宝点分开。
   for(const tier of [1,2]){
-    const p=fortWorld(o,tier===1?480:544,400);
+    const p=fortTilePoint(o,o.fort.rewards[tier-1]);
     const chest=spawnCrate(p.x,p.y,tier,true);
     chest.shore=o;
     chest.vx=chest.vy=0;
   }
   SFX.play('goal');
   addJournalEvent('pirate-base-clear-' + islands.indexOf(o), 'milestone', '清剿黑帆海盗根据地：' + o.name, '击退了盘踞在岛上的黑帆海盗守军，缴获了海盗藏宝箱与大批补给。');
-  banner('🏴‍☠️ 清剿「' + o.name + '」成功！海盗被赶走，两只海盗藏宝箱已放在中央栈桥，走近即可收取（另有资源+材料入账）！', 3);
+  banner('🏴‍☠️ 清剿「' + o.name + '」成功！海盗被赶走，两只海盗藏宝箱已放在寨内栈桥，走近即可收取（另有资源+材料入账）！', 3);
   save(); updateHUD();
   return true;
 }

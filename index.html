@@ -2779,23 +2779,20 @@ const FORT_LAYOUT = {
     "src": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABIAAAAOCAYAAAAi2ky3AAAAhklEQVR4nGNgGGyAEZeEtKjCf2ziT18/wKqHBZcB1cl6DGpqcihyt249Ymidy/Afm4GM6IZgMwAdQAy8hGIYI7ohIAAzaN2WUygGBPmYwQ0CAWTDmBioBFjwScJcQLZBMKdjC2xcAGtgEwNacQU2smEgGpeBrXMvgWm80Y/NQHSAK0EOPgAA2EE9rLXp9PwAAAAASUVORK5CYII="
   }
 };
-// 地形与装饰分离。四座要塞共用同一份局部网格，世界坐标只做平移和等比缩放。
+// 共享坐标变换。地形、岸线和连通格来自各岛选定的主题。
 const FORT_BUILDINGS = {still:'pirate_tavern',forge:'black_sail_armory',depot:'pirate_loot_warehouse'};
 const FORT_TILE = FORT_LAYOUT.tile_size;
-const fortGrid = FORT_LAYOUT.terrain.map(row => Array.from(row, ch => ch!=='.' && ch!=='~'));
-for(const {tx,ty} of FORT_LAYOUT.bridges) fortGrid[ty][tx] = true;
-const fortCells = [];
-fortGrid.forEach((row,ty)=>row.forEach((land,tx)=>{
-  if(land) fortCells.push({tx,ty,x:(tx+.5)*FORT_TILE,y:(ty+.5)*FORT_TILE});
-}));
 function fortWorld(o,x,y){
-  return {x:o.x+(x-FORT_LAYOUT.width_px/2)*o.fortScale,y:o.y+(y-FORT_LAYOUT.height_px/2)*o.fortScale};
+  return {x:o.x+(x-o.fort.width_px/2)*o.fortScale,y:o.y+(y-o.fort.height_px/2)*o.fortScale};
+}
+function fortTilePoint(o,[x,y]){
+  return fortWorld(o,x*FORT_TILE,y*FORT_TILE);
 }
 function fortCell(o,x,y){
-  return {tx:Math.floor(((x-o.x)/o.fortScale+FORT_LAYOUT.width_px/2)/FORT_TILE),
-          ty:Math.floor(((y-o.y)/o.fortScale+FORT_LAYOUT.height_px/2)/FORT_TILE)};
+  return {tx:Math.floor(((x-o.x)/o.fortScale+o.fort.width_px/2)/FORT_TILE),
+          ty:Math.floor(((y-o.y)/o.fortScale+o.fort.height_px/2)/FORT_TILE)};
 }
-function fortNearest(o,x,y,cells=fortCells){
+function fortNearest(o,x,y,cells=o.fort.cells){
   let best, distance=Infinity;
   for(const cell of cells){
     const p=fortWorld(o,cell.x,cell.y), d=(x-p.x)**2+(y-p.y)**2;
@@ -2816,22 +2813,23 @@ function setupFortress(o){
     o.coast.rIn[i]=0;
   }
   o.R=512*o.fortScale;
-  o.campCenter=fortWorld(o,512,320);
+  o.campCenter=fortTilePoint(o,o.fort.center);
+  o.campPos={...o.campCenter};
   for(const b of o.campBuildings){
-    const p=FORT_LAYOUT.placements.find(p=>p.id===FORT_BUILDINGS[b.type]);
+    const p=o.fort.placements.find(p=>p.id===FORT_BUILDINGS[b.type]);
     Object.assign(b,fortWorld(o,p.x,p.y));
   }
-  const posts=[[480,336],[304,400],[720,400],[544,272]];
+  const posts=o.fort.guards;
   o.campGuardSpots=o.beasts.map((b,i)=>{
-    const p=fortWorld(o,...posts[i]);
+    const p=fortTilePoint(o,posts[i]);
     Object.assign(b,p,{tx:p.x,ty:p.y,homeX:p.x,homeY:p.y});
     return p;
   });
   // 保留旧建筑与洞穴位置，避开建筑及通道；不消耗新的地图随机数。
-  const open=fortCells.filter(c=>!FORT_LAYOUT.placements.some(p=>p.role &&
+  const open=o.fort.cells.filter(c=>!o.fort.placements.some(p=>p.role &&
     Math.abs(c.x-p.x)<FORT_ASSETS[p.id].w/2+12 && c.y>p.y-FORT_ASSETS[p.id].pivot[1] && c.y<p.y+20));
-  const placed=[];
-  for(const pt of [o.cavePos,o.smithyPos,o.armoryPos,o.campPos,...(o.buildSites||[])].filter(Boolean)){
+  const placed=[o.campPos,...o.fort.rewards.map(pt=>fortTilePoint(o,pt))];
+  for(const pt of [o.cavePos,o.smithyPos,o.armoryPos,...(o.buildSites||[])].filter(Boolean)){
     const available=open.filter(c=>{
       const p=fortWorld(o,c.x,c.y);
       return placed.every(q=>Math.hypot(p.x-q.x,p.y-q.y)>=24);
@@ -2845,8 +2843,8 @@ function setupFortress(o){
 // 只连通共边的格子。保留拐角的格心，起点和终点可贴近任意岸线。
 function fortLandRoute(o,start,x,y){
   const from=fortCell(o,start.x,start.y), to=fortCell(o,x,y);
-  if(!fortGrid[from.ty]?.[from.tx] || !fortGrid[to.ty]?.[to.tx]) return null;
-  const queue=[from], seen=new Set([from.ty*FORT_LAYOUT.width_tiles+from.tx]);
+  if(!o.fort.grid[from.ty]?.[from.tx] || !o.fort.grid[to.ty]?.[to.tx]) return null;
+  const queue=[from], seen=new Set([from.ty*o.fort.width_tiles+from.tx]);
   for(let i=0;i<queue.length;i++){
     const cell=queue[i];
     if(cell.tx===to.tx && cell.ty===to.ty){
@@ -2860,19 +2858,171 @@ function fortLandRoute(o,start,x,y){
       return route.reverse();
     }
     for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
-      const tx=cell.tx+dx,ty=cell.ty+dy,k=ty*FORT_LAYOUT.width_tiles+tx;
-      if(!fortGrid[ty]?.[tx] || seen.has(k)) continue;
+      const tx=cell.tx+dx,ty=cell.ty+dy,k=ty*o.fort.width_tiles+tx;
+      if(!o.fort.grid[ty]?.[tx] || seen.has(k)) continue;
       seen.add(k);queue.push({tx,ty,prev:cell});
     }
   }
   return null;
 }
+// 主题坐标以瓦片为单位。地形块 [左,顶,宽,高,材质] 按顺序覆盖。
+// 各主题从同一份素材索引取图，行走格、分层、背景帧只在主题内复用。
+function makeFortLayout(spec){
+  const {width_tiles:w,height_tiles:h}=FORT_LAYOUT;
+  const layout={...FORT_LAYOUT,...spec,backgrounds:[],layers:{}};
+  if(!spec.blocks){
+    // 原黑市摊的脚点刚好在码头缺口边界，退到相邻的实心甲板上。
+    layout.placements=FORT_LAYOUT.placements.map(p=>p.id==='market_stall_black'?{...p,y:10.85*FORT_TILE}:p);
+  }else{
+    const tiles=Array.from({length:h},()=>Array(w).fill('.'));
+    for(const [x,y,width,height,ch] of spec.blocks){
+      for(let j=y;j<y+height;j++) tiles[j].fill(ch,x,x+width);
+    }
+    layout.terrain=tiles.map(row=>row.join(''));
+    layout.bridges=spec.ropes.map(([tx,ty])=>({id:'bridge_rope_h',tx,ty}));
+    layout.stairs=spec.steps.map(([tx,ty])=>({id:'stairs_timber',tx,ty}));
+    layout.walls=spec.ramparts.flatMap(([x,ty,count,id='wall_stone_h'])=>
+      Array.from({length:count},(_,i)=>({id,tx:x+i,ty})));
+    layout.placements=[];
+    function add(id,[x,y],role,layer='entity'){
+      layout.placements.push({id,x:x*FORT_TILE,y:y*FORT_TILE,role,layer});
+    }
+    for(const [key,pt] of Object.entries(spec.facilities)) add(FORT_BUILDINGS[key],pt,key);
+    add('watchtower_beacon',spec.towers[0],'beacon_west');
+    add('watchtower_beacon',spec.towers[1],'beacon_east');
+    for(const [id,...points] of spec.scenery){
+      const layer=id.startsWith('ship_') || id.startsWith('boat_') || id==='prop_shipwreck_bow'?'water_entity':
+        id.startsWith('prop_reef')?'reef':id==='skull_sea_gate'?'overhead':'entity';
+      for(const point of points) add(id,point,id.startsWith('prop_')?null:id,layer);
+    }
+  }
+  layout.grid=layout.terrain.map(row=>Array.from(row,ch=>!'.~'.includes(ch)));
+  for(const {tx,ty} of layout.bridges) layout.grid[ty][tx]=true;
+  layout.cells=[];
+  layout.grid.forEach((row,ty)=>row.forEach((land,tx)=>{
+    if(land) layout.cells.push({tx,ty,x:(tx+.5)*FORT_TILE,y:(ty+.5)*FORT_TILE});
+  }));
+  for(const layer of ['reef','water_entity','entity','overhead']){
+    layout.layers[layer]=layout.placements.filter(p=>p.layer===layer && !p.id.startsWith('prop_treasure_chest'))
+      .sort((a,b)=>a.y-b.y);
+  }
+  return layout;
+}
+
+const fortLayouts=[
+  makeFortLayout({
+    id:'citadel',title:'军械主堡',center:[16,10],
+    guards:[[15,10.5],[9.5,12.5],[22.5,12.5],[17,8.5]],
+    reserves:[[6.5,13.5],[25.5,12.5]],rewards:[[15,12.5],[17,12.5]],
+    harbour:[16,15]
+  }),
+  makeFortLayout({
+    id:'market',title:'黑市港',center:[13,11.5],
+    guards:[[12.5,12.5],[6.5,13.5],[21.5,10.5],[17.5,9.5]],
+    reserves:[[10.5,17.5],[23.5,13.5]],rewards:[[12.5,14.5],[14.5,14.5]],
+    harbour:[18,16],
+    blocks:[
+      [3,5,25,14,'~'],[5,4,8,5,'M'],[3,6,12,7,'S'],[6,8,20,5,'P'],
+      [4,12,11,4,'P'],[5,16,6,4,'P'],[11,13,5,2,'V'],[13,6,8,3,'P'],
+      [21,10,7,5,'S'],[23,14,4,4,'P'],[27,7,4,4,'M'],[28,11,2,2,'P'],
+      [1,14,2,3,'M'],[12,17,4,2,'P'],[10,17,3,1,'P']
+    ],
+    ropes:[[3,15],[26,9]],steps:[[8,7.5],[22,11.5]],ramparts:[[4,6,3],[27,10,4],[5,19,6,'wall_timber_h']],
+    facilities:{still:[8.4,10.8],forge:[24.4,12.5],depot:[17.7,8.2]},
+    towers:[[6.5,18.4],[28.8,9.4]],
+    scenery:[
+      ['captains_citadel',[9,6.8]],['market_stall_red',[11.6,10.4],[16.5,11.5],[7.6,15.3]],
+      ['market_stall_black',[13.9,10.4],[18.8,11.5],[10,15.3]],
+      ['pirate_dock_shed',[24.5,16.5]],['cannon_bastion_w',[2,16.4],[4.3,9.5]],
+      ['cannon_bastion_e',[26.8,13.4]],['ship_pirate_sloop_w',[18.8,17.6]],
+      ['ship_pirate_galleon',[21,22]],['boat_rowboat_cargo',[16.9,15],[12.6,16.7],[27.9,16.5]],
+      ['boat_rowboat',[4,18.8]],['prop_crane_timber',[21.5,12.5],[15.2,14.4]],
+      ['prop_skull_flag_tall',[5.5,5.6],[20.4,7.1],[27.4,8.8]],
+      ['prop_lantern_post',[5.6,12.2],[10.3,11.6],[14.9,11.5],[19.7,12.7],[22.9,14.2],[11.5,14.7]],
+      ['prop_crate_stack',[16,8.5],[19.6,8.7],[26,16.6],[10.2,18.6]],
+      ['prop_barrel_cluster',[6.6,11.2],[9.8,11.6],[22.3,11.5],[13.6,14.7]],
+      ['prop_campfire',[8.4,17.2],[14.5,18.7]],['prop_rum_table',[8,12],[5.4,14.1],[18,12.5]],
+      ['prop_mooring_bollard',[11.5,17.8],[15.4,18.7],[23.5,17.8]],
+      ['prop_banner_crimson',[6.7,6.4],[11.2,6.4]],['prop_reef_rock_lg',[2.5,6.1],[22.6,5.5],[29,19.3]],
+      ['prop_reef_rock_md',[3.5,21],[13,21.6],[26.8,6.2],[29.6,15.3]]
+    ]
+  }),
+  makeFortLayout({
+    id:'shipyard',title:'船坞要塞',center:[16,9.5],
+    guards:[[15.5,11.5],[8.5,8.5],[24.5,12.5],[16.5,16.5]],
+    reserves:[[5.5,15.5],[26.5,16.5]],rewards:[[15.5,18.5],[17.5,18.5]],
+    harbour:[10,15],
+    blocks:[
+      [3,7,26,14,'~'],[3,6,25,4,'S'],[2,8,6,9,'P'],[4,15,3,5,'V'],
+      [13,5,6,14,'P'],[14,13,4,7,'V'],[23,8,6,11,'P'],[24,4,5,5,'M'],
+      [9,10,4,2,'P'],[19,10,3,2,'P'],[7,13,2,2,'P'],[22,15,2,2,'P'],
+      [9,3,3,3,'M'],[29,10,2,3,'M']
+    ],
+    ropes:[[8,10],[22,10]],steps:[[5,9.2],[16,8.6],[25,8.5]],ramparts:[[3,6,4],[13,5,6],[24,18,5,'wall_timber_h']],
+    facilities:{still:[26,7.5],forge:[15.8,8.6],depot:[6.2,8.9]},
+    towers:[[5,16.3],[25.8,17.5]],
+    scenery:[
+      ['shipyard_drydock',[5.2,12.6],[16,13.7],[25.6,12.4]],
+      ['pirate_dock_shed',[10.8,11.5],[20.7,11.4]],
+      ['cannon_bastion_w',[3.1,9],[10.4,5.7]],['cannon_bastion_e',[27.6,6.5],[29.7,12.6]],
+      ['ship_pirate_galleon',[10.9,17.8],[20.3,20.4]],['ship_pirate_sloop_e',[20.4,15]],
+      ['ship_pirate_sloop_w',[8.5,21.8]],['boat_rowboat_cargo',[11.8,19.7],[22.1,13.2]],
+      ['boat_rowboat',[2.7,19.2],[27,20.9]],['prop_shipwreck_bow',[25,22.4]],
+      ['prop_crane_timber',[7.9,14.6],[13.6,11.4],[18.1,15.3],[22.6,16.1],[28.4,14.1]],
+      ['prop_anchor_heavy',[15,18.2],[6,19.6],[25.3,14.5]],['prop_rope_coil',[7.1,13.6],[17,16.1],[23.7,12.9]],
+      ['prop_skull_flag_tall',[9.3,4.4],[24.4,5.3],[17.9,6.5]],
+      ['prop_banner_crimson',[13.8,7],[23.6,9.1]],['prop_crate_stack',[4.6,9.4],[7.6,9.7],[19.7,9.6],[10.2,8.7]],
+      ['prop_brazier',[14.4,8.6],[17.6,8.6],[11.5,5.6]],['prop_campfire',[20.8,8.3],[11.9,8.4]],
+      ['prop_lantern_post',[4.1,18.2],[14.3,17.2],[17.8,17.2],[27.8,17.8]],
+      ['prop_reef_rock_lg',[2,4.6],[21,4.2],[29.5,20.6]],['prop_reef_rock_md',[13,3.8],[2.8,22],[15.7,22.1],[30,7.6]]
+    ]
+  }),
+  makeFortLayout({
+    id:'beacons',title:'烽火堡垒',center:[16,15.6],
+    guards:[[13.5,13.5],[10.5,11.5],[21.5,11.5],[17.5,15.5]],
+    reserves:[[6.5,8.5],[25.5,8.5]],rewards:[[14.5,16.5],[17.5,16.5]],
+    harbour:[16,8],
+    blocks:[
+      [4,5,24,14,'~'],[4,4,7,9,'S'],[21,4,7,9,'S'],[5,3,5,3,'M'],[22,3,5,3,'M'],
+      [9,9,4,6,'P'],[19,9,4,6,'P'],[12,11,8,7,'S'],[14,10,4,2,'P'],
+      [1,7,2,4,'M'],[29,7,2,4,'M'],[5,13,5,5,'P'],[22,13,5,5,'P'],
+      [7,17,5,3,'S'],[20,17,5,3,'S'],[11,17,3,2,'P'],[18,17,3,2,'P'],
+      [14,18,4,2,'V'],[3,11,2,2,'S'],[27,11,2,2,'S']
+    ],
+    ropes:[[3,9],[28,9]],steps:[[10.6,12.5],[20.5,12.5]],ramparts:[[5,5,5],[22,5,5],[7,19,5],[20,19,5]],
+    facilities:{still:[23.8,12.8],forge:[8.2,12.8],depot:[16,14.6]},
+    towers:[[7.4,7.3],[24.5,7.3]],
+    scenery:[
+      ['cannon_bastion_w',[2,10.4],[4.5,12.6],[8.2,19.3]],
+      ['cannon_bastion_e',[30,10.4],[27.6,12.6],[23.8,19.3]],
+      ['skull_sea_gate',[16,11.4]],['pirate_dock_shed',[6.8,16.6],[25.2,16.6]],
+      ['ship_pirate_sloop_e',[12.8,8.4]],['ship_pirate_sloop_w',[19.2,8.4]],
+      ['boat_rowboat',[10.8,16.7],[21.3,16.7]],['prop_shipwreck_bow',[3.5,18.8],[28.7,19]],
+      ['prop_skull_flag_tall',[5.3,4.4],[9.6,4.4],[22.4,4.4],[26.7,4.4],[15.8,19.4]],
+      ['prop_brazier',[5.8,7.2],[8.9,7.2],[23.1,7.2],[26.1,7.2],[13.5,12.5],[18.4,12.5],[14.5,18.9],[17.5,18.9]],
+      ['prop_banner_crimson',[11,10.2],[21,10.2],[13,15.5],[19,15.5]],
+      ['prop_campfire',[10.8,18.9],[21.3,18.9]],['prop_weapon_rack',[6.3,12.8],[9.9,12.8],[14,14.8]],
+      ['prop_cannonball_pile',[4.9,9.5],[27.1,9.5],[8.8,17.9],[23.2,17.9]],
+      ['prop_hanging_cage',[11.5,14.3],[20.5,14.3]],['prop_crate_stack',[17.8,14.9],[25.6,12.9]],
+      ['prop_reef_rock_lg',[2.3,5.7],[16.2,5.7],[29.7,5.7],[5,21.1],[27,21.1]],
+      ['prop_reef_rock_md',[12.8,4.8],[19.2,4.8],[2,14.2],[30,14.2],[12.5,22],[19.5,22]]
+    ]
+  })
+];
+function shuffledForts(){
+  const pool=fortLayouts.slice(),rng=seededRandom(mapSeed^0x26fc1a7b);
+  for(let i=pool.length-1;i>0;i--){
+    const j=Math.floor(rng()*(i+1));
+    [pool[i],pool[j]]=[pool[j],pool[i]];
+  }
+  return pool;
+}
 // 清剿双箱由战斗结算独立发放。这里只分配旧岛资源池，不生成额外掉落。
 function setupFortTreasure(o,saved){
-  const blocked=[...o.buildings.map(b=>b.pos),o.dockPos,o.cavePos,o.smithyPos,o.armoryPos].filter(Boolean);
-  const cells=fortCells.filter(c=>{
-    if(!'PSMGD'.includes(FORT_LAYOUT.terrain[c.ty][c.tx])) return false;
-    if(FORT_LAYOUT.placements.some(p=>{
+  const blocked=[...o.fort.rewards.map(pt=>fortTilePoint(o,pt)),...o.buildings.map(b=>b.pos),o.dockPos,o.cavePos,o.smithyPos,o.armoryPos].filter(Boolean);
+  const cells=o.fort.cells.filter(c=>{
+    if(!'PSMGD'.includes(o.fort.terrain[c.ty][c.tx])) return false;
+    if(o.fort.placements.some(p=>{
       if(p.id.startsWith('prop_treasure_chest') || p.layer==='reef') return false;
       const a=FORT_ASSETS[p.id];
       return Math.abs(c.x-p.x)<a.w/2+12 && c.y>p.y-a.pivot[1]-6 && c.y<p.y+24;
@@ -3098,7 +3248,7 @@ function insideIsland(o, x, y){
   if(o.shape) return !!o.shape.land[islandPixel(o,x,y)];
   if(o.fortScale){
     const {tx,ty}=fortCell(o,x,y);
-    return !!fortGrid[ty]?.[tx];
+    return !!o.fort.grid[ty]?.[tx];
   }
   if(o.coast){
     const dx = x - o.x, dy = y - o.y;
@@ -3122,7 +3272,7 @@ function insideIsland(o, x, y){
 function sampleOn(o, inset){
   if(o.shape) return maskLandPoint(o,inset);
   if(o.fortScale){
-    const c=fortCells[ri(0,fortCells.length-1)];
+    const c=o.fort.cells[ri(0,o.fort.cells.length-1)];
     return fortWorld(o,c.x,c.y);
   }
   for(let i=0;i<10&&o.lobes.length;i++){
@@ -3250,10 +3400,12 @@ function setupPirateStrongholds(arr){
     }
     if(best) chosen.push(best);
   }
+  const themes=shuffledForts();
   for(const o of chosen){
     o.originalBeasts = o.beasts;
     o.pirateBase = true;
-    o.name = '黑帆寨·' + o.name;
+    o.fort=themes.shift();
+    o.name='黑帆寨·'+o.fort.title+' · '+o.name;
     o.campChestDone = false;
     o.beasts = []; o.deferredBeasts = [];
     o.campCenter = {x: o.x, y: o.y};
@@ -3313,7 +3465,7 @@ function setCampStrength(b,g,hp){
   }
 }
 function addCampTowers(o,saved){
-  for(const p of FORT_LAYOUT.placements.filter(p=>p.id==='watchtower_beacon')){
+  for(const p of o.fort.placements.filter(p=>p.id==='watchtower_beacon')){
     const hp=saved?.[p.role];
     if(hp===0) continue;
     const {x,y}=fortWorld(o,p.x,p.y);
@@ -3328,12 +3480,12 @@ function addCampTowers(o,saved){
 function scaleCampDefenses(o,g){
   if(o.campChestDone || o.campEngaged || g<=o.campRank) return;
   // 开战前随进度增援；战斗和读档不补回伤亡。
-  const reinforcements=[[.33,208,432],[.67,816,400]];
-  for(const [threshold,x,y] of reinforcements){
+  for(const [i,point] of o.fort.reserves.entries()){
+    const threshold=[.33,.67][i];
     if(o.campRank>=threshold || g<threshold) continue;
-    const spot=fortWorld(o,x,y);
+    const spot=fortTilePoint(o,point);
     o.campGuardSpots.push(spot);
-    o.beasts.push(makeCampGuardObject(spot.x,spot.y,1,x));
+    o.beasts.push(makeCampGuardObject(spot.x,spot.y,1,point[0]*FORT_TILE));
   }
   o.campRank=g;
   for(const b of o.beasts) if(b.isCampPirate && b.hp>0) setCampStrength(b,g);
@@ -3971,7 +4123,7 @@ function save(){
         capturedForge: i.capturedForge ? true : undefined,
         campB: i.pirateBase && i.campBuildings ? campStructures(i).map(b => [Math.round(b.hp), b.ruined ? 1 : 0, b.stock || 0, +(b.prodT || 0).toFixed(2)]) : null,
         campDefense: i.pirateBase ? {rank:i.campRank, engaged:!!i.campEngaged,
-          towers:Object.fromEntries(FORT_LAYOUT.placements.filter(p=>p.id==='watchtower_beacon').map(p=>
+          towers:Object.fromEntries(i.fort.placements.filter(p=>p.id==='watchtower_beacon').map(p=>
             [p.role,Math.max(0,i.beasts.find(g=>g.tower===p.role)?.hp||0)]))} : undefined,
         campG: i.pirateBase ? i.beasts.filter(b => b.isCampPirate && !b.tower && b.hp > 0).map(b => Math.ceil(b.hp)) : null})),
       ships: ships.map(s => ({a: islands.indexOf(s.a), b: s.b ? islands.indexOf(s.b) : -1,
@@ -4076,7 +4228,8 @@ function load(){
           Object.assign(co,co.originalTerrain);
           delete co.fortScale;
           co.pirateBase = false;
-          co.name = co.name.replace('黑帆寨·','');
+          co.name=co.name.slice(('黑帆寨·'+co.fort.title+' · ').length);
+          delete co.fort;delete co.campPos;delete co.treasure;
           co.beasts = co.originalBeasts;
           co.campBuildings = [];
           addResourceNodes(co);
@@ -4085,7 +4238,7 @@ function load(){
         if(islands[i].pirateBase){
           const co=islands[i];
           // 旧海岸上的建造位可能位于新内港，保留原有建筑和工位绑定。
-          for(const pos of [...(co.buildSites||[]),...(co.buildings||[]).map(b=>b.pos),co.smithyPos,co.armoryPos]){
+          for(const pos of [...(co.buildSites||[]),...(co.buildings||[]).map(b=>b.pos),co.smithyPos,co.armoryPos,co.dockPos]){
             if(pos && !insideIsland(co,pos.x,pos.y)) Object.assign(pos,fortNearest(co,pos.x,pos.y));
           }
           co.campChestDone=!!r.campChestDone;
@@ -7042,16 +7195,16 @@ function checkStrongholdClear(o){
   const g1 = rollGear(1, null, 1);
   if(!addGear(g1)) state.res.wood += 12;
   dropPickup(o, o.campCenter.x, o.campCenter.y, 'relic', 1);
-  // 中央栈桥左右两侧，避开主楼、酒馆和清剿遗物。
+  // 每个主题预留两处清剿奖励位，与守卫和藏宝点分开。
   for(const tier of [1,2]){
-    const p=fortWorld(o,tier===1?480:544,400);
+    const p=fortTilePoint(o,o.fort.rewards[tier-1]);
     const chest=spawnCrate(p.x,p.y,tier,true);
     chest.shore=o;
     chest.vx=chest.vy=0;
   }
   SFX.play('goal');
   addJournalEvent('pirate-base-clear-' + islands.indexOf(o), 'milestone', '清剿黑帆海盗根据地：' + o.name, '击退了盘踞在岛上的黑帆海盗守军，缴获了海盗藏宝箱与大批补给。');
-  banner('🏴‍☠️ 清剿「' + o.name + '」成功！海盗被赶走，两只海盗藏宝箱已放在中央栈桥，走近即可收取（另有资源+材料入账）！', 3);
+  banner('🏴‍☠️ 清剿「' + o.name + '」成功！海盗被赶走，两只海盗藏宝箱已放在寨内栈桥，走近即可收取（另有资源+材料入账）！', 3);
   save(); updateHUD();
   return true;
 }
@@ -12795,10 +12948,6 @@ for(const asset of Object.values(FORT_ASSETS)){
   asset.img = new Image();
   asset.img.src = asset.src;
 }
-const fortLayers = {};
-for(const layer of ['reef','water_entity','entity','overhead']){
-  fortLayers[layer]=FORT_LAYOUT.placements.filter(p=>p.layer===layer).sort((a,b)=>a.y-b.y);
-}
 function fortSprite(c,id,x,y,t){
   const {img,w,h,pivot,frames,fps}=FORT_ASSETS[id];
   const frame=Math.floor(t*fps)%frames;
@@ -12826,12 +12975,12 @@ function fortPlanks(c,tx,ty,vertical){
   c.restore();
 }
 // 三帧水面共用地形底图缓存，避免每帧重画数百块瓦片。
-const fortBackgrounds=[];
-function fortBackground(t){
+function fortBackground(o,t){
+  const {backgrounds:fortBackgrounds,layers:fortLayers,cells:fortCells}=o.fort;
   const key=Math.floor(t*FORT_ASSETS.tile_water_deep.fps)%3;
   if(fortBackgrounds[key]) return fortBackgrounds[key];
   const canvas=document.createElement('canvas');
-  const {width_px,height_px,width_tiles,height_tiles,terrain,legend,bridges,stairs}=FORT_LAYOUT;
+  const {width_px,height_px,width_tiles,height_tiles,terrain,legend,bridges,stairs}=o.fort;
   canvas.width=width_px; canvas.height=height_px;
   const c=canvas.getContext('2d');
   c.imageSmoothingEnabled=false;
@@ -12863,14 +13012,14 @@ function fortBackground(t){
   }
   for(const {id,tx,ty} of [...bridges,...stairs]) fortSprite(c,id,(tx+.5)*FORT_TILE,(ty+1)*FORT_TILE,t);
   for(const p of [...fortLayers.reef,...fortLayers.water_entity]) fortSprite(c,p.id,p.x,p.y,t);
-  for(const {id,tx,ty} of FORT_LAYOUT.walls) fortSprite(c,id,(tx+.5)*FORT_TILE,(ty+1)*FORT_TILE,t);
+  for(const {id,tx,ty} of o.fort.walls) fortSprite(c,id,(tx+.5)*FORT_TILE,(ty+1)*FORT_TILE,t);
   return fortBackgrounds[key]=canvas;
 }
 const fortLights={black_sail_armory:22,watchtower_beacon:79,prop_brazier:20,prop_campfire:12,skull_sea_gate:42};
 // 缩放级别可为小数。先合成相机和要塞变换，再把整层原点对齐到画布像素。
 function fortTransform(o,x,y){
   const m=ctx.getTransform(),s=o.fortScale;
-  const left=x-FORT_LAYOUT.width_px*s/2,top=y-FORT_LAYOUT.height_px*s/2;
+  const left=x-o.fort.width_px*s/2,top=y-o.fort.height_px*s/2;
   ctx.setTransform(m.a*s,0,0,m.d*s,Math.round(m.e+left*m.a),Math.round(m.f+top*m.d));
 }
 function drawFortress(o,x,y,t){
@@ -12878,11 +13027,11 @@ function drawFortress(o,x,y,t){
   ctx.save();
   ctx.imageSmoothingEnabled=false;
   fortTransform(o,x,y);
-  ctx.drawImage(fortBackground(t),0,0);
+  ctx.drawImage(fortBackground(o,t),0,0);
+  const fortLayers=o.fort.layers;
   const lights=[],structures=campStructures(o);
   for(const q of o.treasure) fortSprite(ctx,q.left?'prop_treasure_chest_closed':'prop_treasure_chest_open',q.u,q.v,t);
   for(const layer of [fortLayers.entity,fortLayers.overhead]) for(const p of layer){
-    if(p.id.startsWith('prop_treasure_chest')) continue;
     const b=structures.find(b=>FORT_BUILDINGS[b.type]===p.id);
     const fallen=p.id==='watchtower_beacon' && !o.beasts.some(g=>g.tower===p.role && g.hp>0);
     if(fallen || (b && (b.ruined || b.hp<=0))){

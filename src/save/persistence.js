@@ -21,7 +21,7 @@ function save(){
         capturedForge: i.capturedForge ? true : undefined,
         campB: i.pirateBase && i.campBuildings ? campStructures(i).map(b => [Math.round(b.hp), b.ruined ? 1 : 0, b.stock || 0, +(b.prodT || 0).toFixed(2)]) : null,
         campDefense: i.pirateBase ? {rank:i.campRank, engaged:!!i.campEngaged,
-          towers:Object.fromEntries(FORT_LAYOUT.placements.filter(p=>p.id==='watchtower_beacon').map(p=>
+          towers:Object.fromEntries(i.fort.placements.filter(p=>p.id==='watchtower_beacon').map(p=>
             [p.role,Math.max(0,i.beasts.find(g=>g.tower===p.role)?.hp||0)]))} : undefined,
         campG: i.pirateBase ? i.beasts.filter(b => b.isCampPirate && !b.tower && b.hp > 0).map(b => Math.ceil(b.hp)) : null})),
       ships: ships.map(s => ({a: islands.indexOf(s.a), b: s.b ? islands.indexOf(s.b) : -1,
@@ -126,7 +126,8 @@ function load(){
           Object.assign(co,co.originalTerrain);
           delete co.fortScale;
           co.pirateBase = false;
-          co.name = co.name.replace('黑帆寨·','');
+          co.name=co.name.slice(('黑帆寨·'+co.fort.title+' · ').length);
+          delete co.fort;delete co.campPos;delete co.treasure;
           co.beasts = co.originalBeasts;
           co.campBuildings = [];
           addResourceNodes(co);
@@ -135,7 +136,7 @@ function load(){
         if(islands[i].pirateBase){
           const co=islands[i];
           // 旧海岸上的建造位可能位于新内港，保留原有建筑和工位绑定。
-          for(const pos of [...(co.buildSites||[]),...(co.buildings||[]).map(b=>b.pos),co.smithyPos,co.armoryPos]){
+          for(const pos of [...(co.buildSites||[]),...(co.buildings||[]).map(b=>b.pos),co.smithyPos,co.armoryPos,co.dockPos]){
             if(pos && !insideIsland(co,pos.x,pos.y)) Object.assign(pos,fortNearest(co,pos.x,pos.y));
           }
           co.campChestDone=!!r.campChestDone;

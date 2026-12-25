@@ -1,9 +1,9 @@
 // 清剿双箱由战斗结算独立发放。这里只分配旧岛资源池，不生成额外掉落。
 function setupFortTreasure(o,saved){
-  const blocked=[...o.buildings.map(b=>b.pos),o.dockPos,o.cavePos,o.smithyPos,o.armoryPos].filter(Boolean);
-  const cells=fortCells.filter(c=>{
-    if(!'PSMGD'.includes(FORT_LAYOUT.terrain[c.ty][c.tx])) return false;
-    if(FORT_LAYOUT.placements.some(p=>{
+  const blocked=[...o.fort.rewards.map(pt=>fortTilePoint(o,pt)),...o.buildings.map(b=>b.pos),o.dockPos,o.cavePos,o.smithyPos,o.armoryPos].filter(Boolean);
+  const cells=o.fort.cells.filter(c=>{
+    if(!'PSMGD'.includes(o.fort.terrain[c.ty][c.tx])) return false;
+    if(o.fort.placements.some(p=>{
       if(p.id.startsWith('prop_treasure_chest') || p.layer==='reef') return false;
       const a=FORT_ASSETS[p.id];
       return Math.abs(c.x-p.x)<a.w/2+12 && c.y>p.y-a.pivot[1]-6 && c.y<p.y+24;

@@ -36,10 +36,12 @@ function setupPirateStrongholds(arr){
     }
     if(best) chosen.push(best);
   }
+  const themes=shuffledForts();
   for(const o of chosen){
     o.originalBeasts = o.beasts;
     o.pirateBase = true;
-    o.name = '黑帆寨·' + o.name;
+    o.fort=themes.shift();
+    o.name='黑帆寨·'+o.fort.title+' · '+o.name;
     o.campChestDone = false;
     o.beasts = []; o.deferredBeasts = [];
     o.campCenter = {x: o.x, y: o.y};
@@ -99,7 +101,7 @@ function setCampStrength(b,g,hp){
   }
 }
 function addCampTowers(o,saved){
-  for(const p of FORT_LAYOUT.placements.filter(p=>p.id==='watchtower_beacon')){
+  for(const p of o.fort.placements.filter(p=>p.id==='watchtower_beacon')){
     const hp=saved?.[p.role];
     if(hp===0) continue;
     const {x,y}=fortWorld(o,p.x,p.y);
@@ -114,12 +116,12 @@ function addCampTowers(o,saved){
 function scaleCampDefenses(o,g){
   if(o.campChestDone || o.campEngaged || g<=o.campRank) return;
   // 开战前随进度增援；战斗和读档不补回伤亡。
-  const reinforcements=[[.33,208,432],[.67,816,400]];
-  for(const [threshold,x,y] of reinforcements){
+  for(const [i,point] of o.fort.reserves.entries()){
+    const threshold=[.33,.67][i];
     if(o.campRank>=threshold || g<threshold) continue;
-    const spot=fortWorld(o,x,y);
+    const spot=fortTilePoint(o,point);
     o.campGuardSpots.push(spot);
-    o.beasts.push(makeCampGuardObject(spot.x,spot.y,1,x));
+    o.beasts.push(makeCampGuardObject(spot.x,spot.y,1,point[0]*FORT_TILE));
   }
   o.campRank=g;
   for(const b of o.beasts) if(b.isCampPirate && b.hp>0) setCampStrength(b,g);

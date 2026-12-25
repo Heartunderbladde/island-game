@@ -157,7 +157,7 @@ function insideIsland(o, x, y){
   if(o.shape) return !!o.shape.land[islandPixel(o,x,y)];
   if(o.fortScale){
     const {tx,ty}=fortCell(o,x,y);
-    return !!fortGrid[ty]?.[tx];
+    return !!o.fort.grid[ty]?.[tx];
   }
   if(o.coast){
     const dx = x - o.x, dy = y - o.y;
@@ -181,7 +181,7 @@ function insideIsland(o, x, y){
 function sampleOn(o, inset){
   if(o.shape) return maskLandPoint(o,inset);
   if(o.fortScale){
-    const c=fortCells[ri(0,fortCells.length-1)];
+    const c=o.fort.cells[ri(0,o.fort.cells.length-1)];
     return fortWorld(o,c.x,c.y);
   }
   for(let i=0;i<10&&o.lobes.length;i++){
