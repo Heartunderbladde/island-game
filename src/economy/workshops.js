@@ -93,3 +93,21 @@ function forgeGear(o, station, type, q){
   if(gearOpen) renderGearPanel(true);
 }
 
+
+function captureCampForge(o){
+  if(o!==state.docked || !takeCampForge(o)) return;
+  SFX.play('build');
+  banner('已占领黑帆军械坊，可打造海盗武器');
+  save();updateDockPanel(true);updateHUD();
+}
+function forgePirateWeapon(o,id){
+  const recipe=PIRATE_RECIPES[id];
+  if(o!==state.docked || !o?.capturedForge || !o.campChestDone || !recipe?.weapon) return;
+  if(!canAfford(recipe.cost) || !pay(recipe.cost)) return;
+  const g={id:'g'+(++gearSeq),slot:'weapon',rarity:0,...recipe.weapon};
+  const ok=addGear(g);
+  SFX.play('upgrade');
+  banner(ok ? '⚒ 打造出 '+gearTitle(g)+' · '+gearStatText(g) : '装备库已满，'+g.name+'折算成木材+12');
+  save();updateDockPanel(true);updateHUD();
+  if(gearOpen) renderGearPanel(true);
+}

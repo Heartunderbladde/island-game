@@ -124,3 +124,18 @@ function scaleCampDefenses(o,g){
   o.campRank=g;
   for(const b of o.beasts) if(b.isCampPirate && b.hp>0) setCampStrength(b,g);
 }
+
+// 占领后移出敌方设施列表，船长和炮弹都不再锁定它。存档仍按原三座设施的顺序写入。
+function campStructures(o){
+  if(!o.capturedForge) return o.campBuildings;
+  const all=o.campBuildings.slice();
+  all.splice(1,0,o.capturedForge);
+  return all;
+}
+function takeCampForge(o){
+  if(!o?.pirateBase || !o.campChestDone || o.capturedForge || o.beasts.some(b=>b.isCampPirate && b.hp>0)) return false;
+  const index=o.campBuildings.findIndex(b=>b.type==='forge' && b.hp>0 && !b.ruined);
+  if(index<0) return false;
+  o.capturedForge=o.campBuildings.splice(index,1)[0];
+  return true;
+}

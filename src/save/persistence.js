@@ -17,7 +17,8 @@ function save(){
         buildings: i.buildings.map(b => ({type: b.type, level: b.level || 1, pos: b.pos,
           hp: b.hp, maxHp: b.maxHp, ruined: !!b.ruined})),
         campChestDone: !!i.campChestDone,
-        campB: i.pirateBase && i.campBuildings ? i.campBuildings.map(b => [Math.round(b.hp), b.ruined ? 1 : 0, b.stock || 0, +(b.prodT || 0).toFixed(2)]) : null,
+        capturedForge: i.capturedForge ? true : undefined,
+        campB: i.pirateBase && i.campBuildings ? campStructures(i).map(b => [Math.round(b.hp), b.ruined ? 1 : 0, b.stock || 0, +(b.prodT || 0).toFixed(2)]) : null,
         campDefense: i.pirateBase ? {rank:i.campRank, engaged:!!i.campEngaged,
           towers:Object.fromEntries(FORT_LAYOUT.placements.filter(p=>p.id==='watchtower_beacon').map(p=>
             [p.role,Math.max(0,i.beasts.find(g=>g.tower===p.role)?.hp||0)]))} : undefined,
@@ -165,6 +166,7 @@ function load(){
             addCampTowers(co,def?.towers);
           }
         }
+        if(r.capturedForge) takeCampForge(islands[i]);
         if(r.bossFinal && islands[i].boss){
           islands[i].boss.isFinal = true;
           islands[i].boss.maxHp = FINAL_BOSS_HP;

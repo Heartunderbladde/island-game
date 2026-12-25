@@ -27,7 +27,7 @@ function spawnCampChest(o, nearX, nearY, tier){
   spawnCrate(pt.x, pt.y, tier, true);
 }
 function damageCampBuilding(o, cb, rawDmg, srcCrew){
-  if(!cb || cb.ruined || cb.hp <= 0) return false;
+  if(!cb || cb===o.capturedForge || cb.ruined || cb.hp <= 0) return false;
   const dmg = Math.max(1, Math.round(rawDmg));
   cb.hp = Math.max(0, cb.hp - dmg); cb.flashT = 0.2;
   provokeCampNearby(o, cb.x, cb.y, 58, srcCrew);

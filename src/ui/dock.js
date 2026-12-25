@@ -17,13 +17,31 @@ function converterStatusHtml(b){
   }
   return '<div class="cardSub" style="color:#9fe08a">原料齐备 · 可转化</div>';
 }
+function pirateForgeHtml(o){
+  const forge=o.capturedForge || o.campBuildings.find(b=>b.type==='forge');
+  const title='<div class="card"><div class="cardHead"><b>⚒ 黑帆军械坊</b>';
+  if(!forge || forge.ruined || forge.hp<=0) return title+'<span class="tag lock">已毁，无法占领</span></div></div>';
+  if(!o.capturedForge){
+    return title+(o.campChestDone ? '<button id="captureForge">占领军械坊</button>' :
+      '<span class="tag lock">清剿守军和瞭望塔后可占领</span>')+'</div></div>';
+  }
+  let html=title+'<span class="tag ok">已占领</span></div>';
+  html+='<div class="cardSub">固定普通品质 · 装备库 '+state.gear.length+'/'+GEAR_CAP+
+    (state.gear.length>=GEAR_CAP?' · 已满，仍扣材料，武器折算为木材+12':'')+'</div>';
+  for(const [id,{weapon,cost}] of Object.entries(PIRATE_RECIPES)){
+    html+='<div class="cardHead"><b>'+weapon.icon+' '+weapon.name+'</b><button data-pirate-forge="'+id+'" '+
+      (canAfford(cost)?'>打造':'disabled>材料不足')+'</button></div>'+
+      '<div class="cardSub">'+gearStatText({...weapon,slot:'weapon'})+'</div><div class="chips">'+reqChips(cost)+'</div>';
+  }
+  return html+'</div>';
+}
 function updateDockPanel(force){
   if(!state.docked) return;
   if(!force && ($('dockPanel')._uiPointerDown || cargoEditing($('dockPanel')))) return;
   const o = state.docked;
   const duties=garrisonSummary(o);
   // 签名：内容没变就不重建 DOM（下拉选择/按钮操作不再被周期性重绘打断）
-  const sigNow = JSON.stringify([o.name,o.guardian && state.trophies[o.guardian.id],o.res,prio,o.garrison,o.campBuildings?.map(b=>b.hp),o.beasts.filter(b=>b.hp>0).length,aliveRaiders(o).length,caveStatus(o),
+  const sigNow = JSON.stringify([o.name,o.guardian && state.trophies[o.guardian.id],o.res,prio,o.garrison,o.campBuildings?.map(b=>b.hp),o.campChestDone,o.capturedForge && state.gear.length,o.beasts.filter(b=>b.hp>0).length,aliveRaiders(o).length,caveStatus(o),
     duties.text,duties.job?.phase,o.buildings.indexOf(duties.job?.building),o.stock,
     o.buildings.map(b => [b.type,b.level||1,Math.ceil(b.hp||0),!!b.ruined,b.pos]), o.dock, o.smithy, o.armory,
     cargoSignature(),
@@ -45,8 +63,9 @@ function updateDockPanel(force){
   }
   if(o.pirateBase){
     const guards = o.beasts.filter(b=>b.isCampPirate && b.hp>0).length;
-    html += '<div class="tip">'+(guards?'⚔ 黑帆守卫 '+guards+' 人 · 登岛即迎战':'✓ 守卫已清剿')+
-      ' · 剩余设施 '+o.campBuildings.filter(b=>b.hp>0).length+' 座。船长攻击或炮击可拆毁设施，缴获库存和海上宝箱。</div>';
+    html += '<div class="tip">'+(guards? '⚔ 黑帆守卫 '+guards+' 人 · 登岛即迎战':'✓ 守卫已清剿')+
+      ' · 敌方设施 '+o.campBuildings.filter(b=>b.hp>0).length+' 座。船长攻击或炮击可拆毁设施，缴获库存和海上宝箱。</div>';
+    html+=pirateForgeHtml(o);
   }
   const target = goalInfo(goal);
   html += '<div class="dim" style="font-size:.78em;margin-bottom:2px">点资源行设优先级：· 普通 → ★ 优先 → ✕ 禁采</div>';
@@ -161,6 +180,10 @@ function updateDockPanel(force){
   const prevDockScroll = $('dockPanel').scrollTop;
   $('dockPanel').innerHTML = html;
   $('btnGarrison').onclick = openGarrisonPanel;
+  if($('captureForge')) $('captureForge').onclick=()=>captureCampForge(o);
+  for(const button of $('dockPanel').querySelectorAll('[data-pirate-forge]')){
+    button.onclick=()=>forgePirateWeapon(o,button.dataset.pirateForge);
+  }
   $('dockPanel').scrollTop = prevDockScroll;
 }
 

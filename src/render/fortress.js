@@ -60,9 +60,9 @@ function drawFortress(o,x,y,t){
   ctx.scale(o.fortScale,o.fortScale);
   ctx.translate(-FORT_LAYOUT.width_px/2,-FORT_LAYOUT.height_px/2);
   ctx.drawImage(fortBackground(t),0,0);
-  const lights=[];
+  const lights=[],structures=campStructures(o);
   for(const layer of [fortLayers.entity,fortLayers.overhead]) for(const p of layer){
-    const b=o.campBuildings.find(b=>FORT_BUILDINGS[b.type]===p.id);
+    const b=structures.find(b=>FORT_BUILDINGS[b.type]===p.id);
     const fallen=p.id==='watchtower_beacon' && !o.beasts.some(g=>g.tower===p.role && g.hp>0);
     if(fallen || (b && (b.ruined || b.hp<=0))){
       const x=Math.round(p.x),y=Math.round(p.y);
@@ -84,9 +84,13 @@ function drawFortress(o,x,y,t){
     ctx.fillStyle=glow;ctx.fillRect(x-24,y-24,48,48);
   }
   ctx.restore();
-  for(const b of o.campBuildings){
+  for(const b of structures){
     if(b.ruined || b.hp<=0) continue;
     const bx=Math.round(b.x-cam.x),by=Math.round(b.y-cam.y);
+    if(b===o.capturedForge){
+      worldLabel('黑帆军械坊 · 已占领',bx,by-Math.round(FORT_ASSETS.black_sail_armory.pivot[1]*o.fortScale)-6,'#9fe08a',6);
+      continue;
+    }
     drawHitFlash(b,bx,by,12);
     ctx.fillStyle='#281b1e';ctx.fillRect(bx-12,by+4,24,3);
     ctx.fillStyle='#ff8f8f';ctx.fillRect(bx-11,by+5,Math.ceil(22*b.hp/b.maxHp),1);

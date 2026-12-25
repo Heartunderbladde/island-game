@@ -84,3 +84,9 @@ function addGear(g){
   return true;
 }
 
+
+// 仅占领后的黑帆军械坊可制造。沿用原武器槽和攻击类型，不加入随机池。
+const PIRATE_RECIPES = {
+  hook:{cost:{wood:12,stone:12,fiber:6}, weapon:{type:'sword',name:'海盗弯钩',icon:'🪝',atk:2,range:5,cd:.9}},
+  gun:{cost:{wood:18,stone:22,fiber:12}, weapon:{type:'musket',name:'粗制海盗火枪',icon:'🏴‍☠️',atk:4,range:56,cd:1.7}}
+};

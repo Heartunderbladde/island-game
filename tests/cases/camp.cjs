@@ -117,5 +117,69 @@ module.exports = async (ctx) => {
       o.campChestDone && o.campBuildings[0].ruined && !o.beasts.length,
       "load",
     );
+    nearIsl=o;
+    boat.x=o.x+o.R+20;boat.y=o.y;
+    toggleDock();
+    Object.assign(state.res,{wood:200,stone:200,fiber:200});
+    updateDockPanel(true);
+    check($('captureForge') && !o.capturedForge,'legacy cleared forge available');
+  });
+  const press=async selector=>{
+    const button=p.locator(selector);
+    if(p.viewportSize().width!==390) return button.click({timeout:3500});
+    await button.scrollIntoViewIfNeeded({timeout:3500});
+    const {x,y,width,height}=await button.boundingBox();
+    const session=await p.context().newCDPSession(p);
+    await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:x+width/2,y:y+height/2}]});
+    await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    await session.detach();
+  };
+  await press('#captureForge');
+  await run(()=>{
+    const o=state.docked, forge=o.capturedForge;
+    check(forge && !o.campBuildings.includes(forge) && !damageCampBuilding(o,forge,100),'friendly forge');
+    check($('dockPanel').scrollWidth<=$('dockPanel').clientWidth+1,'panel width');
+  });
+  await shot('pirate-armory');
+  await press('[data-pirate-forge=hook]');
+  await press('[data-pirate-forge=gun]');
+  await press('[data-pirate-forge=hook]');
+  await run(()=>{
+    check(state.res.wood===158 && state.res.stone===154 && state.res.fiber===176,'repeat recipe costs');
+    const hooks=state.gear.filter(g=>g.name==='海盗弯钩'), gun=state.gear.find(g=>g.name==='粗制海盗火枪');
+    check(hooks.length===2 && gun && hooks[0].id!==hooks[1].id,'crafted weapons');
+    for(const g of [hooks[0],gun]){
+      const standard=makeGear(g.type,0);
+      check(g.rarity===0 && g.atk<standard.atk && g.range<standard.range && g.cd>standard.cd &&
+        g.icon!==standard.icon && !GEAR_TYPES[g.type].names.flat().includes(g.name),'below ordinary and exclusive');
+    }
+    equipGear(hooks[0],0);equipGear(gun,1);
+    check(crewWeapon(captainUnit())===hooks[0] && crewWeapon(crew[1])===gun,'equip both');
+    state.res.stone=0;updateDockPanel(true);
+    check(document.querySelector('[data-pirate-forge]').disabled,'shortage');
+    state.res.stone=100;
+    while(state.gear.length<GEAR_CAP) addGear(makeGear('armor',0));
+    updateDockPanel(true);
+    check($('dockPanel').innerText.includes('武器折算为木材+12'),'full warning');
+    const wood=state.res.wood;
+    forgePirateWeapon(state.docked,'gun');
+    check(state.res.wood===wood-18+12 && state.gear.length===GEAR_CAP,'normal overflow');
+    save();
+  });
+  await p.reload();
+  await run(()=>{
+    const [o,other]=islands.filter(i=>i.pirateBase);
+    check(o.capturedForge?.type==='forge' && o.campChestDone && !checkStrongholdClear(o),'owned after reload');
+    check(crewWeapon({idx:0})?.name==='海盗弯钩' && crewWeapon({idx:1})?.name==='粗制海盗火枪','equipment saved');
+    state.docked=other;
+    captureCampForge(other);
+    check(!other.capturedForge,'defended');
+    damageCampBuilding(other,other.campBuildings.find(b=>b.type==='forge'),100);
+    for(const b of other.beasts){ b.hp=0; beastDeath(other,b); }
+    updateDockPanel(true);
+    check($('dockPanel').textContent.includes('已毁，无法占领') && !$('captureForge'),'ruined status');
+    const before=state.res.stone;
+    captureCampForge(other);forgePirateWeapon(other,'hook');
+    check(!other.capturedForge && state.res.stone===before,'ruined forge blocks crafting');
   });
 };
