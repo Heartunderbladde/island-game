@@ -231,12 +231,67 @@ function drawBoatHealthBar(bx, by, L, W, angle){
   ctx.strokeRect(x - .5, y - .5, bw + 1, bh + 1);
   ctx.restore();
 }
+function drawMainWake(p){
+  const age=1-p.life/.7;
+  const spread=Math.round(p.width*.29+age*(5+6*p.strength));
+  ctx.save();
+  ctx.translate(Math.round(p.x-cam.x),Math.round(p.y-cam.y));
+  ctx.rotate(p.angle);
+  ctx.globalAlpha*=p.strength*(1-age);
+  ctx.fillStyle='#91e0f5';
+  ctx.fillRect(-2,-1,3,2);
+  for(const side of [-1,1]){
+    ctx.fillRect(-4,side*spread-1,5,2);
+    ctx.fillStyle='#e6fcff';
+    ctx.fillRect(-2,side*(spread+1),3,1);
+    ctx.fillStyle='#91e0f5';
+    ctx.fillRect(-6,side*(spread-2),2,1);
+  }
+  ctx.restore();
+}
+function bowFoamStrength(){
+  const speed=state.docked||boarding?0:Math.hypot(boat.vx,boat.vy);
+  // 最后一段尾迹的余波同时控制停船时船首消散，不再产生新水滴。
+  const last=wake[wake.length-1];
+  return Math.max(mainWakeStrength(speed),last?last.strength*last.life/.7:0);
+}
+function drawBowFoam(L,W,t){
+  const power=bowFoamStrength();
+  if(power<=0)return;
+  ctx.save();
+  ctx.globalAlpha*=power;
+  const bow=L/2+5, edge=W/2+Math.round((W-14)/7);
+  for(const side of [-1,1]){
+    ctx.save();ctx.scale(1,side);
+    // 沿尖船首向两舷展开，水线和飞沫都在船体下方。
+    ctx.beginPath();
+    ctx.moveTo(bow-3,0);ctx.lineTo(bow+1,0);
+    ctx.quadraticCurveTo(bow+1,edge+4,L*.15,edge+2);
+    ctx.lineTo(-L*.33,edge+1);ctx.lineTo(L*.15,edge-1);
+    ctx.closePath();ctx.fillStyle='rgba(122,222,248,.72)';ctx.fill();
+    for(let i=0;i<6;i++){
+      const u=(t*(.76+.62*power)+i/6+(side===1 ? .13 : 0))%1;
+      const x=Math.round(bow+1-(bow+L*.32)*u*u);
+      const y=Math.round(Math.min(1,u*2.3)*(edge+1));
+      ctx.fillStyle=u<.63?'#f1ffff':'#a2e8ff';
+      ctx.fillRect(x-2,y,3,u<.55?2:1);
+      if(i%2===0 && u<.78){
+        const spray=Math.round(1+Math.sin(u*4)*power*5);
+        ctx.fillRect(x-1,y+spray,1,1);
+        ctx.fillRect(x-4,y+spray+1,2,1);
+      }
+    }
+    ctx.restore();
+  }
+  ctx.restore();
+}
 function drawBoat(t){
   const bob=state.docked?Math.sin(t*2):0,bx=Math.round(boat.x-cam.x),by=Math.round(boat.y-cam.y+bob);
   const hl=state.up.hull,sl=state.up.sail,{L,W}=boatHullDims(hl);
   const hullAngle=Number.isFinite(boat.angle)?boat.angle:0;
   ctx.save();ctx.globalAlpha=.24;ctx.fillStyle='#06243f';ell(bx,by+W*0.28,L*.56,W*.74);ctx.restore();
   ctx.save();ctx.translate(bx,by);ctx.rotate(hullAngle);
+  drawBowFoam(L,W,t);
   drawBoatHullArt(hl,L,W,t);
   drawBoatSailArt(sl,L,W,t);
   const cn=state.up.cannon;

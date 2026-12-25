@@ -248,6 +248,23 @@ function drawAutoNavWorld(t){
   ctx.fillStyle = '#ffd94a'; ctx.fillRect(x, y - 18, 1, 12); ctx.fillRect(x + 1, y - 18, 6, 4);
   ctx.restore();
 }
+function mainWakeStrength(speed){
+  return Math.min(1,Math.max(0,(speed-6)/65));
+}
+function emitMainWake(speed,dt){
+  const strength=mainWakeStrength(speed);
+  if(!strength){wakeT=0;return;}
+  wakeT-=dt;
+  if(wakeT>0)return;
+  wakeT=.09;
+  // 使用当前船尾而非船心，航向保留在水面采样点上，转向时旧浪不跟转。
+  const {L,W}=boatHullDims(state.up.hull);
+  const angle=boat.angle,stern=L/2+3;
+  wake.push({
+    x:boat.x-Math.cos(angle)*stern,y:boat.y-Math.sin(angle)*stern,
+    angle,width:W,strength,life:.7
+  });
+}
 function updateBoat(dt){
   if(state.docked || boarding) return;
   let ix = 0, iy = 0;
@@ -283,14 +300,7 @@ function updateBoat(dt){
     boat.angle += angDiff(boat.angle, heading) * Math.min(1, dt*12);
     boat.angle = angDiff(0, boat.angle);
   }
-  if(s > 12){
-    wakeT -= dt;
-    if(wakeT <= 0){
-      wakeT = 0.09;
-      wake.push({x: boat.x - Math.cos(boat.angle)*9,
-                 y: boat.y - Math.sin(boat.angle)*9, life: 0.7});
-    }
-  }
+  emitMainWake(s,dt);
   // 漏水：持续掉耐久，扣到 0 正常沉船（不再 1 点保底）
   if(boat.leak){
     boat.hp -= dt*0.6;

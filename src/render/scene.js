@@ -7,10 +7,7 @@ function render(t){
   drawWind(t);
   for(const c of crates) drawCrate(c, t);
   for(const o of islands) drawIsland(o, t);
-  for(const p of wake){
-    ctx.fillStyle = 'rgba(200,235,255,' + (p.life*0.9).toFixed(2) + ')';
-    ctx.fillRect(Math.round(p.x-cam.x), Math.round(p.y-cam.y), 2, 1);
-  }
+  for(const p of wake)drawMainWake(p);
   for(const s of ships) drawShip(s, t);
   for(const p of pirates) drawPirate(p, t);
   drawBossFx(t);
