@@ -10717,8 +10717,121 @@ function drawRaider(b, t){
   if(g>0.65){ctx.fillStyle='#171a24';ctx.fillRect(x-5,y-16,2,3);ctx.fillRect(x+3,y-17,2,4)}
   ctx.restore();
 }
+// 位移决定步幅，冷却回升代表一次实际命中。离开战斗后冷却会停住，扑咬仍须收势。
+const beastMotion=new WeakMap();
+function islandBeastPose(b,t){
+  let m=beastMotion.get(b);
+  if(!m){
+    m={x:b.x,y:b.y,stride:0,moved:-Infinity,hit:-Infinity,cool:0};
+    beastMotion.set(b,m);
+  }
+  const d=Math.hypot(b.x-m.x,b.y-m.y);
+  if(d>.001){
+    m.stride=(m.stride+d*.78)%(Math.PI*2);
+    m.moved=t;m.x=b.x;m.y=b.y;
+  }
+  if(b.aggro && b.atkT>0 && b.atkT>m.cool)m.hit=t;
+  m.cool=b.atkT||0;
+  const kind=Math.floor(b.seed||0)%3;
+  const cycle=t*(3+kind*.6)+(b.seed||0);
+  const moving=t-m.moved<.1,age=t-m.hit;
+  const key=age<.24?'attack':b.aggro?'alert':moving?'move':'idle';
+  return {
+    key,kind,
+    step:moving?Math.round(2*Math.sin(m.stride)):0,
+    bob:moving?-Math.round(Math.abs(Math.sin(m.stride))):Math.sin(cycle)>.55?-1:0,
+    tail:Math.round(Math.sin(cycle*1.7)),
+    thrust:key==='attack'?Math.round(4*(1-age/.24)):0
+  };
+}
+
+// 分层的小像素块，坐标以足底为基准。背、头和尾可各自随步态移动。
+const islandBeastArt=[
+  { // 野猪：拱背、鬃毛、獠牙和卷尾
+    colors:['#231b27','#55313a','#894533','#bc6840','#efaf69','#ffddaa','#d87b71'],
+    back:['...a.a.aa.a..','..abababbaba.','.abccbcbbccaa','abddcccccddcb','adcddcccdcccb','accdcccccbbbb','abccccbbbbbaa','.abbbbbaaa...','..aaaaa......'],
+    head:['..aa.....','a.acaa...','abdddcaa.','.bceccca.','.bcccccaa','..bcbbagg','..abbbaga','...aaaaaa'],
+    tail:['.aa..','a..aa','aa..a','.....'],
+    y:-9,headY:-8,tailY:-7
+  },
+  { // 灰狼：尖耳、银鬃、白颊和蓬松的白尾尖
+    colors:['#182238','#384665','#556e89','#809bb0','#becfda','#fff0cd'],
+    back:['.........aa.a','..aaaaaaacdaa','.adeeddccedda','acdcccccddeca','acccbbcceedba','abbbbeeeeefea','.abbaaaaabfaa','..aa.....aa..'],
+    head:['.a...a....','.aa.aa....','.adaeca...','acdddecaa.','accbeccca.','.ceefffffa','.aeeffaaaa','..afeaa...','...aa.....'],
+    tail:['.....aaaa','...aaddca','..adcccb.','.aeccba..','afebaa...','aaa......'],
+    y:-9,headY:-11,tailY:-7
+  },
+  { // 巨蜥：长尾、斑纹、锯齿背鳍和低伏的下颚
+    colors:['#102933','#185450','#218168','#60af63','#b9d961','#ffe58b'],
+    back:['...a..a..a...','..adaadaada..','.adcedcedceaa','adcccccccccca','abdeccdeccdeb','abcccccccbbaa','.abeeeeeeea..','..aaaaaaaa...'],
+    head:['.aaaaaa...','adedeedaa.','bccccccdda','bccbbbbbaa','.aeeeeeaa.','..aaaaaa..'],
+    tail:['a..........','aa.........','.aaa...aaaa','..aadaadcca','...aaccbbba','.....aaaaa.'],
+    y:-7,headY:-6,tailY:-5
+  }
+].map(art=>{
+  for(const part of ['back','head','tail']){
+    const rows=art[part],tile=document.createElement('canvas');
+    tile.width=rows[0].length;tile.height=rows.length;
+    const g=tile.getContext('2d');
+    rows.forEach((row,y)=>[...row].forEach((ch,x)=>{
+      if(ch==='.')return;
+      g.fillStyle=art.colors[ch.charCodeAt(0)-97];g.fillRect(x,y,1,1);
+    }));
+    art[part]=tile;
+  }
+  return art;
+});
+
+function paintIslandBeast(b,t,growth){
+  const {kind,key,step,bob,tail,thrust}=islandBeastPose(b,t);
+  const art=islandBeastArt[kind], [ink,dark,mid,light]=art.colors;
+  const boar=kind===0,wolf=kind===1,alert=b.aggro;
+  const lean=Math.round(thrust/2), rise=boar?0:thrust>1?-1:0;
+  const y=art.y+bob+rise;
+  function px(color,x,y,w=1,h=1){ctx.fillStyle=color;ctx.fillRect(x,y,w,h)}
+  ctx.imageSmoothingEnabled=false;
+  ctx.drawImage(art.tail,-5-art.tail.width+lean,art.tailY+tail+bob);
+  for(const side of [-1,1]){
+    for(const front of [-1,1]){
+      const lift=side*front*step>0?-1:0;
+      const x=front*4+side+side*front*step+(front>0?thrust:0);
+      px(ink,x,-3+rise,3,5+lift);px(side>0?mid:dark,x,-3+rise,2,4+lift);
+      px(ink,x,1+lift+rise,boar?3:4);
+      if(!boar)px(wolf?'#becfda':'#b9d961',x+2,lift+rise,2);
+    }
+  }
+  ctx.drawImage(art.back,-7+lean,y);
+  if(growth>.45)px('#ad503a',-4+lean,y+3,5);
+  if(growth>.7){
+    for(const k of [-4,-1]){px('#ead9b7',k+lean,y-2,1,3);px('#a88a65',k+lean+1,y);}
+    px('#782f30',-6+lean,y+4,2,2);
+  }
+  // 冲撞时压低口鼻，狼和蜥蜴前扑时张颚。
+  const hy=art.headY+bob+(alert?1:0)+(boar?Math.min(lean,1):rise);
+  if(thrust)px(dark,3+lean,hy+(boar?3:wolf?4:2),thrust,3);
+  ctx.translate(2+thrust,hy);
+  ctx.drawImage(art.head,0,0);
+  const eyeY=boar?4:wolf?4:2;
+  px(ink,4,eyeY-1,2,2);px(alert?'#ff613b':'#ffdc72',5,eyeY);
+  if(boar||wolf){
+    const ear=alert?-1:tail===1?1:0;
+    px(ink,1,ear,2,3);px(light,2,ear+1,1,2);
+  }
+  const jaw=boar?6:wolf?5:3;
+  if(key==='attack' && !boar){
+    px(ink,4,jaw,6,3);px('#db6863',5,jaw+1,4);px('#fff2cd',8,jaw);
+  }
+  if(boar){
+    px('#fff1cc',5,6,2);px('#fff1cc',6,5);px(ink,8,5);
+  }
+  if(growth>.2)px('#fff1cc',7,jaw,1,2);
+  if(growth>.45){
+    px('#f3dfa4',3,-1,1,3);px('#f3dfa4',6,0,1,2);
+  }
+}
+
 function drawBeast(b, t){
-  if(b.hp <= 0) return;
+  if(b.hp <= 0){beastMotion.delete(b);return;}
   const x = Math.round(b.x - cam.x), y = Math.round(b.y - cam.y);
   drawHitFlash(b,x,y,b.isBoss?14:7);
   const boss = !!b.isBoss, finalB = !!b.isFinal;
@@ -10739,48 +10852,10 @@ function drawBeast(b, t){
   if(boss) ctx.scale(finalB ? 3.0 : 2.0, finalB ? 3.0 : 2.0);
   else ctx.scale(1+0.25*growth,1+0.25*growth);
   if(b.flip < 0) ctx.scale(-1, 1);
-  const bob = Math.round(Math.sin(t*(boss ? 3 : 6+2*growth) + seed)*0.5);
   if(!boss){
-    const kind = Math.floor(seed) % 3;
-    if(kind === 0){ // 野猪
-      ctx.fillStyle = '#5d3620'; ctx.fillRect(-5, -4+bob, 8, 5);
-      ctx.fillStyle = '#8a5534'; ctx.fillRect(-4, -5+bob, 6, 2);
-      ctx.fillStyle = '#6a3d26'; ctx.fillRect(2, -4+bob, 4, 4);
-      ctx.fillStyle = '#9a6240'; ctx.fillRect(2, -4+bob, 3, 1);
-      ctx.fillStyle = '#6a3d26'; ctx.fillRect(2, -6+bob, 2, 2);
-      ctx.fillStyle = '#f0e0c8'; ctx.fillRect(5, -2+bob, 2, 1);
-      ctx.fillStyle = b.aggro ? '#ff4a4a' : '#20150e'; ctx.fillRect(4, -3+bob, 1, 1);
-      ctx.fillStyle = '#3e2a1a'; ctx.fillRect(-4, -1+bob, 1, 2); ctx.fillRect(0, -1+bob, 1, 2);
-      ctx.fillStyle = '#3e2a1a'; ctx.fillRect(-6, -3+bob, 1, 1);
-    } else if(kind === 1){ // 灰狼
-      ctx.fillStyle = '#505660'; ctx.fillRect(-5, -4+bob, 8, 4);
-      ctx.fillStyle = '#737a86'; ctx.fillRect(-4, -5+bob, 6, 2);
-      ctx.fillStyle = '#606773'; ctx.fillRect(2, -4+bob, 4, 4);
-      ctx.fillStyle = '#606773'; ctx.fillRect(2, -6+bob, 1, 2); ctx.fillRect(4, -6+bob, 1, 2);
-      ctx.fillStyle = b.aggro ? '#ffe15a' : '#d8d0b0'; ctx.fillRect(4, -3+bob, 1, 1);
-      ctx.fillStyle = '#2e3238'; ctx.fillRect(-4, -1+bob, 1, 2); ctx.fillRect(1, -1+bob, 1, 2);
-      ctx.fillStyle = '#737a86'; ctx.fillRect(-7, -3+bob, 2, 2); ctx.fillRect(-8, -4+bob, 1, 2);
-    } else { // 巨蜥
-      ctx.fillStyle = '#4a6d35'; ctx.fillRect(-5, -4+bob, 8, 4);
-      ctx.fillStyle = '#6c904a'; ctx.fillRect(-4, -5+bob, 6, 2);
-      ctx.fillStyle = '#7fa755'; ctx.fillRect(-3, -6+bob, 1, 1); ctx.fillRect(0, -6+bob, 1, 1);
-      ctx.fillStyle = '#3d5c2b'; ctx.fillRect(2, -4+bob, 4, 4);
-      ctx.fillStyle = b.aggro ? '#ff5a4a' : '#e8d86a'; ctx.fillRect(4, -3+bob, 1, 1);
-      ctx.fillStyle = '#2f4722'; ctx.fillRect(-4, -1+bob, 1, 2); ctx.fillRect(1, -1+bob, 1, 2);
-      ctx.fillStyle = '#2f4722'; ctx.fillRect(-7, -2+bob, 2, 1);
-    }
-    if(growth > 0.20){
-      ctx.fillStyle='#f0e0c8';ctx.fillRect(5,-1+bob,3,1);ctx.fillRect(6,-3+bob,2,1);
-    }
-    if(growth > 0.45){
-      ctx.fillStyle='#d8d0b0';ctx.fillRect(2,-9+bob,1,3);ctx.fillRect(5,-8+bob,1,3);
-      ctx.fillStyle='#8a4a3a';ctx.fillRect(-4,-6+bob,5,1);
-    }
-    if(growth > 0.70){
-      ctx.fillStyle='#c8c0a8';ctx.fillRect(-4,-8+bob,1,3);ctx.fillRect(-1,-8+bob,1,3);
-      ctx.fillStyle='#7a2f2f';ctx.fillRect(-6,-5+bob,2,2);
-    }
+    paintIslandBeast(b,t,growth);
   } else {
+    const bob = Math.round(Math.sin(t*3 + seed)*0.5);
     // 巨兽 / 深渊之主
     if(finalB){
       ctx.fillStyle = '#2a1436';
