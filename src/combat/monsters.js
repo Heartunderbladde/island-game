@@ -1,6 +1,6 @@
 const NORMAL_MONSTERS = [
-  {id: 'shark', name: '礁鲨', hp: 10, dmg: 3, speed: 24, color: '#52798a'},
-  {id: 'eel',   name: '盲鳗', hp: 12, dmg: 2, speed: 27, color: '#7a8a52'}
+  {id: 'shark', name: '礁鲨', hp: 13, dmg: 4, speed: 24, color: '#52798a'},
+  {id: 'eel',   name: '盲鳗', hp: 15, dmg: 3, speed: 27, color: '#7a8a52'}
 ];
 // 水面坐标是躯干中心，陆战坐标为落脚点。r 与陆战既有 combatRadius 一致。
 const monsterBodies = {
@@ -119,7 +119,7 @@ function fireMonsterSkill(m, id){
   cueMonsterAction(m,id);
   if(id === 'shockRings'){
     const n = m.type.id === 'crab' ? (enraged ? 3 : 2) : (enraged ? 4 : 3);
-    const dmg = m.type.id === 'crab' ? 6 : 5;
+    const dmg = m.type.id === 'crab' ? 9 : 8;
     for(let i = 0; i < n; i++){
       addZone({type: 'ring', x: m.x, y: m.y, r: 20 + i*60, warn: monsterWarnTime[id] + i*0.3,
         activeT: 0.2, dmg: dmg, leak: 0.22, speed: 150, maxR: 480,
@@ -135,7 +135,7 @@ function fireMonsterSkill(m, id){
       const vx = a.x + Math.cos(ang)*d, vy = a.y + Math.sin(ang)*d;
       addZone({type: 'circle', x: vx, y: vy, r: 55, warn: monsterWarnTime[id], activeT: 0.2,
         src: src + '·触手漩涡', color: '120,180,255',
-        onFire: z => bossVortexes.push({x: z.x, y: z.y, r: 55, life: 4, slowMul: 0.55, pull: 22, dps: 2})});
+        onFire: z => bossVortexes.push({x: z.x, y: z.y, r: 55, life: 4, slowMul: 0.55, pull: 22, dps: 3})});
     }
     floatText(m.x, m.y - monsterBody(m).h/2 - 20, '触手漩涡', '#8fd3ff');
   } else if(id === 'inkFan'){
@@ -143,7 +143,7 @@ function fireMonsterSkill(m, id){
     for(let i = 0; i < 5; i++){
       const ang = base + (i - 2)*0.14;
       bossShots.push({x: m.x, y: m.y, dx: Math.cos(ang), dy: Math.sin(ang),
-        speed: 90, dmg: 3, color: '120,90,180', r: 7, src: src + '·墨潮', leak: 0});
+        speed: 90, dmg: 5, color: '120,90,180', r: 7, src: src + '·墨潮', leak: 0});
     }
     floatText(m.x, m.y - monsterBody(m).h/2 - 20, '墨潮弹幕', '#b48fe0');
     SFX.play('pirate');
@@ -154,7 +154,7 @@ function fireMonsterSkill(m, id){
   } else if(id === 'waveLine'){
     const ang = Math.atan2(a.y - m.y, a.x - m.x);
     addZone({type: 'line', x: m.x, y: m.y, a: ang, len: 500, w: 90,
-      warn: monsterWarnTime[id], activeT: 0.3, dmg: 9, leak: 0.35,
+      warn: monsterWarnTime[id], activeT: 0.3, dmg: 14, leak: 0.35,
       src: src + '·巨浪冲撞', color: '140,220,255'});
     floatText(m.x, m.y - monsterBody(m).h/2 - 20, '巨浪冲撞', '#8fd3ff');
   } else if(id === 'waterJets'){
@@ -162,7 +162,7 @@ function fireMonsterSkill(m, id){
     for(let i = 0; i < n; i++){
       const ang = rnd(0, Math.PI*2), d = i === 0 ? 0 : rnd(20, 70);
       addZone({type: 'circle', x: a.x + Math.cos(ang)*d, y: a.y + Math.sin(ang)*d,
-        r: 36, warn: monsterWarnTime[id], activeT: 0.25, dmg: 6, leak: 0,
+        r: 36, warn: monsterWarnTime[id], activeT: 0.25, dmg: 10, leak: 0,
         src: src + '·水柱喷发', color: '140,220,255'});
     }
   } else if(id === 'charge'){
@@ -225,14 +225,14 @@ function monsterSkills(m, dt){
     collideIslands(m, monsterBody(m).r);
     if(!c.hitBoat && !state.docked && Math.hypot(boat.x-m.x, boat.y-m.y) < monsterBody(m).r+10){
       c.hitBoat = true;
-      damageBoat(m.type.dmg + 4, m.type.name + '冲撞', 0.3);
+      damageBoat(m.type.dmg + 7, m.type.name + '冲撞', 0.3);
       boat.x += c.dx * 18; boat.y += c.dy * 18;
     }
     for(const s of ships.slice()){
       if(c.hitShips.indexOf(s) >= 0) continue;
       if(Math.hypot(s.x-m.x, s.y-m.y) < monsterBody(m).r+9){
         c.hitShips.push(s);
-        damageShip(s, m.type.dmg + 5, m.type.name + '冲撞');
+        damageShip(s, m.type.dmg + 8, m.type.name + '冲撞');
       }
     }
     if(c.t <= 0) m.charge = null;
@@ -456,6 +456,11 @@ function awakenFinalBoss(){
   bo.boss.maxHp = FINAL_BOSS_HP;
   bo.boss.hp = FINAL_BOSS_HP;
   bo.boss.respawnT = 0;
+  // 已在本次航程交过手的巨兽可能还带有旧招式和施法倒计时。
+  bo.boss.skills=null;
+  bo.boss.casting=false;
+  bo.boss.phase=1;
+  monsterActions.delete(bo.boss);
   bo.boss.slamT = 4;
   bo.name = '👑 深渊之主';
   banner('👑 四枚潮汐密钥齐聚方舟之心，深渊之主苏醒！准备五名全副武装的船员');

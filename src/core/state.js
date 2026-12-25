@@ -30,7 +30,7 @@ const state = {
 const prio = {wood: 'normal', stone: 'normal', fiber: 'normal', food: 'normal', water: 'normal'};
 let goal = null;
 let gearSeq = 0;
-const FINAL_BOSS_HP = 1800;
+const FINAL_BOSS_HP = 2160;
 // 日历/昼夜：day、dayTime 会被 load() 提前引用，必须先于 load() 声明，否则读档会在 TDZ 处中断
 let day = 1, dayTime = 0.25; // dayTime 0..1
 const HAS_SAVE_AT_BOOT = (() => { try{return !!localStorage.getItem(SAVE_KEY)}catch(e){return false} })();

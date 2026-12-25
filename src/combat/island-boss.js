@@ -8,7 +8,7 @@ function groundRing(b, o, z, radius){
     if(c.st === 'down' || c.st === 'injured' || c.st === 'rest') continue;
     const d = Math.hypot(c.x - z.x, c.y - z.y);
     if(Math.abs(d - radius) < 8){
-      const dmg = Math.max(2, (b.isFinal ? 10 : 8) - crewDefense(c));
+      const dmg = Math.max(2, (b.isFinal ? 14 : 8) - crewDefense(c));
       c.hp -= dmg;
       if(c.hp <= 0) killCrewInCombat(c,b);
     }
@@ -68,7 +68,7 @@ function fireIslandBossSkill(b, o, id){
     for(let i = 0; i < n; i++){
       const c = targets[i];
       addZone({type: 'circle', x: c.x, y: c.y, r: 40, warn: monsterWarnTime[id], activeT: 0.25,
-        color: '140,220,255', onFire: z => jetsHitCrew(z, 10)});
+        color: '140,220,255', onFire: z => jetsHitCrew(z, 14)});
     }
     banner('🌊 ' + name + '召唤水柱！');
   }

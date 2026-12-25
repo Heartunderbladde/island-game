@@ -120,7 +120,7 @@ function updateBeasts(dt){
     const aggroR = (b.isRaider || boss) ? 100000 : bs.aggro;
     const enraged = finalBoss && b.hp < b.maxHp*0.35;
     const chaseSp = b.isRaider ? (b.raidSpeed || 25) : boss ? (finalBoss ? 24 : 16)*(enraged ? 1.35 : 1) : bs.speed;
-    const biteDmg = b.isRaider ? (b.raiderDmg || 3) : boss ? (finalBoss ? 11+2*(b.phase||1) : 5) : bs.dmg;
+    const biteDmg = b.isRaider ? (b.raiderDmg || 3) : boss ? (finalBoss ? 13+2*(b.phase||1) : 5) : bs.dmg;
     if(b.isBoss && isDocked) islandBossSkills(b, o, dt);
     if(b.hp <= 0){
       if(b.isRaider) continue;
@@ -148,7 +148,7 @@ function updateBeasts(dt){
           flashes.push({x:b.x, y:b.y, r:48, life:0.7, color:'190,90,255'});
           SFX.play('breach');
           for(const v of victims){
-            const dmg = Math.max(2, 10+2*(b.phase||1) - crewDefense(v));
+            const dmg = Math.max(2, 11+2*(b.phase||1) - crewDefense(v));
             v.hp -= dmg;
             floatText(v.x, v.y-10, '深渊震荡', '#c27bff');
             if(v.hp <= 0) killCrewInCombat(v,b);

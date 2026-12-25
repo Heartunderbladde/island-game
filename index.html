@@ -3513,10 +3513,10 @@ function takeCampForge(o){
 }
 // 四枚潮汐密钥沿用原存档 ID。洞穴守卫不参与海上遭遇。
 const MONSTER_TYPES = [
-  {id: 'kraken',    name: '深海巨章', trophy: '巨章吸盘',   hp: 96,  dmg: 12, speed: 36, color: '#2a6a4a'},
-  {id: 'leviathan', name: '利维坦',   trophy: '利维坦之牙', hp: 108, dmg: 13, speed: 38, color: '#3a5a8a'},
-  {id: 'serpent',   name: '幽灵海蛇', trophy: '海蛇毒牙',   hp: 92,  stars: '★',   caveTarget: [2800, 9500]},
-  {id: 'crab',      name: '远古巨蟹', trophy: '巨蟹巨螯',   hp: 116, stars: '★★★', caveTarget: [13200, 9500]}
+  {id: 'kraken',    name: '深海巨章', trophy: '巨章吸盘',   hp: 230, dmg: 16, speed: 36, color: '#2a6a4a'},
+  {id: 'leviathan', name: '利维坦',   trophy: '利维坦之牙', hp: 300, dmg: 19, speed: 38, color: '#3a5a8a'},
+  {id: 'serpent',   name: '幽灵海蛇', trophy: '海蛇毒牙',   hp: 730,  dmg: 11, stars: '★',   caveTarget: [2800, 9500]},
+  {id: 'crab',      name: '远古巨蟹', trophy: '巨蟹巨螯',   hp: 1200, dmg: 15, stars: '★★★', caveTarget: [13200, 9500]}
 ];
 // Prefer separate islands. On cave-heavy maps keep both entrances and their progress independent.
 function setupGuardianCaves(islands,startingIsland){
@@ -3576,7 +3576,7 @@ function showCaveParty(o,exploring){
     const crab=o.guardian.id==='crab';
     const enemies=[0,1,2].map(i=>{
       const boss=i===1,hp=boss?o.guardian.hp:crab?19:10;
-      return {side:1,guardian:boss?o.guardian.id:null,hp,maxHp:hp,atk:boss?(crab?8:5):(crab?4:2),
+      return {side:1,guardian:boss?o.guardian.id:null,hp,maxHp:hp,atk:boss?o.guardian.dmg:(crab?4:2),
         x:i===0?220:boss?211:184,y:formationY(i,3),range:i===0?38:10,ranged:i===0,speed:boss?12:15,
         cd:boss?1.3:1,atkT:.4,flash:0,lunge:0};
     });
@@ -4152,7 +4152,7 @@ const state = {
 const prio = {wood: 'normal', stone: 'normal', fiber: 'normal', food: 'normal', water: 'normal'};
 let goal = null;
 let gearSeq = 0;
-const FINAL_BOSS_HP = 1800;
+const FINAL_BOSS_HP = 2160;
 // 日历/昼夜：day、dayTime 会被 load() 提前引用，必须先于 load() 声明，否则读档会在 TDZ 处中断
 let day = 1, dayTime = 0.25; // dayTime 0..1
 const HAS_SAVE_AT_BOOT = (() => { try{return !!localStorage.getItem(SAVE_KEY)}catch(e){return false} })();
@@ -7504,7 +7504,7 @@ function groundRing(b, o, z, radius){
     if(c.st === 'down' || c.st === 'injured' || c.st === 'rest') continue;
     const d = Math.hypot(c.x - z.x, c.y - z.y);
     if(Math.abs(d - radius) < 8){
-      const dmg = Math.max(2, (b.isFinal ? 10 : 8) - crewDefense(c));
+      const dmg = Math.max(2, (b.isFinal ? 14 : 8) - crewDefense(c));
       c.hp -= dmg;
       if(c.hp <= 0) killCrewInCombat(c,b);
     }
@@ -7564,7 +7564,7 @@ function fireIslandBossSkill(b, o, id){
     for(let i = 0; i < n; i++){
       const c = targets[i];
       addZone({type: 'circle', x: c.x, y: c.y, r: 40, warn: monsterWarnTime[id], activeT: 0.25,
-        color: '140,220,255', onFire: z => jetsHitCrew(z, 10)});
+        color: '140,220,255', onFire: z => jetsHitCrew(z, 14)});
     }
     banner('🌊 ' + name + '召唤水柱！');
   }
@@ -7822,7 +7822,7 @@ function updateBeasts(dt){
     const aggroR = (b.isRaider || boss) ? 100000 : bs.aggro;
     const enraged = finalBoss && b.hp < b.maxHp*0.35;
     const chaseSp = b.isRaider ? (b.raidSpeed || 25) : boss ? (finalBoss ? 24 : 16)*(enraged ? 1.35 : 1) : bs.speed;
-    const biteDmg = b.isRaider ? (b.raiderDmg || 3) : boss ? (finalBoss ? 11+2*(b.phase||1) : 5) : bs.dmg;
+    const biteDmg = b.isRaider ? (b.raiderDmg || 3) : boss ? (finalBoss ? 13+2*(b.phase||1) : 5) : bs.dmg;
     if(b.isBoss && isDocked) islandBossSkills(b, o, dt);
     if(b.hp <= 0){
       if(b.isRaider) continue;
@@ -7850,7 +7850,7 @@ function updateBeasts(dt){
           flashes.push({x:b.x, y:b.y, r:48, life:0.7, color:'190,90,255'});
           SFX.play('breach');
           for(const v of victims){
-            const dmg = Math.max(2, 10+2*(b.phase||1) - crewDefense(v));
+            const dmg = Math.max(2, 11+2*(b.phase||1) - crewDefense(v));
             v.hp -= dmg;
             floatText(v.x, v.y-10, '深渊震荡', '#c27bff');
             if(v.hp <= 0) killCrewInCombat(v,b);
@@ -9368,8 +9368,8 @@ function breach(){
 }
 
 const NORMAL_MONSTERS = [
-  {id: 'shark', name: '礁鲨', hp: 10, dmg: 3, speed: 24, color: '#52798a'},
-  {id: 'eel',   name: '盲鳗', hp: 12, dmg: 2, speed: 27, color: '#7a8a52'}
+  {id: 'shark', name: '礁鲨', hp: 13, dmg: 4, speed: 24, color: '#52798a'},
+  {id: 'eel',   name: '盲鳗', hp: 15, dmg: 3, speed: 27, color: '#7a8a52'}
 ];
 // 水面坐标是躯干中心，陆战坐标为落脚点。r 与陆战既有 combatRadius 一致。
 const monsterBodies = {
@@ -9488,7 +9488,7 @@ function fireMonsterSkill(m, id){
   cueMonsterAction(m,id);
   if(id === 'shockRings'){
     const n = m.type.id === 'crab' ? (enraged ? 3 : 2) : (enraged ? 4 : 3);
-    const dmg = m.type.id === 'crab' ? 6 : 5;
+    const dmg = m.type.id === 'crab' ? 9 : 8;
     for(let i = 0; i < n; i++){
       addZone({type: 'ring', x: m.x, y: m.y, r: 20 + i*60, warn: monsterWarnTime[id] + i*0.3,
         activeT: 0.2, dmg: dmg, leak: 0.22, speed: 150, maxR: 480,
@@ -9504,7 +9504,7 @@ function fireMonsterSkill(m, id){
       const vx = a.x + Math.cos(ang)*d, vy = a.y + Math.sin(ang)*d;
       addZone({type: 'circle', x: vx, y: vy, r: 55, warn: monsterWarnTime[id], activeT: 0.2,
         src: src + '·触手漩涡', color: '120,180,255',
-        onFire: z => bossVortexes.push({x: z.x, y: z.y, r: 55, life: 4, slowMul: 0.55, pull: 22, dps: 2})});
+        onFire: z => bossVortexes.push({x: z.x, y: z.y, r: 55, life: 4, slowMul: 0.55, pull: 22, dps: 3})});
     }
     floatText(m.x, m.y - monsterBody(m).h/2 - 20, '触手漩涡', '#8fd3ff');
   } else if(id === 'inkFan'){
@@ -9512,7 +9512,7 @@ function fireMonsterSkill(m, id){
     for(let i = 0; i < 5; i++){
       const ang = base + (i - 2)*0.14;
       bossShots.push({x: m.x, y: m.y, dx: Math.cos(ang), dy: Math.sin(ang),
-        speed: 90, dmg: 3, color: '120,90,180', r: 7, src: src + '·墨潮', leak: 0});
+        speed: 90, dmg: 5, color: '120,90,180', r: 7, src: src + '·墨潮', leak: 0});
     }
     floatText(m.x, m.y - monsterBody(m).h/2 - 20, '墨潮弹幕', '#b48fe0');
     SFX.play('pirate');
@@ -9523,7 +9523,7 @@ function fireMonsterSkill(m, id){
   } else if(id === 'waveLine'){
     const ang = Math.atan2(a.y - m.y, a.x - m.x);
     addZone({type: 'line', x: m.x, y: m.y, a: ang, len: 500, w: 90,
-      warn: monsterWarnTime[id], activeT: 0.3, dmg: 9, leak: 0.35,
+      warn: monsterWarnTime[id], activeT: 0.3, dmg: 14, leak: 0.35,
       src: src + '·巨浪冲撞', color: '140,220,255'});
     floatText(m.x, m.y - monsterBody(m).h/2 - 20, '巨浪冲撞', '#8fd3ff');
   } else if(id === 'waterJets'){
@@ -9531,7 +9531,7 @@ function fireMonsterSkill(m, id){
     for(let i = 0; i < n; i++){
       const ang = rnd(0, Math.PI*2), d = i === 0 ? 0 : rnd(20, 70);
       addZone({type: 'circle', x: a.x + Math.cos(ang)*d, y: a.y + Math.sin(ang)*d,
-        r: 36, warn: monsterWarnTime[id], activeT: 0.25, dmg: 6, leak: 0,
+        r: 36, warn: monsterWarnTime[id], activeT: 0.25, dmg: 10, leak: 0,
         src: src + '·水柱喷发', color: '140,220,255'});
     }
   } else if(id === 'charge'){
@@ -9594,14 +9594,14 @@ function monsterSkills(m, dt){
     collideIslands(m, monsterBody(m).r);
     if(!c.hitBoat && !state.docked && Math.hypot(boat.x-m.x, boat.y-m.y) < monsterBody(m).r+10){
       c.hitBoat = true;
-      damageBoat(m.type.dmg + 4, m.type.name + '冲撞', 0.3);
+      damageBoat(m.type.dmg + 7, m.type.name + '冲撞', 0.3);
       boat.x += c.dx * 18; boat.y += c.dy * 18;
     }
     for(const s of ships.slice()){
       if(c.hitShips.indexOf(s) >= 0) continue;
       if(Math.hypot(s.x-m.x, s.y-m.y) < monsterBody(m).r+9){
         c.hitShips.push(s);
-        damageShip(s, m.type.dmg + 5, m.type.name + '冲撞');
+        damageShip(s, m.type.dmg + 8, m.type.name + '冲撞');
       }
     }
     if(c.t <= 0) m.charge = null;
@@ -9825,6 +9825,11 @@ function awakenFinalBoss(){
   bo.boss.maxHp = FINAL_BOSS_HP;
   bo.boss.hp = FINAL_BOSS_HP;
   bo.boss.respawnT = 0;
+  // 已在本次航程交过手的巨兽可能还带有旧招式和施法倒计时。
+  bo.boss.skills=null;
+  bo.boss.casting=false;
+  bo.boss.phase=1;
+  monsterActions.delete(bo.boss);
   bo.boss.slamT = 4;
   bo.name = '👑 深渊之主';
   banner('👑 四枚潮汐密钥齐聚方舟之心，深渊之主苏醒！准备五名全副武装的船员');

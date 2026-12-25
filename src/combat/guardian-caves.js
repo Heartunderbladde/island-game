@@ -1,9 +1,9 @@
 // 四枚潮汐密钥沿用原存档 ID。洞穴守卫不参与海上遭遇。
 const MONSTER_TYPES = [
-  {id: 'kraken',    name: '深海巨章', trophy: '巨章吸盘',   hp: 96,  dmg: 12, speed: 36, color: '#2a6a4a'},
-  {id: 'leviathan', name: '利维坦',   trophy: '利维坦之牙', hp: 108, dmg: 13, speed: 38, color: '#3a5a8a'},
-  {id: 'serpent',   name: '幽灵海蛇', trophy: '海蛇毒牙',   hp: 92,  stars: '★',   caveTarget: [2800, 9500]},
-  {id: 'crab',      name: '远古巨蟹', trophy: '巨蟹巨螯',   hp: 116, stars: '★★★', caveTarget: [13200, 9500]}
+  {id: 'kraken',    name: '深海巨章', trophy: '巨章吸盘',   hp: 230, dmg: 16, speed: 36, color: '#2a6a4a'},
+  {id: 'leviathan', name: '利维坦',   trophy: '利维坦之牙', hp: 300, dmg: 19, speed: 38, color: '#3a5a8a'},
+  {id: 'serpent',   name: '幽灵海蛇', trophy: '海蛇毒牙',   hp: 730,  dmg: 11, stars: '★',   caveTarget: [2800, 9500]},
+  {id: 'crab',      name: '远古巨蟹', trophy: '巨蟹巨螯',   hp: 1200, dmg: 15, stars: '★★★', caveTarget: [13200, 9500]}
 ];
 // Prefer separate islands. On cave-heavy maps keep both entrances and their progress independent.
 function setupGuardianCaves(islands,startingIsland){
@@ -63,7 +63,7 @@ function showCaveParty(o,exploring){
     const crab=o.guardian.id==='crab';
     const enemies=[0,1,2].map(i=>{
       const boss=i===1,hp=boss?o.guardian.hp:crab?19:10;
-      return {side:1,guardian:boss?o.guardian.id:null,hp,maxHp:hp,atk:boss?(crab?8:5):(crab?4:2),
+      return {side:1,guardian:boss?o.guardian.id:null,hp,maxHp:hp,atk:boss?o.guardian.dmg:(crab?4:2),
         x:i===0?220:boss?211:184,y:formationY(i,3),range:i===0?38:10,ranged:i===0,speed:boss?12:15,
         cd:boss?1.3:1,atkT:.4,flash:0,lunge:0};
     });
