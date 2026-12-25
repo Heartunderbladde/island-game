@@ -95,6 +95,7 @@ function captainAttack(){
     const endX = best ? best.x : c.x + cosA * range, endY = best ? best.y : (c.y - 2) + sinA * range;
     const col = RARITIES[w.rarity].color;
     traces.push({x1:c.x + cosA*5, y1:c.y - 3 + sinA*5, x2:endX, y2:endY, life:0.14, color:col});
+    markMusketShot(c,traces.at(-1),cosA,sinA);
     flashes.push({x:c.x + cosA*8, y:c.y - 3 + sinA*8, r:4, life:0.12, color:'255,220,120'});
     SFX.play('hit');
     if(best){

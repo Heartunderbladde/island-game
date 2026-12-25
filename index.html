@@ -4227,6 +4227,7 @@ function captainAttack(){
     const endX = best ? best.x : c.x + cosA * range, endY = best ? best.y : (c.y - 2) + sinA * range;
     const col = RARITIES[w.rarity].color;
     traces.push({x1:c.x + cosA*5, y1:c.y - 3 + sinA*5, x2:endX, y2:endY, life:0.14, color:col});
+    markMusketShot(c,traces.at(-1),cosA,sinA);
     flashes.push({x:c.x + cosA*8, y:c.y - 3 + sinA*8, r:4, life:0.12, color:'255,220,120'});
     SFX.play('hit');
     if(best){
@@ -4686,6 +4687,7 @@ function updateCrew(dt){
             const dmg = crewHitEnemy(b,crewAtk(c),w,c);
             if(w && w.type === 'musket'){
               traces.push({x1:(c._visX ?? c.x), y1:(c._visY ?? c.y)-3, x2:b.x, y2:b.y-3, life:0.12, color:RARITIES[w.rarity].color});
+              markMusketShot(c,traces.at(-1),b.x-c.x,b.y-c.y);
             }
             flashes.push({x: b.x, y: b.y, r: 3, life: 0.2, color: '255,220,120'});
             floatText(b.x, b.y - 8, '-' + dmg, w ? RARITIES[w.rarity].color : '#ffd94a');
@@ -6373,8 +6375,11 @@ function updateBoarding(dt){
           const survivorFloor = atSea && side === 1 && ourAlive.length === 1 && enAlive.length > 1 ? 1 : 0;
           tgt.hp = Math.max(survivorFloor, tgt.hp - dmg);
           tgt.flash = 0.2;
-          if(f.ranged) b.shots.push({x: f.x, y: f.y, tx: tgt.x, ty: tgt.y, life: 0.18, max: 0.18, side});
-          else f.lunge = 0.2;
+          if(f.ranged){
+            const shot={x:f.x,y:f.y,tx:tgt.x,ty:tgt.y,life:.18,max:.18,side};
+            b.shots.push(shot);
+            if(!f.kind && !f.guardian)markMusketShot(f,shot,dx,dy);
+          }else f.lunge = 0.2;
           b.texts.push({x: tgt.x, y: tgt.y-8, text: '-' + dmg, life: 0.7, color: side === 0 ? '#ffd94a' : '#ff8f8f'});
           if(Math.random() < 0.25) SFX.play('hit');
         }
@@ -6533,7 +6538,11 @@ function drawBoarding(t){
     // 武器朝向目标：近战短刃，火枪长枪管
     const dir = f.target && f.target.x < f.x ? -1 : 1;
     ctx.fillStyle = '#d9e2e8';
-    if(f.ranged){ctx.fillRect(x+(dir>0?3:-7),y-6,4,1);ctx.fillRect(x+(dir>0?6:-8),y-7,2,1)}
+    if(f.ranged){
+      const gun=arenaMusket(f);
+      ctx.save();ctx.translate(x,y);ctx.scale((gun.face??dir)/PERSON_SCALE,1/PERSON_SCALE);
+      paintMusket(ctx,gun);ctx.restore();
+    }
     else ctx.fillRect(x+(dir>0?3:-5),y-7,2,4);
     ctx.fillStyle = '#321d22';ctx.fillRect(x-5,y-16,10,2);
     ctx.fillStyle = f.side === 0 ? '#65d66f' : '#e05b50';ctx.fillRect(x-5,y-16,Math.max(0,10*f.hp/f.maxHp),2);
@@ -8919,7 +8928,7 @@ function drawCaveSailor(c,f,x,y,t,i,battle){
   if(battle && paintArenaSailor(c,f,x,y,t))return;
   if(!battle){
     const key=caveRun.phase==='walk'?'walk':'idle';
-    if(paintSailor(c,f.c.idx,key,sailorFrame(key,t,i),x,y,1,1,f.ranged,false,f.c.idx===0))return;
+    if(paintSailor(c,f.c.idx,key,sailorFrame(key,t,i),x,y,1,1,f.ranged && {phase:'carry'},false,f.c.idx===0))return;
   }
   const walking=caveRun.phase==='walk'||battle && f.target && Math.hypot(f.x-f.target.x,f.y-f.target.y)>f.range;
   const step=walking?Math.round(Math.sin(t*12+i)*1.6):0;
@@ -11726,6 +11735,44 @@ function paintSailorPunch(c,frame){
   c.fillStyle='#c87f5b';c.fillRect(x,y,3,3);
   c.fillStyle='#ffcc95';c.fillRect(x,y,3,2);
 }
+// 开火与现有弹线共用寿命。用出手时的方向，换目标、转身或移动不挪动枪口方向。
+const musketShots=new WeakMap();
+function markMusketShot(person,trace,dx,dy){
+  musketShots.set(person,{trace,max:trace.life,dx,dy});
+}
+function musketPose(person,aim=false){
+  const shot=musketShots.get(person);
+  if(shot?.trace.life>0 && (person.side===undefined || boarding?.shots.includes(shot.trace))){
+    const {dx,dy}=shot,age=shot.max-shot.trace.life;
+    return {phase:age<.085?'fire':'recover',face:dx<0?-1:1,angle:Math.atan2(dy,Math.abs(dx))};
+  }
+  if(!aim)return {phase:'carry'};
+  const dx=person.target?.x-person.x,dy=person.target?.y-person.y;
+  return {phase:'aim',angle:person.target?Math.atan2(dy,Math.abs(dx)):0};
+}
+function arenaMusket(f){
+  return f.ranged && musketPose(f,!boarding?.result && f.target?.hp>0 && f.atkT<.32 &&
+    Math.hypot(f.x-f.target.x,f.y-f.target.y)<=f.range+.01);
+}
+function paintMusket(c,{phase,angle}){
+  const fire=phase==='fire',recover=phase==='recover',carry=phase==='carry';
+  c.save();c.translate(1,carry?-5:-7);
+  c.rotate(carry?.22:angle||0);
+  c.translate(fire?-3:recover?-1:0,0);
+  function box(color,x,y,w,h){c.fillStyle=color;c.fillRect(x,y,w,h)}
+  box('#191826',-2,-1,10,4);box('#a6532c',-1,0,9,2);
+  box('#d7954b',0,0,6,1);box('#19243a',5,-2,12,3);
+  box('#c7d9de',6,-2,10,1);box('#ecb951',14,-2,1,3);
+  box('#ffc68a',2,1,3,2);box('#ffc68a',9,0,2,2);
+  if(fire){
+    box('#eb5b29',17,-3,5,5);box('#ffaf34',19,-5,2,9);
+    box('#ffd652',20,-2,5,3);box('#fff8c0',17,-1,7,1);
+    box('#ffdf89',25,-4,2,1);box('#fff4a4',24,2,1,1);
+  }else if(recover){
+    box('#cfdbde',19,-4,3,2);box('#9bafbd',23,-6,2,2);
+  }
+  c.restore();
+}
 function paintSailor(c,idx,key,frame,x,y,face=1,scale=1,armed=false,flash=false,captain=false){
   if(!sailorAtlas.complete || !sailorAtlas.naturalWidth)return false;
   const punch=key==='punch';
@@ -11736,11 +11783,7 @@ function paintSailor(c,idx,key,frame,x,y,face=1,scale=1,armed=false,flash=false,
   if(flash)c.filter='brightness(2)';
   c.drawImage(source.image,punch?0:frame*w,source.y,w,h,dx,dy,w,h);
   if(punch)paintSailorPunch(c,frame);
-  if(armed){
-    c.fillStyle='#78442b';c.fillRect(1,-6,9,3);
-    c.fillStyle='#233344';c.fillRect(5,-7,12,2);
-    c.fillStyle='#e5eff5';c.fillRect(6,-7,10,1);
-  }
+  if(armed)paintMusket(c,armed);
   c.restore();
   return true;
 }
@@ -11853,12 +11896,15 @@ function paintHurtSailor(c,p,t,x,y,face=1,scale=1,captain=false){
 function paintWorldSailor(person,t,x,y){
   if(sailorHurt(person))return paintHurtSailor(ctx,person,t,x,y,sailorMotion.get(person)?.face??1,1/PERSON_SCALE,person.isCaptain);
   const pose=sailorPose(person,t);
-  const gun=person.st==='fight'&&crewWeapon(person)?.type==='musket';
-  return paintSailor(ctx,person.idx,pose.key,pose.frame,x,y,pose.face,1/PERSON_SCALE,gun);
+  const gun=person.st==='fight' && crewWeapon(person)?.type==='musket' &&
+    musketPose(person,person.target?.hp>0 && person.atkT<.32 &&
+      Math.hypot(person.x-person.target.x,person.y-person.target.y)<=crewAtkRange(person)+1);
+  return paintSailor(ctx,person.idx,pose.key,pose.frame,x,y,gun?.face??pose.face,1/PERSON_SCALE,gun);
 }
 function paintArenaSailor(c,f,x,y,t){
   const captain=f.c.idx===0;
-  const face=f.target?.x<f.x?-1:1;
+  const gun=arenaMusket(f);
+  const face=gun?.face??(f.target?.x<f.x?-1:1);
   const moving=f.target && Math.hypot(f.x-f.target.x,f.y-f.target.y)>f.range+.01;
   const key=moving?'walk':f.target?.hp>0&&!f.ranged?'attack':'idle';
   const frame=key==='attack'?sailorAttackFrame(f.atkT,f.cd):sailorFrame(key,t,f.c.idx);
@@ -11869,7 +11915,7 @@ function paintArenaSailor(c,f,x,y,t){
     const person=sailorHurt(f.c)?f.c:{...f.c,st:f.st};
     if(!paintHurtSailor(c,person,t,x,y,face,1,captain))return false;
   }else if(!paintSailor(c,f.c.idx,punch?'punch':bare?'idle':key,punch?sailorPunchFrame(age):bare?0:frame,
-    x,y,face,1,f.ranged,f.flash>0,captain))return false;
+    x,y,face,1,gun,f.flash>0,captain))return false;
   const barY=y-(captain?22:20);
   c.fillStyle='#321d22';c.fillRect(x-6,barY,12,2);
   c.fillStyle='#91de73';c.fillRect(x-6,barY,Math.ceil(12*f.hp/f.maxHp),2);
@@ -11976,15 +12022,21 @@ function drawCaptainAshore(c, t){
   const bob = moving ? -Math.abs(Math.sin(t*9 + (c.phase||0))) * 1.5 : 0;
   const pose=captainSailorPose(c,t,moving);
   const swing=pose.key==='attack'&&c.swing;
-  const face = swing ? swing.direction : (c.punch?.direction ?? c.faceDir ?? 1), cs = PERSON_SCALE * 0.95;
+  const gun=!down && c.st==='shore' && !pose.pastime && crewWeapon(c)?.type==='musket' &&
+    musketPose(c,c.atkT<=.32 && (mouseLeftHeld || keys.Space || mouse.inside));
+  if(gun?.phase==='aim' && mouse.inside){
+    gun.face=mouse.wx<c.x?-1:1;gun.angle=Math.atan2(mouse.wy-c.y+2,Math.abs(mouse.wx-c.x));
+  }
+  const face = gun?.face ?? (swing ? swing.direction : c.punch?.direction ?? c.faceDir ?? 1), cs = PERSON_SCALE * 0.95;
   ctx.save();
   if(down)paintHurtSailor(ctx,c,t,x,y,face,.95,true);
   else {
     ctx.translate(x, Math.round(y + bob));ctx.scale(face * cs, cs);
     drawCaptainFigure(t,pose);
-    if(pose.pastime){
+    if(gun || pose.pastime){
       ctx.scale(1/PERSON_SCALE,1/PERSON_SCALE);
-      paintCaptainPastime(ctx,pose.pastime,pose.frame);
+      if(gun)paintMusket(ctx,gun);
+      else paintCaptainPastime(ctx,pose.pastime,pose.frame);
     }
   }
   ctx.restore();
@@ -12072,14 +12124,8 @@ function drawCrew(c, t){
     // 武器 / 工具
     if(c.st === 'fight' || c.st === 'flee'){
       if(w && w.type === 'musket'){
-        ctx.fillStyle = '#5a3a1e'; ctx.fillRect(x+2, y-6, 5, 2);
-        ctx.fillStyle = '#2f333b'; ctx.fillRect(x+6, y-7, 6, 2);
-        ctx.fillStyle = '#aab0b8'; ctx.fillRect(x+7, y-7, 4, 1);
-        ctx.fillStyle = RARITIES[w.rarity].color; ctx.fillRect(x+11, y-7, 1, 1);
-        if(Math.sin(t*8 + c.phase) > 0.55){
-          ctx.fillStyle = '#fff0a0'; ctx.fillRect(x+12, y-7, 2, 2);
-          ctx.fillStyle = 'rgba(255,200,80,0.7)'; ctx.fillRect(x+14, y-8, 1, 3);
-        }
+        ctx.save();ctx.translate(x,y);ctx.scale((c.target?.x<c.x?-1:1)/PERSON_SCALE,1/PERSON_SCALE);
+        paintMusket(ctx,musketPose(c,c.st==='fight' && c.atkT<.32));ctx.restore();
       } else if(w && w.type === 'sword'){
         ctx.fillStyle = RARITIES[w.rarity].color; ctx.fillRect(x+3, y-10, 1, 6);
         ctx.fillStyle = '#f4fbff'; ctx.fillRect(x+3, y-10, 1, 4);

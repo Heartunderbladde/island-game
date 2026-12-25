@@ -179,7 +179,7 @@ function drawCaveSailor(c,f,x,y,t,i,battle){
   if(battle && paintArenaSailor(c,f,x,y,t))return;
   if(!battle){
     const key=caveRun.phase==='walk'?'walk':'idle';
-    if(paintSailor(c,f.c.idx,key,sailorFrame(key,t,i),x,y,1,1,f.ranged,false,f.c.idx===0))return;
+    if(paintSailor(c,f.c.idx,key,sailorFrame(key,t,i),x,y,1,1,f.ranged && {phase:'carry'},false,f.c.idx===0))return;
   }
   const walking=caveRun.phase==='walk'||battle && f.target && Math.hypot(f.x-f.target.x,f.y-f.target.y)>f.range;
   const step=walking?Math.round(Math.sin(t*12+i)*1.6):0;

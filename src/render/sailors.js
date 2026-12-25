@@ -129,6 +129,44 @@ function paintSailorPunch(c,frame){
   c.fillStyle='#c87f5b';c.fillRect(x,y,3,3);
   c.fillStyle='#ffcc95';c.fillRect(x,y,3,2);
 }
+// 开火与现有弹线共用寿命。用出手时的方向，换目标、转身或移动不挪动枪口方向。
+const musketShots=new WeakMap();
+function markMusketShot(person,trace,dx,dy){
+  musketShots.set(person,{trace,max:trace.life,dx,dy});
+}
+function musketPose(person,aim=false){
+  const shot=musketShots.get(person);
+  if(shot?.trace.life>0 && (person.side===undefined || boarding?.shots.includes(shot.trace))){
+    const {dx,dy}=shot,age=shot.max-shot.trace.life;
+    return {phase:age<.085?'fire':'recover',face:dx<0?-1:1,angle:Math.atan2(dy,Math.abs(dx))};
+  }
+  if(!aim)return {phase:'carry'};
+  const dx=person.target?.x-person.x,dy=person.target?.y-person.y;
+  return {phase:'aim',angle:person.target?Math.atan2(dy,Math.abs(dx)):0};
+}
+function arenaMusket(f){
+  return f.ranged && musketPose(f,!boarding?.result && f.target?.hp>0 && f.atkT<.32 &&
+    Math.hypot(f.x-f.target.x,f.y-f.target.y)<=f.range+.01);
+}
+function paintMusket(c,{phase,angle}){
+  const fire=phase==='fire',recover=phase==='recover',carry=phase==='carry';
+  c.save();c.translate(1,carry?-5:-7);
+  c.rotate(carry?.22:angle||0);
+  c.translate(fire?-3:recover?-1:0,0);
+  function box(color,x,y,w,h){c.fillStyle=color;c.fillRect(x,y,w,h)}
+  box('#191826',-2,-1,10,4);box('#a6532c',-1,0,9,2);
+  box('#d7954b',0,0,6,1);box('#19243a',5,-2,12,3);
+  box('#c7d9de',6,-2,10,1);box('#ecb951',14,-2,1,3);
+  box('#ffc68a',2,1,3,2);box('#ffc68a',9,0,2,2);
+  if(fire){
+    box('#eb5b29',17,-3,5,5);box('#ffaf34',19,-5,2,9);
+    box('#ffd652',20,-2,5,3);box('#fff8c0',17,-1,7,1);
+    box('#ffdf89',25,-4,2,1);box('#fff4a4',24,2,1,1);
+  }else if(recover){
+    box('#cfdbde',19,-4,3,2);box('#9bafbd',23,-6,2,2);
+  }
+  c.restore();
+}
 function paintSailor(c,idx,key,frame,x,y,face=1,scale=1,armed=false,flash=false,captain=false){
   if(!sailorAtlas.complete || !sailorAtlas.naturalWidth)return false;
   const punch=key==='punch';
@@ -139,11 +177,7 @@ function paintSailor(c,idx,key,frame,x,y,face=1,scale=1,armed=false,flash=false,
   if(flash)c.filter='brightness(2)';
   c.drawImage(source.image,punch?0:frame*w,source.y,w,h,dx,dy,w,h);
   if(punch)paintSailorPunch(c,frame);
-  if(armed){
-    c.fillStyle='#78442b';c.fillRect(1,-6,9,3);
-    c.fillStyle='#233344';c.fillRect(5,-7,12,2);
-    c.fillStyle='#e5eff5';c.fillRect(6,-7,10,1);
-  }
+  if(armed)paintMusket(c,armed);
   c.restore();
   return true;
 }
@@ -256,12 +290,15 @@ function paintHurtSailor(c,p,t,x,y,face=1,scale=1,captain=false){
 function paintWorldSailor(person,t,x,y){
   if(sailorHurt(person))return paintHurtSailor(ctx,person,t,x,y,sailorMotion.get(person)?.face??1,1/PERSON_SCALE,person.isCaptain);
   const pose=sailorPose(person,t);
-  const gun=person.st==='fight'&&crewWeapon(person)?.type==='musket';
-  return paintSailor(ctx,person.idx,pose.key,pose.frame,x,y,pose.face,1/PERSON_SCALE,gun);
+  const gun=person.st==='fight' && crewWeapon(person)?.type==='musket' &&
+    musketPose(person,person.target?.hp>0 && person.atkT<.32 &&
+      Math.hypot(person.x-person.target.x,person.y-person.target.y)<=crewAtkRange(person)+1);
+  return paintSailor(ctx,person.idx,pose.key,pose.frame,x,y,gun?.face??pose.face,1/PERSON_SCALE,gun);
 }
 function paintArenaSailor(c,f,x,y,t){
   const captain=f.c.idx===0;
-  const face=f.target?.x<f.x?-1:1;
+  const gun=arenaMusket(f);
+  const face=gun?.face??(f.target?.x<f.x?-1:1);
   const moving=f.target && Math.hypot(f.x-f.target.x,f.y-f.target.y)>f.range+.01;
   const key=moving?'walk':f.target?.hp>0&&!f.ranged?'attack':'idle';
   const frame=key==='attack'?sailorAttackFrame(f.atkT,f.cd):sailorFrame(key,t,f.c.idx);
@@ -272,7 +309,7 @@ function paintArenaSailor(c,f,x,y,t){
     const person=sailorHurt(f.c)?f.c:{...f.c,st:f.st};
     if(!paintHurtSailor(c,person,t,x,y,face,1,captain))return false;
   }else if(!paintSailor(c,f.c.idx,punch?'punch':bare?'idle':key,punch?sailorPunchFrame(age):bare?0:frame,
-    x,y,face,1,f.ranged,f.flash>0,captain))return false;
+    x,y,face,1,gun,f.flash>0,captain))return false;
   const barY=y-(captain?22:20);
   c.fillStyle='#321d22';c.fillRect(x-6,barY,12,2);
   c.fillStyle='#91de73';c.fillRect(x-6,barY,Math.ceil(12*f.hp/f.maxHp),2);

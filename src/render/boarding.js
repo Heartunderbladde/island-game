@@ -93,7 +93,11 @@ function drawBoarding(t){
     // 武器朝向目标：近战短刃，火枪长枪管
     const dir = f.target && f.target.x < f.x ? -1 : 1;
     ctx.fillStyle = '#d9e2e8';
-    if(f.ranged){ctx.fillRect(x+(dir>0?3:-7),y-6,4,1);ctx.fillRect(x+(dir>0?6:-8),y-7,2,1)}
+    if(f.ranged){
+      const gun=arenaMusket(f);
+      ctx.save();ctx.translate(x,y);ctx.scale((gun.face??dir)/PERSON_SCALE,1/PERSON_SCALE);
+      paintMusket(ctx,gun);ctx.restore();
+    }
     else ctx.fillRect(x+(dir>0?3:-5),y-7,2,4);
     ctx.fillStyle = '#321d22';ctx.fillRect(x-5,y-16,10,2);
     ctx.fillStyle = f.side === 0 ? '#65d66f' : '#e05b50';ctx.fillRect(x-5,y-16,Math.max(0,10*f.hp/f.maxHp),2);

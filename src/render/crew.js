@@ -99,15 +99,21 @@ function drawCaptainAshore(c, t){
   const bob = moving ? -Math.abs(Math.sin(t*9 + (c.phase||0))) * 1.5 : 0;
   const pose=captainSailorPose(c,t,moving);
   const swing=pose.key==='attack'&&c.swing;
-  const face = swing ? swing.direction : (c.punch?.direction ?? c.faceDir ?? 1), cs = PERSON_SCALE * 0.95;
+  const gun=!down && c.st==='shore' && !pose.pastime && crewWeapon(c)?.type==='musket' &&
+    musketPose(c,c.atkT<=.32 && (mouseLeftHeld || keys.Space || mouse.inside));
+  if(gun?.phase==='aim' && mouse.inside){
+    gun.face=mouse.wx<c.x?-1:1;gun.angle=Math.atan2(mouse.wy-c.y+2,Math.abs(mouse.wx-c.x));
+  }
+  const face = gun?.face ?? (swing ? swing.direction : c.punch?.direction ?? c.faceDir ?? 1), cs = PERSON_SCALE * 0.95;
   ctx.save();
   if(down)paintHurtSailor(ctx,c,t,x,y,face,.95,true);
   else {
     ctx.translate(x, Math.round(y + bob));ctx.scale(face * cs, cs);
     drawCaptainFigure(t,pose);
-    if(pose.pastime){
+    if(gun || pose.pastime){
       ctx.scale(1/PERSON_SCALE,1/PERSON_SCALE);
-      paintCaptainPastime(ctx,pose.pastime,pose.frame);
+      if(gun)paintMusket(ctx,gun);
+      else paintCaptainPastime(ctx,pose.pastime,pose.frame);
     }
   }
   ctx.restore();
@@ -195,14 +201,8 @@ function drawCrew(c, t){
     // 武器 / 工具
     if(c.st === 'fight' || c.st === 'flee'){
       if(w && w.type === 'musket'){
-        ctx.fillStyle = '#5a3a1e'; ctx.fillRect(x+2, y-6, 5, 2);
-        ctx.fillStyle = '#2f333b'; ctx.fillRect(x+6, y-7, 6, 2);
-        ctx.fillStyle = '#aab0b8'; ctx.fillRect(x+7, y-7, 4, 1);
-        ctx.fillStyle = RARITIES[w.rarity].color; ctx.fillRect(x+11, y-7, 1, 1);
-        if(Math.sin(t*8 + c.phase) > 0.55){
-          ctx.fillStyle = '#fff0a0'; ctx.fillRect(x+12, y-7, 2, 2);
-          ctx.fillStyle = 'rgba(255,200,80,0.7)'; ctx.fillRect(x+14, y-8, 1, 3);
-        }
+        ctx.save();ctx.translate(x,y);ctx.scale((c.target?.x<c.x?-1:1)/PERSON_SCALE,1/PERSON_SCALE);
+        paintMusket(ctx,musketPose(c,c.st==='fight' && c.atkT<.32));ctx.restore();
       } else if(w && w.type === 'sword'){
         ctx.fillStyle = RARITIES[w.rarity].color; ctx.fillRect(x+3, y-10, 1, 6);
         ctx.fillStyle = '#f4fbff'; ctx.fillRect(x+3, y-10, 1, 4);
