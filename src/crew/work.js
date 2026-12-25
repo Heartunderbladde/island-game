@@ -215,8 +215,14 @@ function finishCombat(c){
   if(c.hp <= crewMaxHp(c)*0.62){ c.st = 'flee';c.reachedLanding=false; floatText(c.x,c.y-12,'战斗结束 · 回船疗伤','#8fd3ff'); }
   else { c.st = 'shore'; newShoreTarget(c); }
 }
-function raiderAlertTarget(o,c){
-  let best=null,bd=Infinity;for(const b of o.beasts){if(!b.isRaider||b.hp<=0)continue;const d=Math.hypot(b.x-c.x,b.y-c.y);if(d<bd){bd=d;best=b}}
+function raiderAlertTarget(o,c,threats){
+  let best=null, distance=Infinity;
+  for(const b of threats || o.beasts){
+    if(b.hp<=0 || (threats ? !insideIsland(o,b.x,b.y) : !b.isRaider)) continue;
+    if(threats && c.st==='fight' && c.target===b) return b;
+    const d=Math.hypot(b.x-c.x,b.y-c.y);
+    if(d<distance){distance=d;best=b}
+  }
   return best;
 }
 function trackCrewMotion(c,x0,y0,dt){
@@ -249,6 +255,7 @@ function updateCrew(dt){
   updateBattleWounds(dt);
   if(!state.docked) return;
   const o = state.docked;
+  const threats=o.beasts.filter(b=>b.hp>0 && (b.isRaider || (b.isCampPirate && (b.aggro || b.provokeT>0))));
   for(const c of crew){
     if(c.rallyBoarded){ c.x = boat.x; c.y = boat.y; continue; }
     if(c.battleWound)continue;
@@ -268,14 +275,17 @@ function updateCrew(dt){
     }
     if(c.aboard){ c.x = boat.x; c.y = boat.y; continue; }
     if(c.st === 'rally') continue;
-    if(c.buildJob && c.hp>0 && !['fight','down','injured','explore'].includes(c.st) && !aliveRaiders(o).length) continue;
+    if(c.buildJob && c.hp>0 && !['fight','down','injured','explore'].includes(c.st) && !threats.length) continue;
     if(c.delay > 0){ c.delay -= dt; continue; }
     const x0=c.x,y0=c.y;
     const canRespond=c.hp>0&&!c.hidden&&!['explore','down','injured','flee'].includes(c.st)&&(c.st!=='rest'||c.hp>=crewMaxHp(c)*.62);
-    const raider=raiderAlertTarget(o,c);
-    if(raider&&canRespond){
-      const t=c.st==='fight'&&c.target&&c.target.hp>0&&c.target.isRaider?c.target:raider;
-      if(c.st!=='fight'||c.target!==t){c.target=t;c.st='fight';c.atkT=Math.min(c.atkT||0,.25)}
+    if(canRespond && threats.some(b=>b.hp>0)){
+      const target=raiderAlertTarget(o,c,threats);
+      if(c.st!=='fight'||c.target!==target){
+        c.target=target; c.st='fight'; c.route=null; c.crossing=false;
+        c.pk=null; c.pick=null; c.atkT=Math.min(c.atkT||0,.25);
+      }
+      if(!target) continue; // 海盗尚未上岸，保持警戒，不向水面寻路。
     }else if(c.hp > 0 && !c.hidden && !c.carry &&
        (c.st === 'shore' || c.st === 'gather' || c.st === 'wait' || c.st === 'toPickup')){
       const foes = o.boss && o.boss.hp > 0 ? o.beasts.concat([o.boss]) : o.beasts;
@@ -330,14 +340,14 @@ function updateCrew(dt){
       if(c.t <= 0){ c.st = 'shore'; newShoreTarget(c); }
     } else if(c.st === 'fight'){
       const b = c.target;
-      if(!b || b.hp <= 0){ finishCombat(c); }
+      if(!b || b.hp <= 0 || ((b.isCampPirate || b.isRaider) && !threats.includes(b))){ finishCombat(c); }
       else if(c.hp <= crewMaxHp(c)*0.45 && tryCoveredRetreat(c,b)){ /* 仅实际接手同敌人时允许撤退 */ }
       else {
         const w = crewWeapon(c);
         const range = w ? w.range : 6;
         const cd = w ? w.cd : 0.8;
         const d = Math.hypot(b.x-c.x, b.y-c.y);
-        if(d > range + 24 && !b.isRaider){ finishCombat(c); }
+        if(d > range + 24 && !b.isRaider && !b.isCampPirate){ finishCombat(c); }
         else {
           if(d > range - 1) moveTo(c, b.x, b.y, crewSpd(), dt, o);
           c.atkT -= dt;

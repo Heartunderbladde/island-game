@@ -9,6 +9,7 @@ module.exports = async (ctx) => {
       "placement",
     );
     const o = bases[0];
+    state.up.crew = 5;
     nearIsl = o;
     boat.x = o.x + o.R + 20;
     boat.y = o.y;
@@ -35,7 +36,17 @@ module.exports = async (ctx) => {
     g.atkT = 0;
     updateBeasts(0.05);
     check(sailor.st === "fight" && g.target === sailor, "fight");
-    c.aboard = false;
+    const distant=fortWorld(o,784,400);
+    const cargo={k:'wood',n:2};
+    for(const [i,st] of ['gather','wait','boat'].entries()){
+      Object.assign(crew[i+2],distant,{st,delay:0,t:.01,pick:'wood',carry:i===2?cargo:null});
+    }
+    const wood=o.res.wood, guardHp=g.hp;
+    sailor.atkT=0;
+    for(let i=0;i<4;i++) updateCrew(.05);
+    check(crew.slice(1).every(w=>w.st==='fight' && w.target?.isCampPirate),'all sailors alerted');
+    check(g.hp<guardHp && o.res.wood===wood && crew[4].carry===cargo,'fight without gathering or losing cargo');
+    Object.assign(c,crewLanding(o),{aboard:false});
     cam.x = c.x - 240;
     cam.y = c.y - 135;
     render(1);
@@ -51,6 +62,8 @@ module.exports = async (ctx) => {
       beastDeath(o, g);
     }
     check(o.campChestDone && !checkStrongholdClear(o), "clear once");
+    updateCrew(.05);
+    check(crew.slice(1).every(w=>w.st!=='fight') && crew[4].st==='boat' && crew[4].carry?.n===2,'resume work and delivery');
     const rewards=crates.filter(r=>r.shore===o);
     check(rewards.map(r=>r.tier).join()==='1,2','two shore rewards');
     for(const r of rewards){
