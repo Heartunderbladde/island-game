@@ -100,9 +100,8 @@ function captainAttack(){
     SFX.play('hit');
     if(best){
       if(best.isCampBuilding){ damageCampBuilding(o, best, crewAtk(c), c); return true; }
-      const dmg = crewHitEnemy(best, crewAtk(c), w, c);
+      crewHitEnemy(best, crewAtk(c), w, c);
       flashes.push({x:best.x, y:best.y, r:4, life:0.2, color:'255,220,120'});
-      floatText(best.x, best.y - 10, '-' + dmg, col);
       if(best.hp <= 0) beastDeath(o, best);
     }
     return true;
@@ -129,9 +128,8 @@ function captainAttack(){
     if(sword ? da > CAPTAIN_SWING.halfAngle : (d > 8 && da > 1.15)) continue;
     hitAny = true;
     if(b.isCampBuilding){ damageCampBuilding(o, b, raw, c); continue; }
-    const dmg = crewHitEnemy(b, raw, w, c);
+    crewHitEnemy(b, raw, w, c);
     flashes.push({x:b.x, y:b.y, r:4, life:0.2, color:'255,220,120'});
-    floatText(b.x, b.y - 10, '-' + dmg, col);
     if(b.hp <= 0) beastDeath(o, b);
   }
   if(hitAny) SFX.play('hit');

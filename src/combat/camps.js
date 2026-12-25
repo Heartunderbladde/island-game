@@ -31,7 +31,6 @@ function damageCampBuilding(o, cb, rawDmg, srcCrew){
   const dmg = Math.max(1, Math.round(rawDmg));
   cb.hp = Math.max(0, cb.hp - dmg); cb.flashT = 0.2;
   provokeCampNearby(o, cb.x, cb.y, 58, srcCrew);
-  floatText(cb.x, cb.y - 18, '-' + dmg, '#ff8f8f');
   if(cb.hp > 0) return false;
   cb.ruined = true;
   const def = CAMP_BUILD_TYPES[cb.type];
@@ -109,7 +108,6 @@ function updateTowerGuard(b,target,dt){
   markMusketShot(b,trace,trace.x2-b.x,trace.y2-y);
   const dmg=Math.max(1,b.raiderDmg-crewDefense(target));
   target.hp-=dmg;
-  floatText(target.x,target.y-10,'-'+dmg,'#ff855f');
   flashes.push({x:target.x,y:target.y-4,r:3,life:.18,color:'255,100,80'});
   SFX.play('hit');
   if(target.hp<=0) killCrewInCombat(target,b);
@@ -140,7 +138,6 @@ function updateCampPirateGuard(o, b, defenders, dt){
       b.atkT = 1.15;
       const dmg = Math.max(1, Math.round(b.raiderDmg || 4) - crewDefense(target));
       target.hp -= dmg;
-      floatText(target.x, target.y - 10, '-' + dmg, '#ff6a6a');
       flashes.push({x: target.x, y: target.y, r: 2, life: 0.15, color: '255,80,80'});
       if(target.hp <= 0) killCrewInCombat(target, b);
     }

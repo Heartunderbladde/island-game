@@ -39,8 +39,16 @@ module.exports=async({run,shot})=>{
   });
   await run(async()=>{
     await sailorAtlas.decode();
-    const p={hp:100,kind:{id:'brig'},growth:.8};
-    pirates.push(p);startBoarding(p);
+    const p={x:boat.x+8,y:boat.y,hp:100,isPirate:true,kind:{id:'brig'},growth:.8};
+    pirates.push(p);
+    const hp=boat.hp;
+    damageBoat(3,'海盗船',0);
+    fireShipShell(boat,p);
+    updateShipBalls(.05);
+    cannonHitFeedback(p,3,p.x,p.y);
+    check(boat.hp<hp && p.hp<100 && p.flashT>0 && floaters.some(f=>f.text==='重炮') &&
+      !floaters.some(f=>/-\d/.test(f.text)),'hull and cannon hits retain event and flash only');
+    startBoarding(p);
     const b=boarding;
     b.intro=0;
     const [fighter,regular,gunner]=b.enemies;
@@ -50,7 +58,9 @@ module.exports=async({run,shot})=>{
     b.ours=makeBattleTeam([{idx:0},{idx:1}]);
     Object.assign(b.ours[0],{x:111,y:12});
     Object.assign(b.ours[1],{x:110,y:64});
+    const health=b.ours.map(f=>f.hp);
     updateBoarding(.05);
+    check(b.ours.every((f,i)=>f.hp<health[i] && f.flash>0) && !b.texts.length,'boarding hits without damage numbers');
     check(piratePose(fighter,0,false).hook==='sweep' && fighter.lunge>0,'melee hook');
     const gun=piratePose(gunner,0,false);
     check(!gun.hook && gun.gun.phase==='fire','shared gun');

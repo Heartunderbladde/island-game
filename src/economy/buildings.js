@@ -164,7 +164,6 @@ function damageBuilding(o,b,amount){
   b.hp = Math.max(0,b.hp-dmg);
   o.repairCheckT=0;
   b.flashT = 0.2;
-  floatText(b.pos.x,b.pos.y-28,'-'+dmg,'#ff8f8f');
   flashes.push({x:b.pos.x,y:b.pos.y-5,r:4,life:0.22,color:'255,100,80'});
   if(b.hp > 0) return;
   b.ruined = true;

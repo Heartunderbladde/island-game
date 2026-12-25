@@ -124,7 +124,6 @@ function updateBoarding(dt){
             b.shots.push(shot);
             if(!f.kind && !f.guardian)markMusketShot(f,shot,dx,dy);
           }else f.lunge = 0.2;
-          b.texts.push({x: tgt.x, y: tgt.y-8, text: '-' + dmg, life: 0.7, color: side === 0 ? '#ffd94a' : '#ff8f8f'});
           if(Math.random() < 0.25) SFX.play('hit');
         }
       }

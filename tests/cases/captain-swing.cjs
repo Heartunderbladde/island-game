@@ -12,6 +12,7 @@ module.exports = async (ctx) => {
     const sword=makeGear("sword",2);
     state.equip[0]={weapon:sword};
     const dmg=crewAtk(c);
+    const start=flashes.length;
     traces.length=0;
     check(captainAttack() && !captainAttack() && c.atkT===sword.cd, "one swing per cooldown");
     check(front.hp===100-dmg && flank.hp===100-dmg && rear.hp===100 && far.hp===100,
@@ -38,6 +39,8 @@ module.exports = async (ctx) => {
     captainAttack();
     check(c.atkT===0.45 && !c.swing && traces.length===2 &&
       o.beasts[0].hp===100-Math.max(2,crewDmg()) && o.beasts[1].hp===100,"original bare hand");
+    check(flashes.length>start && floaters.some(f=>f.text.includes('空手近战')) &&
+      !floaters.some(f=>/-\d/.test(f.text)),'hit flashes and bare-hand hint without damage numbers');
     o.beasts=[];
   });
 };

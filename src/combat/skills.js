@@ -7,11 +7,10 @@ const bossShots = [];   // {x,y,dx,dy,speed,dmg,slowMul,slowT,color,r}
 let bossStormT = 0;      // Boss 临时风暴（秒），不下闪电、不改全局天气
 const boatStatus = {slowT: 0, slowMul: 1, rootT: 0, rootImmT: 0};
 
-// 统一扣船伤害：扣血+浮字+漏水判定+沉船
+// 统一扣船伤害：扣血+闪光+漏水判定+沉船
 function damageBoat(amount, srcName, leakChance){
   amount = Math.max(1, Math.round(amount) - shipPlateDef()); // 钢板减伤，至少受 1 点
   boat.hp -= amount;
-  floatText(boat.x, boat.y - 10, '耐久-' + amount, '#ff6a6a');
   flashes.push({x: boat.x, y: boat.y, r: 4, life: 0.25, color: '255,80,80'});
   if(!boat.leak && leakChance && Math.random() < leakChance){
     boat.leak = true;

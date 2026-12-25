@@ -441,13 +441,12 @@ function updateCrew(dt){
           c.atkT -= dt;
           if(c.atkT <= 0 && d <= range + 1){
             c.atkT = cd;
-            const dmg = crewHitEnemy(b,crewAtk(c),w,c);
+            crewHitEnemy(b,crewAtk(c),w,c);
             if(w && w.type === 'musket'){
               traces.push({x1:(c._visX ?? c.x), y1:(c._visY ?? c.y)-3, x2:b.x, y2:b.y-3, life:0.12, color:RARITIES[w.rarity].color});
               markMusketShot(c,traces.at(-1),b.x-c.x,b.y-c.y);
             }
             flashes.push({x: b.x, y: b.y, r: 3, life: 0.2, color: '255,220,120'});
-            floatText(b.x, b.y - 8, '-' + dmg, w ? RARITIES[w.rarity].color : '#ffd94a');
             SFX.play('hit');
             if(b.hp <= 0) beastDeath(o, b);
           }

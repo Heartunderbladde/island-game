@@ -388,7 +388,7 @@ function updateMonster(dt){
     if(t === boat){
       boat.hp -= dmg;
       flashes.push({x: boat.x, y: boat.y, r: 6, life: 0.3, color: '120,220,120'});
-      floatText(boat.x, boat.y - 10, '海怪重击 耐久-' + dmg, '#6fce62');
+      floatText(boat.x, boat.y - 10, '海怪重击', '#6fce62');
       if(!boat.leak && Math.random() < 0.25){
         boat.leak = true;
         banner(hullLeakHint());

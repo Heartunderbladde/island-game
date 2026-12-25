@@ -281,6 +281,6 @@ function drawHitFlash(e,x,y,r){if(e&&e.flashT>0){ctx.save();ctx.globalAlpha=Math
 function cannonHitFeedback(hit,dealt,x,y){
   hitMarkerT=0.28;hit.flashT=0.22;hit.hpFlashT=1.2;
   flashes.push({x,y,r:8,life:0.35,color:'255,230,150'});
-  sparkBurst(x,y,'#ffd94a',8);floatText(x,y-12,'💥 -'+dealt,'#ffe5a0');
+  sparkBurst(x,y,'#ffd94a',8);
   SFX.play('hit');
 }

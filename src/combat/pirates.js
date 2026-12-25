@@ -84,7 +84,6 @@ function updatePirates(dt){
           const dmg = b.dmg || 4;
           boat.hp -= dmg;
           flashes.push({x: boat.x, y: boat.y, r: 4, life: 0.25, color: '255,80,80'});
-          floatText(boat.x, boat.y - 10, '耐久-' + dmg, '#ff6a6a');
           if(!boat.leak && Math.random() < 0.25){
             boat.leak = true;
             banner(hullLeakHint());

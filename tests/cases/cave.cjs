@@ -171,7 +171,10 @@ module.exports = async ({ p, run, width, pointAtEnemy, shot }) => {
     const b = boarding;
     check(b.caveRun && !b.cave && b.enemies.length === 2, "solo encounter");
     b.intro = 0;
+    const target=b.enemies[0], hp=target.hp;
+    Object.assign(b.ours[0],{x:target.x-20,y:target.y,atkT:0,target});
     updateCaveRun(.05);
+    check(target.hp<hp && target.flash>0 && !b.texts.length,'cave gun hit without damage number');
     check(!b.result, "no pirate retreat");
     b.t = 44.99;
     updateCaveRun(.05);

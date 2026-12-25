@@ -10,7 +10,6 @@ function groundRing(b, o, z, radius){
     if(Math.abs(d - radius) < 8){
       const dmg = Math.max(2, (b.isFinal ? 10 : 8) - crewDefense(c));
       c.hp -= dmg;
-      floatText(c.x, c.y - 8, '-' + dmg, '#ff8f8f');
       if(c.hp <= 0) killCrewInCombat(c,b);
     }
   }
@@ -22,7 +21,6 @@ function jetsHitCrew(z, dmgBase){
     if(Math.hypot(c.x - z.x, c.y - z.y) < z.r){
       const dmg = Math.max(2, dmgBase - crewDefense(c));
       c.hp -= dmg;
-      floatText(c.x, c.y - 8, '-' + dmg, '#8fd3ff');
       if(c.hp <= 0) killCrewInCombat(c,z.src || '岛屿 Boss');
     }
   }

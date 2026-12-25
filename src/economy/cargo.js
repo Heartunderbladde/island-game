@@ -192,7 +192,7 @@ function updateShipBalls(dt){
       const dealt = t.isMonster ? monsterHitDamage(t, b.dmg, true) : b.dmg;
       t.hp -= dealt;
       flashes.push({x:t.x, y:t.y, r: t.isPirate ? 5 : 7, life:0.22, color:'255,180,80'});
-      floatText(t.x, t.y-10, '重炮 -' + dealt, '#ffd94a');
+      floatText(t.x, t.y-10, '重炮', '#ffd94a');
       SFX.play('hit');
       if(t.hp <= 0){
         if(t.isPirate) sinkPirate(t);
@@ -210,7 +210,6 @@ function damageShip(s, dmg, source){
   if(!s || s.hp <= 0 || ships.indexOf(s) < 0) return;
   s.hp -= dmg;
   flashes.push({x:s.x, y:s.y, r:5, life:0.25, color:'255,90,80'});
-  floatText(s.x, s.y-12, '-' + dmg, '#ff6a6a');
   if(!s.leak && Math.random() < 0.35){
     s.leak = true;
     if((s.alertT || 0) <= 0){ banner('⚠ 货船「' + s.name + '」船体漏水了！'); s.alertT = 12; }

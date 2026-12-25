@@ -56,7 +56,7 @@ function updateBeasts(dt){
           for(const v of victims){
             const dmg = Math.max(2, 10+2*(b.phase||1) - crewDefense(v));
             v.hp -= dmg;
-            floatText(v.x, v.y-10, '深渊震荡 -' + dmg, '#c27bff');
+            floatText(v.x, v.y-10, '深渊震荡', '#c27bff');
             if(v.hp <= 0) killCrewInCombat(v,b);
           }
           banner('🌊 深渊之主掀起巨浪！五名船员必须顶住');
@@ -97,7 +97,6 @@ function updateBeasts(dt){
         b.atkT = b.isRaider ? 1.0-0.1*(b.growth || 0) : boss ? (finalBoss ? 1.15 : 1.4) : 0.9-0.15*bs.g;
         const dmg = Math.max(1, Math.round(biteDmg) - crewDefense(target));
         target.hp -= dmg;
-        floatText(target.x, target.y-10, '-' + dmg, '#ff6a6a');
         flashes.push({x: target.x, y: target.y, r: 2, life: 0.15, color: '255,80,80'});
         if(target.hp <= 0){ killCrewInCombat(target,b); }
         else {
