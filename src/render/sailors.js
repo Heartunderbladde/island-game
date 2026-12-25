@@ -42,51 +42,74 @@ function builderFrame(age){
   if(age<b)return Math.min(17,Math.floor(18*(age-a-.17)/(b-a-.17)));
   return Math.min(22,18+Math.floor(5*(age-b)/(BUILD_FINISH-b)));
 }
-// 同一槽位在岸上、工地和战场都用同一套衣领、高光和外套色。
+// 从创建时已有的随机 phase / seed 派生一次。外观随人调动，装备仍按 idx 结算。
+function createSailorLook(seed){
+  const roll=seededRandom(Math.floor(seed*0x10000000));
+  const pick=n=>Math.floor(roll()*n);
+  return Object.freeze({row:pick(4),dye:pick(8),hair:pick(6),hat:pick(3),patch:pick(5)===0,beard:pick(3)===0});
+}
+const captainLook=Object.freeze({row:1,dye:8});
+const pirateLegsLook=Object.freeze({row:3,dye:3,hair:2});
+// 海上没有登岛队列，接舷临时对象只带槽位。预先备好外观，首次绑定后不再查槽位。
+const sailorStandIns=Array.from({length:100},(_,i)=>createSailorLook(hash(mapSeed,i+1)));
+function sailorLookFor(person,captain=false){
+  if(captain || person?.isCaptain) return captainLook;
+  if(typeof person==='number') return person===3 ? pirateLegsLook : sailorStandIns[person];
+  return person.look ??= crew[person.idx]?.look ?? sailorStandIns[person.idx] ?? sailorStandIns[0];
+}
+// 衣领、高光、外套、袖口。
 const sailorDyes=[
-  null, [0x13736e,0x59d3b1,0x203449,0x30576a],
+  [0xa61f34,0xe93245,0x242b42,0x374464],
+  [0x13736e,0x59d3b1,0x203449,0x30576a],
   [0xad5523,0xffbe50,0x342b41,0x61405a],
   [0x3576ab,0xa0deff,0x2e2938,0x674535],
+  [0x884433,0xff9060,0x193e40,0x33776b],
+  [0x925c2e,0xffdc82,0x38283d,0x83526a],
+  [0x356f8c,0x82d8ed,0x443136,0x8d4d39],
+  [0x983944,0xff8585,0x263c59,0x456f9c],
   [0x982337,0xe94840,0x162639,0x265186] // 船长
 ];
-const sailorWardrobe=new Map();
-const sailorHairTints=[null,[16,12,3],[-18,-8,9],[14,20,23]];
-function sailorDyeIndex(idx,captain){
-  return captain?4:(Math.floor(idx/4)+idx%4)%4;
-}
-function sailorStripImage(idx,key,captain){
-  const row=captain?1:idx%4, dye=sailorDyeIndex(idx,captain);
+const sailorHair=[
+  [0x382334,0x623530,0x995443],[0x272031,0x3c3546,0x65546a],
+  [0x71322b,0xb5482b,0xec8740],[0x794324,0xc58136,0xffcf70],
+  [0x453643,0x806669,0xc2a189],[0x502335,0xa52d40,0xe55454]
+];
+function sailorColor(rgb){return '#'+rgb.toString(16).padStart(6,'0')}
+const sailorWardrobe=new WeakMap();
+function sailorStripImage(person,key,captain){
+  const look=sailorLookFor(person,captain),{row,dye}=look;
+  let wardrobe=sailorWardrobe.get(look);
+  if(!wardrobe)sailorWardrobe.set(look,wardrobe=new Map());
+  if(wardrobe.has(key))return wardrobe.get(key);
   const strip=sailorStrips[key];
-  if(!dye)return {image:sailorAtlas,y:strip.row+row*strip.h};
-  const id=key+':'+row+':'+dye;
-  if(sailorWardrobe.has(id))return sailorWardrobe.get(id);
   // 只在首次用到这一行动作时换色，保留原图的轮廓和工具。
   const image=document.createElement('canvas');
   image.width=strip.w*strip.frames;image.height=strip.h;
   const c=image.getContext('2d'), w=image.width, h=image.height;
   c.drawImage(sailorAtlas,0,strip.row+row*h,w,h,0,0,w,h);
   const pixels=c.getImageData(0,0,w,h), d=pixels.data;
-  const tint=!captain && sailorHairTints[dye];
   for(let i=0;i<d.length;i+=4){
+    if(!d[i+3])continue;
     const r=d[i],g=d[i+1],b=d[i+2];
-    // 只调发色的中间色和亮部，避开肤色和深色勾线。
-    if(tint && ((r===228&&g===59)||(r===237&&g===82)||(r===190&&g===74)||
-      (r===211&&g===99)||(r===93&&g===59)||(r===148&&g===85)||(r===98&&g===53))){
-      d[i]+=tint[0];d[i+1]+=tint[1];d[i+2]+=tint[2];
-      continue;
-    }
     const slot=Math.abs(r-166)<=1 && g===31 && Math.abs(b-52)<=1 ? 0 :
       Math.abs(r-233)<=1 && Math.abs(g-50)<=1 && b===69 ? 1 :
       Math.abs(r-36)<=1 && Math.abs(g-43)<=1 && Math.abs(b-66)<=1 ? 2 :
       Math.abs(r-55)<=1 && Math.abs(g-68)<=1 && Math.abs(b-100)<=1 ? 3 : -1;
-    if(slot<0)continue;
-    const rgb=sailorDyes[dye][slot];
+    let rgb=sailorDyes[dye][slot];
+    if(slot<0){
+      if(look===captainLook)continue;
+      const u=i/4%w, frame=Math.floor(u/strip.w);
+      const [cx,cy]=sailorCheeks[key][frame];
+      const x=u%strip.w+strip.dx-cx,y=Math.floor(i/4/w)+strip.dy-cy;
+      rgb=sailorDetail(look,x,y,r,g,b,key);
+      if(rgb===undefined)continue;
+    }
     d[i]=rgb>>16;d[i+1]=(rgb>>8)&255;d[i+2]=rgb&255;
   }
   c.putImageData(pixels,0,0);
-  if(captain)for(let i=0;i<strip.frames;i++)paintCaptainTrim(c,strip,key,i);
+  if(look===captainLook)for(let i=0;i<strip.frames;i++)paintCaptainTrim(c,strip,key,i);
   const source={image,y:0};
-  sailorWardrobe.set(id,source);
+  wardrobe.set(key,source);
   return source;
 }
 // 以短发动作行的脸颊为锚点。挥刀时头部会随重心前移，最后两帧剑身掠过脸前。
@@ -95,8 +118,39 @@ const captainCheeks={
   walk:[[0,-6],[0,-6],[1,-7],[1,-7],[1,-6],[1,-6],[0,-7],[0,-7]],
   attack:[[0,-7],[-1,-7],[-2,-6],[-3,-6],[2,-7],[3,-6],[3,-6],[2,-6],[1,-7],[0,-7]]
 };
+// 同一帧四种发型共用脸颊坐标。只替换头发和脸上的像素，不盖住掠过的工具、剑或货箱。
+const sailorCheeks={
+  ...captainCheeks,carry:captainCheeks.walk,
+  run:[[0,-7],[0,-6],[1,-8],[1,-9],[1,-7],[1,-6],[0,-8],[0,-9]],
+  doing:[[0,-7],[0,-7],[0,-6],[0,-6],[0,-6],[0,-6],[0,-6],[0,-7]],
+  dig:[[0,-7],[-1,-8],[0,-8],[1,-7],[1,-6],[0,-7],[0,-7],[-1,-7],[-2,-7],[-3,-7],[-3,-7],[-1,-7],[0,-7]],
+  axe:[[0,-7],[-1,-7],[-2,-7],[-3,-7],[-3,-7],[-1,-7],[1,-6],[1,-6],[1,-6],[1,-7]],
+  hamering:[0,0,0,0,0,-1,-2,-3,-3,-4,-4,-4,-4,-3,-3,-2,-1,2,2,1,1,1,0].map((x,i)=>[x,i===18?-6:-7])
+};
+sailorCheeks.mining=sailorCheeks.axe;
+function sailorDetail(look,x,y,r,g,b,key){
+  if(y>1 || y< -12 || x< -9 || x>8)return;
+  const hair=sailorHair[look.hair],cloth=sailorDyes[look.dye];
+  const skin=(r>=231 && r<=234 && g>=171 && g<=175) || (r===250 && g===113);
+  if(skin){
+    if(look.patch && y===-3 && x>=-3 && x<=0)return 0x51333b;
+    if(look.patch && x>=-1 && x<=0 && y>=-2 && y<=-1)return 0x171424;
+    if(look.beard && y===1 && x>=-1 && x<=3)return hair[1];
+    if(look.beard && y===0 && (x===1 || x===2))return hair[0];
+    return;
+  }
+  const tone=(r===148&&g===85 || r===237&&g===82 || r===211&&g===99 || r===93&&g===59) ? 2 :
+    (Math.abs(r-98)<=2 && Math.abs(g-53)<=1 || r===228&&g===59 || r===190&&g===74) ? 1 :
+    (key!=='carry' && Math.abs(r-62)<=1 && Math.abs(g-39)<=2 && b>=47 && b<=51 && y<=-3 ||
+      r===162&&g===38 || r===145&&g===64) ? 0 : -1;
+  if(tone<0)return;
+  // 头巾与针织帽顺着发型轮廓收边。
+  if(look.hat && (y===-5 || y===-6))return cloth[y===-5 || x===-3 ? 1 : 0];
+  if(look.hat===2 && y< -6)return cloth[tone===2?3:2];
+  return hair[tone];
+}
 function paintCaptainTrim(c,strip,key,i){
-  const [x,y]=captainCheeks[key][i];
+  const [x,y]=sailorCheeks[key][i];
   c.save();c.translate(i*strip.w-strip.dx+x,y-strip.dy);
   const hat=[
     '      ####     ', ' #   #bbbg#  # ', '#g###bbg#bb##g#',
@@ -168,11 +222,11 @@ function paintMusket(c,{phase,angle}){
   }
   c.restore();
 }
-function paintSailor(c,idx,key,frame,x,y,face=1,scale=1,armed=false,flash=false,captain=false){
+function paintSailor(c,person,key,frame,x,y,face=1,scale=1,armed=false,flash=false,captain=false){
   if(!sailorAtlas.complete || !sailorAtlas.naturalWidth)return false;
   const punch=key==='punch';
   if(punch)key='idle';
-  const {w,h,dx,dy}=sailorStrips[key], source=sailorStripImage(idx,key,captain);
+  const {w,h,dx,dy}=sailorStrips[key], source=sailorStripImage(person,key,captain);
   c.save();c.translate(Math.round(x),Math.round(y));c.scale(face*scale,scale);
   c.imageSmoothingEnabled=false;
   if(flash)c.filter='brightness(2)';
@@ -242,13 +296,13 @@ function sailorHurt(p){
 function paintHurtSailor(c,p,t,x,y,face=1,scale=1,captain=false){
   if(!sailorAtlas.naturalWidth)return false;
   const idx=p.idx??0, low=p.st==='down';
-  const {image,y:row}=sailorStripImage(idx,'idle',captain);
+  const look=sailorLookFor(p,captain);
+  const {image,y:row}=sailorStripImage(p,'idle',captain);
   const {dx,dy,w}=sailorStrips.idle;
   const phase=t*1.55+(p.phase??p.seed??idx*.37);
   const sob=Number(Math.sin(phase*Math.PI*2)>.25);
   const hx=low?4:-1, hy=(low?4:1)+sob;
-  const dye=sailorDyes[sailorDyeIndex(idx,captain)] || [0xa61f34,0xe93245,0x242b42,0x374464];
-  const [collar,trim,coat,light]=dye.map(n=>'#'+n.toString(16).padStart(6,'0'));
+  const [collar,trim,coat,light]=sailorDyes[look.dye].map(sailorColor);
   const ink='#171424',skin='#ffcc95',armor=crewArmor(p);
   const band=armor?RARITIES[armor.rarity].color:captain?'#efb857':trim;
   c.save();c.translate(Math.round(x),Math.round(y));c.scale(face*scale,scale);
@@ -296,6 +350,7 @@ function paintHurtSailor(c,p,t,x,y,face=1,scale=1,captain=false){
   const h=-dy-(captain?4:5);
   c.drawImage(image,0,row,w,h,hx+dx,hy+dy,w,h);
   for(const eye of [0,3]){
+    if(look.patch && eye===0)continue;
     box(skin,hx+eye,hy-9,1,2);
     box(ink,hx+eye-1,hy-9,2,1);
   }
@@ -314,7 +369,7 @@ function paintHurtSailor(c,p,t,x,y,face=1,scale=1,captain=false){
   return true;
 }
 function paintCampfireSailor(p,t,x,y){
-  const {w,h,dx,dy}=sailorStrips.idle,source=sailorStripImage(p.idx,'idle',false);
+  const {w,h,dx,dy}=sailorStrips.idle,source=sailorStripImage(p,'idle',false);
   const frame=sailorFrame('idle',t,p.phase),sit=Math.min(1,p.campAge*4);
   ctx.save();
   ctx.translate(x,y);ctx.scale(p.campSeat.face/PERSON_SCALE,1/PERSON_SCALE);
@@ -324,7 +379,7 @@ function paintCampfireSailor(p,t,x,y){
   ctx.drawImage(source.image,frame*w,source.y,w,height,dx,dy+drop,w,height);
   if(sit>.5){
     ctx.fillStyle='#171424';ctx.fillRect(-4,-2,11,3);ctx.fillRect(3,-4,4,3);
-    ctx.fillStyle='#374464';ctx.fillRect(-3,-2,7,2);ctx.fillRect(3,-3,3,2);
+    ctx.fillStyle=sailorColor(sailorDyes[sailorLookFor(p).dye][3]);ctx.fillRect(-3,-2,7,2);ctx.fillRect(3,-3,3,2);
     ctx.fillStyle='#c4874c';ctx.fillRect(6,-2,2,2);
     if(p.ukulele){
       ctx.translate(0,drop-1);
@@ -341,10 +396,10 @@ function paintWorldSailor(person,t,x,y){
   const gun=person.st==='fight' && crewWeapon(person)?.type==='musket' &&
     musketPose(person,person.target?.hp>0 && person.atkT<.32 &&
       Math.hypot(person.x-person.target.x,person.y-person.target.y)<=crewAtkRange(person)+1);
-  return paintSailor(ctx,person.idx,pose.key,pose.frame,x,y,gun?.face??pose.face,1/PERSON_SCALE,gun);
+  return paintSailor(ctx,person,pose.key,pose.frame,x,y,gun?.face??pose.face,1/PERSON_SCALE,gun);
 }
 function paintArenaSailor(c,f,x,y,t){
-  const captain=f.c.idx===0;
+  const captain=f.c.isCaptain ?? f.c.idx===0;
   const gun=arenaMusket(f);
   const face=gun?.face??(f.target?.x<f.x?-1:1);
   const moving=f.target && Math.hypot(f.x-f.target.x,f.y-f.target.y)>f.range+.01;
@@ -354,9 +409,9 @@ function paintArenaSailor(c,f,x,y,t){
   const age=bare?Math.max(0,f.cd-f.atkT):0;
   const punch=bare && age<CAPTAIN_PUNCH_DURATION;
   if(sailorHurt(f.c)||sailorHurt(f)){
-    const person={...f.c,st:f.c.st??f.st,battleWound:f.c.battleWound || f.battleWound || f.casualty==='wounded'};
+    const person={...f.c,look:sailorLookFor(f.c,captain),st:f.c.st??f.st,battleWound:f.c.battleWound || f.battleWound || f.casualty==='wounded'};
     if(!paintHurtSailor(c,person,t,x,y,face,1,captain))return false;
-  }else if(!paintSailor(c,f.c.idx,punch?'punch':bare?'idle':key,punch?sailorPunchFrame(age):bare?0:frame,
+  }else if(!paintSailor(c,f.c,punch?'punch':bare?'idle':key,punch?sailorPunchFrame(age):bare?0:frame,
     x,y,face,1,gun,f.flash>0,captain))return false;
   const barY=y-(captain?22:20);
   c.fillStyle='#321d22';c.fillRect(x-6,barY,12,2);

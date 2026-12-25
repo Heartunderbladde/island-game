@@ -176,15 +176,16 @@ function drawCaveMerchant(c,t){
   c.restore();
 }
 function drawCaveSailor(c,f,x,y,t,i,battle){
+  const captain=f.c.isCaptain ?? f.c.idx===0;
   if(battle && paintArenaSailor(c,f,x,y,t))return;
-  if(!battle && sailorHurt(f.c) && paintHurtSailor(c,f.c,t,x,y,1,1,!f.c.idx))return;
+  if(!battle && sailorHurt(f.c) && paintHurtSailor(c,f.c,t,x,y,1,1,captain))return;
   if(!battle){
     const key=caveRun.phase==='walk'?'walk':'idle';
-    if(paintSailor(c,f.c.idx,key,sailorFrame(key,t,i),x,y,1,1,f.ranged && {phase:'carry'},false,f.c.idx===0))return;
+    if(paintSailor(c,f.c,key,sailorFrame(key,t,i),x,y,1,1,f.ranged && {phase:'carry'},false,captain))return;
   }
   const walking=caveRun.phase==='walk'||battle && f.target && Math.hypot(f.x-f.target.x,f.y-f.target.y)>f.range;
   const step=walking?Math.round(Math.sin(t*12+i)*1.6):0;
-  const captain=f.c.idx===0,shirt=['#4790c7','#cf6247','#479c85','#966da5','#ad6a39'][i%5];
+  const shirt=sailorColor(sailorDyes[sailorLookFor(f.c,captain).dye][3]);
   c.save();c.translate(Math.round(x),Math.round(y));c.scale(battle && f.target?.x<f.x?-1:1,1);
   const p=cavePen(c);
   caveOval(c,0,1,6,1,'#102332');
@@ -227,7 +228,8 @@ function drawCaveRun(t){
     for(const [i,f] of r.team.filter(f=>f.hp<=0).entries()){
       const p=cavePen(c),x=110+i*22;
       if(f.casualty==='wounded'){
-        paintHurtSailor(c,{...f.c,battleWound:true},t,x,95);continue;
+        const captain=f.c.isCaptain ?? f.c.idx===0;
+        paintHurtSailor(c,{...f.c,look:sailorLookFor(f.c,captain),battleWound:true},t,x,95,1,1,captain);continue;
       }
       p(x,91,12,4,'#253651');p(x+8,90,5,4,'#dfa777');p(x+10,89,3,2,'#cc9437');
     }

@@ -1,5 +1,5 @@
 // ================= 驻守分工 =================
-function syncGarrisonRoster(){
+function syncGarrisonRoster(transfer){
   for(const o of islands){
     if(!o.garrisonCrew)o.garrisonCrew=[];
     if(o.garrisonCrew.length<o.garrison&&!o.campPos)o.campPos=fixedCampPoint(o);
@@ -9,6 +9,8 @@ function syncGarrisonRoster(){
       const homeSpot=islandSpreadSpot(o, camp.x, camp.y, localIdx, 7.0);
       o.garrisonCrew.push({x:homeSpot.x,y:homeSpot.y,tx:px,ty:py,t:rnd(0,3),seed:rnd(0,10),working:false,
         st:'work',hp:20,atkT:0,target:null,idx:0,delay:0,hidden:false,aboard:false});
+      const g=o.garrisonCrew.at(-1);
+      g.look=(transfer?.island===o && transfer.look) || createSailorLook(g.seed);
     }
     if(o.garrisonCrew.length>o.garrison)o.garrisonCrew.length=o.garrison;
     if(!o.garrisonCrew.length) continue;
@@ -353,7 +355,7 @@ function leaveGarrison(){
   deliverGathered(member);
   crew.splice(crew.indexOf(member),1);
   o.garrison++;
-  syncGarrisonRoster();syncMainCrewRoster();
+  syncGarrisonRoster({island:o,look:member.look});syncMainCrewRoster();
   const g=o.garrisonCrew.at(-1);
   const start=insideIsland(o,member.x,member.y) ? member : crewLanding(o);
   g.x=start.x; g.y=start.y;
@@ -363,8 +365,9 @@ function leaveGarrison(){
 function withdrawGarrison(){
   const o = state.docked;
   if(!o || o.garrison <= 0) return;
+  const look=o.garrisonCrew.at(-1)?.look;
   o.garrison--;
-  syncGarrisonRoster();syncMainCrewRoster();
+  syncGarrisonRoster();syncMainCrewRoster(look);
   save(); updateDockPanel(); updateHUD();
 }
 

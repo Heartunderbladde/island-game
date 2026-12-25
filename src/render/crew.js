@@ -47,12 +47,13 @@ function drawGWorker(w, t){
       ctx.fillStyle='#ffd86c';ctx.fillRect(x-6,y-24,Math.ceil(12*(1-w.repair.remaining/REPAIR_SECONDS)),1);
     }
   }else{
+    const look=sailorLookFor(w);
     // 腿
     ctx.fillStyle = '#2a3a5a';
     if(w.working || f === 0){ ctx.fillRect(x-2, y-2, 2, 2); ctx.fillRect(x+1, y-2, 2, 2); }
     else { ctx.fillRect(x-2, y-3, 2, 3); ctx.fillRect(x+1, y-1, 2, 1); }
     // 工作服
-    ctx.fillStyle = guard?'#264f83':'#7a5a3a'; ctx.fillRect(x-2, y-6, 5, 4);
+    ctx.fillStyle = sailorColor(sailorDyes[look.dye][3]); ctx.fillRect(x-2, y-6, 5, 4);
     ctx.fillStyle = 'rgba(255,255,255,0.14)'; ctx.fillRect(x-2, y-6, 5, 1);
     ctx.fillStyle='#d8b45a';ctx.fillRect(x-2,y-3,5,.5);
     ctx.fillStyle = '#f0c090';
@@ -70,7 +71,7 @@ function drawGWorker(w, t){
       ctx.fillStyle='#2c689a';ctx.fillRect(x-5,y-6,3,4);
       ctx.fillStyle='#d6f3ff';ctx.fillRect(x-4,y-6,1,3);
     }else{
-      ctx.fillStyle = '#d8b45a'; ctx.fillRect(x-3, y-10, 6, 1); ctx.fillRect(x-2, y-11, 4, 1);
+      ctx.fillStyle = sailorColor(sailorHair[look.hair][1]); ctx.fillRect(x-3, y-10, 6, 1); ctx.fillRect(x-2, y-11, 4, 1);
       if(w.repair) drawRepairTools(w,t,x,y);
     }
   }
@@ -158,8 +159,6 @@ function drawCrew(c, t){
   const w = crewWeapon(c), a = crewArmor(c);
   const topR = Math.max(w ? w.rarity : 0, a ? a.rarity : 0);
   const glowDef = RARITIES[topR];
-  const base = CREW_COLORS[c.idx % CREW_COLORS.length];
-  const hair = HAIR_COLORS[c.idx % HAIR_COLORS.length];
   ctx.fillStyle = 'rgba(0,0,0,0.22)'; ell(x, y+1, 4, 1.5);
   if(topR >= 2 && !down){
     ctx.save();
@@ -174,6 +173,8 @@ function drawCrew(c, t){
       ctx.fillStyle=RES_COLOR[c.carry.k];ctx.fillRect(x-2,y-20,5,3);
     }
   } else {
+    const look=sailorLookFor(c);
+    const base=sailorColor(sailorDyes[look.dye][3]),hair=sailorColor(sailorHair[look.hair][1]);
     // 腿
     ctx.fillStyle = '#2a3a5a';
     if(f === 0){ ctx.fillRect(x-2, y-2, 2, 2); ctx.fillRect(x+1, y-3, 2, 3); }
@@ -201,10 +202,10 @@ function drawCrew(c, t){
     ctx.fillStyle = '#2a1a12'; ctx.fillRect(x-1, y-9, 1, 1); ctx.fillRect(x+1, y-9, 1, 1);
     ctx.fillStyle='#ffd6ac';ctx.fillRect(x-1.5,y-10,3,.5);
     ctx.fillStyle='#a0614e';ctx.fillRect(x-.5,y-8.5,1,.5);
-    if(c.idx % 4 === 0){ // 草帽
+    if(look.hat===2){
       ctx.fillStyle = '#d8b45a'; ctx.fillRect(x-3, y-11, 6, 1); ctx.fillRect(x-2, y-12, 4, 1);
-    } else if(c.idx % 4 === 1){ // 红头巾
-      ctx.fillStyle = '#b83a3a'; ctx.fillRect(x-2, y-11, 4, 2); ctx.fillRect(x+2, y-11, 1, 1);
+    } else if(look.hat===1){
+      ctx.fillStyle = sailorColor(sailorDyes[look.dye][0]); ctx.fillRect(x-2, y-11, 4, 2); ctx.fillRect(x+2, y-11, 1, 1);
     } else {
       ctx.fillStyle = hair; ctx.fillRect(x-2, y-11, 4, 1); ctx.fillRect(x-3, y-10, 1, 2);
     }

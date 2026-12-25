@@ -17,21 +17,23 @@ function spawnCrew(){
                hp: CREW_HP, atkT: 0, target: null, hidden: false,
                isCaptain: isCap, aboard: false};
     if(isCap) initCaptainAshore(c, o);
+    else c.look=createSailorLook(c.phase);
     c.hp = crewMaxHp(c);
     if(!isCap && !applyBattleWound(c)) newShoreTarget(c);
     crew.push(c);
   }
 }
-function appendAboardCrew(){
+function appendAboardCrew(look){
   if(!state.docked||crew.length>=activeCrew())return;
   const i=crew.length,isCap=i===0,o=state.docked;
   const spawn=!isCap?crewSpawnSpot(o,i):{x:boat.x,y:boat.y};
   const c={x:spawn.x,y:spawn.y,st:'shore',tx:0,ty:0,t:0,carry:null,pick:null,delay:0.4,
     idx:i,phase:rnd(0,6),hp:CREW_HP,atkT:0,target:null,hidden:false,isCaptain:isCap,aboard:false};
   if(isCap) initCaptainAshore(c, o);
+  else c.look=look ?? createSailorLook(c.phase);
   c.hp=crewMaxHp(c);if(!isCap && !applyBattleWound(c))newShoreTarget(c);crew.push(c);
 }
-function syncMainCrewRoster(){
+function syncMainCrewRoster(returningLook){
   if(!state.docked)return;
   const n=activeCrew();
   while(crew.length>n){
@@ -39,7 +41,7 @@ function syncMainCrewRoster(){
     if(i<0)break;
     crew.splice(i,1);
   }
-  while(crew.length<n)appendAboardCrew();
+  while(crew.length<n)appendAboardCrew(crew.length===n-1 ? returningLook : undefined);
   // 调派健康船员后，战伤随本人移动，不能传给顶上来的替补。
   const wounds={};
   for(let i=0;i<crew.length;i++){

@@ -83,14 +83,15 @@ function drawBoarding(t){
       ctx.restore();return;
     }
     if(f.side){paintPirate(ctx,f,x,y,t);return}
+    const look=sailorLookFor(f.c,f.c.isCaptain ?? f.c.idx===0);
     ctx.save();ctx.translate(x,y);ctx.scale(PERSON_SCALE,PERSON_SCALE);ctx.translate(-x,-y);
     const step = Math.floor(t*9+i)%2;
     ctx.fillStyle = 'rgba(0,0,0,0.25)';ctx.fillRect(x-3,y+1,7,2);
     ctx.fillStyle = '#26364d';ctx.fillRect(x-2,y-1,2,3+step);ctx.fillRect(x+1,y-1,2,4-step);
-    ctx.fillStyle = f.flash > 0 ? '#ffffff' : (f.side === 0 ? '#3f6fd1' : '#b84034');
+    ctx.fillStyle = f.flash > 0 ? '#ffffff' : sailorColor(sailorDyes[look.dye][3]);
     ctx.fillRect(x-3,y-7,6,6);
     ctx.fillStyle = '#efbd8b';ctx.fillRect(x-2,y-11,4,4);
-    ctx.fillStyle = f.side === 0 ? '#d8b45a' : '#29242c';ctx.fillRect(x-4,y-12,8,2);
+    ctx.fillStyle = look===captainLook ? '#203960' : sailorColor(sailorHair[look.hair][1]);ctx.fillRect(x-4,y-12,8,2);
     // 武器朝向目标：近战短刃，火枪长枪管
     const dir = f.target && f.target.x < f.x ? -1 : 1;
     ctx.fillStyle = '#d9e2e8';
