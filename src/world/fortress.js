@@ -59,3 +59,29 @@ function setupFortress(o){
     placed.push(pt);
   }
 }
+
+// 只连通共边的格子。保留拐角的格心，起点和终点可贴近任意岸线。
+function fortLandRoute(o,start,x,y){
+  const from=fortCell(o,start.x,start.y), to=fortCell(o,x,y);
+  if(!fortGrid[from.ty]?.[from.tx] || !fortGrid[to.ty]?.[to.tx]) return null;
+  const queue=[from], seen=new Set([from.ty*FORT_LAYOUT.width_tiles+from.tx]);
+  for(let i=0;i<queue.length;i++){
+    const cell=queue[i];
+    if(cell.tx===to.tx && cell.ty===to.ty){
+      const route=[{x,y}];
+      for(let p=cell;p.prev;p=p.prev){
+        const q=p.prev;
+        if(q.prev && (q.tx-q.prev.tx!==p.tx-q.tx || q.ty-q.prev.ty!==p.ty-q.ty)){
+          route.push(fortWorld(o,(q.tx+.5)*FORT_TILE,(q.ty+.5)*FORT_TILE));
+        }
+      }
+      return route.reverse();
+    }
+    for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+      const tx=cell.tx+dx,ty=cell.ty+dy,k=ty*FORT_LAYOUT.width_tiles+tx;
+      if(!fortGrid[ty]?.[tx] || seen.has(k)) continue;
+      seen.add(k);queue.push({tx,ty,prev:cell});
+    }
+  }
+  return null;
+}
