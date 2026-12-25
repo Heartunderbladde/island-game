@@ -6,7 +6,73 @@ function crateResourceMul(){
 }
 const crates = [];
 let crateT = 25;
-function spawnCrate(x, y, tier, marked){
+// 船体半径 10。按岛缓存留出船宽后仍与外海相通的水格，排除内湖和细缝后的水池。
+const crateSeaMaps = new WeakMap();
+const CRATE_SEA_STEP = 6;
+function crateClearance(o,x,y,margin){
+  if(o.shape){
+    const k=islandPixel(o,x,y);
+    return (k<0 || o.shape.sea[k]) && !maskContact(o,x,y,margin);
+  }
+  const dx=x-o.x,dy=y-o.y;
+  if(Math.hypot(dx,dy)<coastAt(o,Math.atan2(dy,dx)).rOut+margin) return false;
+  // 要塞极坐标岸线在拐角处可能切入墙格。
+  if(o.fortScale){
+    const a=fortCell(o,x-margin,y-margin), b=fortCell(o,x+margin,y+margin);
+    for(let j=a.ty;j<=b.ty;j++) for(let i=a.tx;i<=b.tx;i++) if(o.fort.grid[j]?.[i]) return false;
+  }
+  return true;
+}
+function crateSeaMap(o){
+  if(crateSeaMaps.has(o)) return crateSeaMaps.get(o);
+  const step=CRATE_SEA_STEP, half=Math.ceil((o.R+16)/step), w=2*half+1;
+  const sea=new Uint8Array(w*w), queue=new Int32Array(w*w);
+  let n=1;
+  sea[0]=1;
+  for(let i=0;i<n;i++){
+    const k=queue[i];
+    for(const j of [k-1,k+1,k-w,k+w]){
+      if(sea[j]!==0) continue;
+      const dx=(j%w-half)*step,dy=(Math.floor(j/w)-half)*step;
+      if(dx*dx+dy*dy>(o.R+11)**2 || crateClearance(o,o.x+dx,o.y+dy,11)){
+        sea[j]=1;queue[n++]=j;
+      }else sea[j]=2;
+    }
+  }
+  const map={half,w,sea};
+  crateSeaMaps.set(o,map);
+  return map;
+}
+function crateOpenWater(x,y){
+  if(x<30 || y<30 || x>WORLD_W-30 || y>WORLD_H-30) return false;
+  for(const o of islands){
+    const dx=x-o.x,dy=y-o.y;
+    if(dx*dx+dy*dy>(o.R+16)**2) continue;
+    if(!crateClearance(o,x,y,10)) return false;
+    const {half,w,sea}=crateSeaMap(o);
+    if(sea[(half+Math.round(dy/CRATE_SEA_STEP))*w+half+Math.round(dx/CRATE_SEA_STEP)]!==1) return false;
+  }
+  return true;
+}
+function crateWaterPoint(x,y){
+  x=Math.max(30,Math.min(WORLD_W-30,x));
+  y=Math.max(30,Math.min(WORLD_H-30,y));
+  if(crateOpenWater(x,y)) return {x,y};
+  // 从目标向外逐圈找最近的安全格，每个候选都须通过所有相邻岛的检查。
+  let best=null,dist=Infinity;
+  const limit=Math.max(...islands.map(o=>o.R))*2+32;
+  function consider(dx,dy){
+    const d=dx*dx+dy*dy;
+    if(d<dist && crateOpenWater(x+dx,y+dy)){best={x:x+dx,y:y+dy};dist=d}
+  }
+  for(let r=4;r<=limit && r*r<dist;r+=4){
+    for(let t=-r;t<r;t+=4){
+      consider(r,t);consider(-r,-t);consider(-t,r);consider(t,-r);
+    }
+  }
+  return best;
+}
+function spawnCrate(x, y, tier, marked, shore){
   if(tier === true) tier = 2; else if(tier === false || tier === undefined) tier = 0;
   tier = Math.max(0, Math.min(2, tier|0));
   const loot = {};
@@ -33,10 +99,12 @@ function spawnCrate(x, y, tier, marked){
   const roll = Math.random();
   if(roll < relicChance) item = 'relic';
   else if(roll < relicChance + itemChance) item = 'item';
+  const pos=shore ? {x,y,shore} : crateWaterPoint(
+    x ?? boat.x + rnd(-1,1)*rnd(200, 500), y ?? boat.y + rnd(-1,1)*rnd(200, 500));
+  if(!pos) return null;
   crates.push({
-    x: x !== undefined ? x : Math.max(30, Math.min(WORLD_W-30, boat.x + rnd(-1,1)*rnd(200, 500))),
-    y: y !== undefined ? y : Math.max(30, Math.min(WORLD_H-30, boat.y + rnd(-1,1)*rnd(200, 500))),
-    vx: rnd(-2, 2), vy: rnd(-2, 2),
+    ...pos,
+    vx: shore ? 0 : rnd(-2, 2), vy: shore ? 0 : rnd(-2, 2),
     life: marked ? 120 : [150, 190, 240][tier], tier: tier, name: kindNames[tier], loot: loot,
     item: item, gear: gear, sgear: sgear, seed: Math.random()*10, marked: !!marked
   });
@@ -61,11 +129,19 @@ function updateCrates(dt){
       crates.splice(i,1);continue;
     }
     const hooked=activeLasso?.box===c;
-    if(hooked){
-      if(!reelCrate(dt)) continue;
-    }else{
-      c.x+=c.vx*dt;c.y+=c.vy*dt;
+    const reeled=hooked && reelCrate(dt);
+    if(!c.shore && !reeled){
+      const x=hooked ? c.x : c.x+(c.vx??0)*dt, y=hooked ? c.y : c.y+(c.vy??0)*dt;
+      if(crateOpenWater(x,y)){
+        c.x=x;c.y=y;
+      }else if(!hooked && crateOpenWater(c.x,c.y)){
+        c.vx=-c.vx;c.vy=-c.vy;
+      }else{
+        const pos=crateWaterPoint(x,y);
+        if(pos) Object.assign(c,pos);
+      }
     }
+    if(hooked && !reeled) continue;
     const reached=hooked || (c.shore
       ? state.docked===c.shore && crew.some(w=>w.hp>0 && !w.aboard && !w.hidden && !w.rallyBoarded &&
           !w.battleWound && !(w.delay>0) && insideIsland(c.shore,w.x,w.y) && Math.hypot(c.x-w.x,c.y-w.y)<12)

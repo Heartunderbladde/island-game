@@ -65,9 +65,7 @@ function checkStrongholdClear(o){
   // 每个主题预留两处清剿奖励位，与守卫和藏宝点分开。
   for(const tier of [1,2]){
     const p=fortTilePoint(o,o.fort.rewards[tier-1]);
-    const chest=spawnCrate(p.x,p.y,tier,true);
-    chest.shore=o;
-    chest.vx=chest.vy=0;
+    spawnCrate(p.x,p.y,tier,true,o);
   }
   SFX.play('goal');
   addJournalEvent('pirate-base-clear-' + islands.indexOf(o), 'milestone', '清剿黑帆海盗根据地：' + o.name, '击退了盘踞在岛上的黑帆海盗守军，缴获了海盗藏宝箱与大批补给。');
