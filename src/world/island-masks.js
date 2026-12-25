@@ -31,6 +31,7 @@ function prepareIslandMask(t){
     return seen;
   }
   const sea=flood(0);
+  const hasLake=land.some((v,k)=>!v && !sea[k]);
   const [dx,dy]=t.dock;
   let closest=Infinity,anchor;
   for(let k=0;k<size;k++) if(land[k] && sides.some(d=>sea[k+d])){
@@ -44,7 +45,9 @@ function prepareIslandMask(t){
     if(depth[k]>=3 && k%2===0 && Math.floor(k/w)%2===0) cells.push(k);
   }
   shore.sort((a,b)=>Math.atan2(Math.floor(a/w)-h/2,a%w-w/2)-Math.atan2(Math.floor(b/w)-h/2,b%w-w/2));
-  Object.assign(t,{rows,land,main,depth,sea,anchor,radius,cells,shore});
+  // 同面积下，深湾、细长岬角都会增加外岸长度。初始岛还需要营火位。
+  const startScore=hasLake || !t.slots.camp ? Infinity : shore.length**2/n;
+  Object.assign(t,{rows,land,main,depth,sea,anchor,radius,cells,shore,startScore});
 }
 for(const t of ISLAND_ART.shapes) prepareIslandMask(t);
 

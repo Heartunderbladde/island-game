@@ -1,10 +1,24 @@
 module.exports=async({run,p})=>{
+  const verifyStart=()=> {
+    const t=startingIsland.shape;
+    check(t.land.every((v,k)=>v||t.sea[k]),'no inland water');
+    const area=t.main.reduce((a,v)=>a+v,0);
+    check(t.shore.length**2/area<22 && area/t.radius**2>1.15,'compact coast without deep bays');
+    check(t.startScore===Math.min(...ISLAND_ART.shapes.map(s=>s.startScore)),'simplest camp island');
+    check(Object.values(startingIsland.max).filter(v=>v>0).length===5,'full starting resources');
+    for(const q of [startingIsland.jetty.landing,startingIsland.campPos])
+      check(t.main[islandPixel(startingIsland,q.x,q.y)],'safe landing and camp');
+  };
+  await run(verifyStart);
   await run(()=>{
     const seed=mapSeed,random=Math.random;
     const verify=arr=>{
       const natural=arr.filter(o=>o.shape);
       check(arr.length===16 && natural.length===12 && arr.filter(o=>o.fortScale).length===4,'island count');
       check(new Set(natural.map(o=>o.shape)).size===8,'all shapes');
+      const distance=o=>Math.hypot(o.x-WORLD_W/2,o.y-WORLD_H/2);
+      const first=arr.reduce((a,b)=>distance(a)<distance(b)?a:b);
+      check(first.shape===startingIsland.shape && Object.values(first.max).every(v=>v>0),'nearest start');
       for(const [i,o] of natural.entries()){
         const t=o.shape;
         check(t!==natural[i-1]?.shape && Math.abs(o.R-t.radius*o.islandScale)<.01,'scale and variety');
@@ -64,6 +78,7 @@ module.exports=async({run,p})=>{
     localStorage.setItem(SAVE_KEY,JSON.stringify(d));
   });
   await p.reload();
+  await run(verifyStart);
   await run(()=>{
     const o=startingIsland,b=o.buildings[0];
     check(b.level===3 && o.garrison===1 && o.caveExplored && o.buildSites.some(s=>slotBuilding(o,s)===b),'migrated binding');

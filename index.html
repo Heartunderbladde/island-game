@@ -3637,6 +3637,7 @@ function prepareIslandMask(t){
     return seen;
   }
   const sea=flood(0);
+  const hasLake=land.some((v,k)=>!v && !sea[k]);
   const [dx,dy]=t.dock;
   let closest=Infinity,anchor;
   for(let k=0;k<size;k++) if(land[k] && sides.some(d=>sea[k+d])){
@@ -3650,7 +3651,9 @@ function prepareIslandMask(t){
     if(depth[k]>=3 && k%2===0 && Math.floor(k/w)%2===0) cells.push(k);
   }
   shore.sort((a,b)=>Math.atan2(Math.floor(a/w)-h/2,a%w-w/2)-Math.atan2(Math.floor(b/w)-h/2,b%w-w/2));
-  Object.assign(t,{rows,land,main,depth,sea,anchor,radius,cells,shore});
+  // 同面积下，深湾、细长岬角都会增加外岸长度。初始岛还需要营火位。
+  const startScore=hasLake || !t.slots.camp ? Infinity : shore.length**2/n;
+  Object.assign(t,{rows,land,main,depth,sea,anchor,radius,cells,shore,startScore});
 }
 for(const t of ISLAND_ART.shapes) prepareIslandMask(t);
 
@@ -3758,8 +3761,11 @@ function maskBank(o,obstacles){
 // 模板选择与摆放用独立流，避免一次补位改变后续岛屿。
 function assignIslandShapes(arr,start,boss){
   const rng=seededRandom(mapSeed^0xb051ad), natural=arr.filter(o=>!o.fortScale);
-  const preferred=new Map([[start,rng()<.5?0:7],[boss,6]]);
-  const caves=rng()<.5?[2,5]:[5,2];
+  const shapes=ISLAND_ART.shapes;
+  const simple=shapes.reduce((best,t,j)=>t.startScore<shapes[best].startScore?j:best,0);
+  const preferred=new Map([[start,simple],[boss,6]]);
+  const caves=shapes.map((t,j)=>j).filter(j=>shapes[j].slots.cave && j!==simple && j!==6);
+  if(rng()<.5) caves.reverse();
   for(const o of natural) if(o.guardian) preferred.set(o,caves.pop());
   const used=new Set(preferred.values());
   function choose(i,prev){

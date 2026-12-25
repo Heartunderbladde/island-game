@@ -2,8 +2,11 @@
 // 模板选择与摆放用独立流，避免一次补位改变后续岛屿。
 function assignIslandShapes(arr,start,boss){
   const rng=seededRandom(mapSeed^0xb051ad), natural=arr.filter(o=>!o.fortScale);
-  const preferred=new Map([[start,rng()<.5?0:7],[boss,6]]);
-  const caves=rng()<.5?[2,5]:[5,2];
+  const shapes=ISLAND_ART.shapes;
+  const simple=shapes.reduce((best,t,j)=>t.startScore<shapes[best].startScore?j:best,0);
+  const preferred=new Map([[start,simple],[boss,6]]);
+  const caves=shapes.map((t,j)=>j).filter(j=>shapes[j].slots.cave && j!==simple && j!==6);
+  if(rng()<.5) caves.reverse();
   for(const o of natural) if(o.guardian) preferred.set(o,caves.pop());
   const used=new Set(preferred.values());
   function choose(i,prev){
