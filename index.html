@@ -6749,7 +6749,7 @@ function deliverGathered(c){
     tutorial.gathered[k] = Math.min(TUTORIAL_GATHER,tutorial.gathered[k]+n);
   }
 }
-function newShoreTarget(c){
+function newShoreTarget(c,fromCamp=false){
   if(c && c.isCaptain){ c.target = null; c.pk = null; c.pick = null; c.carry = null; if(c.st !== 'fight') c.st = 'shore'; return; }
   c.reachedLanding=false;c.afterBoat=null;c.crossing=false;c.route=null;
   const o = state.docked;
@@ -6760,7 +6760,9 @@ function newShoreTarget(c){
     c.tx = spot.x; c.ty = spot.y; c.st = 'toPickup'; c.pk = pk; return;
   }
   if(!o)return;
-  const pick=pickRes(o,c);if(!pick){c.pick=null;c.pk=null;c.st='wait';c.t=3;return}
+  // 换优先级、归队、交货也会重新选目标。小额补给统一由 syncCampfire 派人。
+  const pick=!fromCamp && campfireRefill(o) ? null : pickRes(o,c);
+  if(!pick){c.pick=null;c.pk=null;c.st='wait';c.t=3;return}
   c.pick=pick;
   const nodes=o.nodes.filter(n=>n.kind===pick&&o.res[pick]>0);
   if(pick==='wood' && o.res.wood>0){
@@ -6948,9 +6950,15 @@ function campfireSeats(o){
   }
   return seats;
 }
+function campfireRefill(o){
+  if(!o.campSeats || !crew.some(c=>c.campSeat && o.campSeats.includes(c.campSeat))) return false;
+  const stock=Object.values(o.res).reduce((sum,n)=>sum+n,0);
+  return stock>0 && stock<=carryAmt();
+}
 function syncCampfire(o,threats){
+  const refill=campfireRefill(o);
   const quiet=o.shape && !o.pirateBase && o.firePos && !rally.active &&
-    !Object.values(o.res).some(v=>v>0) && !threats.length &&
+    (refill || !Object.values(o.res).some(v=>v>0)) && !threats.length &&
     !o.beasts.some(b=>b.hp>0 && (b.aggro || b.provokeT>0)) && !(o.boss?.hp>0) &&
     !crew.some(c=>c.st==='fight') && !o.garrisonCrew?.some(g=>g.st==='fight');
   const waiting=[],taken=new Set();
@@ -6968,6 +6976,18 @@ function syncCampfire(o,threats){
     }
   }
   if(!waiting.length) return;
+  // 返船交货也占名额，途中再生的资源等下一趟。夜间停工时留在原座。
+  if(refill && (!isNight() || (state.torchMode && state.res.wood>0)) &&
+     !crew.some(c=>!c.isCaptain && !c.aboard && !c.hidden && !c.battleWound && !c.buildJob &&
+       ((c.st==='boat' && c.carry) || (c.pick && (c.st==='shore' || c.st==='gather'))))){
+    const worker=waiting.find(c=>!c.ukulele) || waiting[0];
+    newShoreTarget(worker,true);
+    if(worker.st!=='wait'){
+      waiting.splice(waiting.indexOf(worker),1);
+      taken.delete(worker.campSeat);
+      worker.campSeat=null;worker.campAge=0;worker.ukulele=false;
+    }
+  }
   const seats=o.campSeats??=campfireSeats(o);
   let next=0,players=waiting.length>=6?2:1;
   for(const c of waiting){
