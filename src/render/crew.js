@@ -26,15 +26,17 @@ function drawRepairTools(w,t,x,y){
   ctx.restore();
 }
 function drawGWorker(w, t){
-  if(w.hidden || w.aboard || w.buildJob)return;
-  if(atProductionPost(w)){ drawProductionWorker(w,t); return; }
+  if(w.hidden || w.aboard || (w.buildJob && !sailorHurt(w)))return;
+  if(!sailorHurt(w) && atProductionPost(w)){ drawProductionWorker(w,t); return; }
   const x = Math.round((w._visX ?? w.x) - cam.x), y = Math.round((w._visY ?? w.y) - cam.y);
   if(x < -48 || x > viewW()+48 || y < -48 || y > viewH()+48) return;
   const guard=w.patrol && !w.repair;
   const f = w.repair?.phase==='fix'||w.st==='rest'?0:Math.floor(t*8+w.seed)%2;
   ctx.save();ctx.translate(x,y);ctx.scale(PERSON_SCALE,PERSON_SCALE);ctx.translate(-x,-y);
   ctx.fillStyle = 'rgba(0,0,0,0.22)'; ell(x, y+1, 3, 1);
-  if(paintWorldSailor(w,t,x,y)){
+  if(sailorHurt(w)){
+    paintWorldSailor(w,t,x,y);
+  }else if(paintWorldSailor(w,t,x,y)){
     if(guard){
       ctx.fillStyle='#ffdc82';ctx.fillRect(x-6,y-7,5,5);ctx.fillRect(x-5,y-2,3,1);
       ctx.fillStyle='#2c689a';ctx.fillRect(x-5,y-6,3,4);
@@ -92,14 +94,14 @@ function captainSailorPose(c,t,moving){
 }
 function drawCaptainAshore(c, t){
   const x = Math.round(c.x - cam.x), y = Math.round(c.y - cam.y);
-  const down = c.st === 'down' || c.st === 'injured';
+  const down = sailorHurt(c);
   const moving = (c.walking || c.st === 'rally') && !down;
   const bob = moving ? -Math.abs(Math.sin(t*9 + (c.phase||0))) * 1.5 : 0;
   const pose=captainSailorPose(c,t,moving);
   const swing=pose.key==='attack'&&c.swing;
   const face = swing ? swing.direction : (c.punch?.direction ?? c.faceDir ?? 1), cs = PERSON_SCALE * 0.95;
   ctx.save();
-  if(down){ ctx.translate(x, y - 2); ctx.rotate(Math.PI/2); ctx.scale(1.05, 1.05); drawCaptainFigure(t); }
+  if(down)paintHurtSailor(ctx,c,t,x,y,face,.95,true);
   else { ctx.translate(x, Math.round(y + bob)); ctx.scale(face * cs, cs); drawCaptainFigure(t,pose); }
   ctx.restore();
   if(swing && swing.age<.1){
@@ -116,7 +118,7 @@ function drawCaptainAshore(c, t){
   worldLabel(typeof captainDisplayName === 'function' ? captainDisplayName() : '船长', x, barY - 4, '#ffe08a', 6);
 }
 function drawCrew(c, t){
-  if(c.hidden || c.aboard || c.buildJob) return;
+  if(c.hidden || c.aboard || (c.buildJob && !sailorHurt(c))) return;
   const vx = c._visX ?? c.x, vy = c._visY ?? c.y;
   if(vx < cam.x-48 || vx > cam.x+viewW()+48 || vy < cam.y-48 || vy > cam.y+viewH()+48)return;
   const o = state.docked;
@@ -126,7 +128,7 @@ function drawCrew(c, t){
   if(c.isCaptain){ drawCaptainAshore(c, t); return; }
   const x = Math.round(vx - cam.x), y = Math.round(vy - cam.y);
   ctx.save();ctx.translate(x,y);ctx.scale(PERSON_SCALE,PERSON_SCALE);ctx.translate(-x,-y);
-  const down = c.st === 'down' || c.st === 'injured';
+  const down = sailorHurt(c);
   const moving = c.st === 'shore' || c.st === 'boat' || c.st === 'flee' ||
     c.st === 'toPickup' || c.st === 'explore' || c.st === 'fight' || c.st === 'rally';
   const f = moving ? Math.floor(t*(c.st === 'rally' ? 13 : 7) + c.phase) % 2 : 0;
@@ -143,11 +145,7 @@ function drawCrew(c, t){
     ctx.restore();
   }
   if(down){
-    ctx.fillStyle = hair; ctx.fillRect(x-5, y-2, 2, 2);
-    ctx.fillStyle = '#f0c090'; ctx.fillRect(x-4, y-2, 2, 2);
-    ctx.fillStyle = base; ctx.fillRect(x-2, y-2, 4, 2);
-    ctx.fillStyle = '#2a3a5a'; ctx.fillRect(x+2, y-1, 3, 1);
-    if(a){ ctx.fillStyle = glowDef.color; ctx.fillRect(x-2, y-3, 4, 1); }
+    paintWorldSailor(c,t,x,y);
   } else if(paintWorldSailor(c,t,x,y)){
     if(c.carry){
       ctx.fillStyle=RES_COLOR[c.carry.k];ctx.fillRect(x-2,y-20,5,3);

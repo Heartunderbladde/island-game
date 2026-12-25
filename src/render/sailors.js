@@ -50,8 +50,11 @@ const sailorDyes=[
 ];
 const sailorWardrobe=new Map();
 const sailorHairTints=[null,[16,12,3],[-18,-8,9],[14,20,23]];
+function sailorDyeIndex(idx,captain){
+  return captain?4:(Math.floor(idx/4)+idx%4)%4;
+}
 function sailorStripImage(idx,key,captain){
-  const row=captain?1:idx%4, dye=captain?4:(Math.floor(idx/4)+row)%4;
+  const row=captain?1:idx%4, dye=sailorDyeIndex(idx,captain);
   const strip=sailorStrips[key];
   if(!dye)return {image:sailorAtlas,y:strip.row+row*strip.h};
   const id=key+':'+row+':'+dye;
@@ -144,7 +147,60 @@ function paintSailor(c,idx,key,frame,x,y,face=1,scale=1,armed=false,flash=false,
   c.restore();
   return true;
 }
+function sailorHurt(p){
+  return p.st==='down' || p.st==='injured';
+}
+function paintHurtSailor(c,p,t,x,y,face=1,scale=1,captain=false){
+  if(!sailorAtlas.naturalWidth)return false;
+  const idx=p.idx??0, low=p.st==='down';
+  const {image,y:row}=sailorStripImage(idx,'idle',captain);
+  const {dx,dy,w}=sailorStrips.idle;
+  const phase=t*1.55+(p.phase??p.seed??idx*.37);
+  const sob=Number(Math.sin(phase*Math.PI*2)>.25);
+  const hx=low?4:-1, hy=(low?4:1)+sob;
+  const dye=sailorDyes[sailorDyeIndex(idx,captain)] || [0xa61f34,0xe93245,0x242b42,0x374464];
+  const [collar,trim,coat,light]=dye.map(n=>'#'+n.toString(16).padStart(6,'0'));
+  const ink='#171424',skin='#ffcc95',armor=crewArmor(p);
+  const band=armor?RARITIES[armor.rarity].color:captain?'#efb857':trim;
+  c.save();c.translate(Math.round(x),Math.round(y));c.scale(face*scale,scale);
+  c.imageSmoothingEnabled=false;
+  function box(color,u,v,a,b){c.fillStyle=color;c.fillRect(u,v,a,b)}
+  if(low){
+    // 拖行时双腿向后，前臂交替撑地。
+    box(ink,-11,-3,18,3);box(coat,-9,-2,10,1);
+    box(ink,-6,-5,10,4);box(light,-5,-4,8,2);box(band,-4,-4,1,3);
+    box(ink,5+sob,-3,5,3);box(skin,6+sob,-2,3,1);
+  }else{
+    // 臀部、弯曲的双膝与靴底共用站姿的脚底线。
+    box(ink,-6,-7+sob,10,7-sob);box(coat,-5,-6+sob,8,5-sob);
+    box(collar,-4,-5,5,2);box(trim,-3,-4,3,1);
+    box(ink,3,-6,5,6);box(light,4,-5,3,4);
+    box(ink,6,-3,4,3);box('#914f38',7,-2,2,1);
+    box(ink,0,-4,5,4);box(coat,1,-3,3,2);
+  }
+  // 从染色后的站姿首帧取头部，连同帽檐、鬓发和船长胡须一起低头。
+  const h=-dy-(captain?4:5);
+  c.drawImage(image,0,row,w,h,hx+dx,hy+dy,w,h);
+  for(const eye of [0,3]){
+    box(skin,hx+eye,hy-9,1,2);
+    box(ink,hx+eye-1,hy-9,2,1);
+  }
+  if(!low){
+    box(light,-5,-3,3,2);box(band,-3,-3,1,2);
+    box(light,-2,-2,6,1);box(skin,3,-3,3,1);
+  }
+  for(const side of [-1,1]){
+    const u=(phase+(side===1 ? .14 : 0))%1;
+    const tx=hx+(side===1?4:-1)+side*Math.round(8*u);
+    const ty=hy-8+Math.round(10*u*u-6*u);
+    c.globalAlpha=1-Math.max(0,u-.75)*4;
+    box('#319de2',tx,ty,2,2);box('#c8f6ff',tx,ty,1,1);
+  }
+  c.restore();
+  return true;
+}
 function paintWorldSailor(person,t,x,y){
+  if(sailorHurt(person))return paintHurtSailor(ctx,person,t,x,y,sailorMotion.get(person)?.face??1,1/PERSON_SCALE,person.isCaptain);
   const pose=sailorPose(person,t);
   const gun=person.st==='fight'&&crewWeapon(person)?.type==='musket';
   return paintSailor(ctx,person.idx,pose.key,pose.frame,x,y,pose.face,1/PERSON_SCALE,gun);
@@ -158,7 +214,10 @@ function paintArenaSailor(c,f,x,y,t){
   const bare=captain&&key==='attack'&&!crewWeapon(f.c);
   const age=bare?Math.max(0,f.cd-f.atkT):0;
   const punch=bare && age<CAPTAIN_PUNCH_DURATION;
-  if(!paintSailor(c,f.c.idx,punch?'punch':bare?'idle':key,punch?sailorPunchFrame(age):bare?0:frame,
+  if(sailorHurt(f.c)||sailorHurt(f)){
+    const person=sailorHurt(f.c)?f.c:{...f.c,st:f.st};
+    if(!paintHurtSailor(c,person,t,x,y,face,1,captain))return false;
+  }else if(!paintSailor(c,f.c.idx,punch?'punch':bare?'idle':key,punch?sailorPunchFrame(age):bare?0:frame,
     x,y,face,1,f.ranged,f.flash>0,captain))return false;
   const barY=y-(captain?22:20);
   c.fillStyle='#321d22';c.fillRect(x-6,barY,12,2);
