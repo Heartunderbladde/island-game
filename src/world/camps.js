@@ -65,6 +65,7 @@ function setupPirateStrongholds(arr){
       o.campGuardSpots.push(gp);
       o.beasts.push(makeCampGuardObject(gp.x, gp.y, 14, lri(0, 999)));
     }
+    setupFortress(o);
   }
 }
 function sampleOnLocal(o, lrng){

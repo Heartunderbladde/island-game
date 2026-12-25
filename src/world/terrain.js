@@ -148,6 +148,10 @@ function organicizeIsland(o, idx){
 }
 // 判断点是否在岛上
 function insideIsland(o, x, y){
+  if(o.fortScale){
+    const {tx,ty}=fortCell(o,x,y);
+    return !!fortGrid[ty]?.[tx];
+  }
   if(o.coast){
     const dx = x - o.x, dy = y - o.y;
     const d = Math.hypot(dx, dy);
@@ -168,6 +172,10 @@ function insideIsland(o, x, y){
   return true;
 }
 function sampleOn(o, inset){
+  if(o.fortScale){
+    const c=fortCells[ri(0,fortCells.length-1)];
+    return fortWorld(o,c.x,c.y);
+  }
   for(let i=0;i<10&&o.lobes.length;i++){
     const lb = o.lobes[ri(0, o.lobes.length-1)];
     const a = rnd(0, Math.PI*2), d = Math.sqrt(Math.random());
@@ -216,7 +224,7 @@ function fixedCampPoint(o, obstacles=[]){
 }
 function crewLanding(o){
   if(o.landingPos&&insideIsland(o,o.landingPos.x,o.landingPos.y))return o.landingPos;
-  const p=islandShorePoint(o,boat.x,boat.y,-8);
+  const p=o.fortScale ? fortNearest(o,boat.x,boat.y) : islandShorePoint(o,boat.x,boat.y,-8);
   o.landingPos=insideIsland(o,p.x,p.y)?{x:p.x,y:p.y}:fixedCampPoint(o);
   return o.landingPos;
 }

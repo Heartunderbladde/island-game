@@ -5,8 +5,8 @@ function render(t){
   ctx.fillRect(0, 0, viewW(), viewH());
   drawWaves(t);
   drawWind(t);
-  for(const c of crates) drawCrate(c, t);
   for(const o of islands) drawIsland(o, t);
+  for(const c of crates) drawCrate(c, t);
   for(const p of wake)drawMainWake(p);
   for(const s of ships) drawShip(s, t);
   for(const p of pirates) drawPirate(p, t);

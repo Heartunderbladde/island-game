@@ -2,6 +2,8 @@
 # Order is significant. Add new modules after their dependencies and before core/bootstrap.js.
 core/runtime.js
 audio/playback.js
+world/fortress-assets.js
+world/fortress.js
 world/terrain.js
 world/camps.js
 world/islands.js
@@ -60,6 +62,7 @@ render/pixel-icons.js
 render/resources.js
 render/buildings.js
 render/production.js
+render/fortress.js
 render/islands.js
 render/defenders.js
 render/ship.js

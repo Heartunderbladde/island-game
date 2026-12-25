@@ -14,26 +14,6 @@ function drawGarrison(o, t){
   ctx.fillStyle = '#5a3a1e'; ctx.fillRect(cx-4, cy-3, 3, 3);
   worldLabel('驻守×' + o.garrison,cx,cy-20,'#ffe9a8',6);
 }
-function drawCampBuilding(b,t){
-  const x=Math.round(b.x-cam.x), y=Math.round(b.y-cam.y);
-  ctx.save(); ctx.translate(x,y); ctx.scale(.62,.62);
-  if(b.ruined){
-    ctx.fillStyle='#543f37'; ctx.fillRect(-11,-3,22,6);
-    ctx.fillStyle='#867669'; ctx.fillRect(-9,-6,6,5); ctx.fillRect(2,-4,6,5);
-  }else{
-    drawBuilding(0,0,{forge:'smithy',depot:'house',still:'distillery'}[b.type],t,1);
-    ctx.fillStyle='#261e21';ctx.fillRect(-8,-43,2,24);ctx.fillRect(-6,-43,17,11);
-    ctx.fillStyle='#eadcc4';ctx.fillRect(-1,-41,7,5);ctx.fillRect(0,-36,5,2);
-    ctx.fillStyle='#261e21';ctx.fillRect(0,-39,2,2);ctx.fillRect(3,-39,2,2);
-  }
-  ctx.restore();
-  if(!b.ruined){
-    drawHitFlash(b,x,y,12);
-    ctx.fillStyle='#281b1e';ctx.fillRect(x-12,y+4,24,3);
-    ctx.fillStyle='#ff8f8f';ctx.fillRect(x-11,y+5,Math.ceil(22*b.hp/b.maxHp),1);
-    worldLabel(CAMP_BUILD_TYPES[b.type].name+' '+b.stock,x,y-29,'#ffe5a0',6);
-  }
-}
 // 岛上与甲板共用足底、衣摆与手腕锚点。岛上以实际位移和冷却回升判断动作。
 function piratePose(b,t,land){
   const motion=land && islandBeastPose(b,t);

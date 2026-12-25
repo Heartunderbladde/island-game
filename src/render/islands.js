@@ -1,6 +1,13 @@
 function drawIsland(o, t){
   const x = Math.round(o.x - cam.x), y = Math.round(o.y - cam.y);
   if(x < -o.R-60 || y < -o.R-60 || x > viewW()+o.R+60 || y > viewH()+o.R+60) return;
+  if(o.fortScale){
+    drawFortress(o,x,y,t);
+    for(const n of o.nodes) if(o.res[n.kind]>0) drawResourceNode(n,t);
+  }else drawNaturalIsland(o,x,y,t);
+  drawIslandOccupants(o,t);
+}
+function drawNaturalIsland(o,x,y,t){
   const K = COAST_K;
   // 沿外沿/内沿描多边形（加性径向偏移近似等宽色带）
   function bandPath(off, inner){
@@ -102,6 +109,8 @@ function drawIsland(o, t){
       ctx.fillStyle = '#e05a4a'; ctx.fillRect(dx, dy-2, 1, 1); ctx.fillRect(dx+2, dy-1, 1, 1);
     }
   }
+}
+function drawIslandOccupants(o,t){
   if(o.guardian){
     const gx=Math.round(o.guardianGate.x-cam.x),gy=Math.round(o.guardianGate.y-cam.y);
     ctx.fillStyle='#516777';ell(gx,gy,13,10);
@@ -151,7 +160,7 @@ function drawIsland(o, t){
   if(o.smithy && o.smithyPos) drawBuilding(Math.round(o.smithyPos.x-cam.x), Math.round(o.smithyPos.y-cam.y), 'smithy', t);
   if(o.armory && o.armoryPos) drawBuilding(Math.round(o.armoryPos.x-cam.x), Math.round(o.armoryPos.y-cam.y), 'armory', t);
   if(o.dock) drawDock(o, t);
-  for(const cb of o.campBuildings || []) drawCampBuilding(cb,t);
+
   for(const b of o.beasts){ if(b.isRaider || b.isCampPirate) drawRaider(b,t); else drawBeast(b,t); }
   if(o.boss) drawBeast(o.boss, t);
   if(o.garrison > 0) drawGarrison(o, t);
