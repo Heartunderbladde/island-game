@@ -2,13 +2,13 @@
 
 > 本文件为本批默认入口。之前的海盗岛批次（`20261225-pirate-batch.md`）已完成，不要沿用它的停止规则。
 
-- 状态：P1–P5 已在独立分支实现。P6 的 D-003.2 网页发布与二创授权待确认，P7 未执行。
+- 状态：P1–P5 已在当前分支实现。P6 改用 Antigravity 海盗船素材并加大白骷髅；P7 全量合并待执行。
 - 新地图共 16 座岛。旧版有些地图插入起始岛后实际包含 17 座，读档按原数量和索引恢复。
 - P5 后每岛通过 `o.fort` 取得主题地形、双塔、攻防点位、分层和背景帧。`FORT_LAYOUT` 仅为共用规格和军械主堡的原始配置。主题由地图种子独立派生，旧档无需主题字段。回归包含 `pirate-variants`。
 - 游戏代码基线：`main@1a8c9e7`；任务文档在本文件所在的 `main` 上。
 - 分支：从最新 `origin/main` 开 `codex/20261225-island-variety-batch`，不覆盖已有工作。
 - 目标：用有机岛屿模板替换自然岛的圆环切片生成；修海盗岛木板移动时的晃眼问题；海盗岛船员全部改为翻宝藏且不出现资源点/可采资源外观；船长可在岸上用套索捞取近处漂浮宝箱；四座海盗要塞差异化生成与配置；海上海盗船换成素材库黑帆海盗船并加大白骷髅；最后统一合并 `main`。
-- 顺序：P1 → P2 → P3 → P4 → P5 → P6 → P7。每任务单独 commit；除 P6 授权门禁外不等确认，全部完成后执行 P7。
+- 顺序：P1 → P2 → P3 → P4 → P5 → P6 → P7。每任务单独 commit，全部完成后执行 P7，不等确认。
 
 ## 任务
 
@@ -19,7 +19,7 @@
 | P3 | 3 | [20261225-pirate-crew-treasure.md](20261225-pirate-crew-treasure.md) | 海盗岛无资源点；船员/驻守全部翻宝藏 |
 | P4 | 4 | [20261225-pirate-crate-lasso.md](20261225-pirate-crate-lasso.md) | 船长岸上套索捞取近处漂浮宝箱 |
 | P5 | 5 | [20261225-pirate-variants.md](20261225-pirate-variants.md) | 四座海盗要塞差异化生成与配置 |
-| P6 | 6 | [20261225-pirate-ship-art.md](20261225-pirate-ship-art.md) | 海上海盗船换素材库黑帆船，放大白骷髅 |
+| P6 | 6 | [20261225-pirate-ship-art.md](20261225-pirate-ship-art.md) | 海上海盗船换 Antigravity 黑帆船，放大白骷髅 |
 | P7 | 收尾 | 本文件下方 | 全量回归、合并 main、推送、确认 Pages |
 
 ## 先行必读
@@ -30,7 +30,7 @@ P1 开始前必须读素材包三份文件：
 - `E:\island_variety_pack\island_templates.json`
 - `E:\island_variety_pack\manifest.json`
 
-需要核对画面时再看 `previews/preview_all_islands_grid.png`；不要把 `decorated/`、`previews/` 当运行素材，也不要复制整包进游戏仓库。P2-P5 不要求通读此包，只读各自任务单列出的文件。P6 另需读素材库的 `README.md` 与 `ships/D-003.2/catalog.md`。
+需要核对画面时再看 `previews/preview_all_islands_grid.png`；不要把 `decorated/`、`previews/` 当运行素材，也不要复制整包进游戏仓库。P2-P5 不要求通读此包，只读各自任务单列出的文件。P6 使用现有 `E:\pirate_fortress_pack\ships\` 的 Antigravity 海盗船素材，不再使用 `asset-library/ships/D-003.2`。
 
 ## 边界
 
@@ -40,7 +40,7 @@ P1 开始前必须读素材包三份文件：
 - P1 不得完全照抄素材包的 480×360 原图尺寸、POI/装饰满额摆法或 `decorated` 预览；按目标岛大小/角色等比适配，并按原岛资源量与可取陆地为资源点补位。
 - P3 的「船员」包括登岛 AI 船员与驻守 AI 船员；战斗、受伤、休整、维修等非采集状态不强行覆盖。P4 只处理海上漂浮箱（`crate.shore` 为假的箱子），不改变已上岸的箱子与船长陆上普通攻击。
 - P5 使用现有海盗要塞素材包生成 4 个结构主题，不允许只做镜像或只换装饰；每座仍保留军械坊/赃物仓/私酒坊对应的功能和两座瞭望塔等现有玩法接口。复用时保持 P2 的锐利采样/缓存修复与 P3 的无资源点、藏宝点规则。
-- **授权门禁（P6）**：`asset-library/ships/D-003.2/` 目前只有 FLA/预览和评估记录，没有授权凭证；素材库 README 明确要求未确认网页发布/商用/二创许可前，不得把原包、导出图或成品写进公开仓库/发布页。P6 必须先得到用户明确确认；未确认时只能做本地预览，不得提交 P6 资源，不得执行 P7 公开合并。P6 也不得把 FLA/预览/授权文件提交进 `island-game`。
+- **P6 素材来源（用户已澄清）**：使用 Antigravity 为海盗要塞生成的黑帆船素材：`E:\pirate_fortress_pack\ships\ship_pirate_galleon.png`、`ship_pirate_sloop_e.png`、`ship_pirate_sloop_w.png`；需要重新放大白骷髅时，参考其生成源 `C:\Users\1\.gemini\antigravity\brain\ef4965fb-6848-4b60-bd72-6ccaf7d6df79\scratch\build_ships_props.py`/`pxcore.py`。不要使用或导出 `asset-library/ships/D-003.2`。
 - 不要改 UI 主框架、存档键、教程主流程、海怪/海盗船/货船系统或其它任务范围；需要扩大范围先停下报告。
 
 ## 省 token 的执行约定
@@ -54,7 +54,7 @@ P1 开始前必须读素材包三份文件：
 
 ## P7：收尾
 
-1. 确认 P6 的素材授权已由用户明确确认，工作区干净、分支基于最新 `origin/main`；`main` 有变化先 rebase 并适配。
+1. 确认工作区干净、分支基于最新 `origin/main`；`main` 有变化先 rebase 并适配。
 2. 运行：
 
 ```powershell
@@ -80,8 +80,8 @@ git push origin main
 ## 交接提示词
 
 ```text
-先读 AGENTS.md 和 docs/tasks/20261225-island-variety-batch.md；P1 开始前先读总纲列出的三份 island_variety_pack 文档；P6 前读素材库 README 和 D-003.2 catalog。
-从最新 origin/main 开 codex/20261225-island-variety-batch，按顺序连续完成 P1-P6，每个任务单独 commit，不等确认；P6 必须先得到用户对 D-003.2 网页发布/二创许可的明确确认，未确认就停在 P5 并报告。
+先读 AGENTS.md 和 docs/tasks/20261225-island-variety-batch.md；P1 开始前先读总纲列出的三份 island_variety_pack 文档；P6 用 Antigravity 的海盗船素材，不使用 D-003.2。
+从最新 origin/main 开 codex/20261225-island-variety-batch，按顺序连续完成 P1-P6，每个任务单独 commit，不等确认。
 全部完成后按总纲 P7 跑全量回归、合并 main 并推送。
 每次只读 AGENTS.md、总纲和当前任务单；不要读旧任务单、index.html、dist、docs/history 或素材包历史/临时文件。
 ```
