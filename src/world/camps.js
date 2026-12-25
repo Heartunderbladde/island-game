@@ -65,7 +65,15 @@ function setupPirateStrongholds(arr){
       o.campGuardSpots.push(gp);
       o.beasts.push(makeCampGuardObject(gp.x, gp.y, 14, lri(0, 999)));
     }
+    // 旧版已有聚落可能在读档阶段取消据点，保留其原始海岸。
+    o.originalTerrain={R:o.R,coast:o.coast,carve:o.carve,lagoon:o.lagoon,nodes:o.nodes,cavePos:o.cavePos};
+    o.coast={rOut:[],rIn:[]};
+    o.nodes=o.nodes.map(n=>({...n}));
+    if(o.cavePos) o.cavePos={...o.cavePos};
     setupFortress(o);
+    o.campRank=0;
+    for(const b of o.beasts) setCampStrength(b,0);
+    addCampTowers(o);
   }
 }
 function sampleOnLocal(o, lrng){
@@ -77,3 +85,42 @@ function sampleOnLocal(o, lrng){
   return fixedCampPoint(o);
 }
 
+
+// 塔和枪手共用一条耐久，战斗坐标固定在塔脚，射击和人物绘制从塔台起算。
+function setCampStrength(b,g,hp){
+  b.growth=g;
+  b.maxHp=b.tower ? 24+Math.round(28*g) : 16+Math.round(18*g);
+  b.raiderDmg=b.tower ? 3+Math.round(4*g) : 4+Math.round(4*g);
+  b.raidSpeed=28+5*g;
+  b.hp=b.lastCampHp=Math.min(b.maxHp,hp??b.maxHp);
+  if(b.tower){
+    b.ranged=true; b.range=112+Math.round(36*g);
+    b.shotInterval=2.6-.8*g;
+  }
+}
+function addCampTowers(o,saved){
+  for(const p of FORT_LAYOUT.placements.filter(p=>p.id==='watchtower_beacon')){
+    const hp=saved?.[p.role];
+    if(hp===0) continue;
+    const {x,y}=fortWorld(o,p.x,p.y);
+    const b=makeCampGuardObject(x,y,1,p.x);
+    b.tower=p.role;
+    b.platformHeight=Math.round(50*o.fortScale);
+    b.atkT=.65;
+    setCampStrength(b,o.campRank,hp);
+    o.beasts.push(b);
+  }
+}
+function scaleCampDefenses(o,g){
+  if(o.campChestDone || o.campEngaged || g<=o.campRank) return;
+  // 开战前随进度增援；战斗和读档不补回伤亡。
+  const reinforcements=[[.33,208,432],[.67,816,400]];
+  for(const [threshold,x,y] of reinforcements){
+    if(o.campRank>=threshold || g<threshold) continue;
+    const spot=fortWorld(o,x,y);
+    o.campGuardSpots.push(spot);
+    o.beasts.push(makeCampGuardObject(spot.x,spot.y,1,x));
+  }
+  o.campRank=g;
+  for(const b of o.beasts) if(b.isCampPirate && b.hp>0) setCampStrength(b,g);
+}

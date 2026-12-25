@@ -18,7 +18,10 @@ function save(){
           hp: b.hp, maxHp: b.maxHp, ruined: !!b.ruined})),
         campChestDone: !!i.campChestDone,
         campB: i.pirateBase && i.campBuildings ? i.campBuildings.map(b => [Math.round(b.hp), b.ruined ? 1 : 0, b.stock || 0, +(b.prodT || 0).toFixed(2)]) : null,
-        campG: i.pirateBase ? i.beasts.filter(b => b.isCampPirate && b.hp > 0).map(b => Math.ceil(b.hp)) : null})),
+        campDefense: i.pirateBase ? {rank:i.campRank, engaged:!!i.campEngaged,
+          towers:Object.fromEntries(FORT_LAYOUT.placements.filter(p=>p.id==='watchtower_beacon').map(p=>
+            [p.role,Math.max(0,i.beasts.find(g=>g.tower===p.role)?.hp||0)]))} : undefined,
+        campG: i.pirateBase ? i.beasts.filter(b => b.isCampPirate && !b.tower && b.hp > 0).map(b => Math.ceil(b.hp)) : null})),
       ships: ships.map(s => ({a: islands.indexOf(s.a), b: s.b ? islands.indexOf(s.b) : -1,
         home:islands.indexOf(s.home||s.a), captain:!!s.captain, waitT:s.waitT||0,
         res1: s.res1, res2: s.res2, x: s.x, y: s.y, cargo: s.cargo, leg: s.leg,
@@ -118,14 +121,23 @@ function load(){
         // 旧港口与聚落不生成敌军，避免向旧存档中途投放袭击者。
         if(islands[i].pirateBase && !r.campB && (r.dock || r.armory || r.smithy || r.garrison || r.buildings?.length)){
           const co = islands[i];
+          Object.assign(co,co.originalTerrain);
+          delete co.fortScale;
           co.pirateBase = false;
           co.name = co.name.replace('黑帆寨·','');
           co.beasts = co.originalBeasts;
           co.campBuildings = [];
         }
+        if(islands[i].pirateBase){
+          const co=islands[i];
+          // 旧海岸上的建造位可能位于新内港，保留原有建筑和工位绑定。
+          for(const pos of [...(co.buildSites||[]),...(co.buildings||[]).map(b=>b.pos),co.smithyPos,co.armoryPos]){
+            if(pos && !insideIsland(co,pos.x,pos.y)) Object.assign(pos,fortNearest(co,pos.x,pos.y));
+          }
+          co.campChestDone=!!r.campChestDone;
+        }
         if(islands[i].pirateBase && r.campB){
           const co = islands[i];
-          if(r.campChestDone !== undefined) co.campChestDone = !!r.campChestDone;
           r.campB.forEach((a, bi) => {
             const cb = co.campBuildings[bi];
             if(!cb || !Array.isArray(a)) return;
@@ -137,14 +149,21 @@ function load(){
             cb.prodT = Math.max(0, Number(a[3]) || 0);
           });
         }
-        if(islands[i].pirateBase && Array.isArray(r.campG)){
-          const co = islands[i];
-          co.beasts = co.beasts.filter(b => !b.isCampPirate);
-          r.campG.forEach((hp, gi) => {
-            const spots = co.campGuardSpots || [{x: co.x, y: co.y}];
-            const sp = spots[gi % spots.length];
-            co.beasts.push(makeCampGuardObject(sp.x, sp.y, hp, (i * 31 + gi * 7) % 10));
-          });
+        if(islands[i].pirateBase && (Array.isArray(r.campG) || r.campChestDone)){
+          const co=islands[i], def=r.campDefense;
+          scaleCampDefenses(co,Math.max(0,Math.min(1,Number(def?.rank)||0)));
+          co.beasts=co.beasts.filter(b=>!b.isCampPirate);
+          if(!co.campChestDone){
+            co.campEngaged=!!def?.engaged || (!def && (r.campG.length<co.campGuardSpots.length || r.campG.some(hp=>hp<14)));
+            r.campG.forEach((hp,gi)=>{
+              if(!(hp>0)) return;
+              const sp=co.campGuardSpots[gi%co.campGuardSpots.length];
+              const b=makeCampGuardObject(sp.x,sp.y,hp,(i*31+gi*7)%10);
+              setCampStrength(b,co.campRank,hp);
+              co.beasts.push(b);
+            });
+            addCampTowers(co,def?.towers);
+          }
         }
         if(r.bossFinal && islands[i].boss){
           islands[i].boss.isFinal = true;
@@ -206,7 +225,7 @@ function load(){
     state.finalWon = !!d.finalWon;
     if(state.finalWon && !state.stats.islandBossKills) state.stats.islandBossKills = 1;
     if(!state.stats.guardKills && islands.some(i=>i.pirateBase && (i.campChestDone ||
-        i.beasts.filter(b=>b.isCampPirate).length < i.campGuardSpots.length))) state.stats.guardKills = 1;
+        i.beasts.filter(b=>b.isCampPirate && !b.tower).length < i.campGuardSpots.length))) state.stats.guardKills = 1;
     if(state.finalWon||(d.isl||[]).some(r=>r.bossFinal))state.tech.researched.arkAnalysis=true;
     // 旧存档如果已经集齐四件战利品，补唤醒最终 Boss
     const bo0 = islands.find(o => o.boss);

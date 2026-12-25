@@ -63,7 +63,8 @@ function drawFortress(o,x,y,t){
   const lights=[];
   for(const layer of [fortLayers.entity,fortLayers.overhead]) for(const p of layer){
     const b=o.campBuildings.find(b=>FORT_BUILDINGS[b.type]===p.id);
-    if(b && (b.ruined || b.hp<=0)){
+    const fallen=p.id==='watchtower_beacon' && !o.beasts.some(g=>g.tower===p.role && g.hp>0);
+    if(fallen || (b && (b.ruined || b.hp<=0))){
       const x=Math.round(p.x),y=Math.round(p.y);
       ctx.fillStyle='#382b2a';ell(x,y-5,39,11);
       for(let i=0;i<12;i++){

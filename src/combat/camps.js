@@ -1,9 +1,10 @@
 // ================= 海盗根据地生产、受击与清剿奖励 =================
 function provokeCampNearby(o, x, y, radius, srcCrew){
-  if(!o) return;
+  if(!o || o.campChestDone) return;
+  if(o.pirateBase) o.campEngaged=true;
   for(const g of o.beasts){
     if(!g.isCampPirate || g.hp <= 0) continue;
-    if(Math.hypot(g.x - x, g.y - y) <= radius){
+    if(o.pirateBase || Math.hypot(g.x - x, g.y - y) <= radius){
       g.aggro = true; g.provokeT = 12;
       if(srcCrew && srcCrew.hp > 0) g.target = srcCrew;
     }
@@ -75,8 +76,15 @@ function checkStrongholdClear(o){
   return true;
 }
 function updateCampBases(dt){
+  const growth=threatGrowth();
   for(const o of islands){
     if(!o.pirateBase || !o.campBuildings) continue;
+    for(const b of o.beasts){
+      if(!b.isCampPirate || b.hp===b.lastCampHp) continue;
+      if(b.hp<b.lastCampHp) provokeCampNearby(o,b.x,b.y,0);
+      b.lastCampHp=b.hp;
+    }
+    scaleCampDefenses(o,growth);
     const guardsLeft = o.beasts.some(b => b.isCampPirate && b.hp > 0);
     const fighting = o.beasts.some(b => b.isCampPirate && b.hp > 0 && b.aggro);
     for(const cb of o.campBuildings){
@@ -91,6 +99,23 @@ function updateCampBases(dt){
     }
   }
 }
+function updateTowerGuard(b,target,dt){
+  b.atkT=Math.max(0,b.atkT-dt);
+  b.target=target;
+  b.aggro=!!target || b.provokeT>0;
+  if(!target || b.atkT>0 || Math.hypot(target.x-b.x,target.y-b.y)>b.range) return;
+  b.atkT=b.shotInterval;
+  const y=b.y-b.platformHeight-7;
+  const trace={x1:b.x,y1:y,x2:target.x,y2:target.y-4,life:.16,color:'#ffab58'};
+  traces.push(trace);
+  markMusketShot(b,trace,trace.x2-b.x,trace.y2-y);
+  const dmg=Math.max(1,b.raiderDmg-crewDefense(target));
+  target.hp-=dmg;
+  floatText(target.x,target.y-10,'-'+dmg,'#ff855f');
+  flashes.push({x:target.x,y:target.y-4,r:3,life:.18,color:'255,100,80'});
+  SFX.play('hit');
+  if(target.hp<=0) killCrewInCombat(target,b);
+}
 function updateCampPirateGuard(o, b, defenders, dt){
   if(b.flashT) b.flashT = Math.max(0, b.flashT - dt);
   if(b.provokeT > 0) b.provokeT = Math.max(0, b.provokeT - dt);
@@ -99,9 +124,11 @@ function updateCampPirateGuard(o, b, defenders, dt){
   for(const c of defenders){
     if(!c || c.battleWound || c.hp <= 0 || c.hidden || c.aboard || c.delay > 0 || c.st === 'explore' || !insideIsland(o,c.x,c.y)) continue;
     const d = Math.hypot(c.x - b.x, c.y - b.y);
-    const score = b.target === c ? d * .8 : d;
+    const score = !b.tower && b.target === c ? d * .8 : d;
     if(score < best){ best = score; target = c; }
   }
+  if(target && o.pirateBase) o.campEngaged=true;
+  if(b.tower){ updateTowerGuard(b,target,dt); return; }
   if(target){
     b.aggro = true; b.target = target;
     b.flip = target.x < b.x ? -1 : 1;
@@ -122,7 +149,7 @@ function updateCampPirateGuard(o, b, defenders, dt){
     return;
   }
   // 登陆者撤走后返回营地
-  b.aggro = false; b.target = null;
+  b.aggro = b.provokeT>0; b.target = null;
   if(Math.hypot(b.x - b.homeX, b.y - b.homeY) > 22){
     moveTo(b, b.homeX, b.homeY, 22, dt, o);
     b.flip = b.homeX < b.x ? -1 : 1;
@@ -145,6 +172,7 @@ function updateCampPirateGuard(o, b, defenders, dt){
 function beastDeath(o, b){
   if(b.isBoss || b.isFinal) state.stats.islandBossKills=(state.stats.islandBossKills||0)+1;
   if(b.isCampPirate){
+    if(o.pirateBase) provokeCampNearby(o,b.x,b.y,0);
     if(o.pirateBase) state.stats.guardKills=(state.stats.guardKills||0)+1;
     b.hp = 0; b.aggro = false; b.target = null;
     checkStrongholdClear(o);

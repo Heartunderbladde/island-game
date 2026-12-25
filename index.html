@@ -3181,7 +3181,15 @@ function setupPirateStrongholds(arr){
       o.campGuardSpots.push(gp);
       o.beasts.push(makeCampGuardObject(gp.x, gp.y, 14, lri(0, 999)));
     }
+    // 旧版已有聚落可能在读档阶段取消据点，保留其原始海岸。
+    o.originalTerrain={R:o.R,coast:o.coast,carve:o.carve,lagoon:o.lagoon,nodes:o.nodes,cavePos:o.cavePos};
+    o.coast={rOut:[],rIn:[]};
+    o.nodes=o.nodes.map(n=>({...n}));
+    if(o.cavePos) o.cavePos={...o.cavePos};
     setupFortress(o);
+    o.campRank=0;
+    for(const b of o.beasts) setCampStrength(b,0);
+    addCampTowers(o);
   }
 }
 function sampleOnLocal(o, lrng){
@@ -3193,6 +3201,45 @@ function sampleOnLocal(o, lrng){
   return fixedCampPoint(o);
 }
 
+
+// 塔和枪手共用一条耐久，战斗坐标固定在塔脚，射击和人物绘制从塔台起算。
+function setCampStrength(b,g,hp){
+  b.growth=g;
+  b.maxHp=b.tower ? 24+Math.round(28*g) : 16+Math.round(18*g);
+  b.raiderDmg=b.tower ? 3+Math.round(4*g) : 4+Math.round(4*g);
+  b.raidSpeed=28+5*g;
+  b.hp=b.lastCampHp=Math.min(b.maxHp,hp??b.maxHp);
+  if(b.tower){
+    b.ranged=true; b.range=112+Math.round(36*g);
+    b.shotInterval=2.6-.8*g;
+  }
+}
+function addCampTowers(o,saved){
+  for(const p of FORT_LAYOUT.placements.filter(p=>p.id==='watchtower_beacon')){
+    const hp=saved?.[p.role];
+    if(hp===0) continue;
+    const {x,y}=fortWorld(o,p.x,p.y);
+    const b=makeCampGuardObject(x,y,1,p.x);
+    b.tower=p.role;
+    b.platformHeight=Math.round(50*o.fortScale);
+    b.atkT=.65;
+    setCampStrength(b,o.campRank,hp);
+    o.beasts.push(b);
+  }
+}
+function scaleCampDefenses(o,g){
+  if(o.campChestDone || o.campEngaged || g<=o.campRank) return;
+  // 开战前随进度增援；战斗和读档不补回伤亡。
+  const reinforcements=[[.33,208,432],[.67,816,400]];
+  for(const [threshold,x,y] of reinforcements){
+    if(o.campRank>=threshold || g<threshold) continue;
+    const spot=fortWorld(o,x,y);
+    o.campGuardSpots.push(spot);
+    o.beasts.push(makeCampGuardObject(spot.x,spot.y,1,x));
+  }
+  o.campRank=g;
+  for(const b of o.beasts) if(b.isCampPirate && b.hp>0) setCampStrength(b,g);
+}
 function makeIsland(x, y, r, type, name){
   const o = {x, y, name, type, lobes: [], carve: null, lagoon: null, coast: null,
              trees: [], deco: [], beasts: [], max: null, res: null,
@@ -3406,7 +3453,10 @@ function save(){
           hp: b.hp, maxHp: b.maxHp, ruined: !!b.ruined})),
         campChestDone: !!i.campChestDone,
         campB: i.pirateBase && i.campBuildings ? i.campBuildings.map(b => [Math.round(b.hp), b.ruined ? 1 : 0, b.stock || 0, +(b.prodT || 0).toFixed(2)]) : null,
-        campG: i.pirateBase ? i.beasts.filter(b => b.isCampPirate && b.hp > 0).map(b => Math.ceil(b.hp)) : null})),
+        campDefense: i.pirateBase ? {rank:i.campRank, engaged:!!i.campEngaged,
+          towers:Object.fromEntries(FORT_LAYOUT.placements.filter(p=>p.id==='watchtower_beacon').map(p=>
+            [p.role,Math.max(0,i.beasts.find(g=>g.tower===p.role)?.hp||0)]))} : undefined,
+        campG: i.pirateBase ? i.beasts.filter(b => b.isCampPirate && !b.tower && b.hp > 0).map(b => Math.ceil(b.hp)) : null})),
       ships: ships.map(s => ({a: islands.indexOf(s.a), b: s.b ? islands.indexOf(s.b) : -1,
         home:islands.indexOf(s.home||s.a), captain:!!s.captain, waitT:s.waitT||0,
         res1: s.res1, res2: s.res2, x: s.x, y: s.y, cargo: s.cargo, leg: s.leg,
@@ -3506,14 +3556,23 @@ function load(){
         // 旧港口与聚落不生成敌军，避免向旧存档中途投放袭击者。
         if(islands[i].pirateBase && !r.campB && (r.dock || r.armory || r.smithy || r.garrison || r.buildings?.length)){
           const co = islands[i];
+          Object.assign(co,co.originalTerrain);
+          delete co.fortScale;
           co.pirateBase = false;
           co.name = co.name.replace('黑帆寨·','');
           co.beasts = co.originalBeasts;
           co.campBuildings = [];
         }
+        if(islands[i].pirateBase){
+          const co=islands[i];
+          // 旧海岸上的建造位可能位于新内港，保留原有建筑和工位绑定。
+          for(const pos of [...(co.buildSites||[]),...(co.buildings||[]).map(b=>b.pos),co.smithyPos,co.armoryPos]){
+            if(pos && !insideIsland(co,pos.x,pos.y)) Object.assign(pos,fortNearest(co,pos.x,pos.y));
+          }
+          co.campChestDone=!!r.campChestDone;
+        }
         if(islands[i].pirateBase && r.campB){
           const co = islands[i];
-          if(r.campChestDone !== undefined) co.campChestDone = !!r.campChestDone;
           r.campB.forEach((a, bi) => {
             const cb = co.campBuildings[bi];
             if(!cb || !Array.isArray(a)) return;
@@ -3525,14 +3584,21 @@ function load(){
             cb.prodT = Math.max(0, Number(a[3]) || 0);
           });
         }
-        if(islands[i].pirateBase && Array.isArray(r.campG)){
-          const co = islands[i];
-          co.beasts = co.beasts.filter(b => !b.isCampPirate);
-          r.campG.forEach((hp, gi) => {
-            const spots = co.campGuardSpots || [{x: co.x, y: co.y}];
-            const sp = spots[gi % spots.length];
-            co.beasts.push(makeCampGuardObject(sp.x, sp.y, hp, (i * 31 + gi * 7) % 10));
-          });
+        if(islands[i].pirateBase && (Array.isArray(r.campG) || r.campChestDone)){
+          const co=islands[i], def=r.campDefense;
+          scaleCampDefenses(co,Math.max(0,Math.min(1,Number(def?.rank)||0)));
+          co.beasts=co.beasts.filter(b=>!b.isCampPirate);
+          if(!co.campChestDone){
+            co.campEngaged=!!def?.engaged || (!def && (r.campG.length<co.campGuardSpots.length || r.campG.some(hp=>hp<14)));
+            r.campG.forEach((hp,gi)=>{
+              if(!(hp>0)) return;
+              const sp=co.campGuardSpots[gi%co.campGuardSpots.length];
+              const b=makeCampGuardObject(sp.x,sp.y,hp,(i*31+gi*7)%10);
+              setCampStrength(b,co.campRank,hp);
+              co.beasts.push(b);
+            });
+            addCampTowers(co,def?.towers);
+          }
         }
         if(r.bossFinal && islands[i].boss){
           islands[i].boss.isFinal = true;
@@ -3594,7 +3660,7 @@ function load(){
     state.finalWon = !!d.finalWon;
     if(state.finalWon && !state.stats.islandBossKills) state.stats.islandBossKills = 1;
     if(!state.stats.guardKills && islands.some(i=>i.pirateBase && (i.campChestDone ||
-        i.beasts.filter(b=>b.isCampPirate).length < i.campGuardSpots.length))) state.stats.guardKills = 1;
+        i.beasts.filter(b=>b.isCampPirate && !b.tower).length < i.campGuardSpots.length))) state.stats.guardKills = 1;
     if(state.finalWon||(d.isl||[]).some(r=>r.bossFinal))state.tech.researched.arkAnalysis=true;
     // 旧存档如果已经集齐四件战利品，补唤醒最终 Boss
     const bo0 = islands.find(o => o.boss);
@@ -6279,10 +6345,11 @@ function crewHitEnemy(b,raw,w,src){
 }
 // ================= 海盗根据地生产、受击与清剿奖励 =================
 function provokeCampNearby(o, x, y, radius, srcCrew){
-  if(!o) return;
+  if(!o || o.campChestDone) return;
+  if(o.pirateBase) o.campEngaged=true;
   for(const g of o.beasts){
     if(!g.isCampPirate || g.hp <= 0) continue;
-    if(Math.hypot(g.x - x, g.y - y) <= radius){
+    if(o.pirateBase || Math.hypot(g.x - x, g.y - y) <= radius){
       g.aggro = true; g.provokeT = 12;
       if(srcCrew && srcCrew.hp > 0) g.target = srcCrew;
     }
@@ -6354,8 +6421,15 @@ function checkStrongholdClear(o){
   return true;
 }
 function updateCampBases(dt){
+  const growth=threatGrowth();
   for(const o of islands){
     if(!o.pirateBase || !o.campBuildings) continue;
+    for(const b of o.beasts){
+      if(!b.isCampPirate || b.hp===b.lastCampHp) continue;
+      if(b.hp<b.lastCampHp) provokeCampNearby(o,b.x,b.y,0);
+      b.lastCampHp=b.hp;
+    }
+    scaleCampDefenses(o,growth);
     const guardsLeft = o.beasts.some(b => b.isCampPirate && b.hp > 0);
     const fighting = o.beasts.some(b => b.isCampPirate && b.hp > 0 && b.aggro);
     for(const cb of o.campBuildings){
@@ -6370,6 +6444,23 @@ function updateCampBases(dt){
     }
   }
 }
+function updateTowerGuard(b,target,dt){
+  b.atkT=Math.max(0,b.atkT-dt);
+  b.target=target;
+  b.aggro=!!target || b.provokeT>0;
+  if(!target || b.atkT>0 || Math.hypot(target.x-b.x,target.y-b.y)>b.range) return;
+  b.atkT=b.shotInterval;
+  const y=b.y-b.platformHeight-7;
+  const trace={x1:b.x,y1:y,x2:target.x,y2:target.y-4,life:.16,color:'#ffab58'};
+  traces.push(trace);
+  markMusketShot(b,trace,trace.x2-b.x,trace.y2-y);
+  const dmg=Math.max(1,b.raiderDmg-crewDefense(target));
+  target.hp-=dmg;
+  floatText(target.x,target.y-10,'-'+dmg,'#ff855f');
+  flashes.push({x:target.x,y:target.y-4,r:3,life:.18,color:'255,100,80'});
+  SFX.play('hit');
+  if(target.hp<=0) killCrewInCombat(target,b);
+}
 function updateCampPirateGuard(o, b, defenders, dt){
   if(b.flashT) b.flashT = Math.max(0, b.flashT - dt);
   if(b.provokeT > 0) b.provokeT = Math.max(0, b.provokeT - dt);
@@ -6378,9 +6469,11 @@ function updateCampPirateGuard(o, b, defenders, dt){
   for(const c of defenders){
     if(!c || c.battleWound || c.hp <= 0 || c.hidden || c.aboard || c.delay > 0 || c.st === 'explore' || !insideIsland(o,c.x,c.y)) continue;
     const d = Math.hypot(c.x - b.x, c.y - b.y);
-    const score = b.target === c ? d * .8 : d;
+    const score = !b.tower && b.target === c ? d * .8 : d;
     if(score < best){ best = score; target = c; }
   }
+  if(target && o.pirateBase) o.campEngaged=true;
+  if(b.tower){ updateTowerGuard(b,target,dt); return; }
   if(target){
     b.aggro = true; b.target = target;
     b.flip = target.x < b.x ? -1 : 1;
@@ -6401,7 +6494,7 @@ function updateCampPirateGuard(o, b, defenders, dt){
     return;
   }
   // 登陆者撤走后返回营地
-  b.aggro = false; b.target = null;
+  b.aggro = b.provokeT>0; b.target = null;
   if(Math.hypot(b.x - b.homeX, b.y - b.homeY) > 22){
     moveTo(b, b.homeX, b.homeY, 22, dt, o);
     b.flip = b.homeX < b.x ? -1 : 1;
@@ -6424,6 +6517,7 @@ function updateCampPirateGuard(o, b, defenders, dt){
 function beastDeath(o, b){
   if(b.isBoss || b.isFinal) state.stats.islandBossKills=(state.stats.islandBossKills||0)+1;
   if(b.isCampPirate){
+    if(o.pirateBase) provokeCampNearby(o,b.x,b.y,0);
     if(o.pirateBase) state.stats.guardKills=(state.stats.guardKills||0)+1;
     b.hp = 0; b.aggro = false; b.target = null;
     checkStrongholdClear(o);
@@ -12189,7 +12283,8 @@ function drawFortress(o,x,y,t){
   const lights=[];
   for(const layer of [fortLayers.entity,fortLayers.overhead]) for(const p of layer){
     const b=o.campBuildings.find(b=>FORT_BUILDINGS[b.type]===p.id);
-    if(b && (b.ruined || b.hp<=0)){
+    const fallen=p.id==='watchtower_beacon' && !o.beasts.some(g=>g.tower===p.role && g.hp>0);
+    if(fallen || (b && (b.ruined || b.hp<=0))){
       const x=Math.round(p.x),y=Math.round(p.y);
       ctx.fillStyle='#382b2a';ell(x,y-5,39,11);
       for(let i=0;i<12;i++){
@@ -12488,8 +12583,13 @@ function paintPirate(c,b,x,y,t,land=false){
 function drawRaider(b,t){
   if(b.hp<=0)return;
   const x=Math.round(b.x-cam.x),y=Math.round(b.y-cam.y);
-  drawHitFlash(b,x,y,8);
-  paintPirate(ctx,b,x,y,t,true);
+  const platform=y-(b.platformHeight||0);
+  if(b.tower){
+    ctx.fillStyle='#281b1e';ctx.fillRect(x-13,y+3,26,4);
+    ctx.fillStyle='#ff9e60';ctx.fillRect(x-12,y+4,Math.ceil(24*b.hp/b.maxHp),2);
+  }
+  drawHitFlash(b,x,platform,8);
+  paintPirate(ctx,b,x,platform,t,true);
 }
 // 位移决定步幅，冷却回升代表一次实际命中。离开战斗后冷却会停住，扑咬仍须收势。
 const beastMotion=new WeakMap();

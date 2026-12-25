@@ -70,8 +70,13 @@ function paintPirate(c,b,x,y,t,land=false){
 function drawRaider(b,t){
   if(b.hp<=0)return;
   const x=Math.round(b.x-cam.x),y=Math.round(b.y-cam.y);
-  drawHitFlash(b,x,y,8);
-  paintPirate(ctx,b,x,y,t,true);
+  const platform=y-(b.platformHeight||0);
+  if(b.tower){
+    ctx.fillStyle='#281b1e';ctx.fillRect(x-13,y+3,26,4);
+    ctx.fillStyle='#ff9e60';ctx.fillRect(x-12,y+4,Math.ceil(24*b.hp/b.maxHp),2);
+  }
+  drawHitFlash(b,x,platform,8);
+  paintPirate(ctx,b,x,platform,t,true);
 }
 // 位移决定步幅，冷却回升代表一次实际命中。离开战斗后冷却会停住，扑咬仍须收势。
 const beastMotion=new WeakMap();
