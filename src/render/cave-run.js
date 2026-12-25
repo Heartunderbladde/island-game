@@ -177,6 +177,7 @@ function drawCaveMerchant(c,t){
 }
 function drawCaveSailor(c,f,x,y,t,i,battle){
   if(battle && paintArenaSailor(c,f,x,y,t))return;
+  if(!battle && sailorHurt(f.c) && paintHurtSailor(c,f.c,t,x,y,1,1,!f.c.idx))return;
   if(!battle){
     const key=caveRun.phase==='walk'?'walk':'idle';
     if(paintSailor(c,f.c.idx,key,sailorFrame(key,t,i),x,y,1,1,f.ranged && {phase:'carry'},false,f.c.idx===0))return;
@@ -223,8 +224,11 @@ function drawCaveRun(t){
     drawCaveSailor(c,f,x,y,t,i,false);
   });
   if(r.phase==='result'&&!r.win){
-    for(let i=0;i<r.team.length-alive.length;i++){
-      const p=cavePen(c),x=102+i*15;
+    for(const [i,f] of r.team.filter(f=>f.hp<=0).entries()){
+      const p=cavePen(c),x=110+i*22;
+      if(f.casualty==='wounded'){
+        paintHurtSailor(c,{...f.c,battleWound:true},t,x,95);continue;
+      }
       p(x,91,12,4,'#253651');p(x+8,90,5,4,'#dfa777');p(x+10,89,3,2,'#cc9437');
     }
   }

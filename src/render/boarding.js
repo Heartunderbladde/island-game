@@ -47,6 +47,8 @@ function drawBoarding(t){
   const drawFighter = (f, i) => {
     let x = Math.round(ox+f.x), y = Math.round(oy+f.y);
     if(f.hp <= 0){
+      if(!f.side && (f.casualty==='wounded' || f.battleWound || f.c.battleWound) &&
+        paintArenaSailor(ctx,f,x,y,t))return;
       ctx.fillStyle = '#4c5157';ctx.fillRect(x-4,y-2,9,3);
       ctx.fillStyle = '#c8d0d8';ctx.fillRect(x+3,y-4,3,3);
       ctx.fillStyle = '#e06a60';ctx.fillRect(x-1,y-3,1,1);

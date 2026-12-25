@@ -236,7 +236,7 @@ function paintCaptainPastime(c,{action,age},frame){
   c.restore();
 }
 function sailorHurt(p){
-  return p.st==='down' || p.st==='injured';
+  return p.battleWound || p.casualty==='wounded' || p.st==='down' || p.st==='injured';
 }
 function paintHurtSailor(c,p,t,x,y,face=1,scale=1,captain=false){
   if(!sailorAtlas.naturalWidth)return false;
@@ -253,6 +253,31 @@ function paintHurtSailor(c,p,t,x,y,face=1,scale=1,captain=false){
   c.save();c.translate(Math.round(x),Math.round(y));c.scale(face*scale,scale);
   c.imageSmoothingEnabled=false;
   function box(color,u,v,a,b){c.fillStyle=color;c.fillRect(u,v,a,b)}
+  if(p.battleWound){
+    // 伤腿伸直、前臂悬吊。原图保留发梢、眼睛、船长帽和胡须。
+    const linen='#fff1cb',fold='#c9bc9e',shade='#837f7a';
+    box(ink,-7,-4,18,4);box(coat,-6,-3,16,2);
+    box(fold,1,-4,8,3);box(linen,1,-4,8,2);
+    for(const i of [2,5,8])box(shade,i,-3,1,2);
+    box(ink,9,-5,3,5);box('#9a5942',10,-4,1,3);
+    box(ink,-7,-10,10,9);box(fold,-6,-9,8,7);
+    box(linen,-5,-8,7,2);box(linen,-5,-5,7,2);
+    box(collar,-6,-3,5,1);box(band,-6,-5,2,2);
+    const y0=-2+Math.round(Math.sin(t*3+idx)*.6);
+    const h=-dy-(captain?4:5);
+    c.drawImage(image,0,row,w,h,dx-3,dy+y0,w,h);
+    box(shade,-8,-13+y0,10,3);box(linen,-8,-13+y0,10,2);
+    box(fold,-8,-12+y0,4,1);box(linen,-7,-11+y0,4,1);
+    box(fold,-8,-10+y0,3,3);box(linen,-8,-9+y0,3,1);
+    if(!captain){box(fold,-6,-7+y0,8,2);box(linen,-5,-7+y0,7,1)}
+    // 缠绕的吊带在胸前交叉，袖口露出原来的制服色。
+    box(ink,-5,-5,10,4);box(light,-5,-4,2,2);box(band,-4,-4,1,2);
+    box(collar,-6,-7,2,3);box(trim,-6,-7,1,2);
+    box(linen,-3,-4,6,2);box(fold,0,-4,1,2);box(skin,3,-4,1,2);
+    for(let i=0;i<3;i++)box(i===1?fold:linen,1+i,-7+i,2,2);
+    box(shade,4,-4,1,3);box(shade,7,-3,1,2);box(linen,5,-4,3,1);
+    c.restore();return true;
+  }
   if(low){
     // 拖行时双腿向后，前臂交替撑地。
     box(ink,-11,-3,18,3);box(coat,-9,-2,10,1);
@@ -306,7 +331,7 @@ function paintArenaSailor(c,f,x,y,t){
   const age=bare?Math.max(0,f.cd-f.atkT):0;
   const punch=bare && age<CAPTAIN_PUNCH_DURATION;
   if(sailorHurt(f.c)||sailorHurt(f)){
-    const person=sailorHurt(f.c)?f.c:{...f.c,st:f.st};
+    const person={...f.c,st:f.c.st??f.st,battleWound:f.c.battleWound || f.battleWound || f.casualty==='wounded'};
     if(!paintHurtSailor(c,person,t,x,y,face,1,captain))return false;
   }else if(!paintSailor(c,f.c.idx,punch?'punch':bare?'idle':key,punch?sailorPunchFrame(age):bare?0:frame,
     x,y,face,1,gun,f.flash>0,captain))return false;

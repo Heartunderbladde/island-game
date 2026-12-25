@@ -74,7 +74,8 @@ function drawGWorker(w, t){
       if(w.repair) drawRepairTools(w,t,x,y);
     }
   }
-  if(w.st==='fight'){
+  if(w.battleWound)worldLabel('战伤',x,y-17,'#ffc857',6);
+  else if(w.st==='fight'){
     ctx.fillStyle='#e8f0ff';ctx.fillRect(x+3,y-10,1,7);ctx.fillStyle='#d8b45a';ctx.fillRect(x+2,y-4,3,1);
     ctx.fillStyle='#401a1a';ctx.fillRect(x-5,y-15,10,2);ctx.fillStyle='#6fce62';ctx.fillRect(x-5,y-15,Math.max(0,10*w.hp/crewMaxHp(w)),1);
   }else if(w.st==='rest')worldLabel('休整',x,y-13,'#ffc857',6);
@@ -246,15 +247,15 @@ function drawCrew(c, t){
   }
   // 血条（一直显示，濒死时闪烁）
   const maxHpCrew = crewMaxHp(c);
-  const barY = y - (c.carry?25:c.st==='fight'||c.st==='gather'?21:17);
+  const barY = y - (c.battleWound?19:c.carry?25:c.st==='fight'||c.st==='gather'?21:17);
   const ratio = Math.max(0, c.hp) / Math.max(1, maxHpCrew);
   ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(x-6, barY-1, 13, 3);
   ctx.fillStyle = '#4a1a1a'; ctx.fillRect(x-5, barY, 11, 1);
   ctx.fillStyle = ratio > 0.55 ? '#5ee05a' : ratio > 0.28 ? '#ffb04a' : '#ff4a4a';
   ctx.fillRect(x-5, barY, Math.max(1, Math.round(11*ratio)), 1);
-  const combatLabel = c.st === 'fight' && c.target && c.target.coverTarget === c ? '🛡 掩护' :
+  const combatLabel = c.battleWound?'战伤 '+Math.ceil(c.t)+'s':c.st === 'fight' && c.target && c.target.coverTarget === c ? '🛡 掩护' :
     c.st === 'fight' && ratio <= 0.45 ? '⚔ 死战' : c.st === 'flee' && c.coverBy ? '↩ 撤退' : '';
-  if(combatLabel)worldLabel(combatLabel,x,barY-3,combatLabel.includes('死战')?'#ff8f8f':combatLabel.includes('掩护')?'#8fd3ff':'#9fe08a',6);
+  if(combatLabel)worldLabel(combatLabel,x,barY-3,c.battleWound?'#ffc857':combatLabel.includes('死战')?'#ff8f8f':combatLabel.includes('掩护')?'#8fd3ff':'#9fe08a',6);
   // 高稀有装备的流光粒子
   if(topR >= 2 && !down){
     ctx.fillStyle = glowDef.color;
