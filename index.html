@@ -6525,6 +6525,7 @@ function drawBoarding(t){
       rect(-13,-25,26,3,'#321d22');rect(-13,-25,Math.max(1,Math.round(f.hp*26/f.maxHp)),2,'#ff8f8f');
       ctx.restore();return;
     }
+    if(f.side){paintPirate(ctx,f,x,y,t);return}
     ctx.save();ctx.translate(x,y);ctx.scale(PERSON_SCALE,PERSON_SCALE);ctx.translate(-x,-y);
     const step = Math.floor(t*9+i)%2;
     ctx.fillStyle = 'rgba(0,0,0,0.25)';ctx.fillRect(x-3,y+1,7,2);
@@ -6533,8 +6534,6 @@ function drawBoarding(t){
     ctx.fillRect(x-3,y-7,6,6);
     ctx.fillStyle = '#efbd8b';ctx.fillRect(x-2,y-11,4,4);
     ctx.fillStyle = f.side === 0 ? '#d8b45a' : '#29242c';ctx.fillRect(x-4,y-12,8,2);
-    if(f.side===1&&(f.growth||0)>0.4){ctx.fillStyle='#ffd76a';ctx.fillRect(x-3,y-7,1,1);ctx.fillRect(x+2,y-7,1,1)}
-    if(f.side===1&&(f.growth||0)>0.7){ctx.fillStyle='#b52e2e';ctx.fillRect(x+2,y-15,1,3)}
     // 武器朝向目标：近战短刃，火枪长枪管
     const dir = f.target && f.target.x < f.x ? -1 : 1;
     ctx.fillStyle = '#d9e2e8';
@@ -6555,7 +6554,8 @@ function drawBoarding(t){
   for(const [i,e] of order.entries()){
     const x=ox+e.x,y=oy+e.y-8;
     ctx.strokeStyle=i===0?'#ffe5a0':'#8fd3ff';ctx.lineWidth=1;
-    const w=b.caveRun?(e.kind==='bear'?21:17):7,h=b.caveRun?(e.kind==='bear'?19:13):9;
+    const w=b.caveRun?(e.kind==='bear'?21:17):b.cave?7:10;
+    const h=b.caveRun?(e.kind==='bear'?19:13):b.cave?9:13;
     ctx.strokeRect(x-w,y-h,w*2,h+11);
     ctx.fillText('①②③④⑤'[i]||i+1,x+w+4,y-h+5);
   }
@@ -10824,28 +10824,64 @@ function drawCampBuilding(b,t){
     worldLabel(CAMP_BUILD_TYPES[b.type].name+' '+b.stock,x,y-29,'#ffe5a0',6);
   }
 }
-function drawRaider(b, t){
-  if(b.hp <= 0) return;
-  const x = Math.round(b.x-cam.x), y = Math.round(b.y-cam.y);
+// 岛上与甲板共用足底、衣摆与手腕锚点。岛上以实际位移和冷却回升判断动作。
+function piratePose(b,t,land){
+  const motion=land && islandBeastPose(b,t);
+  const moving=land?!!motion.step:b.target && Math.hypot(b.x-b.target.x,b.y-b.target.y)>b.range+.01;
+  const swing=land?motion.thrust/4:b.lunge/.2;
+  const gun=arenaMusket(b);
+  const face=gun?.face??(b.target?b.target.x<b.x?-1:1:-1);
+  const key=moving?'walk':'idle';
+  return {face,gun,key,frame:sailorFrame(key,t,b.seed||0),
+    hook:gun?null:swing>.6?'sweep':swing>0?'follow':b.target && !moving && b.atkT<.22?'raise':'rest'};
+}
+function paintPirate(c,b,x,y,t,land=false){
+  const {face,gun,key,frame,hook}=piratePose(b,t,land);
+  const g=b.growth||0,scale=land?1+.15*g:1,elite=g>(land?.65:.7),trim=g>(land?.35:.4);
+  const ink='#181527',red='#b43036',brass='#ffca67',skin='#efa66f';
+  const p=cavePen(c);
+  c.save();c.translate(Math.round(x),Math.round(y));c.scale(face*scale,scale);
+  p(-6,0,12,2,'rgba(0,0,0,.28)');
+  if(b.flash>0 || b.flashT>0)c.filter='brightness(2.3)';
+  // 沿用船员图集的裤脚和步态，腰带以上单独画海盗的衣装。
+  if(sailorAtlas.naturalWidth){
+    c.save();c.beginPath();c.rect(-10,-5,20,6);c.clip();
+    paintSailor(c,3,key,frame,0,0);c.restore();
+  }else{p(-4,-4,3,4,ink);p(1,-4,3,4,ink)}
+  c.translate(0,key==='walk'?-(frame%2):frame>2 && frame<7?1:0);
+  p(-6,-10,11,8,ink);p(-5,-9,9,6,'#313148');p(-6,-9,3,5,'#504261');
+  p(-1,-9,3,5,'#ffdfab');p(-5,-5,10,2,red);p(-7,-4,4,2,red);p(0,-5,2,2,brass);
+  if(trim){p(-6,-10,4,2,brass);p(3,-10,2,2,brass);p(-4,-7,1,1,brass)}
+  p(-5,-16,11,8,ink);p(-3,-14,8,5,skin);p(-5,-13,2,3,'#b96743');
+  p(-5,-11,1,2,brass);p(-3,-10,3,2,'#613239');p(0,-9,5,2,'#582f31');
+  p(1,-9,3,1,'#fff2c8');p(-3,-14,3,1,ink);p(-1,-13,3,3,ink);p(4,-13,1,2,ink);
+  p(-6,-16,12,2,red);p(-5,-18,9,2,'#e04a3c');p(-8,-15,3,2,red);p(-9,-13,3,1,red);
+  if(elite){
+    p(-7,-17,14,2,ink);p(-8,-19,2,3,ink);p(6,-19,2,3,ink);
+    p(-4,-19,8,3,ink);p(-2,-20,5,3,ink);p(-6,-16,12,1,brass);
+    p(-1,-19,3,2,'#fff2ca');p(0,-17,1,1,'#fff2ca');
+  }
+  if(gun)paintMusket(c,gun);
+  else{
+    const [u,v]=({rest:[5,-5],raise:[4,-12],sweep:[10,-8],follow:[8,-4]})[hook];
+    p(1,v,u,3,ink);p(2,v+1,u-1,1,'#58557a');p(u-1,v-1,3,4,'#a56732');p(u,v-1,1,4,brass);
+    p(u+2,v,4,2,ink);p(u+5,v-4,2,5,ink);
+    p(u+2,v,4,1,'#e6f5ff');p(u+5,v-3,1,3,'#a1c5d7');p(u+3,v-4,3,1,'#fff7da');
+    p(u+3,v-3,1,1,'#bdd3e2');
+    if(hook==='sweep'){
+      p(11,-16,3,1,'#ffe6ab');p(14,-15,2,1,'#fff6d8');p(16,-14,1,3,'#f2fbff');
+    }
+  }
+  c.restore();
+  const top=y-Math.ceil((elite?23:21)*scale);
+  p(x-7,top,14,3,'#321d22');p(x-6,top,Math.max(1,Math.ceil(12*b.hp/b.maxHp)),2,'#ff7366');
+  if(land)worldLabel('☠',x,top-2,'#ff8f8f',7);
+}
+function drawRaider(b,t){
+  if(b.hp<=0)return;
+  const x=Math.round(b.x-cam.x),y=Math.round(b.y-cam.y);
   drawHitFlash(b,x,y,8);
-  const step = Math.floor(t*8+b.seed)%2, slash = b.atkT > 0.72, g = b.growth || 0;
-  ctx.save();ctx.translate(x,y);ctx.scale(PERSON_SCALE*(1+0.15*g),PERSON_SCALE*(1+0.15*g));ctx.translate(-x,-y);
-  ctx.fillStyle='rgba(0,0,0,0.25)';ell(x,y+1,4,1.5);
-  ctx.fillStyle='#242b38';ctx.fillRect(x-2,y-2,2,3+step);ctx.fillRect(x+1,y-2,2,4-step);
-  ctx.fillStyle='#a93632';ctx.fillRect(x-3,y-8,6,6);ctx.fillStyle='#d5c6a8';ctx.fillRect(x-1,y-8,2,3);
-  ctx.fillStyle='#efbd8b';ctx.fillRect(x-2,y-12,4,4);
-  ctx.fillStyle='#171a24';ctx.fillRect(x-4,y-14,8,2);ctx.fillRect(x-3,y-15,6,1);
-  ctx.fillStyle='#e8e0d0';ctx.fillRect(x-1,y-14,2,1);
-  ctx.fillStyle='#c8d0d8';
-  if(slash){ctx.fillRect(x+3,y-13,1,8);ctx.fillRect(x+2,y-14,3,1)}
-  else {ctx.fillRect(x+3,y-8,1,6);ctx.fillRect(x+2,y-3,3,1)}
-  ctx.fillStyle='#d8b45a';ctx.fillRect(x+2,y-5,3,1);
-  ctx.fillStyle='rgba(0,0,0,0.55)';ctx.fillRect(x-7,y-20,14,3);
-  ctx.fillStyle='#e04040';ctx.fillRect(x-6,y-20,Math.max(1,Math.round(12*b.hp/b.maxHp)),1);
-  worldLabel('☠',x,y-22,'#ff8f8f',7);
-  if(g>0.35){ctx.fillStyle='#ffd76a';ctx.fillRect(x-4,y-8,2,1);ctx.fillRect(x+2,y-8,2,1)}
-  if(g>0.65){ctx.fillStyle='#171a24';ctx.fillRect(x-5,y-16,2,3);ctx.fillRect(x+3,y-17,2,4)}
-  ctx.restore();
+  paintPirate(ctx,b,x,y,t,true);
 }
 // 位移决定步幅，冷却回升代表一次实际命中。离开战斗后冷却会停住，扑咬仍须收势。
 const beastMotion=new WeakMap();

@@ -80,6 +80,7 @@ function drawBoarding(t){
       rect(-13,-25,26,3,'#321d22');rect(-13,-25,Math.max(1,Math.round(f.hp*26/f.maxHp)),2,'#ff8f8f');
       ctx.restore();return;
     }
+    if(f.side){paintPirate(ctx,f,x,y,t);return}
     ctx.save();ctx.translate(x,y);ctx.scale(PERSON_SCALE,PERSON_SCALE);ctx.translate(-x,-y);
     const step = Math.floor(t*9+i)%2;
     ctx.fillStyle = 'rgba(0,0,0,0.25)';ctx.fillRect(x-3,y+1,7,2);
@@ -88,8 +89,6 @@ function drawBoarding(t){
     ctx.fillRect(x-3,y-7,6,6);
     ctx.fillStyle = '#efbd8b';ctx.fillRect(x-2,y-11,4,4);
     ctx.fillStyle = f.side === 0 ? '#d8b45a' : '#29242c';ctx.fillRect(x-4,y-12,8,2);
-    if(f.side===1&&(f.growth||0)>0.4){ctx.fillStyle='#ffd76a';ctx.fillRect(x-3,y-7,1,1);ctx.fillRect(x+2,y-7,1,1)}
-    if(f.side===1&&(f.growth||0)>0.7){ctx.fillStyle='#b52e2e';ctx.fillRect(x+2,y-15,1,3)}
     // 武器朝向目标：近战短刃，火枪长枪管
     const dir = f.target && f.target.x < f.x ? -1 : 1;
     ctx.fillStyle = '#d9e2e8';
@@ -110,7 +109,8 @@ function drawBoarding(t){
   for(const [i,e] of order.entries()){
     const x=ox+e.x,y=oy+e.y-8;
     ctx.strokeStyle=i===0?'#ffe5a0':'#8fd3ff';ctx.lineWidth=1;
-    const w=b.caveRun?(e.kind==='bear'?21:17):7,h=b.caveRun?(e.kind==='bear'?19:13):9;
+    const w=b.caveRun?(e.kind==='bear'?21:17):b.cave?7:10;
+    const h=b.caveRun?(e.kind==='bear'?19:13):b.cave?9:13;
     ctx.strokeRect(x-w,y-h,w*2,h+11);
     ctx.fillText('①②③④⑤'[i]||i+1,x+w+4,y-h+5);
   }
