@@ -113,7 +113,7 @@ function updatePrompt(){
       const panelClosed = $('dockPanel').style.display !== 'block';
       if(!panelClosed){ hidePromptNow(); return; }
       if(captainControllable()){
-        if(tutorial.active) showPrompt('已停靠 ' + state.docked.name + ' · 摇杆控船长/点屏幕攻击 · 点「起航」集结回船');
+        if(tutorial.active) showPrompt('已停靠 ' + state.docked.name + ' · 摇杆控船长/点屏幕攻击 · 点漂浮箱抛套索 · 点「起航」集结回船');
         else fadePrompt();
       } else {
         showPrompt('已停靠 ' + state.docked.name + ' · 点「岛屿」开面板 / 点「起航」出海');

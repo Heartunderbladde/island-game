@@ -83,6 +83,11 @@ function drawGWorker(w, t){
 }
 
 function captainSailorPose(c,t,moving){
+  if(c.st==='lasso' && activeLasso){
+    const age=activeLasso.age;
+    const frame=age<LASSO_TIME.cast?4:age<LASSO_TIME.pull?0:Math.round(3-Math.sin(age*19));
+    return {key:'punch',frame};
+  }
   if(c.st==='shore'){
     const weapon=crewWeapon(c);
     if(weapon?.type==='sword' && (c.swing || (c.atkT>0 && (mouseLeftHeld||keys.Space)))){
@@ -110,6 +115,10 @@ function drawCaptainAshore(c, t){
   if(down)paintHurtSailor(ctx,c,t,x,y,face,.95,true);
   else {
     ctx.translate(x, Math.round(y + bob));ctx.scale(face * cs, cs);
+    if(c.st==='lasso' && activeLasso){
+      const a=activeLasso.age;
+      ctx.rotate(a<LASSO_TIME.cast?-.13:a<LASSO_TIME.pull ? .16:-.18-.07*Math.sin(a*19));
+    }
     drawCaptainFigure(t,pose);
     if(gun || pose.pastime){
       ctx.scale(1/PERSON_SCALE,1/PERSON_SCALE);
@@ -262,6 +271,36 @@ function drawCrew(c, t){
     const ph = Math.floor(t*6 + c.phase);
     ctx.fillRect(x-7 + (ph % 5), y-13 + (ph % 3), 1, 1);
     ctx.fillRect(x+5 - (ph % 4), y-8 - (ph % 2), 1, 1);
+  }
+  ctx.restore();
+}
+
+function drawCaptainLasso(){
+  const a=activeLasso;
+  if(!a){
+    const q=lassoTarget();
+    if(q) worldLabel(mobileMode?'点按套索':'F 套索',Math.round(q.x-cam.x),Math.round(q.y-cam.y)-12,'#ffe5a0',8);
+    return;
+  }
+  const {c,box,age}=a,{cast,hit,pull,land,end}=LASSO_TIME;
+  const flight=Math.max(0,Math.min(1,(age-cast)/(hit-cast)));
+  const tension=Math.max(0,Math.min(1,(age-hit)/(pull-hit)));
+  const off=Math.max(0,(age-land)/(end-land));
+  const arm=age<cast?3:age<pull?10:5+2*Math.sin(age*19);
+  const x=c.x-cam.x+arm*c.faceDir,y=c.y-cam.y-10;
+  const px=x+(box.x-cam.x-x)*flight,py=y+(box.y-cam.y-y)*flight-20*Math.sin(Math.PI*flight);
+  const r=(age<cast?4+age*16:9-4*tension)*(1-off);
+  ctx.save();
+  ctx.lineCap='round';ctx.lineJoin='round';
+  for(const [color,width] of [['#392336',2.4],['#ffdc89',1.2]]){
+    ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(x,y);
+    ctx.quadraticCurveTo((x+px)/2,(y+py)/2+7*(1-tension),px,py);
+    ctx.stroke();
+    ctx.beginPath();ctx.ellipse(px,py,r,.56*r,age<cast?age*14:0,0,Math.PI*2);ctx.stroke();
+  }
+  if(age>=hit && age<pull){
+    ctx.fillStyle='#beefff';
+    for(let i=-2;i<=2;i++) ctx.fillRect(Math.round(px+i*(5+tension*3)),Math.round(py-Math.sin(tension*Math.PI)*7+Math.abs(i)),2,2);
   }
   ctx.restore();
 }

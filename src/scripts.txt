@@ -29,6 +29,7 @@ economy/workshops.js
 economy/goals.js
 economy/cargo.js
 crew/captain.js
+crew/lasso.js
 crew/work.js
 crew/construction.js
 combat/loot.js

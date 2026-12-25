@@ -13,7 +13,7 @@ function captainOnIsland(){
 function captainControllable(){
   if(!captainOnIsland() || rally.active) return false;
   const c = captainUnit();
-  return c.st !== 'rally' && c.hp > 0 && !['down','injured','rest'].includes(c.st);
+  return c.st !== 'lasso' && c.st !== 'rally' && c.hp > 0 && !['down','injured','rest'].includes(c.st);
 }
 function camFocus(){
   if(captainOnIsland()){ const c = captainUnit(); return {x: c.x, y: c.y}; }
@@ -200,6 +200,10 @@ function updateCaptainAshore(c, o, dt){
   if(c.swing && ((c.swing.age+=dt)>=CAPTAIN_SWING.duration || !captainControllable() || crewWeapon(c)?.type!=='sword')) c.swing=null;
   c.carry = null; c.pick = null; c.pk = null; c.target = null; // 不采集也不自动追敌
   c.atkT = Math.max(0, (c.atkT || 0) - dt);
+  if(activeLasso?.c===c){
+    if(validLasso(activeLasso)) return;
+    releaseLasso();
+  }
   if(c.hp <= 0){ killCrewInCombat(c, null); return; }
   if(c.st === 'down' || c.st === 'injured' || c.st === 'rest'){
     c.t -= dt; c.hp = Math.min(crewMaxHp(c), c.hp + dt*3);

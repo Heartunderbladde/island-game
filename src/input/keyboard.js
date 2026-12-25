@@ -37,6 +37,7 @@ addEventListener('keydown', e => {
   if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)) cancelAutoNav(true);
   if(e.code === 'Tab' && state.docked){ e.preventDefault(); if(!e.repeat) toggleDockPanel(); }
   if(!e.repeat){
+    if(e.code === 'KeyF') castLasso();
     if(e.code === 'KeyE') toggleDock();
     if(e.code === 'KeyU') toggleUpPanel();
     if(e.code === 'KeyG') toggleGearPanel();

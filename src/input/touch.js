@@ -157,6 +157,7 @@ function endCanvasTouches(e, cancelled=false){
 function handleTouchTap(x, y){
   if(boarding || captainNameModalOpen || upOpen || gearOpen || techOpen || loreOpen || intelOpen) return;
   updateMouseFromClient(x, y, false);
+  if(!mobileModalOpen() && castLasso(true)) return;
   const site=buildSiteHitAt(mouse.x,mouse.y);
   if(site){ handleBuildSiteClick(site.o,site.s); return; }
   if(mobileModalOpen()) return;

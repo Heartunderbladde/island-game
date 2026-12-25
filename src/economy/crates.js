@@ -47,6 +47,7 @@ function rollSeaCrateTier(roll){
   return roll < 0.90 ? 0 : roll < 0.995 ? 1 : 2;
 }
 function updateCrates(dt){
+  if(activeLasso && !validLasso(activeLasso)) releaseLasso();
   crateT -= dt;
   if(crateT <= 0 && crates.length < 3){
     crateT = rnd(22, 40);
@@ -55,12 +56,20 @@ function updateCrates(dt){
   for(let i=crates.length-1; i>=0; i--){
     const c = crates[i];
     c.life -= dt;
-    c.x += c.vx*dt; c.y += c.vy*dt;
-    if(c.life <= 0){ crates.splice(i, 1); continue; }
-    const reached=c.shore
+    if(c.life <= 0){
+      if(activeLasso?.box===c) releaseLasso();
+      crates.splice(i,1);continue;
+    }
+    const hooked=activeLasso?.box===c;
+    if(hooked){
+      if(!reelCrate(dt)) continue;
+    }else{
+      c.x+=c.vx*dt;c.y+=c.vy*dt;
+    }
+    const reached=hooked || (c.shore
       ? state.docked===c.shore && crew.some(w=>w.hp>0 && !w.aboard && !w.hidden && !w.rallyBoarded &&
           !w.battleWound && !(w.delay>0) && insideIsland(c.shore,w.x,w.y) && Math.hypot(c.x-w.x,c.y-w.y)<12)
-      : Math.hypot(c.x-boat.x,c.y-boat.y)<12;
+      : Math.hypot(c.x-boat.x,c.y-boat.y)<12);
     if(reached){
       const parts = [];
       Object.keys(c.loot).forEach(k => { gainRes(k, c.loot[k]); parts.push(RES_CN[k] + '+' + c.loot[k]); });

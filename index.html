@@ -743,7 +743,7 @@ body.inCave #wrap{visibility:hidden}
     <button id="autoNavChip" type="button" title="点击取消自动航行"></button>
     <div id="prologuePanel" class="panel" style="display:none"><h3>大融冰 · 序章</h3><div id="prologueText"></div><div class="btnRow"><button id="prologueNext">继续</button><button id="prologueSkip" class="btnMini">跳过</button></div></div>
     <button id="btnInputMode" title="切换触屏手游界面 / 键鼠界面">📱 触屏</button>
-    <div id="help">WASD / 方向键 移动 · E 停靠/起航 · Esc 关闭面板 · 滚轮 指针缩放 · U 升级 · G 装备 · T 蓝图 · 左键/空格 单击或长按连射 · 1/2/3 使用道具</div>
+    <div id="help">WASD / 方向键 移动 · E 停靠/起航 · Esc 关闭面板 · 滚轮 指针缩放 · U 升级 · G 装备 · T 蓝图 · 左键/空格 攻击 · F 或点近海漂浮箱抛套索 · 1/2/3 使用道具</div>
     <div id="banner"></div>
     <div id="floatLayer"></div>
     <div id="worldPromptLayer" aria-label="场景交互提示"></div>
@@ -4698,6 +4698,7 @@ addEventListener('keydown', e => {
   if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)) cancelAutoNav(true);
   if(e.code === 'Tab' && state.docked){ e.preventDefault(); if(!e.repeat) toggleDockPanel(); }
   if(!e.repeat){
+    if(e.code === 'KeyF') castLasso();
     if(e.code === 'KeyE') toggleDock();
     if(e.code === 'KeyU') toggleUpPanel();
     if(e.code === 'KeyG') toggleGearPanel();
@@ -6170,7 +6171,7 @@ function captainOnIsland(){
 function captainControllable(){
   if(!captainOnIsland() || rally.active) return false;
   const c = captainUnit();
-  return c.st !== 'rally' && c.hp > 0 && !['down','injured','rest'].includes(c.st);
+  return c.st !== 'lasso' && c.st !== 'rally' && c.hp > 0 && !['down','injured','rest'].includes(c.st);
 }
 function camFocus(){
   if(captainOnIsland()){ const c = captainUnit(); return {x: c.x, y: c.y}; }
@@ -6357,6 +6358,10 @@ function updateCaptainAshore(c, o, dt){
   if(c.swing && ((c.swing.age+=dt)>=CAPTAIN_SWING.duration || !captainControllable() || crewWeapon(c)?.type!=='sword')) c.swing=null;
   c.carry = null; c.pick = null; c.pk = null; c.target = null; // 不采集也不自动追敌
   c.atkT = Math.max(0, (c.atkT || 0) - dt);
+  if(activeLasso?.c===c){
+    if(validLasso(activeLasso)) return;
+    releaseLasso();
+  }
   if(c.hp <= 0){ killCrewInCombat(c, null); return; }
   if(c.st === 'down' || c.st === 'injured' || c.st === 'rest'){
     c.t -= dt; c.hp = Math.min(crewMaxHp(c), c.hp + dt*3);
@@ -6386,6 +6391,68 @@ function updateCaptainAshore(c, o, dt){
   if(pk) collectPickup(pk);
   if(captainControllable() && (mouseLeftHeld || keys.Space)) captainAttack();
   advanceCaptainPause(c,o,dt);
+}
+const LASSO_RANGE=84;
+const LASSO_TIME={cast:.22,hit:.62,pull:.78,land:1.52,end:1.7};
+let activeLasso=null;
+function lassoTarget(pointer=false){
+  if(activeLasso || !captainControllable() || boarding || caveRun || captainNameModalOpen || over) return null;
+  const c=captainUnit();
+  if(c.st!=='shore' || c.battleWound) return null;
+  let best=null,distance=Infinity;
+  for(const box of crates){
+    if(box.shore || box.life<=0 || box.lasso) continue;
+    const d=Math.hypot(c.x-box.x,c.y-box.y);
+    if(d>LASSO_RANGE) continue;
+    const hit=pointer?Math.hypot(mouse.wx-box.x,mouse.wy-box.y):d;
+    if(pointer && hit>(mobileMode?16:10)) continue;
+    if(hit<distance){best=box;distance=hit}
+  }
+  return best;
+}
+function castLasso(pointer=false){
+  const box=lassoTarget(pointer);
+  if(!box) return false;
+  const c=captainUnit(),o=state.docked;
+  c.faceDir=box.x<c.x?-1:1;
+  c.aimAngle=Math.atan2(box.y-c.y,box.x-c.x);
+  c.st='lasso';c.swing=c.punch=null;c.walking=false;
+  captainPauses.delete(c);
+  // 从箱子朝船长逐像素找第一段岸线，避免穿过凹岸或桥面。
+  const steps=Math.max(1,Math.ceil(Math.hypot(c.x-box.x,c.y-box.y)));
+  let end={x:c.x,y:c.y};
+  for(let i=1;i<=steps;i++){
+    const x=box.x+(c.x-box.x)*i/steps,y=box.y+(c.y-box.y)*i/steps;
+    if(insideIsland(o,x,y)){end={x,y};break}
+  }
+  activeLasso={c,o,box,age:0,hp:c.hp,x:box.x,y:box.y,end};
+  box.lasso=true;
+  return true;
+}
+function validLasso(a){
+  const {c,o,box}=a;
+  return state.docked===o && captainUnit()===c && captainOnIsland() && c.st==='lasso' &&
+    !rally.active && !boarding && !caveRun && !c.battleWound && c.hp>=a.hp && c.hp>0 &&
+    crates.includes(box) && !box.shore && box.life>0 && Math.hypot(c.x-box.x,c.y-box.y)<=LASSO_RANGE;
+}
+function releaseLasso(){
+  const {c,box}=activeLasso;
+  delete box.lasso;
+  if(c.st==='lasso') c.st='shore';
+  activeLasso=null;
+}
+// 由 updateCrates 在扣寿命后推进，成功与船只拾取在同一处移除和结算。
+function reelCrate(dt){
+  const a=activeLasso;
+  if(!validLasso(a)){releaseLasso();return false}
+  a.age+=dt;
+  const u=Math.min(1,Math.max(0,(a.age-LASSO_TIME.pull)/(LASSO_TIME.land-LASSO_TIME.pull)));
+  const f=u*u*(3-2*u);
+  a.box.x=a.x+(a.end.x-a.x)*f;
+  a.box.y=a.y+(a.end.y-a.y)*f;
+  if(a.age<LASSO_TIME.end) return false;
+  releaseLasso();
+  return true;
 }
 // 船一靠岸，船员直接出现在岛上；上下船过渡不让人物走到海面上。
 function crewSpawnSpot(o, idx){
@@ -7753,6 +7820,7 @@ canvas.addEventListener('mousedown', e => {
   if(boarding) return;
   if(e.button === 0){
     updateMouseFromClient(e.clientX,e.clientY,true);
+    if(castLasso(true)) return;
     const prompt=repairPromptAt(mouse.x,mouse.y);
     if(prompt){
       e.preventDefault();e.stopPropagation();repairBuilding(prompt.o,prompt.b);syncRepairPrompts(performance.now()/1000);return;
@@ -7977,6 +8045,7 @@ function endCanvasTouches(e, cancelled=false){
 function handleTouchTap(x, y){
   if(boarding || captainNameModalOpen || upOpen || gearOpen || techOpen || loreOpen || intelOpen) return;
   updateMouseFromClient(x, y, false);
+  if(!mobileModalOpen() && castLasso(true)) return;
   const site=buildSiteHitAt(mouse.x,mouse.y);
   if(site){ handleBuildSiteClick(site.o,site.s); return; }
   if(mobileModalOpen()) return;
@@ -10123,6 +10192,7 @@ function rollSeaCrateTier(roll){
   return roll < 0.90 ? 0 : roll < 0.995 ? 1 : 2;
 }
 function updateCrates(dt){
+  if(activeLasso && !validLasso(activeLasso)) releaseLasso();
   crateT -= dt;
   if(crateT <= 0 && crates.length < 3){
     crateT = rnd(22, 40);
@@ -10131,12 +10201,20 @@ function updateCrates(dt){
   for(let i=crates.length-1; i>=0; i--){
     const c = crates[i];
     c.life -= dt;
-    c.x += c.vx*dt; c.y += c.vy*dt;
-    if(c.life <= 0){ crates.splice(i, 1); continue; }
-    const reached=c.shore
+    if(c.life <= 0){
+      if(activeLasso?.box===c) releaseLasso();
+      crates.splice(i,1);continue;
+    }
+    const hooked=activeLasso?.box===c;
+    if(hooked){
+      if(!reelCrate(dt)) continue;
+    }else{
+      c.x+=c.vx*dt;c.y+=c.vy*dt;
+    }
+    const reached=hooked || (c.shore
       ? state.docked===c.shore && crew.some(w=>w.hp>0 && !w.aboard && !w.hidden && !w.rallyBoarded &&
           !w.battleWound && !(w.delay>0) && insideIsland(c.shore,w.x,w.y) && Math.hypot(c.x-w.x,c.y-w.y)<12)
-      : Math.hypot(c.x-boat.x,c.y-boat.y)<12;
+      : Math.hypot(c.x-boat.x,c.y-boat.y)<12);
     if(reached){
       const parts = [];
       Object.keys(c.loot).forEach(k => { gainRes(k, c.loot[k]); parts.push(RES_CN[k] + '+' + c.loot[k]); });
@@ -14223,6 +14301,11 @@ function drawGWorker(w, t){
 }
 
 function captainSailorPose(c,t,moving){
+  if(c.st==='lasso' && activeLasso){
+    const age=activeLasso.age;
+    const frame=age<LASSO_TIME.cast?4:age<LASSO_TIME.pull?0:Math.round(3-Math.sin(age*19));
+    return {key:'punch',frame};
+  }
   if(c.st==='shore'){
     const weapon=crewWeapon(c);
     if(weapon?.type==='sword' && (c.swing || (c.atkT>0 && (mouseLeftHeld||keys.Space)))){
@@ -14250,6 +14333,10 @@ function drawCaptainAshore(c, t){
   if(down)paintHurtSailor(ctx,c,t,x,y,face,.95,true);
   else {
     ctx.translate(x, Math.round(y + bob));ctx.scale(face * cs, cs);
+    if(c.st==='lasso' && activeLasso){
+      const a=activeLasso.age;
+      ctx.rotate(a<LASSO_TIME.cast?-.13:a<LASSO_TIME.pull ? .16:-.18-.07*Math.sin(a*19));
+    }
     drawCaptainFigure(t,pose);
     if(gun || pose.pastime){
       ctx.scale(1/PERSON_SCALE,1/PERSON_SCALE);
@@ -14405,6 +14492,36 @@ function drawCrew(c, t){
   }
   ctx.restore();
 }
+
+function drawCaptainLasso(){
+  const a=activeLasso;
+  if(!a){
+    const q=lassoTarget();
+    if(q) worldLabel(mobileMode?'点按套索':'F 套索',Math.round(q.x-cam.x),Math.round(q.y-cam.y)-12,'#ffe5a0',8);
+    return;
+  }
+  const {c,box,age}=a,{cast,hit,pull,land,end}=LASSO_TIME;
+  const flight=Math.max(0,Math.min(1,(age-cast)/(hit-cast)));
+  const tension=Math.max(0,Math.min(1,(age-hit)/(pull-hit)));
+  const off=Math.max(0,(age-land)/(end-land));
+  const arm=age<cast?3:age<pull?10:5+2*Math.sin(age*19);
+  const x=c.x-cam.x+arm*c.faceDir,y=c.y-cam.y-10;
+  const px=x+(box.x-cam.x-x)*flight,py=y+(box.y-cam.y-y)*flight-20*Math.sin(Math.PI*flight);
+  const r=(age<cast?4+age*16:9-4*tension)*(1-off);
+  ctx.save();
+  ctx.lineCap='round';ctx.lineJoin='round';
+  for(const [color,width] of [['#392336',2.4],['#ffdc89',1.2]]){
+    ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(x,y);
+    ctx.quadraticCurveTo((x+px)/2,(y+py)/2+7*(1-tension),px,py);
+    ctx.stroke();
+    ctx.beginPath();ctx.ellipse(px,py,r,.56*r,age<cast?age*14:0,0,Math.PI*2);ctx.stroke();
+  }
+  if(age>=hit && age<pull){
+    ctx.fillStyle='#beefff';
+    for(let i=-2;i<=2;i++) ctx.fillRect(Math.round(px+i*(5+tension*3)),Math.round(py-Math.sin(tension*Math.PI)*7+Math.abs(i)),2,2);
+  }
+  ctx.restore();
+}
 function drawCrate(c, t){
   if(c.marked){
     ctx.strokeStyle = 'rgba(255,215,74,' + (0.5 + 0.35*Math.sin(t*4)).toFixed(2) + ')';
@@ -14485,6 +14602,7 @@ function render(t){
   drawRallyDust(t);
   if(state.docked) for(const c of crew) drawCrew(c, t);
   drawRallyFlag(t);
+  if(state.docked) drawCaptainLasso();
   // 移动瞄准/射击后短暂显示；面板打开或停止操作后完全隐藏
   const touchAiming=mobileMode&&touchPts.size===1;
   const pointerVisible=mouse.inside&&!upOpen&&!gearOpen&&!loreOpen&&!techOpen&&(aimActiveT>0||touchAiming);
@@ -14756,7 +14874,7 @@ function updatePrompt(){
       const panelClosed = $('dockPanel').style.display !== 'block';
       if(!panelClosed){ hidePromptNow(); return; }
       if(captainControllable()){
-        if(tutorial.active) showPrompt('已停靠 ' + state.docked.name + ' · 摇杆控船长/点屏幕攻击 · 点「起航」集结回船');
+        if(tutorial.active) showPrompt('已停靠 ' + state.docked.name + ' · 摇杆控船长/点屏幕攻击 · 点漂浮箱抛套索 · 点「起航」集结回船');
         else fadePrompt();
       } else {
         showPrompt('已停靠 ' + state.docked.name + ' · 点「岛屿」开面板 / 点「起航」出海');

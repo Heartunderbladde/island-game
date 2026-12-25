@@ -26,6 +26,7 @@ function render(t){
   drawRallyDust(t);
   if(state.docked) for(const c of crew) drawCrew(c, t);
   drawRallyFlag(t);
+  if(state.docked) drawCaptainLasso();
   // 移动瞄准/射击后短暂显示；面板打开或停止操作后完全隐藏
   const touchAiming=mobileMode&&touchPts.size===1;
   const pointerVisible=mouse.inside&&!upOpen&&!gearOpen&&!loreOpen&&!techOpen&&(aimActiveT>0||touchAiming);

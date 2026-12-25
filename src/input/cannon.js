@@ -27,6 +27,7 @@ canvas.addEventListener('mousedown', e => {
   if(boarding) return;
   if(e.button === 0){
     updateMouseFromClient(e.clientX,e.clientY,true);
+    if(castLasso(true)) return;
     const prompt=repairPromptAt(mouse.x,mouse.y);
     if(prompt){
       e.preventDefault();e.stopPropagation();repairBuilding(prompt.o,prompt.b);syncRepairPrompts(performance.now()/1000);return;
