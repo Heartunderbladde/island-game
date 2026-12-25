@@ -2,7 +2,7 @@
 
 - 日期：2026-12-25
 - 实现：Codex
-- **先行必读**：`E:\pirate_fortress_pack\CODEX_README.md`、`E:\pirate_fortress_pack\manifest.json`、`E:\pirate_fortress_pack\layout_sea_fortress.json`。需要对照画面时再看 `previews/preview_fortress_scene_1x.png` 或 `concept/`；不要读 `index.html`、`dist/`、`docs/history/` 或另一个 agent 的临时文件。
+- **先行必读**：`E:\pirate_fortress_pack\CODEX_README.md`、`E:\pirate_fortress_pack\manifest.json`、`E:\pirate_fortress_pack\layout_sea_fortress.json`。需要对照画面时再看 `previews/preview_fortress_scene_1x.png` 或 `concept/`；不要读 `index.html`、`dist/`、`docs/history/` 或素材包之外的临时文件。
 - 读取范围：先读 `AGENTS.md`、总纲和本任务单；素材事实以三份包文档为准。源码只读 `src/world/camps.js`、`src/combat/camps.js`、`src/render/defenders.js`、`src/render/islands.js`、`src/render/scene.js`、`src/world/terrain.js`、`src/scripts.txt` 和目标测试 `tests/cases/camp.cjs`、`crew-land.cjs`。
 
 ## 目标

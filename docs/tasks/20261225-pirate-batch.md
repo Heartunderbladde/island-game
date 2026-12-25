@@ -40,7 +40,7 @@ Codex 在读写任何游戏源码前，必须先读素材包中的三份文件�
 ## 省 token 的执行约定
 
 1. 一个工作树一个写入者；沿分支 `codex/20261225-pirate-batch`，一任务一 commit；P6 合并 `main`。
-2. 启动先读 AGENTS.md、本文件、三份素材包文档和当前任务单；按顺序做完一个再读下一个，不要一次读六份；不读旧任务单/旧 agent 临时文件。
+2. 启动先读 AGENTS.md、本文件、三份素材包文档和当前任务单；按顺序做完一个再读下一个，不要一次读六份；不读旧任务单或素材包之外的临时文件。
 3. 不默认读 `index.html`、`dist/`、`ui-audit/`、`screenshots/`、`docs/history/`；先 `rg` 定位目标片段；不把整张 base64 图集、整张 JPG 或整段旧日志贴进上下文。素材元数据读 `manifest.json`，不要逐张打印图片。
 4. 运行时保持单文件、离线、无外链；从素材包只嵌入实际用到的运行资源（建筑/瓦片/桥墙/船/道具/动画条/必要坐标），不要把 2.5MB 的 preview/concept 全塞进仓库。
 5. 每个任务只跑任务单列出的功能 case + `node scripts/build.mjs --check`；全量回归只在 P6 跑一次，不贴完整日志。
@@ -77,5 +77,5 @@ git push origin main
 先读 AGENTS.md 和 docs/tasks/20261225-pirate-batch.md，并先读其中列出的三份 pirate_fortress_pack 文档。
 从最新 origin/main 开 codex/20261225-pirate-batch，按顺序连续完成 P0-P5，每个任务单独 commit，不等确认。
 全部完成后按总纲 P6 跑全量回归、合并 main 并推送。
-每次只读 AGENTS.md、总纲和当前任务单；不要读旧任务单、index.html、dist、docs/history 或另一个 agent 的临时文件。
+每次只读 AGENTS.md、总纲和当前任务单；不要读旧任务单、index.html、dist、docs/history 或素材包之外的临时文件。
 ```
