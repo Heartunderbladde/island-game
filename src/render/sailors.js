@@ -147,6 +147,60 @@ function paintSailor(c,idx,key,frame,x,y,face=1,scale=1,armed=false,flash=false,
   c.restore();
   return true;
 }
+// 以站姿脸颊和袖口为锚点，随人物镜像。道具只在上岸待机时叠画。
+function paintCaptainPastime(c,{action,age},frame){
+  const ink='#171424',gold='#efb857',skin='#ffcc95',blue='#265186';
+  function box(color,x,y,w=1,h=1){c.fillStyle=color;c.fillRect(x,y,w,h)}
+  const breath=captainCheeks.idle[frame][1]+7;
+  const lower=Math.round(2*Math.max(0,1-Math.min(age,5-age)*2));
+  c.save();
+  c.translate(0,breath);
+  if(action==='pipe'){
+    const puff=(age+.15)%2.25;
+    const drop=Math.max(lower,Math.round(2*Math.max(0,Math.sin((puff-1.3)*3.3))));
+    // 屈肘、袖口、手指与弯烟斗。
+    box(ink,3,-5,5,4);box(blue,4,-4,3,2);box(gold,6,-4,1,2);
+    box(ink,6,-6+drop,4,4);box(skin,7,-5+drop,2,2);
+    box(ink,3,-7+drop,7);box('#aa5c32',6,-6+drop,4);
+    box(ink,9,-10+drop,5,5);box('#904228',10,-9+drop,3,3);
+    box(gold,9,-10+drop,5);box('#ff9054',10,-10+drop,2);
+    if(puff>.42 && puff<1.75){
+      const u=(puff-.42)/1.33;
+      const x=11+Math.round(5*u+Math.sin(u*5)), y=-12-Math.round(10*u);
+      const r=u>.42?2:1;
+      c.globalAlpha*=.9*(1-u*u);
+      for(const side of [-1,1]){
+        box('#e2f2ee',x-r+1,y+side*r,2*r-1);
+        box('#c4dfec',x+side*r,y-r+1,1,2*r-1);
+      }
+    }
+  }else{
+    const beat=Math.floor(age*6),fret=8+Math.floor(beat/3)%3;
+    c.translate(0,Math.min(1,lower));
+    // 共鸣箱、音孔、斜琴颈和弦钮。
+    box(ink,-4,-7,7,7);box(ink,2,-6,5,5);
+    box('#a65029',-3,-6,5,5);box('#df8937',-3,-6,5,4);
+    box('#ffce69',-2,-6,3);box('#d78031',1,-5,5,3);
+    box(ink,1,-5,3,3);
+    for(let j=0;j<3;j++){
+      box(ink,5+j*3,-6-j,3,3);box('#c4874c',5+j*3,-5-j,3);
+    }
+    box(ink,13,-10,4,4);box('#c4874c',14,-9,2,2);
+    box(gold,13,-11);box(gold,16,-6);box('#ffe6ac',-2,-4,8);
+    // 远手换把，近手上下扫弦。
+    box(blue,5,-3,4,2);box(gold,7,-3,1,2);box(skin,fret,-5,2,3);
+    const stroke=beat%2;
+    box(ink,-6,-6+stroke,5,4);box(blue,-5,-5+stroke,3,2);
+    box(gold,-3,-5+stroke,1,2);box(skin,-2,-5+stroke*2,3,2);
+    const u=age%1.4/1.4;
+    if(u<.82 && !lower){
+      const x=9+Math.round(u*6),y=-12-Math.round(u*9);
+      c.globalAlpha*=1-u;
+      box('#fff2ae',x,y,3,2);box('#fff2ae',x+2,y-4,1,4);box('#fff2ae',x+3,y-4,2);
+    }
+  }
+  c.restore();
+}
 function sailorHurt(p){
   return p.st==='down' || p.st==='injured';
 }

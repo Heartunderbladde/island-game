@@ -38,6 +38,7 @@ function captainSpawnPoint(o, lp){
   return fallback || {x: lp.x, y: lp.y};
 }
 function initCaptainAshore(c, o){
+  captainPauses.delete(c);
   const lp = o ? crewLanding(o) : {x: boat.x, y: boat.y};
   const sp = captainSpawnPoint(o, lp);
   c.isCaptain = true; c.aboard = false; c.rallyBoarded = false;
@@ -60,6 +61,8 @@ function captainAttack(){
   if(!captainControllable()) return false;
   const c = captainUnit();
   if((c.atkT || 0) > 0) return false;
+  const pause=captainPauses.get(c);
+  if(pause){pause.elapsed=0;pause.action=null;}
   const o = state.docked, w = crewWeapon(c);
   let tx = mouse.wx, ty = mouse.wy;
   if(!mouse.inside || !Number.isFinite(tx) || !Number.isFinite(ty)){
@@ -152,7 +155,46 @@ function captainStep(o, c, nx, ny){
     tryMove(0, py*0.5);
   }
 }
+// 仅推进上岸待机的视觉时钟，不把动作写进人物或存档。
+const captainPauses=new WeakMap();
+function captainCanPause(c,o,m){
+  if(!o || c.st!=='shore' || c.walking || c.swing || c.punch || c.atkT>0 ||
+     !captainControllable() || c.x!==m.x || c.y!==m.y || c.hp<m.hp)return false;
+  const nearby=b=>b && b.hp>0 && (b.aggro || b.provokeT>0 || b.isRaider || b.isCampPirate || b.isBoss) &&
+    Math.hypot(b.x-c.x,b.y-c.y)<90;
+  return !o.beasts.some(nearby) && !nearby(o.boss);
+}
+function advanceCaptainPause(c,o,dt){
+  let m=captainPauses.get(c);
+  if(!m){
+    m={x:c.x,y:c.y,hp:c.hp,elapsed:0,next:'pipe',action:null};
+    captainPauses.set(c,m);
+  }
+  if(!captainCanPause(c,o,m)){
+    m.elapsed=0;m.action=null;
+  }else{
+    m.elapsed+=dt;
+    if(m.elapsed>=8){
+      m.elapsed=0;m.action=null;
+    }else if(!m.action && m.elapsed>=3){
+      m.action=m.next;
+      m.next=m.next==='pipe'?'ukulele':'pipe';
+    }
+  }
+  m.hp=c.hp;m.x=c.x;m.y=c.y;
+}
+function captainPausePose(c){
+  const m=captainPauses.get(c);
+  if(!m?.action)return null;
+  // 战斗结算可能在本帧船长更新之后，绘制前也检查一次。
+  if(!captainCanPause(c,state.docked,m)){
+    m.elapsed=0;m.action=null;
+    return null;
+  }
+  return {action:m.action,age:m.elapsed-3};
+}
 function updateCaptainAshore(c, o, dt){
+  if(c.st!=='shore' || c.hp<=0)captainPauses.delete(c);
   if(c.punch && ((c.punch.age+=dt)>=CAPTAIN_PUNCH_DURATION || !captainControllable() || crewWeapon(c))) c.punch=null;
   if(c.swing && ((c.swing.age+=dt)>=CAPTAIN_SWING.duration || !captainControllable() || crewWeapon(c)?.type!=='sword')) c.swing=null;
   c.carry = null; c.pick = null; c.pk = null; c.target = null; // 不采集也不自动追敌
@@ -185,4 +227,5 @@ function updateCaptainAshore(c, o, dt){
   const pk = nearestPickup(c, 7);
   if(pk) collectPickup(pk);
   if(captainControllable() && (mouseLeftHeld || keys.Space)) captainAttack();
+  advanceCaptainPause(c,o,dt);
 }

@@ -1,0 +1,52 @@
+module.exports=async({run,dock})=>{
+  await dock();
+  await run(async()=>{
+    await sailorAtlas.decode();
+    const c=captainUnit(),o=state.docked;
+    o.beasts=[];o.boss=null;
+    closePanels();
+    const tick=n=>{for(let i=0;i<n;i++)updateCaptainAshore(c,o,.05)};
+    const action=()=>captainSailorPose(c,0,c.walking).pastime?.action;
+    const frame=()=>{
+      ctx.save();ctx.setTransform(2,0,0,2,0,0);
+      ctx.clearRect(0,0,80,80);ctx.translate(38-Math.round(c.x-cam.x),55-Math.round(c.y-cam.y));
+      drawCaptainAshore(c,0);ctx.restore();
+      // 比较轮廓，允许浏览器切换光栅后端产生的颜色舍入差异。
+      return ctx.getImageData(0,0,160,160).data.filter((_,i)=>i%4===3).map(a=>a>32);
+    };
+    const changes=ref=>frame().reduce((n,a,i)=>n+Number(a!==ref[i]),0);
+    const x=c.x,y=c.y;
+    tick(57);
+    check(!action(),'wait three seconds');
+    const normal=frame();
+    tick(17);
+    check(action()==='pipe' && changes(normal)>35,'pipe raised');
+    const pipe=frame();
+    tick(12);
+    check(changes(pipe)>4,'smoke rises');
+    tick(80);
+    check(!action()&&changes(normal)<25,'returns to standing');
+    tick(70);
+    check(action()==='ukulele'&&changes(pipe)>4&&changes(normal)>35,'instrument');
+    const uke=frame();
+    tick(4);
+    check(changes(uke)>4&&c.x===x&&c.y===y,'strumming in place');
+    keys.KeyA=true;tick(1);keys.KeyA=false;
+    check(!action()&&c.walking,'movement wins');
+    tick(62);
+    check(action()&&captainAttack()&&!action()&&c.punch,'punch interrupts');
+    tick(75);
+    check(action(),'resumes');
+    c.hp-=1;
+    check(!action(),'hit cancels before draw');
+    tick(65);
+    check(action(),'recovers');
+    o.beasts=[{x:c.x+20,y:c.y,aggro:true,hp:2}];
+    tick(65);
+    check(!action(),'nearby danger');
+    o.beasts=[];tick(61);
+    check(action(),'quiet again');
+    c.st='injured';c.t=6;tick(62);
+    check(!action(),'injured');
+  });
+};

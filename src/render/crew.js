@@ -90,7 +90,7 @@ function captainSailorPose(c,t,moving){
     if(!weapon && c.punch)return {key:'punch',frame:sailorPunchFrame(c.punch.age)};
   }
   const key=moving?'walk':'idle';
-  return {key,frame:sailorFrame(key,t)};
+  return {key,frame:sailorFrame(key,t),pastime:moving?null:captainPausePose(c)};
 }
 function drawCaptainAshore(c, t){
   const x = Math.round(c.x - cam.x), y = Math.round(c.y - cam.y);
@@ -102,7 +102,14 @@ function drawCaptainAshore(c, t){
   const face = swing ? swing.direction : (c.punch?.direction ?? c.faceDir ?? 1), cs = PERSON_SCALE * 0.95;
   ctx.save();
   if(down)paintHurtSailor(ctx,c,t,x,y,face,.95,true);
-  else { ctx.translate(x, Math.round(y + bob)); ctx.scale(face * cs, cs); drawCaptainFigure(t,pose); }
+  else {
+    ctx.translate(x, Math.round(y + bob));ctx.scale(face * cs, cs);
+    drawCaptainFigure(t,pose);
+    if(pose.pastime){
+      ctx.scale(1/PERSON_SCALE,1/PERSON_SCALE);
+      paintCaptainPastime(ctx,pose.pastime,pose.frame);
+    }
+  }
   ctx.restore();
   if(swing && swing.age<.1){
     // 斜向攻击保留真实扇区中心的命中提示。
