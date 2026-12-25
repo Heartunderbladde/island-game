@@ -128,6 +128,8 @@ function load(){
           co.name = co.name.replace('黑帆寨·','');
           co.beasts = co.originalBeasts;
           co.campBuildings = [];
+          addResourceNodes(co);
+          setIslandShape(co,i%ISLAND_ART.shapes.length,i);
         }
         if(islands[i].pirateBase){
           const co=islands[i];
@@ -166,6 +168,7 @@ function load(){
             addCampTowers(co,def?.towers);
           }
         }
+        if(islands[i].shape) ensureBuildSites(islands[i]);
         if(r.capturedForge) takeCampForge(islands[i]);
         if(r.bossFinal && islands[i].boss){
           islands[i].boss.isFinal = true;
@@ -246,6 +249,11 @@ function load(){
         o.smithyPos = shorePointNear(o);
       if(o.armory && o.armoryPos && !insideIsland(o, o.armoryPos.x, o.armoryPos.y))
         o.armoryPos = shorePointNear(o);
+    }
+    for(const o of islands){
+      if(!o.shape) continue;
+      const k=islandPixel(o,boat.x,boat.y);
+      if(k>=0 && !o.shape.sea[k]) Object.assign(boat,maskShorePoint(o,boat.x,boat.y,20));
     }
     if(islands.some(o => insideIsland(o, boat.x, boat.y))) collideIslands(boat, 20);
   }catch(e){console.error('存档恢复中断',e)}

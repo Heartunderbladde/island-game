@@ -2,7 +2,6 @@
 // Milestones may save the game, so grant them only after a complete restore.
 load();
 setupTutorialBeastDelay();
-setupGuardianCaves();
 initAllBuildSites();
 initializeJournal();
 if(HAS_SAVE_AT_BOOT) backfillMilestones();

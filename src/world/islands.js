@@ -75,7 +75,7 @@ function addResourceNodes(o){
     }
   }
 }
-function makeIslands(){
+function makeIslands(legacyCount=16){
   const arr = [];
   let guard = 0;
   while(arr.length < 16 && guard++ < 9000){
@@ -111,8 +111,11 @@ function makeIslands(){
       }
     }
   }
-  // v3.8：生成有机海岸（全部岛中心已定；不改 rnd 序列，落水内容移回陆地）
+  // 仅为兼容旧地图，重放旧版半径计算和随机流（节点数量、要塞大小、初始资源）。
+  // 模板落位后不再保留自然岛的极坐标岸线。
   arr.forEach((o, i) => organicizeIsland(o, i));
+  // 旧版 unshift 起始岛后会留下第 17 项。只在新地图截断，旧档保留全部索引。
+  arr.length=Math.min(arr.length,legacyCount);
   // 最远的岛变成 Boss 岛
   let far = arr[0];
   for(const o of arr) if(Math.hypot(o.x-WORLD_W/2, o.y-WORLD_H/2) > Math.hypot(far.x-WORLD_W/2, far.y-WORLD_H/2)) far = o;
@@ -130,12 +133,16 @@ function makeIslands(){
   near0.res = Object.assign({}, near0.max);
   setupPirateStrongholds(arr);
   for(const o of arr) addResourceNodes(o);
+  setupGuardianCaves(arr,near0);
+  assignIslandShapes(arr,near0,far);
   return arr;
 }
 let islands;
 try{
   Math.random = seededRandom(mapSeed);
-  islands = makeIslands();
+  let count=16;
+  try{ if(JSON.parse(localStorage.getItem(SAVE_KEY))?.isl?.length===17) count=17; }catch(e){}
+  islands = makeIslands(count);
 }finally{
   Math.random = REAL_RANDOM;
 }

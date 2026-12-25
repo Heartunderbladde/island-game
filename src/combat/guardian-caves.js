@@ -1,5 +1,12 @@
+// 四枚潮汐密钥沿用原存档 ID。洞穴守卫不参与海上遭遇。
+const MONSTER_TYPES = [
+  {id: 'kraken',    name: '深海巨章', trophy: '巨章吸盘',   hp: 96,  dmg: 12, speed: 36, color: '#2a6a4a'},
+  {id: 'leviathan', name: '利维坦',   trophy: '利维坦之牙', hp: 108, dmg: 13, speed: 38, color: '#3a5a8a'},
+  {id: 'serpent',   name: '幽灵海蛇', trophy: '海蛇毒牙',   hp: 92,  stars: '★',   caveTarget: [2800, 9500]},
+  {id: 'crab',      name: '远古巨蟹', trophy: '巨蟹巨螯',   hp: 116, stars: '★★★', caveTarget: [13200, 9500]}
+];
 // Prefer separate islands. On cave-heavy maps keep both entrances and their progress independent.
-function setupGuardianCaves(){
+function setupGuardianCaves(islands,startingIsland){
   for(const guardian of MONSTER_TYPES){
     if(!guardian.caveTarget) continue;
     const [x,y]=guardian.caveTarget;
@@ -7,8 +14,6 @@ function setupGuardianCaves(){
     const o=islands.filter(i=>i!==startingIsland && !i.boss && !i.pirateBase && !i.guardian)
       .sort((a,b)=>Number(a.cave)-Number(b.cave) || distance(a)-distance(b))[0];
     o.guardian=guardian;
-    const occupied=[o.cavePos,o.dockPos,o.smithyPos,o.armoryPos,...(o.buildSites||[]),...o.buildings.map(b=>b.pos)];
-    o.guardianGate=fixedCampPoint(o,occupied.filter(Boolean));
     o.name=guardian.name+'洞 · '+o.name;
   }
 }

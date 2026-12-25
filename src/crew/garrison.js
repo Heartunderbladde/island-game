@@ -97,6 +97,11 @@ function patrolIsland(o,g,dt){
     // 沿岛岸内侧分段巡逻，避开环礁中心的水面。不同巡逻员错开出发方向。
     for(let i=0;i<12;i++){
       g.patrolAngle=(g.patrolAngle+Math.PI/6)%(Math.PI*2);
+      if(o.shape){
+        const k=o.shape.shore[Math.floor(g.patrolAngle/(Math.PI*2)*o.shape.shore.length)];
+        g.patrolPoint=islandCellPoint(o,k);
+        break;
+      }
       const a=g.patrolAngle, c=coastAt(o,a), r=c.rIn+(c.rOut-c.rIn)*.7;
       const x=o.x+Math.cos(a)*r, y=o.y+Math.sin(a)*r;
       if(insideIsland(o,x,y)){ g.patrolPoint={x,y}; break; }

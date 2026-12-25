@@ -7,7 +7,7 @@ function findNear(){
     if(Math.hypot(o.x-boat.x, o.y-boat.y) > o.R + 60) continue;
     // 只有贴近真实沙滩边才能泊船
     const sp = islandShorePoint(o, boat.x, boat.y, 12);
-    if(sp.inside || sp.dist < 26){
+    if((!o.shape && sp.inside) || sp.dist < 26){
       if(sp.dist < bd){ bd = sp.dist; best = o; }
     }
   }

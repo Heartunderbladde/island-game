@@ -9,6 +9,7 @@ function pointBoatClear(x, y, margin){
   for(const o of islands){
     const dx = x - o.x, dy = y - o.y, d = Math.hypot(dx, dy);
     if(d > (o.R || 200) + margin + 2) continue;
+    if(o.shape){if(maskContact(o,x,y,margin)) return false;continue}
     const c = coastAt(o, Math.atan2(dy, dx));
     if(c.rIn >= c.rOut) continue;
     const outLim = c.rOut + margin, inLim = Math.max(0, c.rIn - margin);
@@ -78,7 +79,8 @@ function computeNavWaypoints(sx, sy, tx, ty){
         if(!navGrid[ni] || closed[ni]) continue;
         if(dx && dy && (!navGrid[cy*NAV_COLS + nx] || !navGrid[ny*NAV_COLS + cx])) continue;
         const ng = gArr[cur] + cost;
-        if(ng < gArr[ni]){ gArr[ni] = ng; fArr[ni] = ng + heur(ni); came[ni] = cur; pushHeap(ni); }
+        if(ng < gArr[ni]){
+          if(!lineBoatClear((cx+.5)*NAV_CELL,(cy+.5)*NAV_CELL,(nx+.5)*NAV_CELL,(ny+.5)*NAV_CELL,14)) continue; gArr[ni] = ng; fArr[ni] = ng + heur(ni); came[ni] = cur; pushHeap(ni); }
       }
     }
     const endNode = found ? goal : bestNode;
@@ -139,7 +141,7 @@ function resolveAutoNavTarget(wx, wy, snapWorldPx, fixedIsland){
       }
     }
     if(tx === null){ tx = targetIsl.x + (targetIsl.R || 120) + 40; ty = targetIsl.y; }
-    return {x: tx, y: ty, name: targetIsl.name, isIsland: true, arriveR: 30, islIdx: islands.indexOf(targetIsl)};
+    return {x: tx, y: ty, name: targetIsl.name, isIsland: true, arriveR: targetIsl.shape ? 12 : 30, islIdx: islands.indexOf(targetIsl)};
   }
   let tx = Math.max(24, Math.min(WORLD_W - 24, wx)), ty = Math.max(24, Math.min(WORLD_H - 24, wy));
   if(!pointBoatClear(tx, ty, 14)){

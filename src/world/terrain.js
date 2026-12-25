@@ -2,6 +2,12 @@
 // Legacy preview links keep their own seed and save. Gameplay is shared.
 const BOSS_PREVIEW = new URLSearchParams(location.search).get('bossPreview')==='1' ||
   document.documentElement.hasAttribute('data-boss-preview');
+// dev 外挂用独立存档键：作弊数据不会污染正常存档
+const DEV_MODE = /[?&]dev=1/.test(location.search);
+const SAVE_KEY = BOSS_PREVIEW ? (DEV_MODE?'island-boss-preview-dev':'island-boss-preview') : DEV_MODE ? 'island-boat-save-dev' : 'island-boat-save-v5';
+if(DEV_MODE && /[?&]cleardata=1/.test(location.search)){
+  try{ localStorage.removeItem(SAVE_KEY); }catch(e){}
+}
 const MAP_SEED_KEY = BOSS_PREVIEW ? 'island-boss-preview-map' : 'island-boat-map-seed-v1';
 const REAL_RANDOM = Math.random;
 let mapSeed = 0;
@@ -148,6 +154,7 @@ function organicizeIsland(o, idx){
 }
 // 判断点是否在岛上
 function insideIsland(o, x, y){
+  if(o.shape) return !!o.shape.land[islandPixel(o,x,y)];
   if(o.fortScale){
     const {tx,ty}=fortCell(o,x,y);
     return !!fortGrid[ty]?.[tx];
@@ -172,6 +179,7 @@ function insideIsland(o, x, y){
   return true;
 }
 function sampleOn(o, inset){
+  if(o.shape) return maskLandPoint(o,inset);
   if(o.fortScale){
     const c=fortCells[ri(0,fortCells.length-1)];
     return fortWorld(o,c.x,c.y);
@@ -205,6 +213,19 @@ function sampleOn(o, inset){
   return {x: o.x, y: o.y};
 }
 function moveOnLand(o, e, nx, ny){
+  if(o.shape){
+    const dx=nx-e.x,dy=ny-e.y,n=Math.max(1,Math.ceil(Math.hypot(dx,dy)/o.islandScale));
+    let moved=false;
+    for(let i=0;i<n;i++){
+      const x=e.x+dx/n,y=e.y+dy/n;
+      if(insideIsland(o,x,y)){e.x=x;e.y=y}
+      else if(dx && insideIsland(o,x,e.y)) e.x=x;
+      else if(dy && insideIsland(o,e.x,y)) e.y=y;
+      else break;
+      moved=true;
+    }
+    return moved;
+  }
   if(insideIsland(o,nx,ny)){e.x=nx;e.y=ny;return true}
   if(insideIsland(o,nx,e.y)){e.x=nx;return true}
   if(insideIsland(o,e.x,ny)){e.y=ny;return true}
@@ -212,6 +233,7 @@ function moveOnLand(o, e, nx, ny){
   return false;
 }
 function fixedCampPoint(o, obstacles=[]){
+  if(o.shape) return o.campPos || maskLandPoint(o,18);
   let fallback;
   for(let i=0;i<COAST_K;i++){
     const th=i/COAST_K*Math.PI*2,c=coastAt(o,th),d=c.rIn+4.1+Math.max(0,c.rOut-c.rIn-8.2)*0.35;
@@ -230,6 +252,7 @@ function crewLanding(o){
 }
 // 在靠近船的岸边取点（小人从沙滩上下船干活）
 function shorePointNear(o){
+  if(o.shape) return {...o.jetty.landing};
   const base = Math.atan2(boat.y-o.y, boat.x-o.x);
   let best = null, bestD = 1e9;
   for(let i=0;i<12;i++){

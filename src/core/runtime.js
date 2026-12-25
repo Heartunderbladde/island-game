@@ -68,6 +68,7 @@ function collideIslands(ent, margin){
   for(const o of islands){
     const ddx = ent.x - o.x, ddy = ent.y - o.y;
     if(Math.hypot(ddx, ddy) > o.R + margin + 2) continue;
+    if(o.shape){pushOffMask(o,ent,margin);continue}
     for(let pass = 0; pass < 2; pass++){
       const dx = ent.x - o.x, dy = ent.y - o.y;
       const d = Math.hypot(dx, dy);
@@ -87,6 +88,7 @@ function collideIslands(ent, margin){
 // 返回某点朝岛屿方向最近的真实岸边点（含月牙湾/潟湖内侧水线；margin 为负表示向岛内缩）
 function islandShorePoint(o, x, y, margin){
   margin = margin || 0;
+  if(o.shape) return maskShorePoint(o,x,y,margin);
   const inside = insideIsland(o, x, y);
   let best = null, bestD = Infinity;
   for(let i = 0; i < COAST_K; i++){

@@ -359,6 +359,7 @@ function buildingPlot(o){
   if(o.smithyPos) occupied.push(o.smithyPos);
   if(o.armoryPos) occupied.push(o.armoryPos);
   if(o.cavePos) occupied.push(o.cavePos);
+  if(o.shape) return naturalBuildingPlot(o,occupied);
   let best = null, bestD = -1;
   for(let i=0;i<40;i++){
     const p = sampleOn(o, 26);

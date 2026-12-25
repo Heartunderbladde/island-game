@@ -6,6 +6,10 @@ world/fortress-assets.js
 world/fortress.js
 world/terrain.js
 world/camps.js
+combat/guardian-caves.js
+world/island-variety-assets.js
+world/island-masks.js
+world/island-layout.js
 world/islands.js
 core/state.js
 save/persistence.js
@@ -53,7 +57,6 @@ world/cave-run.js
 render/cave-beasts.js
 render/cave-run.js
 ui/cave-run.js
-combat/guardian-caves.js
 economy/calendar.js
 world/navigation.js
 render/effects.js

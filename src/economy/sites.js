@@ -39,6 +39,7 @@ function desiredSiteTypes(o){
 const FISH_BANK_INSET=11, NET_CAST_DISTANCE=30;
 function fishingDirection(o,p){
   if(!p || !insideIsland(o,p.x,p.y)) return null;
+  if(o.shape) return maskBankDirection(o,p);
   const dx=p.x-o.x,dy=p.y-o.y,r=Math.hypot(dx,dy),c=coastAt(o,Math.atan2(dy,dx));
   const side=Math.abs(c.rOut-r-FISH_BANK_INSET)<0.1 ? 1 :
     c.rIn>36 && Math.abs(r-c.rIn-FISH_BANK_INSET)<0.1 ? -1 : 0;
@@ -48,6 +49,7 @@ function fishingDirection(o,p){
   return {x,y};
 }
 function fishingBank(o,obstacles){
+  if(o.shape) return maskBank(o,obstacles);
   let best=null,score=-Infinity;
   for(let i=0;i<COAST_K;i++){
     const a=2*Math.PI*i/COAST_K,c=coastAt(o,a);
@@ -91,6 +93,7 @@ function positionFisheries(o){
 function ensureBuildSites(o){
   if(o.sitesReady) return o.buildSites;
   o.sitesReady = true;
+  if(o.shape) return layoutNaturalIsland(o,desiredSiteTypes(o));
   if(Array.isArray(o.buildSites) && o.buildSites.length === desiredSiteTypes(o).length &&
      o.buildSites.every(s => s && isSlotBuildType(s.type) && Number.isFinite(s.x) && Number.isFinite(s.y) && insideIsland(o, s.x, s.y))){
     positionFisheries(o);
@@ -226,7 +229,7 @@ function buildDock(o){
   if(o.dock || !canAfford(DOCK_COST)) return;
   pay(DOCK_COST,'build:dock');
   o.dock = true;
-  const dp = islandShorePoint(o, boat.x, boat.y, -5);
+  const dp = o.shape ? o.portSite : islandShorePoint(o, boat.x, boat.y, -5);
   o.dockPos = {x:dp.x,y:dp.y};
   SFX.play('build');
   buildBurst(o.x, o.y);

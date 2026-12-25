@@ -33,12 +33,6 @@ let gearSeq = 0;
 const FINAL_BOSS_HP = 1800;
 // 日历/昼夜：day、dayTime 会被 load() 提前引用，必须先于 load() 声明，否则读档会在 TDZ 处中断
 let day = 1, dayTime = 0.25; // dayTime 0..1
-// dev 外挂用独立存档键：作弊数据不会污染正常存档
-const DEV_MODE = /[?&]dev=1/.test(location.search);
-const SAVE_KEY = BOSS_PREVIEW ? (DEV_MODE?'island-boss-preview-dev':'island-boss-preview') : DEV_MODE ? 'island-boat-save-dev' : 'island-boat-save-v5';
-if(DEV_MODE && /[?&]cleardata=1/.test(location.search)){
-  try{ localStorage.removeItem(SAVE_KEY); }catch(e){}
-}
 const HAS_SAVE_AT_BOOT = (() => { try{return !!localStorage.getItem(SAVE_KEY)}catch(e){return false} })();
 const TUTORIAL_GATHER = 3;
 const tutorial = {active: !HAS_SAVE_AT_BOOT, step: 0, done: HAS_SAVE_AT_BOOT, skipped: false,

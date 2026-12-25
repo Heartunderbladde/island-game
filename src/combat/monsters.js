@@ -1,10 +1,3 @@
-// 四枚潮汐密钥沿用原存档 ID。洞穴守卫不参与海上遭遇。
-const MONSTER_TYPES = [
-  {id: 'kraken',    name: '深海巨章', trophy: '巨章吸盘',   hp: 96,  dmg: 12, speed: 36, color: '#2a6a4a'},
-  {id: 'leviathan', name: '利维坦',   trophy: '利维坦之牙', hp: 108, dmg: 13, speed: 38, color: '#3a5a8a'},
-  {id: 'serpent',   name: '幽灵海蛇', trophy: '海蛇毒牙',   hp: 92,  stars: '★',   caveTarget: [2800, 9500]},
-  {id: 'crab',      name: '远古巨蟹', trophy: '巨蟹巨螯',   hp: 116, stars: '★★★', caveTarget: [13200, 9500]}
-];
 const NORMAL_MONSTERS = [
   {id: 'shark', name: '礁鲨', hp: 10, dmg: 3, speed: 24, color: '#52798a'},
   {id: 'eel',   name: '盲鳗', hp: 12, dmg: 2, speed: 27, color: '#7a8a52'}

@@ -137,6 +137,7 @@ function pickRes(o,worker){
 }
 function landRoute(o,e,tx,ty,workStep=0){
   if(o.fortScale) return fortLandRoute(o,e,tx,ty);
+  if(o.shape && !workStep) return workLandRoute(o,e,{x:tx,y:ty});
   const S=workStep||14,key=(x,y)=>x+','+y,sx=Math.floor(e.x/S),sy=Math.floor(e.y/S);
   // 近岸工位的网格从角色脚下起算，最后一段在陆地上即可，不要求目标落在格点。
   const ox=workStep?e.x-sx*S:0,oy=workStep?e.y-sy*S:0;
@@ -180,6 +181,7 @@ function moveTo(c, tx, ty, sp, dt, land){
       if(ld>.01){const ls=Math.min(ld,s);c.x+=dx/ld*ls;c.y+=dy/ld*ls}
       return false;
     }
+    if(land.shape) c.crossing=false;
     const replan=(c.st==='fight'||c.beastUnit)?16:.1;
     if(land.fortScale){
       // 目的地换格才重新规划。同格追逐更新精确落脚点，禁止失败后直线涉水。
@@ -190,7 +192,11 @@ function moveTo(c, tx, ty, sp, dt, land){
         c.fortGoalX=x;c.fortGoalY=y;
         if(!c.route) return false;
       }else c.route[c.route.length-1]={x:tx,y:ty};
-    }else if(!c.crossing&&(!c.route||Math.hypot(c.routeTargetX-tx,c.routeTargetY-ty)>replan)){c.route=landRoute(land,c,tx,ty);c.crossing=!c.route;c.routeTargetX=tx;c.routeTargetY=ty}
+    }else if(!c.crossing && (!c.route || Math.hypot(c.routeTargetX-tx,c.routeTargetY-ty)>replan)){
+      c.route=landRoute(land,c,tx,ty);
+      if(!c.route && land.shape) return false;
+      c.crossing=!c.route;c.routeTargetX=tx;c.routeTargetY=ty;
+    }
     if(c.crossing){
       const dx=tx-c.x,dy=ty-c.y,dd=Math.hypot(dx,dy),ss=Math.min(dd,sp*dt);if(dd>.01){c.x+=dx/dd*ss;c.y+=dy/dd*ss}
       if(Math.hypot(tx-c.x,ty-c.y)<1.5){c.crossing=false;c.route=null}return false;
@@ -206,6 +212,7 @@ function moveTo(c, tx, ty, sp, dt, land){
 function moveCrewHome(c,o,dt,speed){
   const landing=crewLanding(o);
   if(!c.reachedLanding){if(moveTo(c,landing.x,landing.y,speed,dt,o))c.reachedLanding=true;return false}
+  if(o.shape) return true;
   return moveTo(c,boat.x,boat.y,speed,dt);
 }
 function finishCombat(c){

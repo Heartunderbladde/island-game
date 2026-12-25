@@ -7,118 +7,39 @@ function drawIsland(o, t){
   }else drawNaturalIsland(o,x,y,t);
   drawIslandOccupants(o,t);
 }
+for(const art of [...ISLAND_ART.shapes,...Object.values(ISLAND_ART.sprites)]){
+  art.img=new Image();
+  art.img.src=art.src;
+}
 function drawNaturalIsland(o,x,y,t){
-  const K = COAST_K;
-  // 沿外沿/内沿描多边形（加性径向偏移近似等宽色带）
-  function bandPath(off, inner){
-    ctx.beginPath();
-    const arr = inner ? o.coast.rIn : o.coast.rOut;
-    for(let i = 0; i <= K; i++){
-      const th = (i % K)/K*Math.PI*2;
-      const rr = Math.max(0, arr[i % K] + off);
-      const px = Math.round(x + Math.cos(th)*rr), py = Math.round(y + Math.sin(th)*rr);
-      if(i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-    }
-    ctx.closePath();
-  }
-  // 深水阴影 / 浅水带
-  ctx.fillStyle = 'rgba(5,48,88,0.32)'; bandPath(22); ctx.fill();
-  ctx.fillStyle = '#3d9fcd'; bandPath(15); ctx.fill();
-  ctx.fillStyle = '#58b6e0'; bandPath(8); ctx.fill();
-  // 动态浪花（沿外沿）
-  ctx.fillStyle = 'rgba(255,255,255,0.58)';
-  for(let i = 0; i < 12; i++){
-    if(Math.sin(t*2 + i*1.7) <= 0.1) continue;
-    const th = (i/12*Math.PI*2 + t*0.35) % (Math.PI*2);
-    const c = coastAt(o, th);
-    ctx.fillRect(Math.round(x + Math.cos(th)*(c.rOut+11)), Math.round(y + Math.sin(th)*(c.rOut+11)), 2, 1);
-    if(i % 3 === 0) ctx.fillRect(Math.round(x + Math.cos(th)*(c.rOut+14)), Math.round(y + Math.sin(th)*(c.rOut+14)), 1, 1);
-  }
-  // 沙滩与草地，多一层过渡色；blob/atoll 加岩石层（礁岩感）
-  ctx.fillStyle = '#ecd797'; bandPath(4); ctx.fill();
-  ctx.fillStyle = '#d8bd74'; bandPath(1); ctx.fill();
-  if(o.type === 'blob' || o.type === 'atoll'){ ctx.fillStyle = '#8f8f7e'; bandPath(-2); ctx.fill(); }
-  ctx.fillStyle = '#4fae52'; bandPath(-4); ctx.fill();
-  ctx.fillStyle = '#3f9647'; bandPath(-15); ctx.fill();
-  // 内水（月牙湾/潟湖）：把 rIn 内侧填回海水，形成可通航的湾/湖
-  if(o.coast.hasInner){
-    ctx.fillStyle = '#3d9fcd'; bandPath(4, true); ctx.fill();
-    ctx.fillStyle = '#2a86b8'; bandPath(0, true); ctx.fill();
-    // 内岸浪花
-    ctx.fillStyle = 'rgba(255,255,255,0.3)';
-    for(let i = 0; i < 6; i++){
-      if(Math.sin(t*2 + i*2.3) <= 0.2) continue;
-      const th = (i/6*Math.PI*2 - t*0.3) % (Math.PI*2);
-      const c = coastAt(o, th);
-      if(c.rIn <= 6) continue;
-      ctx.fillRect(Math.round(x + Math.cos(th)*(c.rIn+2)), Math.round(y + Math.sin(th)*(c.rIn+2)), 3, 1);
-    }
-  }
-  // 地表纹理（裁剪到草地范围内，避免色斑溢到海水和沙滩）
+  const {img,w,h}=o.shape,s=o.islandScale;
+  ensureBuildSites(o);
   ctx.save();
-  ctx.beginPath();
-  for(let i = 0; i <= K; i++){
-    const th = (i % K)/K*Math.PI*2;
-    const rr = Math.max(4, o.coast.rOut[i % K] - 4);
-    const px = Math.round(x + Math.cos(th)*rr), py = Math.round(y + Math.sin(th)*rr);
-    if(i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-  }
-  ctx.closePath();
-  if(o.coast.hasInner){
-    for(let i = K; i >= 0; i--){
-      const th = (i % K)/K*Math.PI*2;
-      const rr = Math.max(1, o.coast.rIn[i % K] + 2);
-      const px = Math.round(x + Math.cos(th)*rr), py = Math.round(y + Math.sin(th)*rr);
-      ctx.lineTo(px, py);
+  ctx.imageSmoothingEnabled=false;
+  if(img.naturalWidth) ctx.drawImage(img,x-w*s/2,y-h*s/2,w*s,h*s);
+  for(const q of o.scenery){
+    if(q.node){
+      if(o.res[q.node.kind]>0) drawResourceNode(q.node,t);
+      continue;
     }
-    ctx.closePath();
+    if(!q.id){drawTree(q.tree,o.x,o.y,t);continue}
+    const sealed=q.role==='guardian' && state.trophies[o.guardian.id];
+    const a=ISLAND_ART.sprites[sealed?'landmark_cave_sealed':q.id];
+    if(!a.img.naturalWidth) continue;
+    const frame=a.frames>1?Math.floor(t*a.fps)%a.frames:0;
+    const dock=q.role==='dock',sc=dock ? .78:o.propScale;
+    const dw=Math.round(a.w*sc),dh=Math.round(a.h*sc);
+    const px=Math.round(q.x-cam.x-dw/2),py=Math.round(q.y-cam.y-dh*(dock ? .5:.86));
+    ctx.drawImage(a.img,frame*a.w,0,a.w,a.h,px,py,dw,dh);
   }
-  ctx.clip('evenodd');
-  for(const g of o.ground){
-    const gx = Math.round(g.x - cam.x), gy = Math.round(g.y - cam.y);
-    if(gx < -90 || gx > viewW()+90 || gy < -70 || gy > viewH()+70) continue;
-    const col = g.tone === 0 ? 'rgba(42,115,50,0.22)'
-      : g.tone === 1 ? 'rgba(110,190,80,0.14)' : 'rgba(150,170,70,0.11)';
-    ctx.fillStyle = col;
-    ell(gx, gy, g.rx, g.ry);
-    ell(gx + Math.round(g.rx*0.35), gy - Math.round(g.ry*0.28), g.rx*0.68, g.ry*0.72);
-    ell(gx - Math.round(g.rx*0.3), gy + Math.round(g.ry*0.3), g.rx*0.52, g.ry*0.58);
-  }
-  for(const p of o.patches) drawPatch(p, t);
   ctx.restore();
-  // 树、资源点、装饰
-  for(const tr of o.trees) drawTree(tr, o.x, o.y, t);
-  for(const n of o.nodes) if(o.res[n.kind] > 0) drawResourceNode(n, t);
-  // 复用种子生成的装饰点，不消耗地图随机数。花在人物和建筑下层。
-  let blooms=0;
-  for(const dc of o.deco){
-    const dx = Math.round(x+dc.dx), dy = Math.round(y+dc.dy);
-    const flower=dc.kind!=='rock' && blooms++%2===0;
-    if(dx < -8 || dx > viewW()+8 || dy < -8 || dy > viewH()+14) continue;
-    ctx.fillStyle = 'rgba(0,0,0,0.14)'; ell(dx, dy+2, 3, 1.5);
-    if(flower){
-      const tile=(Math.round(o.x+o.y)+(blooms>>1))%2 ? portArt.blue : portArt.amber;
-      ctx.drawImage(tile,dx-4,dy+2-tile.height/4,tile.width/4,tile.height/4);
-    } else if(dc.kind === 'rock'){
-      ctx.fillStyle = '#7f8288'; ctx.fillRect(dx-2, dy-2, 5, 3);
-      ctx.fillStyle = '#b0b4ba'; ctx.fillRect(dx-1, dy-2, 3, 1);
-      ctx.fillStyle = '#5a5e64'; ctx.fillRect(dx-2, dy, 5, 1);
-    } else {
-      ctx.fillStyle = '#245f2d'; ctx.fillRect(dx-2, dy-2, 5, 3);
-      ctx.fillStyle = '#3f9647'; ctx.fillRect(dx-1, dy-3, 3, 2);
-      ctx.fillStyle = '#e05a4a'; ctx.fillRect(dx, dy-2, 1, 1); ctx.fillRect(dx+2, dy-1, 1, 1);
-    }
-  }
 }
 function drawIslandOccupants(o,t){
   if(o.guardian){
     const gx=Math.round(o.guardianGate.x-cam.x),gy=Math.round(o.guardianGate.y-cam.y);
-    ctx.fillStyle='#516777';ell(gx,gy,13,10);
-    ctx.fillStyle='#071626';ell(gx,gy+2,8,8);
-    ctx.fillStyle='#8fd3ff';ctx.fillRect(gx-2,gy-10,4,4);
-    worldLabel(state.trophies[o.guardian.id]?'已封印':o.guardian.name+o.guardian.stars,gx,gy-15,'#8fd3ff',7);
+    worldLabel(state.trophies[o.guardian.id]?'已封印':o.guardian.name+o.guardian.stars,gx,gy-Math.round(45*o.propScale)-5,'#8fd3ff',7);
   }
-  if(o.cave){
+  if(!o.shape && o.cave){
     const cx = Math.round(o.cavePos.x - cam.x), cy = Math.round(o.cavePos.y - cam.y);
     ctx.fillStyle = '#5a4a38'; ctx.fillRect(cx-7, cy-5, 14, 9);
     ctx.fillStyle = '#3e3328'; ctx.fillRect(cx-5, cy-4, 10, 8);
