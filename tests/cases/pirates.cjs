@@ -50,6 +50,26 @@ module.exports=async({run,shot})=>{
       !floaters.some(f=>/-\d/.test(f.text)),'hull and cannon hits retain event and flash only');
     startBoarding(p);
     const b=boarding;
+    const battle={...b,ours:makeBattleTeam(Array.from({length:5},(_,idx)=>({idx}))),
+      enemies:b.enemies.map(f=>({...f})),intro:0,orders:[],shots:[]};
+    boarding=battle;
+    for(const f of [...battle.ours,...battle.enemies]) f.atkT=.4;
+    battle.orders.push(battle.enemies[0]);
+    let sampled=false;
+    for(let i=0;i<900 && !battle.result;i++){
+      updateBoarding(.05);
+      const alive=[...battle.ours,...battle.enemies].filter(f=>f.hp>0);
+      check(alive.every(f=>f.x>=5 && f.x<=225 && f.y>=5 && f.y<=71),'arena bounds');
+      if(!sampled && battle.enemies[0].hp<battle.enemies[0].maxHp){
+        const gap=Math.min(...alive.flatMap((f,i)=>alive.slice(i+1).map(g=>Math.hypot(f.x-g.x,f.y-g.y))));
+        const [left,right,rear]=battle.enemies;
+        check(gap>9 && rear.x>Math.min(left.x,right.x)+10 && new Set(battle.ours.map(f=>Math.round(f.y))).size>=4,
+          '5v3 lanes and rear gunner '+gap);
+        sampled=true;
+      }
+    }
+    check(sampled && battle.result && battle.t<45,'boarding settles before timeout');
+    boarding=b;
     b.intro=0;
     const [fighter,regular,gunner]=b.enemies;
     Object.assign(fighter,{x:120,y:12,atkT:.04});

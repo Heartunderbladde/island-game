@@ -8,7 +8,7 @@ function makeBattleTeam(team){
     ours.push({c, originalIdx:c.idx, side: 0, hp: maxHp, maxHp, atkT: rnd(0.25, 0.75),
       cd: crewAtkCd(c), range: Math.min(54, Math.max(9, crewAtkRange(c)*0.65)),
       ranged: !!(w && w.type === 'musket'), speed: 18,
-      x: 22 + (i%2)*10, y: formationY(i, n), flash: 0, lunge: 0});
+      x: w?.type==='musket'?12:22+(i%2)*10, y: formationY(i, n), flash: 0, lunge: 0});
   }
   return ours;
 }
@@ -39,7 +39,7 @@ function startBoarding(p){
       side: 1, hp: enemyHp, maxHp: enemyHp, atk: enemyAtk, growth: boardG,
       atkT: rnd(0.25, 0.75), cd: i%3 === 2 ? 1.15 : (p.event ? 0.78 : 0.86),
       range: i%3 === 2 ? 42 : 9, ranged: i%3 === 2, speed: 15,
-      x: 208 - (i%2)*10, y: formationY(i, kindN), flash: 0, lunge: 0
+      x: i%3===2?220:208-(i%2)*10, y: formationY(i, kindN), flash: 0, lunge: 0
     })),
     shots: [], texts: [], intro: 1.4, t: 0, result: null, resultT: 0
   };
@@ -55,6 +55,29 @@ function queueBoardingEnd(win){
   boarding.result = win ? 'win' : 'lose';
   boarding.resultT = 1.6;
   boarding.shots.length = 0;
+}
+// 每边按队列顺序占用各目标的巷位，前排从中线向两翼展开，后排保留原射程。
+function arenaCombatSlot(f,tgt,lanes,laneY){
+  let used=lanes.get(tgt);
+  if(!used){used=[];lanes.set(tgt,used)}
+  const dir=f.side?1:-1,body=combatRadius(f)+combatRadius(tgt);
+  const stand=f.ranged?f.range-1:body+6;
+  const center=Math.max(17,Math.min(64,tgt.y));
+  let best,score=Infinity;
+  // 狭角处同侧容不下五人时，加一列错开的落点。
+  for(const row of [0,1])for(const offset of [0,-16,16,-30,30]){
+    const y=Math.max(14,Math.min(71,center+offset+row*8)),dy=y-tgt.y;
+    if(Math.abs(dy)>(f.ranged?f.range*.45:31))continue;
+    const depth=Math.sqrt(Math.max(13*13,stand*stand-dy*dy))+(f.ranged?-14:14)*row;
+    if(depth<10 || !f.ranged && row && Math.hypot(depth,dy)>stand+16)continue;
+    // 逼到舷边时改从另一侧接近，不把巷位压在同一边界点上。
+    const x=tgt.x+dir*depth<5 || tgt.x+dir*depth>225?tgt.x-dir*depth:tgt.x+dir*depth;
+    const gap=used.reduce((d,q)=>Math.min(d,Math.hypot(x-q.x,y-q.y)),Infinity);
+    const cost=Math.max(0,15-gap)*100+Math.abs(laneY-y)+Math.abs(dy)*.4+row*60;
+    if(cost<score){score=cost;best={x,y}}
+  }
+  used.push(best);
+  return best;
 }
 function updateBoarding(dt){
   if(!boarding) return;
@@ -86,9 +109,10 @@ function updateBoarding(dt){
     f.lunge = Math.max(0, f.lunge - dt);
   }
   for(const side of [0, 1]){
+    const lanes=new Map();
     const fighters = side === 0 ? ourAlive : enAlive;
     const foes = side === 0 ? enAlive : ourAlive;
-    for(const f of fighters){
+    for(const [i,f] of fighters.entries()){
       if(f.hp<=0) continue;
       const priority=side===0 && liveOrders(b)[0];
       let tgt = priority || (f.target && f.target.hp>0 && foes.includes(f.target) ? f.target : null);
@@ -104,13 +128,14 @@ function updateBoarding(dt){
       }
       if(!tgt) continue;
       const dx = tgt.x-f.x, dy = tgt.y-f.y, d = Math.max(0.001, Math.hypot(dx, dy));
-      // 普通洞穴内的近战可能刚好停在射程边缘，容忍浮点误差。
-      if(d > f.range+(b.caveRun?1e-6:0)){
-        const sp = Math.min(d-f.range, f.speed*dt);
-        f.x += dx/d*sp; f.y += dy/d*sp;
-        f.x = Math.max(5, Math.min(225, f.x));
-        f.y = Math.max(5, Math.min(71, f.y));
-      } else {
+      const lane=fighters.length===1?tgt.y:7+62*i/(fighters.length-1);
+      const slot=arenaCombatSlot(f,tgt,lanes,lane);
+      if(!f.ranged)f.range=Math.max(combatRadius(f)+combatRadius(tgt)+9,Math.hypot(slot.x-tgt.x,slot.y-tgt.y)+3);
+      if(!f.ranged || d>f.range){
+        const sx=slot.x-f.x,sy=slot.y-f.y,k=Math.min(1,f.speed*dt/(Math.hypot(sx,sy)||1));
+        f.x+=sx*k;f.y+=sy*k;
+      }
+      if(d<=f.range+1e-6){
         f.atkT -= dt;
         if(f.atkT <= 0){
           f.atkT = f.cd;
@@ -129,18 +154,7 @@ function updateBoarding(dt){
       }
     }
   }
-  // 轻量队形分离，避免近战全部叠在同一点；仍允许隔着跳板互相攻击
-  const standing = ourAlive.concat(enAlive);
-  for(let i=0;i<standing.length;i++) for(let j=i+1;j<standing.length;j++){
-    const a=standing[i], c=standing[j];
-    let dx=c.x-a.x, dy=c.y-a.y, d=Math.hypot(dx,dy);
-    if(d < 7){
-      if(d < 0.01){dx=(i%2?1:-1);dy=(j%2?1:-1);d=Math.hypot(dx,dy)}
-      const push=(7-d)*0.12, nx=dx/d, ny=dy/d;
-      a.x-=nx*push;a.y-=ny*push;c.x+=nx*push;c.y+=ny*push;
-      a.y=Math.max(5,Math.min(71,a.y));c.y=Math.max(5,Math.min(71,c.y));
-    }
-  }
+  separateCombatants(ourAlive.concat(enAlive).filter(f=>f.hp>0),dt);
   for(let i=b.shots.length-1;i>=0;i--){ b.shots[i].life -= dt; if(b.shots[i].life <= 0) b.shots.splice(i,1); }
   for(let i=b.texts.length-1;i>=0;i--){
     const ft = b.texts[i]; ft.life -= dt; ft.y -= dt*5;

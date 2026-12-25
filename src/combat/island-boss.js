@@ -181,9 +181,9 @@ function updateRaiderBuildingAttack(o,b,defenders,dt,biteDmg,chaseSp){
   b.aggro = true;
   b.flip = target.pos.x < b.x ? -1 : 1;
   const d = Math.hypot(target.pos.x-b.x,target.pos.y-b.y);
-  if(d > 12)moveTo(b,target.pos.x,target.pos.y,chaseSp,dt,o);
+  const reach=approachLandTarget(o,b,target.pos,chaseSp,dt);
   b.atkT -= dt;
-  if(d <= 18 && b.atkT <= 0){
+  if(d <= reach && b.atkT <= 0){
     b.atkT = Math.max(.8,1-(b.growth||0)*.1);
     damageBuilding(o,target,Math.max(2,Math.round(raiderBuildingDamage(b))));
   }

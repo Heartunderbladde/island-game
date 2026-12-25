@@ -1,3 +1,96 @@
+// 战斗只移动真实坐标。陆地与甲板共用体型和软避让，船长、塔哨不受推力。
+function combatRadius(f){
+  if(f.isFinal || f.guardian==='crab') return 17;
+  if(f.isBoss || f.guardian || f.kind==='bear') return 15;
+  if(f.kind || (f.beastUnit && !f.isRaider)) return 10;
+  return 7.5;
+}
+function separateCombatants(units,dt,o){
+  const shift=(f,x,y)=>{
+    if(!o){
+      f.x=Math.max(5,Math.min(225,f.x+x));
+      f.y=Math.max(5,Math.min(71,f.y+y));
+    }else if(!f.isCaptain && !f.tower && workSegmentClear(o,f.x,f.y,f.x+x,f.y+y)){
+      f.x+=x;f.y+=y;
+    }
+  };
+  for(let pass=0;pass<2;pass++)for(let i=0;i<units.length;i++) for(let j=i+1;j<units.length;j++){
+    // 身高大于肩宽，纵向额外为头顶的血条让位。
+    const a=units[i],b=units[j],dx=b.x-a.x,dy=(b.y-a.y)*.8,gap=combatRadius(a)+combatRadius(b)+(o?0:2);
+    if(Math.abs(dx)>=gap || Math.abs(dy)>=gap) continue;
+    const d=Math.hypot(dx,dy);
+    if(d>=gap)continue;
+    const push=Math.min(20*dt,(gap-d)*.47);
+    const x=d>.001?dx/d:Math.cos(j*2.4),y=d>.001?dy/d:Math.sin(j*2.4);
+    shift(a,-x*push,-y*push);
+    shift(b,x*push,y*push);
+  }
+}
+
+// 保存相对落脚点，目标移动时整圈随行。只认仍在本岛攻击同一目标的活人。
+const landCombatSlots=new WeakMap();
+function landCombatSlot(o,f,target,rangedRange){
+  const hostile=f.isRaider || f.isCampPirate || f.beastUnit;
+  const peers=hostile ? (o.boss?o.beasts.concat(o.boss):o.beasts) :
+    (state.docked===o?crew.concat(o.garrisonCrew||[]):o.garrisonCrew);
+  const reach=rangedRange || combatRadius(f)+combatRadius(target)+3;
+  const old=landCombatSlots.get(f);
+  const valid=s=>insideIsland(o,target.x+s.dx,target.y+s.dy) &&
+    workSegmentClear(o,target.x,target.y,target.x+s.dx,target.y+s.dy);
+  if(old?.target===target && old.reach===reach && valid(old)) return old;
+  const taken=[];
+  for(const p of peers){
+    if(p===f || p.hp<=0 || p.hidden || p.aboard)continue;
+    if(p.isCaptain){
+      taken.push({dx:p.x-target.x,dy:p.y-target.y});
+    }else if(hostile?p.aggro:p.st==='fight'){
+      const s=landCombatSlots.get(p);
+      if(s?.target===target && (p.target===target || p.buildingTarget?.pos===target))taken.push(s);
+    }
+  }
+  // 从来向交替向左右找空位。岸边优先缩短距离，拥挤时再排外圈。
+  const angle=Math.atan2(f.y-target.y,f.x-target.x);
+  let best=null,clearance=-1;
+  // 要塞领头守卫要走完桥和码头，不能在对岸停步。后续守卫仍分占外圈，
+  // 所有人的实际间距由当帧末尾的身体避让约束。
+  const rings=rangedRange?[reach-5,reach*.75,reach*.5]:[reach,reach-4,reach+11,reach+21];
+  if(f.isCampPirate && target.isCaptain)rings.unshift(5);
+  for(const r of rings){
+    for(let i=0;i<32;i++){
+      const a=angle+Math.ceil(i/2)*(i%2?1:-1)*Math.PI/16;
+      const dx=r*Math.cos(a),dy=r*Math.sin(a);
+      const gap=taken.reduce((min,q)=>Math.min(min,Math.hypot(q.dx-dx,q.dy-dy)),Infinity);
+      if(gap<=clearance || !valid({dx,dy}))continue;
+      best={target,dx,dy,reach,range:rangedRange || Math.max(r,reach)+2};
+      clearance=gap;
+      if(gap>=18){landCombatSlots.set(f,best);return best}
+    }
+  }
+  if(best)landCombatSlots.set(f,best);
+  else landCombatSlots.delete(f);
+  return best;
+}
+function approachLandTarget(o,f,target,speed,dt,rangedRange=0){
+  const s=landCombatSlot(o,f,target,rangedRange);
+  const d=Math.hypot(f.x-target.x,f.y-target.y);
+  const range=s?.range || rangedRange || combatRadius(f)+combatRadius(target)+5;
+  // 火枪手在后排停步，近身遇敌时仍能开火，不无限退向海岸。
+  if(rangedRange && d<=range-1) return range;
+  // 双方互相锁定时由进攻者就地迎击，避免两人追逐彼此身后的空位。
+  if(f.beastUnit && d<=range && (target.isCaptain || target.target===f)) return range;
+  const x=target.x+(s?.dx||0),y=target.y+(s?.dy||0);
+  if(!s && d<=range)return range;
+  // 末段直接跟随移动的槽位，绕岛时仍由陆地寻路负责。
+  if(d<range+28 && workSegmentClear(o,f.x,f.y,x,y)){
+    f.route=null;
+    const len=Math.hypot(x-f.x,y-f.y),k=Math.min(1,speed*dt/(len||1));
+    f.x+=(x-f.x)*k;f.y+=(y-f.y)*k;
+  }else{
+    moveTo(f,x,y,speed,dt,o);
+  }
+  return range;
+}
+
 function updateBeasts(dt){
   flushDeferredTutorialBeasts();
   for(const o of islands){
@@ -86,14 +179,13 @@ function updateBeasts(dt){
       b.target = target;
       b.flip = target.x < b.x ? -1 : 1;
       const d = Math.hypot(target.x-b.x, target.y-b.y);
-      const reach = b.isRaider ? 6+2*(b.growth || 0) : boss ? 6 : 4+2*bs.g;
-      if(d > Math.max(1.5, reach * 0.75)) moveTo(b, target.x, target.y, chaseSp, dt, o);
+      const reach=approachLandTarget(o,b,target,chaseSp,dt);
       if(b.crossing && !b.isRaider){ b.crossing = false; b.route = null; b.cool = 2; b.wt = 0; continue; }
       if(target.hp <= 0) continue;
-      if(!b.isRaider && target.st !== 'fight' && d <= Math.max(16, reach + 8) && !target.carry){ target.target = b; target.st = 'fight'; }
+      if(!b.isRaider && target.st !== 'fight' && d <= Math.max(16, reach) && !target.carry){ target.target = b; target.st = 'fight'; }
       else if(b.isRaider && (target.st === 'work' || target.st === 'shore' || target.st === 'gather' || target.st === 'toPickup' || target.st === 'boat' || target.st === 'rest')){ target.target = b; target.st = 'fight'; }
       b.atkT -= dt;
-      if(d < (b.isRaider ? 6+2*(b.growth || 0) : boss ? 6 : 4+2*bs.g) && b.atkT <= 0){
+      if(d <= reach && b.atkT <= 0){
         b.atkT = b.isRaider ? 1.0-0.1*(b.growth || 0) : boss ? (finalBoss ? 1.15 : 1.4) : 0.9-0.15*bs.g;
         const dmg = Math.max(1, Math.round(biteDmg) - crewDefense(target));
         target.hp -= dmg;
@@ -131,6 +223,12 @@ function updateBeasts(dt){
         if(b.crossing){ b.crossing = false; b.route = null; b.wt = 0; }
       }else b.wt = Math.min(b.wt, 0.2);
     }
+  }
+  const active=foes.filter(b=>b.hp>0 && b.aggro);
+  if(active.length){
+    for(const c of defenders)if((c.st==='fight'||c.isCaptain) && c.hp>0 && !c.hidden && !c.aboard &&
+      insideIsland(o,c.x,c.y))active.push(c);
+    separateCombatants(active,dt,o);
   }
   }
 }

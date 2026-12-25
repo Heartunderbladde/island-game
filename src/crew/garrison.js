@@ -197,10 +197,12 @@ function updateGarrisonCombat(o,dt){
       g.patrolPoint=null;
       if(!b||b.hp<=0||!foes.includes(b)){g.st='rest';g.t=2;g.target=null;continue}
       if(g.hp<=crewMaxHp(g)*.45){
-        const cover=o.garrisonCrew.find(h=>h!==g&&h.hp>0&&h.st==='fight'&&h.target===b&&Math.hypot(h.x-b.x,h.y-b.y)<10);
+        const cover=o.garrisonCrew.find(h=>h!==g&&h.hp>0&&h.st==='fight'&&h.target===b&&
+          Math.hypot(h.x-b.x,h.y-b.y)<(landCombatSlots.get(h)?.range||10));
         if(cover){g.st='rest';g.t=5;g.target=null;b.coverTarget=cover;b.coverT=6;cover.target=b;floatText(cover.x,cover.y-10,'🛡 驻守掩护','#8fd3ff');continue}
       }
-      const d=Math.hypot(b.x-g.x,b.y-g.y),range=crewAtkRange(g);if(d>range-1)walkGarrison(o,g,b,crewSpd(),dt);
+      const d=Math.hypot(b.x-g.x,b.y-g.y);
+      const range=approachLandTarget(o,g,b,crewSpd(),dt,crewWeapon(g)?.type==='musket'?crewAtkRange(g):0);
       g.atkT-=dt;if(g.atkT<=0&&d<=range+1){g.atkT=crewAtkCd(g);crewHitEnemy(b,crewAtk(g),crewWeapon(g),g);if(b.hp<=0)beastDeath(o,b)}
     }
   }
@@ -329,7 +331,7 @@ function spreadIslandPeopleVisuals(){
       s={island:o};peopleVisuals.set(p,s);
     }
     // 船长和生产工位使用真实锚点，与各自的绘制入口一致。
-    if(p.isCaptain || p.campAge>0 || atProductionPost(p))reservePeopleSpot(p,s,p.x,p.y);
+    if(p.isCaptain || p.st==='fight' || p.campAge>0 || atProductionPost(p))reservePeopleSpot(p,s,p.x,p.y);
     else if(s.lx===p.x && s.ly===p.y)reservePeopleSpot(p,s,s.x,s.y);
     else if(s.lx!==undefined && Math.abs(p.x-s.lx)+Math.abs(p.y-s.ly)<PEOPLE_GAP)peopleMoving.push(p);
     else peopleArriving.push(p);

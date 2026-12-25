@@ -129,12 +129,12 @@ function updateCampPirateGuard(o, b, defenders, dt){
     b.aggro = true; b.target = target;
     b.flip = target.x < b.x ? -1 : 1;
     const d = Math.hypot(target.x - b.x, target.y - b.y);
-    if(d > 5) moveTo(b, target.x, target.y, b.raidSpeed, dt, o);
+    const reach=approachLandTarget(o,b,target,b.raidSpeed,dt);
     if(d < 28 && !target.isCaptain && ['shore','gather','work','wait','toPickup','boat'].includes(target.st)){
       target.st = 'fight'; target.target = b;
     }
     b.atkT = Math.max(0, (b.atkT || 0) - dt);
-    if(d <= 8.5 && b.atkT <= 0){
+    if(d <= reach && b.atkT <= 0 && workSegmentClear(o,b.x,b.y,target.x,target.y)){
       b.atkT = 1.15;
       const dmg = Math.max(1, Math.round(b.raiderDmg || 4) - crewDefense(target));
       target.hp -= dmg;

@@ -64,7 +64,7 @@ function showCaveParty(o,exploring){
     const enemies=[0,1,2].map(i=>{
       const boss=i===1,hp=boss?o.guardian.hp:crab?19:10;
       return {side:1,guardian:boss?o.guardian.id:null,hp,maxHp:hp,atk:boss?(crab?8:5):(crab?4:2),
-        x:boss?211:184,y:formationY(i,3),range:i===0?38:10,ranged:i===0,speed:boss?12:15,
+        x:i===0?220:boss?211:184,y:formationY(i,3),range:i===0?38:10,ranged:i===0,speed:boss?12:15,
         cd:boss?1.3:1,atkT:.4,flash:0,lunge:0};
     });
     boarding={cave:o,ours:makeBattleTeam(team),enemies,orders:[],intro:.7,t:0,shots:[],texts:[],result:null,resultT:0};

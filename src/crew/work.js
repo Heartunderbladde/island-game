@@ -253,7 +253,8 @@ function tryCoveredRetreat(c, b){
     if(other === c || other.aboard || other.hp <= 0 || other.hidden) continue;
     if(other.st !== 'fight' || other.target !== b) continue;
     const d = Math.hypot(other.x-b.x,other.y-b.y);
-    if(d <= Math.max(hasTech('tactics')?14:10,crewAtkRange(other)+(hasTech('tactics')?5:2)) && d < best){ best=d; cover=other; }
+    const reach=landCombatSlots.get(other)?.range || crewAtkRange(other);
+    if(d <= Math.max(hasTech('tactics')?14:10,reach+(hasTech('tactics')?5:2)) && d < best){ best=d; cover=other; }
   }
   if(!cover) return false;
   c.st = 'flee'; c.target = null; c.coverBy = cover;c.reachedLanding=false;
@@ -435,11 +436,12 @@ function updateCrew(dt){
         const range = w ? w.range : 6;
         const cd = w ? w.cd : 0.8;
         const d = Math.hypot(b.x-c.x, b.y-c.y);
-        if(d > range + 24 && !b.isRaider && !b.isCampPirate){ finishCombat(c); }
+        const engage=w?.type==='musket'?range:combatRadius(c)+combatRadius(b)+5;
+        if(d > engage + 24 && !b.isRaider && !b.isCampPirate){ finishCombat(c); }
         else {
-          if(d > range - 1) moveTo(c, b.x, b.y, crewSpd(), dt, o);
+          const reach=approachLandTarget(o,c,b,crewSpd(),dt,w?.type==='musket'?range:0);
           c.atkT -= dt;
-          if(c.atkT <= 0 && d <= range + 1){
+          if(c.atkT <= 0 && d <= reach + 1){
             c.atkT = cd;
             crewHitEnemy(b,crewAtk(c),w,c);
             if(w && w.type === 'musket'){

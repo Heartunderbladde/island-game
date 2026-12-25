@@ -36,7 +36,7 @@ function caveEnemies(alive,final){
     const kind=final?(i===0?'bear':kinds[ri(0,2)]):group===2&&i>0?'bat':kinds[group];
     const def=CAVE_BEASTS[kind],hp=Math.round(def.hp*(.8+.1*(alive-1)));
     const row=final && n===3?[1,0,2][i]:i;
-    return {...def,kind,side:1,hp,maxHp:hp,x:kind==='bear'?211:190+(i%2)*12,y:formationY(row,n),
+    return {...def,kind,side:1,hp,maxHp:hp,x:def.ranged?220:kind==='bear'?211:190+(i%2)*12,y:formationY(row,n),
       atkT:.4,flash:0,lunge:0};
   });
 }
@@ -62,7 +62,7 @@ function enterCaveRoom(){
     r.phase='fight';
     // 留下同一批临时战士和伤势，只重排存活者。倒下者仍显示在队伍栏中。
     const ours=r.team.filter(f=>f.hp>0);
-    ours.forEach((f,i)=>Object.assign(f,{x:22+(i%2)*26,y:formationY(i,ours.length),target:null,
+    ours.forEach((f,i)=>Object.assign(f,{x:f.ranged?12:22+(i%2)*26,y:formationY(i,ours.length),target:null,
       flash:0,lunge:0,atkT:rnd(.25,.75)}));
     boarding={caveRun:true,ours,enemies:caveEnemies(ours.length,r.room==='boss'),orders:[],
       intro:.7,t:0,shots:[],texts:[],result:null,resultT:0};

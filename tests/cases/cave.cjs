@@ -225,6 +225,18 @@ module.exports = async ({ p, run, width, pointAtEnemy, shot }) => {
   await action("skip");
   await run(() => {
     check(boarding.ours.length === 5 && boarding.enemies.length === 3, "five-person battle");
+    const original=boarding;
+    const mixed=makeBattleTeam([6,4,5,7,8].map(idx=>({idx})));
+    const arena=boarding={...original,ours:mixed,enemies:caveEnemies(5,true),shots:[],orders:[]};
+    const bear=arena.enemies[0],gunner=arena.ours[0];
+    arena.orders.push(bear);
+    for(let i=0;i<200 && !arena.ours.some(f=>f.lunge>0);i++)updateCaveRun(.05);
+    const fighters=arena.ours.concat(arena.enemies);
+    const gap=Math.min(...fighters.flatMap((f,i)=>fighters.slice(i+1).map(g=>Math.hypot(f.x-g.x,f.y-g.y))));
+    check(bear.hp<bear.maxHp && arena.ours.some(f=>f.lunge>0) && gap>10 &&
+      fighters.every(f=>f.x>=5 && f.x<=225 && f.y>=5 && f.y<=71) &&
+      gunner.ranged && gunner.x+10<Math.max(...arena.ours.map(f=>f.x)),'5v3 bear, front and rear rows '+gap);
+    boarding=original;
     window.beforeWin = inventory();
     boarding.ours[4].hp = 0;
     const random=Math.random;
