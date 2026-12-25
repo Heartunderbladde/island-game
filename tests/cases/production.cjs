@@ -36,13 +36,20 @@ module.exports = async (ctx) => {
       for(const t of [0.2,0.6,1.2,2.1,2.6]) drawGWorker(w,t);
     }
     const food=o.stock.food, foodRes=state.res.food, woodRes=state.res.wood;
-    updateBuildings(7);
-    check(o.stock.food===food,"kitchen does not output into island stock");
-    check(state.res.food===foodRes+6 && state.res.wood===woodRes-1,"kitchen recipe at seven seconds");
     const waterRes=state.res.water, fiberRes=state.res.fiber;
+    for(const type of ['distillery','collector']){
+      check(BUILDINGS[type].interval===7 && buildingRecipeLine(type,1).includes('7.0s') &&
+        buildingRecipeLine(type,2).includes('3.5s'),'water cycle '+type);
+    }
+    updateBuildings(6.99);
+    check(state.res.water===waterRes && state.res.fiber===fiberRes,'no early water');
+    updateBuildings(.01);
+    check(o.stock.food===food,"kitchen does not output into island stock");
+    check(state.res.food===foodRes+6 && state.res.wood===woodRes-2,"both recipes use wood at seven seconds");
+    check(state.res.water===waterRes+8 && state.res.fiber===fiberRes-1,"two water producers at seven seconds");
     updateBuildings(3.001);
     check(o.stock.food===food && state.res.food===foodRes+8,"fishery food at ten seconds");
-    check(state.res.water===waterRes+8 && state.res.fiber===fiberRes+1,"rain station recipe at eight seconds");
+    check(state.res.water===waterRes+8 && state.res.fiber===fiberRes+1,"fiberworks at eight seconds, no extra water");
     const original=people[0].post;
     people[0].st="fight"; updateGWorkers(o,0.05);
     check(!people[0].post && !atProductionPost(people[0]),"stop during combat");

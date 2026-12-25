@@ -19,7 +19,7 @@ module.exports = async (ctx) => {
     check(BUILDINGS.kitchen.inputs.food === 2 && BUILDINGS.kitchen.inputs.wood === 1 &&
       BUILDINGS.kitchen.out === 8 && BUILDINGS.kitchen.interval === 7, "kitchen recipe data");
     check(BUILDINGS.collector.inputs.wood === 1 && BUILDINGS.collector.inputs.fiber === 1 &&
-      BUILDINGS.collector.out === 6 && BUILDINGS.collector.interval === 8, "collector recipe data");
+      BUILDINGS.collector.out === 6 && BUILDINGS.collector.interval === 7, "collector recipe data");
     check(buildingDesc("kitchen", 1).includes("2 食物 + 1 木材 → 8 食物"), "kitchen recipe text");
     check(buildingDesc("collector", 1).includes("1 木材 + 1 纤维 → 6 水"), "collector recipe text");
 
@@ -78,6 +78,12 @@ module.exports = async (ctx) => {
     updateBuildings(0.02);
     check(state.res.food === 8 && state.res.wood === 0, "level shortens recipe interval");
     check(kitchen.t === 0, "recipe timer resets after success");
+
+    collector.level=2;ensureBuildingState(collector);
+    state.res.wood=state.res.fiber=1;
+    collector.t=3.49;updateBuildings(.02);
+    check(collector.t===0 && state.res.water===12 && !state.res.wood && !state.res.fiber,"level 2 rain station at 3.5s");
+    collector.level=1;ensureBuildingState(collector);
 
     // UI: recipe text and missing-input status show up on the built cards.
     kitchen.level = 1; ensureBuildingState(kitchen);
