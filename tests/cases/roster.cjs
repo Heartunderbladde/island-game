@@ -20,7 +20,29 @@ module.exports = async (ctx) => {
         $("crewRoster").innerText.includes("货船"),
       "assigned",
     );
-    const sel = document.querySelector("[data-eqsel]");
+    const choice=()=>document.querySelector("[data-eqsel]");
+    check(choice().value==="1" && !crewWeapon({idx:1}),"first unequipped sailor, no auto-equip");
+    const original=state.equip;
+    state.equip={};
+    for(let i=0;i<12;i++)state.equip[i]={weapon:makeGear("sword",1),armor:makeGear("armor",1)};
+    delete state.equip[2].weapon;
+    delete state.equip[5];
+    renderGearPanel(true);
+    check(choice().value==="5","empty before free slot");
+    state.equip[5]={weapon:makeGear("musket",1)};
+    renderGearPanel(true);
+    check(choice().value==="2","matching slot");
+    state.equip[2].weapon=makeGear("sword",1);
+    renderGearPanel(true);
+    check(choice().value==="0","full slot fallback");
+    state.equip=original;
+    renderGearPanel(true);
+    choice().value="7";
+    choice().dispatchEvent(new Event("change"));
+    gearSig="";
+    renderGearPanel(false);
+    check(choice().value==="7","remember manual choice on refresh");
+    const sel=choice();
     sel.value = "8";
     document.querySelector("[data-equip]").click();
     check(

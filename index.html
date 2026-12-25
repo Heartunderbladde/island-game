@@ -626,7 +626,12 @@ body.inCave #wrap{visibility:hidden}
 #caveActions button:hover:not(:disabled){background:#255776}
 #caveActions button span,#caveActions button small{display:block;font-size:max(12px,.85em)}
 #caveActions button small{color:#bdd2e2}
-#caveActions button:disabled small{color:#ffce8b}
+#caveActions button:disabled .shopReason{color:#ffce8b}
+.dungeon[data-room-phase="merchant"] #caveActions{flex-shrink:1;align-items:stretch}
+.dungeon[data-room-phase="merchant"] #caveActions button:not([data-cave="leave"]){
+  max-width:17em;text-align:left;white-space:normal;overflow-wrap:anywhere
+}
+.dungeon[data-room-phase="merchant"] #caveActions button:disabled{opacity:1;color:#bdd2e2}
 .dungeon[data-room-phase="merchant"] #caveNote{max-width:23em}
 @media(max-width:1020px){
   #caveControls{flex-direction:column;text-align:center}
@@ -8449,9 +8454,9 @@ const CAVE_BEASTS={
 };
 const CAVE_ITEMS={medkit:'药包',keg:'火药桶',fixkit:'修理包'};
 const CAVE_SHOP={
-  heal:{name:'治疗',cost:{food:8,water:8},effect:'存活队员恢复最大生命的 50%'},
-  supply:{name:'补给包',cost:{wood:12,stone:8},effect:'随机道具 ×1'},
-  gear:{name:'神秘装备',cost:{wood:25,stone:15},effect:'中级船员装备 ×1'}
+  heal:{name:'治疗',cost:{food:8,water:8},effect:'存活队员各回复最大生命的 50%'},
+  supply:{name:'补给包',cost:{wood:12,stone:8},effect:'随机道具 ×1（药包、火药桶或修理包）'},
+  gear:{name:'神秘装备',cost:{wood:25,stone:15},effect:'船员装备 ×1（中级抽取，品质随机）'}
 };
 function caveRooms(random=Math.random){
   const rooms=[];
@@ -8594,7 +8599,9 @@ function caveShopBlock(id){
   if(id==='heal' && !caveRun.team.some(f=>f.hp>0 && f.hp<f.maxHp))return '存活队员已满血';
   if(id==='supply' && itemCount()>=itemSlots())return '道具栏已满';
   if(id==='gear' && state.gear.length>=GEAR_CAP)return '装备库已满';
-  return canAfford(CAVE_SHOP[id].cost)?'':'物资不足';
+  const missing=Object.entries(CAVE_SHOP[id].cost).filter(([k,n])=>state.res[k]<n)
+    .map(([k,n])=>RES_CN[k]+' '+Math.ceil(n-state.res[k]));
+  return missing.length?'缺少：'+missing.join(' + '):'';
 }
 function tradeInCave(id){
   const r=caveRun;
@@ -9007,9 +9014,10 @@ function caveAction(action,label){
 function caveShopHtml(){
   return Object.keys(CAVE_SHOP).map(id=>{
     const p=CAVE_SHOP[id],why=caveShopBlock(id);
-    const price=Object.entries(p.cost).map(([k,n])=>n+' '+RES_CN[k]).join(' + ');
-    return '<button data-cave="'+id+'" '+(why?'disabled':'')+'><b>'+p.name+'</b><span>'+price+
-      '</span><small>'+(why||p.effect)+'</small></button>';
+    const price=Object.entries(p.cost).map(([k,n])=>RES_CN[k]+' '+n).join(' + ');
+    return '<button data-cave="'+id+'" '+(why?'disabled':'')+'><b>'+p.name+'</b>'+
+      '<span>消耗：'+price+'</span><small>获得：'+p.effect+'</small>'+
+      (why?'<small class="shopReason">'+why+'</small>':'')+'</button>';
   }).join('')+caveAction('leave','离开摊位');
 }
 function renderCaveRoom(){
@@ -13375,6 +13383,17 @@ function renderGearPanel(force){
       '</div>' + (hasTech('tactics')?'<div class="crewLine2">战术分工：<select data-role="'+i+'">'+
         [['balanced','均衡'],['guard','🛡 抗伤（生命/防御，吸引敌人）'],['damage','⚔ 输出（攻击+20%）']].map(r=>'<option value="'+r[0]+'"'+(crewRole({idx:i})===r[0]?' selected':'')+'>'+r[1]+'</option>').join('')+'</select></div>':'')+'</div>';
   }
+  // 仅保留这次操作中手动改过的选项。重新打开或装备完成时按最新库存重算。
+  const manual=new Map();
+  if(!force)for(const sel of $('gearPanel').querySelectorAll('[data-eqsel][data-manual]')){
+    if(+sel.value<n)manual.set(sel.dataset.eqsel,sel.value);
+  }
+  const candidates=Array.from({length:Math.max(0,n-1)},(_,i)=>i+1);
+  const empty=candidates.find(i=>!state.equip[i]?.weapon && !state.equip[i]?.armor);
+  const defaults={};
+  for(const slot of ['weapon','armor']){
+    defaults[slot]=empty??candidates.find(i=>!state.equip[i]?.[slot])??0;
+  }
   const crewOptions = Array.from({length: n}, (_, i) =>
     '<option value="' + i + '">' + (i === 0 ? escapeCaptainHtml(captainDisplayName()) : '船员' + (i+1)) + ' · '+powerLabel(i)+'</option>').join('');
   const cards = state.gear.map(g => {
@@ -13466,6 +13485,12 @@ function renderGearPanel(force){
     state.items[k]--;
     toast('已丢弃 1 个'+({medkit:'药包',keg:'火药桶',fixkit:'修理包'})[k]);
     save();updateHUD();renderGearPanel(true);
+  });
+  $('gearPanel').querySelectorAll('select[data-eqsel]').forEach((sel,i)=>{
+    const id=sel.dataset.eqsel;
+    sel.value=manual.get(id)??defaults[state.gear[i].slot];
+    if(manual.has(id))sel.dataset.manual='1';
+    sel.onchange=()=>{sel.dataset.manual='1'};
   });
   $('gearPanel').querySelectorAll('button[data-equip]').forEach(b => b.onclick = () => {
     const g = state.gear.find(x => x.id === b.dataset.equip);

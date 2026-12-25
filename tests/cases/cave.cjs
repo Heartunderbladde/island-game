@@ -115,11 +115,23 @@ module.exports = async ({ p, run, width, pointAtEnemy, shot }) => {
   await action("skip");
   await run(() => {
     check(document.querySelector('[data-cave="heal"]').disabled, "full health");
+    const shop=id=>document.querySelector('[data-cave="'+id+'"]');
+    for(const id of ["heal","gear","supply"]){
+      const b=shop(id);
+      check(b.innerText.includes("消耗：") && b.innerText.includes("获得：") &&
+        b.scrollWidth<=b.clientWidth+1 && b.getBoundingClientRect().right<=innerWidth,"shop fit "+id);
+    }
+    check(shop("heal").innerText.includes("已满血") && shop("heal").innerText.includes("50%"),"heal reason");
+    state.items.medkit=itemSlots();state.gear.length=GEAR_CAP;
+    renderCaveRoom();
+    check(shop("supply").innerText.includes("道具栏已满") && shop("gear").innerText.includes("装备库已满"),"full");
+    state.items.medkit=0;state.gear.length=0;
     const wood = state.res.wood;
     state.res.wood = 0;
     renderCaveRoom();
     check(document.querySelector('[data-cave="gear"]').disabled &&
       document.querySelector('[data-cave="supply"]').disabled, "cannot afford");
+    check(shop("gear").innerText.includes("缺少：木材 25") && shop("supply").innerText.includes("缺少：木材 12"),"shortfall");
     state.res.wood = wood;
     renderCaveRoom();
   });

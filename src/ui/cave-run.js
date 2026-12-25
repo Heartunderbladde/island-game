@@ -27,9 +27,10 @@ function caveAction(action,label){
 function caveShopHtml(){
   return Object.keys(CAVE_SHOP).map(id=>{
     const p=CAVE_SHOP[id],why=caveShopBlock(id);
-    const price=Object.entries(p.cost).map(([k,n])=>n+' '+RES_CN[k]).join(' + ');
-    return '<button data-cave="'+id+'" '+(why?'disabled':'')+'><b>'+p.name+'</b><span>'+price+
-      '</span><small>'+(why||p.effect)+'</small></button>';
+    const price=Object.entries(p.cost).map(([k,n])=>RES_CN[k]+' '+n).join(' + ');
+    return '<button data-cave="'+id+'" '+(why?'disabled':'')+'><b>'+p.name+'</b>'+
+      '<span>消耗：'+price+'</span><small>获得：'+p.effect+'</small>'+
+      (why?'<small class="shopReason">'+why+'</small>':'')+'</button>';
   }).join('')+caveAction('leave','离开摊位');
 }
 function renderCaveRoom(){

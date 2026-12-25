@@ -11,9 +11,9 @@ const CAVE_BEASTS={
 };
 const CAVE_ITEMS={medkit:'药包',keg:'火药桶',fixkit:'修理包'};
 const CAVE_SHOP={
-  heal:{name:'治疗',cost:{food:8,water:8},effect:'存活队员恢复最大生命的 50%'},
-  supply:{name:'补给包',cost:{wood:12,stone:8},effect:'随机道具 ×1'},
-  gear:{name:'神秘装备',cost:{wood:25,stone:15},effect:'中级船员装备 ×1'}
+  heal:{name:'治疗',cost:{food:8,water:8},effect:'存活队员各回复最大生命的 50%'},
+  supply:{name:'补给包',cost:{wood:12,stone:8},effect:'随机道具 ×1（药包、火药桶或修理包）'},
+  gear:{name:'神秘装备',cost:{wood:25,stone:15},effect:'船员装备 ×1（中级抽取，品质随机）'}
 };
 function caveRooms(random=Math.random){
   const rooms=[];
@@ -156,7 +156,9 @@ function caveShopBlock(id){
   if(id==='heal' && !caveRun.team.some(f=>f.hp>0 && f.hp<f.maxHp))return '存活队员已满血';
   if(id==='supply' && itemCount()>=itemSlots())return '道具栏已满';
   if(id==='gear' && state.gear.length>=GEAR_CAP)return '装备库已满';
-  return canAfford(CAVE_SHOP[id].cost)?'':'物资不足';
+  const missing=Object.entries(CAVE_SHOP[id].cost).filter(([k,n])=>state.res[k]<n)
+    .map(([k,n])=>RES_CN[k]+' '+Math.ceil(n-state.res[k]));
+  return missing.length?'缺少：'+missing.join(' + '):'';
 }
 function tradeInCave(id){
   const r=caveRun;

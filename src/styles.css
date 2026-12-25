@@ -618,7 +618,12 @@ body.inCave #wrap{visibility:hidden}
 #caveActions button:hover:not(:disabled){background:#255776}
 #caveActions button span,#caveActions button small{display:block;font-size:max(12px,.85em)}
 #caveActions button small{color:#bdd2e2}
-#caveActions button:disabled small{color:#ffce8b}
+#caveActions button:disabled .shopReason{color:#ffce8b}
+.dungeon[data-room-phase="merchant"] #caveActions{flex-shrink:1;align-items:stretch}
+.dungeon[data-room-phase="merchant"] #caveActions button:not([data-cave="leave"]){
+  max-width:17em;text-align:left;white-space:normal;overflow-wrap:anywhere
+}
+.dungeon[data-room-phase="merchant"] #caveActions button:disabled{opacity:1;color:#bdd2e2}
 .dungeon[data-room-phase="merchant"] #caveNote{max-width:23em}
 @media(max-width:1020px){
   #caveControls{flex-direction:column;text-align:center}
