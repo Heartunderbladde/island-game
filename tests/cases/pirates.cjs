@@ -1,5 +1,43 @@
 module.exports=async({run,shot})=>{
   await run(async()=>{
+    // 在正常战斗倍率下读回实际绘制的帆、船心与血条。
+    await Promise.all([pirateSloopImage.decode(),pirateGalleonImage.decode()]);
+    const side=128*RENDER_SCALE, mid=side/2;
+    ctx.save();
+    ctx.scale(RENDER_SCALE,RENDER_SCALE);
+    function sample(p){
+      ctx.clearRect(0,0,128,128);
+      drawPirate(p,0);
+      const data=ctx.getImageData(0,0,side,side).data;
+      let white=0,sx=0,sy=0,hpY=-1;
+      for(let i=0;i<data.length;i+=4){
+        const x=i/4%side, y=Math.floor(i/4/side);
+        if(data[i]===240 && data[i+1]===236 && data[i+2]===224){
+          white++;sx+=x-mid;sy+=y-mid;
+        }
+        if(x===mid && data[i]===224 && data[i+1]===64 && data[i+2]===64) hpY=y;
+      }
+      const center=(mid*side+mid)*4;
+      check(!data[3] && data[center+3]===255,'transparent corners and solid hull');
+      return {white,x:sx/white,y:sy/white,hpY,red:data[center]};
+    }
+    let previous=0;
+    for(const kind of PIRATE_KINDS){
+      const p={kind,x:cam.x+64,y:cam.y+64,seed:0,angle:0,hp:kind.hp,size:kind.size};
+      const east=sample(p), west=sample({...p,angle:Math.PI});
+      check(east.white>[100,190,440][kind.tier] && west.white===east.white,'large white skull '+kind.id);
+      check(east.y < -12 && west.y < -12 && Math.abs(east.x+west.x)<2,'upright east/west sails');
+      check(east.hpY>0 && east.hpY<mid+east.y-16 && east.hpY===west.hpY,'clear health bar');
+      check(-east.y>previous,'three distinct ship sizes');
+      previous=-east.y;
+      const elite=pirateGrowthStats(kind,1);
+      const tilted=sample({...p,...elite,growth:1,maxArmor:elite.armor,angle:-Math.PI/4});
+      check(tilted.x < -8 && tilted.y < -8 && tilted.hpY<east.hpY,'rotated elite and armor clearance');
+      check(sample({...p,flashT:.2}).red>east.red+50,'hit flash follows hull');
+    }
+    ctx.restore();
+  });
+  await run(async()=>{
     await sailorAtlas.decode();
     const p={hp:100,kind:{id:'brig'},growth:.8};
     pirates.push(p);startBoarding(p);

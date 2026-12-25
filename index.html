@@ -13842,55 +13842,97 @@ function drawShip(s, t){
     ctx.fillRect(x - w/2, by, Math.max(1, Math.round(w * Math.max(0, s.hp) / Math.max(1, s.maxHp))), 2);
   }
 }
+// Antigravity make_pirate_sloop / make_pirate_galleon, for open water only.
+// Replace the original draw_jolly_roger call with lg resampled to 20x16 at (30,22) / 32x28 at (47,22).
+// The west sloop is pixel-identical to the mirrored east variant.
+const pirateSloopImage = new Image(), pirateGalleonImage = new Image();
+pirateSloopImage.src = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFAAAABICAYAAABhlHJbAAAEkElEQVR42u2cz0sUYRjHv7MMhiIh4m65IzUMEpgKGVoeWhAJO4R4DesfCMKMzkEgeAtKunQUxPsiHVpEhPUgdSiyEEKWRXY30FgkREG23Q76LrPD/Hjfd2d23tmd72mZeefXx+/zPs/7zjsCoUKFChUqFKekIN2sElUrLO3zh1nPn08OErxPY/1Mxzz4gorXMKUgOe7NlS6m47//Pa7+Xj4teQJRFhnesCJj8tY1bHzbP99YEu8+AxPCPFo+LXneHwoPMHsRhprWjZfpA4RJhEGa1g31cicyKCKTKWImEUMyfdAQMLSKiNr/zSRiyGSKNduT6QPMJGLM5UzLAQySIqK6L2nR34nmwkiQ4JHEIBLESJDg6YtrUSBKogGcuKlSH/Piw2ffM7MsmvvKx3TDjbWvxTCJsISuqP2h7PcUFC88s/4wmUal0SMSyWt4d8fu+OrwXCGHfL4Q3LFwrpCjbptaX6VqN3V/Fi0xI61E1YqixF2BVi9Ir1woBRUeK0ivAApTSA8OTHjSluju2B1PMnU4mRDUQtosfPXO+rm7Se261Pqqb4mlpRyoKHHXw1j2K4EYZXSc3nk/dzct97fsUI4m5EjYOiUNP+tCyW8HNqoO7Iv3VYt6N0sa3/vAqfuzXA4SZTTiGcBRrVRXLWgM38GBCa76z437aijAeqanGiG3p78kr+DlD7OSl30hTwiTvs94n4HsA1PrqzXQWICQtuQcbo2pmZLkhYMlN9flWYWulQt5AfIca8y8PC4kHJ4/1AAA7z5mnAEqUbUSva7iainnuAzDuJKAqIiY732fWelCC9EIjqwW28mX7AEqUbUykphEbj8DABg/K5j3A/1dKO8dme7LRsrYyZdwqb3NF3A93T22dZ8dRDtw5FWB41Aut5/B1415jEy+rW57/7p2oePcCt2DiKjzF1OokHcqJMk4gWMaC/9bXwTQYbpvbgWW7jOGEKuMCyzJA/BAYkkQNOCYAI4uWsNbegI8ex3Mxel6IKQ+VC93UoGjrgPJxYcVGWqZverJRspcx5Fj9Q7kPY+V1n6fwRiqmtZdrSRonCvT2J9AzEbKXDd6I9bJB/DPX1fOY6ZfB8eY7m2DdruvxnE7ebbimrr+GWg/t3N/VweaSfoIIY5k6TclFnjNCNApvJ1Ayghlqune87p1DartxzrMAPeOTlrChXtHJwCAgXbdxqhaMUKUWcK3nlAw++v60Z4Fnl67p7I7DmwF19HCc5zOyh9mpd1TmfpCdnr8dF6o9m7AY57O4snGooewnRmc4HHNB9bbJwZFNPCo68CF9FbNttWp8aaGN5vaBgC8StxzhBhhgTce78F4vAdLP/aaFp7+2RbSW46z8RILPDM9GlIDDSymK0T08LYLf6q/7Zwo0YatFUAAmBvqbyrnGQHaQaSeHzKe0O7izQbPlRCmdWOQZQWOOYRpIDYLTCe3OWVirjImyEBZwpOmjGEupFlg+gGYBZAVNJZJVameFzT1whRFrNBcW1xkVmSKDlUPy41v6aRGf1zoNWAzQF5+eCiJ/g/E4OFL9FChQoUKFcpX/QeBfsDT+hTjKAAAAABJRU5ErkJggg==';
+pirateGalleonImage.src = 'data:image/png;base64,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';
+// 以原图像素画成长部件，缓存每种船的四档外观和受击剪影。
+const pirateShipSprites = new Map();
+function pirateShipSprite(id, growth){
+  const level = growth > .75 ? 3 : growth > .5 ? 2 : growth > .25 ? 1 : 0;
+  const key = id + level;
+  if(pirateShipSprites.has(key)) return pirateShipSprites.get(key);
+  const large = id === 'galleon', img = large ? pirateGalleonImage : pirateSloopImage;
+  if(!img.naturalWidth) return;
+  const hullY = large ? 77 : 50, waterY = large ? 92 : 58;
+  const ship = document.createElement('canvas');
+  ship.width = img.naturalWidth;
+  ship.height = img.naturalHeight;
+  const c = ship.getContext('2d');
+  c.imageSmoothingEnabled = false;
+  c.drawImage(img,0,0);
+  if(id === 'brig'){
+    // 战船沿用单桅船，增加艉旗、铜护舷和炮口包边。
+    c.fillStyle='#1b1520'; c.fillRect(13,24,3,14); c.fillRect(3,24,12,7);
+    c.fillStyle='#ce9428'; c.fillRect(4,25,10,5); c.fillRect(12,45,50,2);
+    c.fillStyle='#a82c30'; c.fillRect(4,26,7,3);
+    c.fillStyle='#f4c84a';
+    for(const x of [24,36,48]) c.fillRect(x-1,48,7,2);
+  }
+  if(level >= 1){
+    const x = large ? 62 : 39;
+    c.fillStyle='#7a1e24'; c.fillRect(x-16,6,16,7);
+    c.fillStyle='#d44a44'; c.fillRect(x-16,6,16,3);
+    c.fillStyle='#f4c84a'; c.fillRect(x-5,6,3,7);
+  }
+  if(level >= 2){
+    const y = large ? 82 : 53, step = large ? 15 : 10;
+    for(let i=-2; i<=2; i++){
+      const x = ship.width/2 + i*step - Math.floor(step/2);
+      c.fillStyle='#4c5262'; c.fillRect(x,y,step-1,large?6:4);
+      c.fillStyle='#a6b0c2'; c.fillRect(x,y,step-1,2);
+    }
+  }
+  if(level >= 3){
+    const x = large ? 84 : 55, y = large ? 4 : 6;
+    c.fillStyle='#a82c30'; c.fillRect(x,y,12,5); c.fillRect(x+8,y+4,8,3);
+    c.fillStyle='#f4c84a'; c.fillRect(x,y,3,5);
+    c.fillStyle='#a6b0c2'; c.fillRect(ship.width-14,hullY-7,4,8);
+  }
+  const flash = document.createElement('canvas');
+  flash.width = ship.width;
+  flash.height = ship.height;
+  const f = flash.getContext('2d');
+  f.drawImage(ship,0,0);
+  f.globalCompositeOperation='source-in';
+  f.fillStyle='#fff'; f.fillRect(0,0,ship.width,ship.height);
+  const sprite = {ship,flash,hullY,waterY};
+  pirateShipSprites.set(key,sprite);
+  return sprite;
+}
 function drawPirate(p, t){
   const x = Math.round(p.x - cam.x), y = Math.round(p.y - cam.y + Math.sin(t*2 + p.seed)*0.6);
-  drawHitFlash(p,x,y,12);
   const k = p.kind || PIRATE_KINDS[0];
   const size = p.size || k.size || 1, growth = p.growth || 0;
+  const sprite = pirateShipSprite(k.id,growth);
+  if(!sprite) return;
+  const {ship,flash,hullY,waterY} = sprite;
+  const scale = 32*size / ship.width, angle = p.angle || 0;
   ctx.save();
-  ctx.globalAlpha = 0.18; ctx.fillStyle = '#061e35';
-  ell(x, y + 5*size, 9*size, 4*size);
-  ctx.restore();
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(p.angle);
-  ctx.scale(size, size);
-  // 船体
-  ctx.fillStyle = '#0b0b12'; ctx.fillRect(-9, -3, 18, 7); ctx.fillRect(-10, -2, 20, 4); ctx.fillRect(9, -2, 2, 4);
-  ctx.fillStyle = '#242434'; ctx.fillRect(-8, -2, 15, 5);
-  ctx.fillStyle = '#38384c'; ctx.fillRect(-7, -1, 13, 3);
-  ctx.fillStyle = '#12121a'; ctx.fillRect(-7, 2, 14, 1);
-  // 黑帆与骷髅
-  ctx.fillStyle = '#2a2a36'; ctx.fillRect(-1, -12, 2, 13);
-  ctx.fillStyle = '#111119'; ctx.fillRect(-4, -10, 8, 7);
-  ctx.fillStyle = '#454558'; ctx.fillRect(-4, -10, 8, 1);
-  ctx.fillStyle = '#e6e6ea';
-  ctx.fillRect(-1, -8, 2, 2);
-  ctx.fillRect(-2, -7, 1, 1); ctx.fillRect(1, -7, 1, 1);
-  ctx.fillRect(-1, -6, 2, 1);
-  // 红旗
-  ctx.fillStyle = '#b52e2e'; ctx.fillRect(-1, -15, 4, 2);
-  ctx.fillStyle = '#111119'; ctx.fillRect(1, -14, 1, 1);
-  // 侧炮
-  ctx.fillStyle = '#111119'; ctx.fillRect(-6, 3, 3, 2); ctx.fillRect(2, 3, 4, 2);
-  ctx.fillStyle = '#7a7a84'; ctx.fillRect(-6, 3, 3, 1); ctx.fillRect(2, 3, 4, 1);
-  if(growth > 0.25){
-    ctx.fillStyle='#7f2430';ctx.fillRect(-4,-9,8,2);ctx.fillStyle='#ffd76a';ctx.fillRect(-1,-8,2,1);
+  ctx.imageSmoothingEnabled = false;
+  ctx.translate(x,y);
+  // 船身中心即命中点。向西时翻转船的局部纵轴，转过半圈后帆仍朝上。
+  ctx.rotate(angle);
+  ctx.scale(scale,Math.cos(angle)<0 ? -scale : scale);
+  ctx.translate(-ship.width/2,-hullY);
+  ctx.fillStyle = 'rgba(6,30,53,.3)';
+  ell(ship.width/2,waterY+4,ship.width*.46,ship.width*.11);
+  ctx.drawImage(ship,0,0);
+  if(p.flashT > 0){
+    ctx.globalAlpha = Math.min(.65,p.flashT*3);
+    ctx.drawImage(flash,0,0);
+    ctx.globalAlpha = 1;
   }
-  if(growth > 0.50){
-    ctx.fillStyle='#6d7480';ctx.fillRect(-8,-2,3,2);ctx.fillRect(3,-2,4,2);ctx.fillStyle='#b8c0c8';ctx.fillRect(-8,-2,3,1);
-  }
-  if(growth > 0.75){
-    ctx.fillStyle='#c8c0a8';ctx.fillRect(-9,-5,1,3);ctx.fillRect(7,-5,1,3);
-    ctx.fillStyle='#b52e2e';ctx.fillRect(-1,-18,5,2);
-  }
-  // 舷侧水花
-  if(Math.sin(t*3 + p.seed) > 0.2){
-    ctx.fillStyle = 'rgba(200,235,255,0.65)';
-    ctx.fillRect(-9, 4, 2, 1); ctx.fillRect(7, 4, 2, 1);
+  if(Math.sin(t*3 + p.seed) > .2){
+    ctx.fillStyle = 'rgba(200,235,255,.8)';
+    ctx.fillRect(2,waterY,6,3);
+    ctx.fillRect(ship.width-9,waterY-2,6,3);
   }
   ctx.restore();
-  const barY = Math.round(y - 15*size - 7);
+  // 按桅顶回转半径留出血条和护甲条位置，转向时标签不跳动。
+  const barY = Math.round(y - 21*size - (p.maxArmor ? 9 : 5));
   const w = 18 + size*5;
   worldLabel(k.name + (growth > 0.55 ? ' · 精锐' : ''),x,barY-3,'#ffb0b0',6);
   ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(Math.round(x-w/2)-1, barY-1, w+2, 4);

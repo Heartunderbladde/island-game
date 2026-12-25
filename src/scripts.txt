@@ -72,6 +72,7 @@ render/fortress.js
 render/islands.js
 render/defenders.js
 render/ship.js
+render/pirate-ship-assets.js
 render/enemies.js
 render/sailor-strips.js
 render/sailors.js

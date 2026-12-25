@@ -1,52 +1,88 @@
+// 以原图像素画成长部件，缓存每种船的四档外观和受击剪影。
+const pirateShipSprites = new Map();
+function pirateShipSprite(id, growth){
+  const level = growth > .75 ? 3 : growth > .5 ? 2 : growth > .25 ? 1 : 0;
+  const key = id + level;
+  if(pirateShipSprites.has(key)) return pirateShipSprites.get(key);
+  const large = id === 'galleon', img = large ? pirateGalleonImage : pirateSloopImage;
+  if(!img.naturalWidth) return;
+  const hullY = large ? 77 : 50, waterY = large ? 92 : 58;
+  const ship = document.createElement('canvas');
+  ship.width = img.naturalWidth;
+  ship.height = img.naturalHeight;
+  const c = ship.getContext('2d');
+  c.imageSmoothingEnabled = false;
+  c.drawImage(img,0,0);
+  if(id === 'brig'){
+    // 战船沿用单桅船，增加艉旗、铜护舷和炮口包边。
+    c.fillStyle='#1b1520'; c.fillRect(13,24,3,14); c.fillRect(3,24,12,7);
+    c.fillStyle='#ce9428'; c.fillRect(4,25,10,5); c.fillRect(12,45,50,2);
+    c.fillStyle='#a82c30'; c.fillRect(4,26,7,3);
+    c.fillStyle='#f4c84a';
+    for(const x of [24,36,48]) c.fillRect(x-1,48,7,2);
+  }
+  if(level >= 1){
+    const x = large ? 62 : 39;
+    c.fillStyle='#7a1e24'; c.fillRect(x-16,6,16,7);
+    c.fillStyle='#d44a44'; c.fillRect(x-16,6,16,3);
+    c.fillStyle='#f4c84a'; c.fillRect(x-5,6,3,7);
+  }
+  if(level >= 2){
+    const y = large ? 82 : 53, step = large ? 15 : 10;
+    for(let i=-2; i<=2; i++){
+      const x = ship.width/2 + i*step - Math.floor(step/2);
+      c.fillStyle='#4c5262'; c.fillRect(x,y,step-1,large?6:4);
+      c.fillStyle='#a6b0c2'; c.fillRect(x,y,step-1,2);
+    }
+  }
+  if(level >= 3){
+    const x = large ? 84 : 55, y = large ? 4 : 6;
+    c.fillStyle='#a82c30'; c.fillRect(x,y,12,5); c.fillRect(x+8,y+4,8,3);
+    c.fillStyle='#f4c84a'; c.fillRect(x,y,3,5);
+    c.fillStyle='#a6b0c2'; c.fillRect(ship.width-14,hullY-7,4,8);
+  }
+  const flash = document.createElement('canvas');
+  flash.width = ship.width;
+  flash.height = ship.height;
+  const f = flash.getContext('2d');
+  f.drawImage(ship,0,0);
+  f.globalCompositeOperation='source-in';
+  f.fillStyle='#fff'; f.fillRect(0,0,ship.width,ship.height);
+  const sprite = {ship,flash,hullY,waterY};
+  pirateShipSprites.set(key,sprite);
+  return sprite;
+}
 function drawPirate(p, t){
   const x = Math.round(p.x - cam.x), y = Math.round(p.y - cam.y + Math.sin(t*2 + p.seed)*0.6);
-  drawHitFlash(p,x,y,12);
   const k = p.kind || PIRATE_KINDS[0];
   const size = p.size || k.size || 1, growth = p.growth || 0;
+  const sprite = pirateShipSprite(k.id,growth);
+  if(!sprite) return;
+  const {ship,flash,hullY,waterY} = sprite;
+  const scale = 32*size / ship.width, angle = p.angle || 0;
   ctx.save();
-  ctx.globalAlpha = 0.18; ctx.fillStyle = '#061e35';
-  ell(x, y + 5*size, 9*size, 4*size);
-  ctx.restore();
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(p.angle);
-  ctx.scale(size, size);
-  // 船体
-  ctx.fillStyle = '#0b0b12'; ctx.fillRect(-9, -3, 18, 7); ctx.fillRect(-10, -2, 20, 4); ctx.fillRect(9, -2, 2, 4);
-  ctx.fillStyle = '#242434'; ctx.fillRect(-8, -2, 15, 5);
-  ctx.fillStyle = '#38384c'; ctx.fillRect(-7, -1, 13, 3);
-  ctx.fillStyle = '#12121a'; ctx.fillRect(-7, 2, 14, 1);
-  // 黑帆与骷髅
-  ctx.fillStyle = '#2a2a36'; ctx.fillRect(-1, -12, 2, 13);
-  ctx.fillStyle = '#111119'; ctx.fillRect(-4, -10, 8, 7);
-  ctx.fillStyle = '#454558'; ctx.fillRect(-4, -10, 8, 1);
-  ctx.fillStyle = '#e6e6ea';
-  ctx.fillRect(-1, -8, 2, 2);
-  ctx.fillRect(-2, -7, 1, 1); ctx.fillRect(1, -7, 1, 1);
-  ctx.fillRect(-1, -6, 2, 1);
-  // 红旗
-  ctx.fillStyle = '#b52e2e'; ctx.fillRect(-1, -15, 4, 2);
-  ctx.fillStyle = '#111119'; ctx.fillRect(1, -14, 1, 1);
-  // 侧炮
-  ctx.fillStyle = '#111119'; ctx.fillRect(-6, 3, 3, 2); ctx.fillRect(2, 3, 4, 2);
-  ctx.fillStyle = '#7a7a84'; ctx.fillRect(-6, 3, 3, 1); ctx.fillRect(2, 3, 4, 1);
-  if(growth > 0.25){
-    ctx.fillStyle='#7f2430';ctx.fillRect(-4,-9,8,2);ctx.fillStyle='#ffd76a';ctx.fillRect(-1,-8,2,1);
+  ctx.imageSmoothingEnabled = false;
+  ctx.translate(x,y);
+  // 船身中心即命中点。向西时翻转船的局部纵轴，转过半圈后帆仍朝上。
+  ctx.rotate(angle);
+  ctx.scale(scale,Math.cos(angle)<0 ? -scale : scale);
+  ctx.translate(-ship.width/2,-hullY);
+  ctx.fillStyle = 'rgba(6,30,53,.3)';
+  ell(ship.width/2,waterY+4,ship.width*.46,ship.width*.11);
+  ctx.drawImage(ship,0,0);
+  if(p.flashT > 0){
+    ctx.globalAlpha = Math.min(.65,p.flashT*3);
+    ctx.drawImage(flash,0,0);
+    ctx.globalAlpha = 1;
   }
-  if(growth > 0.50){
-    ctx.fillStyle='#6d7480';ctx.fillRect(-8,-2,3,2);ctx.fillRect(3,-2,4,2);ctx.fillStyle='#b8c0c8';ctx.fillRect(-8,-2,3,1);
-  }
-  if(growth > 0.75){
-    ctx.fillStyle='#c8c0a8';ctx.fillRect(-9,-5,1,3);ctx.fillRect(7,-5,1,3);
-    ctx.fillStyle='#b52e2e';ctx.fillRect(-1,-18,5,2);
-  }
-  // 舷侧水花
-  if(Math.sin(t*3 + p.seed) > 0.2){
-    ctx.fillStyle = 'rgba(200,235,255,0.65)';
-    ctx.fillRect(-9, 4, 2, 1); ctx.fillRect(7, 4, 2, 1);
+  if(Math.sin(t*3 + p.seed) > .2){
+    ctx.fillStyle = 'rgba(200,235,255,.8)';
+    ctx.fillRect(2,waterY,6,3);
+    ctx.fillRect(ship.width-9,waterY-2,6,3);
   }
   ctx.restore();
-  const barY = Math.round(y - 15*size - 7);
+  // 按桅顶回转半径留出血条和护甲条位置，转向时标签不跳动。
+  const barY = Math.round(y - 21*size - (p.maxArmor ? 9 : 5));
   const w = 18 + size*5;
   worldLabel(k.name + (growth > 0.55 ? ' · 精锐' : ''),x,barY-3,'#ffb0b0',6);
   ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(Math.round(x-w/2)-1, barY-1, w+2, 4);
