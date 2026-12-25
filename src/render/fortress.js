@@ -11,6 +11,27 @@ function fortSprite(c,id,x,y,t){
   const frame=Math.floor(t*fps)%frames;
   c.drawImage(img,frame*w,0,w,h,Math.round(x-pivot[0]),Math.round(y-pivot[1]),w,h);
 }
+// 原纹理每四像素一条高反差接缝，手机缩小后接缝与钉子会轮流消失。
+// 八像素宽的板材保留错缝和木纹，坐标只由瓦片决定，三帧水面共用相同纹理。
+function fortPlanks(c,tx,ty,vertical){
+  c.save();
+  c.translate(tx*FORT_TILE,ty*FORT_TILE);
+  if(vertical) c.transform(0,1,1,0,0,0);
+  for(let i=0;i<4;i++){
+    const y=i*8,seed=(tx*37+ty*13+i*19)%31;
+    c.fillStyle=['#84593d','#895e40','#8e6142'][seed%3];
+    c.fillRect(0,y,32,8);
+    c.fillStyle='#67432f';c.fillRect(0,y+6,32,2);
+    c.fillStyle='#9f714d';c.fillRect(0,y,32,1);
+    c.fillStyle='#775036';c.fillRect(seed%17,y+4,9,1);
+    if(seed%2){
+      const join=4+seed%24;
+      c.fillStyle='#613e2b';c.fillRect(join,y,2,6);
+      c.fillRect(join-3,y+2,1,2);c.fillRect(join+4,y+2,1,2);
+    }
+  }
+  c.restore();
+}
 // 三帧水面共用地形底图缓存，避免每帧重画数百块瓦片。
 const fortBackgrounds=[];
 function fortBackground(t){
@@ -38,12 +59,13 @@ function fortBackground(t){
   for(const {tx,ty,x,y} of fortCells){
     if(!land(tx,ty)) continue;
     const ch=terrain[ty][tx];
-    fortSprite(c,ch==='P' && (tx+3*ty)%5===0?'tile_deck_planks_h_alt':legend[ch],x,y+FORT_TILE/2,t);
+    if(ch==='P' || ch==='V') fortPlanks(c,tx,ty,ch==='V');
+    else fortSprite(c,legend[ch],x,y+FORT_TILE/2,t);
   }
   for(const {tx,ty,x,y} of fortCells){
     if(!land(tx,ty) || land(tx,ty+1)) continue;
     const wood='PV'.includes(terrain[ty][tx]);
-    const id=wood ? (tx%2 ? 'tile_deck_stilt_front' : 'tile_deck_stilt_front_alt') : 'tile_stone_cliff_front';
+    const id=wood ? 'tile_deck_stilt_front' : 'tile_stone_cliff_front';
     fortSprite(c,id,x,y+FORT_TILE*1.5,t);
   }
   for(const {id,tx,ty} of [...bridges,...stairs]) fortSprite(c,id,(tx+.5)*FORT_TILE,(ty+1)*FORT_TILE,t);
@@ -52,13 +74,17 @@ function fortBackground(t){
   return fortBackgrounds[key]=canvas;
 }
 const fortLights={black_sail_armory:22,watchtower_beacon:79,prop_brazier:20,prop_campfire:12,skull_sea_gate:42};
+// 缩放级别可为小数。先合成相机和要塞变换，再把整层原点对齐到画布像素。
+function fortTransform(o,x,y){
+  const m=ctx.getTransform(),s=o.fortScale;
+  const left=x-FORT_LAYOUT.width_px*s/2,top=y-FORT_LAYOUT.height_px*s/2;
+  ctx.setTransform(m.a*s,0,0,m.d*s,Math.round(m.e+left*m.a),Math.round(m.f+top*m.d));
+}
 function drawFortress(o,x,y,t){
   if(!Object.values(FORT_ASSETS).every(a=>a.img.naturalWidth)) return;
   ctx.save();
   ctx.imageSmoothingEnabled=false;
-  ctx.translate(x,y);
-  ctx.scale(o.fortScale,o.fortScale);
-  ctx.translate(-FORT_LAYOUT.width_px/2,-FORT_LAYOUT.height_px/2);
+  fortTransform(o,x,y);
   ctx.drawImage(fortBackground(t),0,0);
   const lights=[],structures=campStructures(o);
   for(const layer of [fortLayers.entity,fortLayers.overhead]) for(const p of layer){

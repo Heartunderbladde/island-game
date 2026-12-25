@@ -17,6 +17,24 @@ module.exports = async ({p,run,shot})=>{
     }
     const o=bases[0], forge=o.campBuildings.find(b=>b.type==='forge');
     cam.x=forge.x-viewW()/2; cam.y=forge.y-viewH()/2;
+    // 不混入火盆、灯或角色动画，比较相机平移后同一块甲板的实际像素。
+    for(const zoom of [.5,1,2,.83]){
+      let prev;
+      const s=.75*RENDER_SCALE*zoom;
+      for(let n=0;n<7;n++){
+        ctx.save();
+        ctx.setTransform(zoom*RENDER_SCALE,0,0,zoom*RENDER_SCALE,0,0);
+        ctx.imageSmoothingEnabled=false;
+        fortTransform({fortScale:.75},240/zoom-n,135/zoom-n);
+        const {e,f}=ctx.getTransform();
+        check(Number.isInteger(e)&&Number.isInteger(f),'pixel aligned');
+        ctx.drawImage(fortBackground(n/12),0,0);
+        ctx.restore();
+        const pixels=ctx.getImageData(e+Math.round(390*s),f+Math.round(267*s),Math.round(20*s),Math.round(10*s)).data;
+        if(prev) check(pixels.every((x,j)=>x===prev[j]),'moving deck '+zoom);
+        prev=pixels;
+      }
+    }
     const draw=ctx.drawImage, frames=[];
     ctx.drawImage=function(img,...args){
       if(img===FORT_ASSETS.black_sail_armory.img){
