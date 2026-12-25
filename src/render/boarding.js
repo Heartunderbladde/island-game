@@ -52,7 +52,7 @@ function drawBoarding(t){
       ctx.fillStyle = '#e06a60';ctx.fillRect(x-1,y-3,1,1);
       return;
     }
-    if(f.lunge > 0 && f.target) x += f.target.x >= f.x ? 2 : -2;
+    if(f.lunge > 0 && f.target && !(b.caveRun && f.side)) x += f.target.x >= f.x ? 2 : -2;
     if(b.caveRun){
       if(f.side)drawCaveBeast(ctx,f,x,y,t);
       else drawCaveSailor(ctx,f,x,y,t,i,true);
@@ -106,7 +106,7 @@ function drawBoarding(t){
   for(const [i,e] of order.entries()){
     const x=ox+e.x,y=oy+e.y-8;
     ctx.strokeStyle=i===0?'#ffe5a0':'#8fd3ff';ctx.lineWidth=1;
-    const w=b.caveRun?(e.kind==='bear'?19:15):7,h=b.caveRun?(e.kind==='bear'?18:13):9;
+    const w=b.caveRun?(e.kind==='bear'?21:17):7,h=b.caveRun?(e.kind==='bear'?19:13):9;
     ctx.strokeRect(x-w,y-h,w*2,h+11);
     ctx.fillText('①②③④⑤'[i]||i+1,x+w+4,y-h+5);
   }

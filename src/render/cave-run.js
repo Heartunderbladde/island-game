@@ -201,52 +201,16 @@ function drawCaveSailor(c,f,x,y,t,i,battle){
   if(battle){p(-7,-23,14,2,'#271e28');p(-7,-23,Math.ceil(14*f.hp/f.maxHp),2,'#91de73')}
   c.restore();
 }
-function drawCaveBeast(c,f,x,y,t){
-  c.save();c.translate(x,y);
-  const p=cavePen(c),ink='#181825',light=f.flash?'#fff':'#ffd273';
-  const bear=f.kind==='bear',w=bear?16:9;
-  caveOval(c,0,1,w,2,'#0a1b26');
-  p(-w,bear?-30:-23,w*2,3,'#331d29');p(-w,bear?-30:-23,Math.ceil(2*w*f.hp/f.maxHp),2,'#ff786b');
-  if(f.target?.x>f.x)c.scale(-1,1);
-  if(f.kind==='bat'){
-    c.translate(0,-7+Math.round(Math.sin(t*9)*2));
-    for(let i=0;i<9;i++)for(const s of [-1,1]){
-      const dy=Math.round(i*Math.sin(t*14)*.7);
-      p((3+i)*s,dy-5,2,Math.max(2,7-i%4),'#302639');p((3+i)*s,dy-5,2,2,'#b67bab');
-    }
-    p(-4,-6,8,8,f.flash?'#fff':'#493351');p(-4,-9,2,5,'#916892');p(2,-9,2,5,'#916892');
-    p(-3,-4,2,2,light);p(1,-4,2,2,light);p(-2,0,1,2,'#fff');p(1,0,1,2,'#fff');
-  }else if(f.kind==='spider'){
-    for(let i=0;i<4;i++)for(const s of [-1,1]){
-      const dy=Math.round(Math.sin(t*10+i));
-      p(s*(6+i)-1,-10+i*2,3,3,'#272535');p(s*(10+i)-1,-8+i*2,2,5+dy,'#191926');
-    }
-    caveOval(c,1,-10,7,6,f.flash?'#fff':'#61335b');p(-3,-14,8,4,'#aac944');p(0,-15,2,6,'#dcf256');
-    p(-7,-9,11,7,ink);p(-6,-8,3,2,light);p(-1,-8,3,2,light);p(-6,-4,2,3,'#ffefa4');
-  }else if(f.kind==='lizard'){
-    p(6,-6,9,4,'#53666a');p(12,-8,5,4,'#789490');
-    for(const dx of [-6,3])p(dx,-5,4,6,ink);
-    caveOval(c,1,-8,9,5,f.flash?'#fff':'#448479');
-    for(let i=0;i<4;i++){p(-7+4*i,-14+i%2,5,5,'#617080');p(-7+4*i,-15+i%2,4,2,'#adb8b4')}
-    p(-12,-10,9,7,'#64998b');p(-13,-6,8,2,'#d0b675');p(-10,-9,2,2,light);
-  }else{
-    const fur=f.flash?'#fff':'#8d5034';
-    for(const dx of [-11,-4,5,10]){p(dx,-9,5,10,'#432c26');p(dx,-1,4,2,'#cab493')}
-    caveOval(c,2,-12,14,9,'#4c3229');caveOval(c,2,-14,13,8,fur);
-    p(-10,-22,11,5,'#ae7241');p(-17,-24,5,6,ink);p(-6,-24,5,6,ink);
-    p(-17,-20,16,13,'#633b2c');p(-16,-19,14,9,fur);
-    p(-16,-16,4,2,light);p(-8,-16,4,2,light);p(-15,-13,10,5,'#deb078');
-    p(-13,-14,5,3,ink);p(-15,-9,10,4,ink);p(-14,-9,2,3,'#fff7d0');p(-8,-9,2,3,'#fff7d0');
-    p(0,-19,10,2,'#ce8b54');p(2,-16,8,1,'#ce8b54');
-  }
-  c.restore();
-}
 function drawCaveRun(t){
   updateCaveInfo();
   if(boarding?.caveRun){drawBoarding(t);return}
   const r=caveRun,c=$('battleCanvas').getContext('2d');
   c.setTransform(3,0,0,3,0,0);drawCaveLandscape(c,t);
   const walk=r.phase==='walk',alive=r.team.filter(f=>f.hp>0);
+  if(walk && r.room==='boss' && r.walk>CAVE_TRAVEL-3){
+    // 最后一段矿道能望见熊影，普通随机编队仍在进房时生成。
+    drawCaveBeast(c,{kind:'bear',x:0,y:0,range:13,target:{x:-50,y:0}},244+Math.round((CAVE_TRAVEL-r.walk)*16),89,t,true);
+  }
   if(!walk){
     if(r.room==='merchant')drawCaveMerchant(c,t);
     if(r.room==='chest'||r.phase==='treasure'||r.win)drawCaveChest(c,r.phase==='cleared'||r.win,!!r.win||r.phase==='treasure',t);

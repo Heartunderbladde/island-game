@@ -47,6 +47,7 @@ crew/maintenance.js
 crew/garrison.js
 world/caves.js
 world/cave-run.js
+render/cave-beasts.js
 render/cave-run.js
 ui/cave-run.js
 combat/guardian-caves.js
