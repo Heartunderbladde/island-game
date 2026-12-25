@@ -87,7 +87,9 @@ function drawFortress(o,x,y,t){
   fortTransform(o,x,y);
   ctx.drawImage(fortBackground(t),0,0);
   const lights=[],structures=campStructures(o);
+  for(const q of o.treasure) fortSprite(ctx,q.left?'prop_treasure_chest_closed':'prop_treasure_chest_open',q.u,q.v,t);
   for(const layer of [fortLayers.entity,fortLayers.overhead]) for(const p of layer){
+    if(p.id.startsWith('prop_treasure_chest')) continue;
     const b=structures.find(b=>FORT_BUILDINGS[b.type]===p.id);
     const fallen=p.id==='watchtower_beacon' && !o.beasts.some(g=>g.tower===p.role && g.hp>0);
     if(fallen || (b && (b.ruined || b.hp<=0))){

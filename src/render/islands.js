@@ -3,7 +3,6 @@ function drawIsland(o, t){
   if(x < -o.R-60 || y < -o.R-60 || x > viewW()+o.R+60 || y > viewH()+o.R+60) return;
   if(o.fortScale){
     drawFortress(o,x,y,t);
-    for(const n of o.nodes) if(o.res[n.kind]>0) drawResourceNode(n,t);
   }else drawNaturalIsland(o,x,y,t);
   drawIslandOccupants(o,t);
 }
@@ -49,7 +48,7 @@ function drawIslandOccupants(o,t){
     if(Math.sin(t*2.7 + cx) > 0.55) ctx.fillRect(cx-1, cy+1, 1, 1);
   }
   ensureBuildSites(o);
-  for(const s of o.buildSites){ if(!slotBuilding(o, s)) drawBuildSite(o, s, t); }
+  if(!o.pirateBase) for(const s of o.buildSites){ if(!slotBuilding(o, s)) drawBuildSite(o, s, t); }
   const raidThreat = o.beasts.some(b => b.isRaider && b.hp > 0);
   for(const bd of o.buildings){
     ensureBuildingState(bd);

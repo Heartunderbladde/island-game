@@ -2827,11 +2827,11 @@ function setupFortress(o){
     Object.assign(b,p,{tx:p.x,ty:p.y,homeX:p.x,homeY:p.y});
     return p;
   });
-  // 保留岛上资源和建造位，避开建筑及通道；不消耗新的地图随机数。
+  // 保留旧建筑与洞穴位置，避开建筑及通道；不消耗新的地图随机数。
   const open=fortCells.filter(c=>!FORT_LAYOUT.placements.some(p=>p.role &&
     Math.abs(c.x-p.x)<FORT_ASSETS[p.id].w/2+12 && c.y>p.y-FORT_ASSETS[p.id].pivot[1] && c.y<p.y+20));
   const placed=[];
-  for(const pt of [o.cavePos,o.smithyPos,o.armoryPos,o.campPos,...(o.buildSites||[]),...o.nodes].filter(Boolean)){
+  for(const pt of [o.cavePos,o.smithyPos,o.armoryPos,o.campPos,...(o.buildSites||[])].filter(Boolean)){
     const available=open.filter(c=>{
       const p=fortWorld(o,c.x,c.y);
       return placed.every(q=>Math.hypot(p.x-q.x,p.y-q.y)>=24);
@@ -2839,6 +2839,7 @@ function setupFortress(o){
     Object.assign(pt,fortNearest(o,pt.x,pt.y,available.length?available:open));
     placed.push(pt);
   }
+  setupFortTreasure(o);
 }
 
 // 只连通共边的格子。保留拐角的格心，起点和终点可贴近任意岸线。
@@ -2865,6 +2866,78 @@ function fortLandRoute(o,start,x,y){
     }
   }
   return null;
+}
+// 清剿双箱由战斗结算独立发放。这里只分配旧岛资源池，不生成额外掉落。
+function setupFortTreasure(o,saved){
+  const blocked=[...o.buildings.map(b=>b.pos),o.dockPos,o.cavePos,o.smithyPos,o.armoryPos].filter(Boolean);
+  const cells=fortCells.filter(c=>{
+    if(!'PSMGD'.includes(FORT_LAYOUT.terrain[c.ty][c.tx])) return false;
+    if(FORT_LAYOUT.placements.some(p=>{
+      if(p.id.startsWith('prop_treasure_chest') || p.layer==='reef') return false;
+      const a=FORT_ASSETS[p.id];
+      return Math.abs(c.x-p.x)<a.w/2+12 && c.y>p.y-a.pivot[1]-6 && c.y<p.y+24;
+    })) return false;
+    const p=fortWorld(o,c.x,c.y);
+    return blocked.every(q=>Math.hypot(q.x-p.x,q.y-p.y)>20);
+  });
+  const spots=[];
+  for(let i=0;i<6;i++){
+    let best,score=-1;
+    for(const c of cells){
+      const d=Math.min(900,...spots.map(q=>Math.hypot(c.x-q.u,c.y-q.v)));
+      if(d>score){best=c;score=d}
+    }
+    if(!best || !score) break;
+    spots.push({...fortWorld(o,best.x,best.y),u:best.x,v:best.y,loot:{},left:0});
+  }
+  // 存档只存各点剩余量。逐类核对总账，兼容缺字段的旧档与空库存。
+  for(const k of Object.keys(o.max)){
+    const total=Math.max(0,Math.floor(Number(o.res[k])||0));
+    o.res[k]=total;
+    const valid=saved?.length===spots.length && saved.every(a=>Number.isSafeInteger(a?.[k]) && a[k]>=0) &&
+      saved.reduce((sum,a)=>sum+a[k],0)===total;
+    spots.forEach((q,i)=>{
+      const n=valid?saved[i][k]:Math.floor(total/spots.length)+Number(i<total%spots.length);
+      q.loot[k]=n;q.left+=n;
+    });
+  }
+  o.treasure=spots;
+}
+function seekFortTreasure(o,w){
+  w.pick=w.pk=w.route=null;
+  w.digging=false;
+  const n=o.treasure.length;
+  let spot=null;
+  for(let i=0;i<n;i++){
+    const q=o.treasure[(w.idx+i)%n];
+    if(q.left){spot=q;break}
+  }
+  w.treasure=spot;
+  if(w.st!=='work') w.st=spot?'shore':'wait';
+  if(!spot){w.t=3;return}
+  const p=islandSpreadSpot(o,spot.x,spot.y,w.idx%6,7);
+  w.tx=p.x;w.ty=p.y;
+  w.digTime=2.4;
+}
+function searchFortTreasure(o,w,dt){
+  if(!w.treasure?.left) seekFortTreasure(o,w);
+  const q=w.treasure;
+  if(!q) return;
+  if(!moveTo(w,w.tx,w.ty,crewSpd(),dt,o)){
+    w.digging=false;
+    return;
+  }
+  w.digging=true;
+  w.digTime-=dt;
+  if(w.digTime>0) return;
+  const k=Object.keys(q.loot).sort((a,b)=>q.loot[b]-q.loot[a])[0];
+  const n=Math.min(3,q.loot[k],o.res[k]);
+  if(n>0){
+    q.loot[k]-=n;q.left-=n;o.res[k]-=n;
+    creditIsland(o,k,n);
+    if(state.docked===o) floatText(w.x,w.y-13,RES_CN[k]+' +'+n,'#ffe5a0');
+  }
+  seekFortTreasure(o,w);
 }
 // ================= 地图种子（让岛屿布局跨刷新保持稳定） =================
 // Legacy preview links keep their own seed and save. Gameplay is shared.
@@ -3207,9 +3280,9 @@ function setupPirateStrongholds(arr){
       o.beasts.push(makeCampGuardObject(gp.x, gp.y, 14, lri(0, 999)));
     }
     // 旧版已有聚落可能在读档阶段取消据点，保留其原始海岸。
-    o.originalTerrain={R:o.R,coast:o.coast,carve:o.carve,lagoon:o.lagoon,nodes:o.nodes,cavePos:o.cavePos};
+    o.originalTerrain={R:o.R,coast:o.coast,carve:o.carve,lagoon:o.lagoon,trees:o.trees,nodes:o.nodes,cavePos:o.cavePos};
     o.coast={rOut:[],rIn:[]};
-    o.nodes=o.nodes.map(n=>({...n}));
+    o.trees=[];o.nodes=[];
     if(o.cavePos) o.cavePos={...o.cavePos};
     setupFortress(o);
     o.campRank=0;
@@ -3747,6 +3820,7 @@ function makeIsland(x, y, r, type, name){
 
 function addResourceNodes(o){
   o.nodes = [];
+  if(o.pirateBase) return;
   for(const k of Object.keys(o.max)){
     if(o.max[k] <= 0) continue;
     const base = Math.max(3, Math.min(8, Math.round(o.R/120)));
@@ -3892,6 +3966,7 @@ function save(){
         bossFinal: !!(i.boss && i.boss.isFinal),
         buildings: i.buildings.map(b => ({type: b.type, level: b.level || 1, pos: b.pos,
           hp: b.hp, maxHp: b.maxHp, ruined: !!b.ruined})),
+        campLoot: i.pirateBase ? i.treasure.map(q=>q.loot) : undefined,
         campChestDone: !!i.campChestDone,
         capturedForge: i.capturedForge ? true : undefined,
         campB: i.pirateBase && i.campBuildings ? campStructures(i).map(b => [Math.round(b.hp), b.ruined ? 1 : 0, b.stock || 0, +(b.prodT || 0).toFixed(2)]) : null,
@@ -4014,6 +4089,8 @@ function load(){
             if(pos && !insideIsland(co,pos.x,pos.y)) Object.assign(pos,fortNearest(co,pos.x,pos.y));
           }
           co.campChestDone=!!r.campChestDone;
+          co.nodes=[];co.trees=[];
+          setupFortTreasure(co,r.campLoot);
         }
         if(islands[i].pirateBase && r.campB){
           const co = islands[i];
@@ -5508,7 +5585,7 @@ function ensureBuildSites(o){
   return sites;
 }
 function handleBuildSiteClick(o, s){
-  if(!o || !s) return false;
+  if(!o || o.pirateBase || !s) return false;
   const def = BUILDINGS[s.type];
   if(slotBuilding(o, s)){ banner('⚙ 这个资源点已经有' + def.name + '了'); return false; }
   if(state.docked !== o){
@@ -5519,7 +5596,7 @@ function handleBuildSiteClick(o, s){
 }
 function buildSiteHitAt(mx, my){
   for(const o of islands){
-    if(!o.buildSites || state.docked!==o || rally.active) continue;
+    if(o.pirateBase || !o.buildSites || state.docked!==o || rally.active) continue;
     for(const s of o.buildSites){
       if(slotBuilding(o, s)) continue;
       const px = s.x - cam.x, py = s.y - cam.y;
@@ -5571,6 +5648,7 @@ function build(o, type, slotOpt){
   if(def.tech&&!hasTech(def.tech)){banner('⚗ 需要先研究：'+TECHS[def.tech].name);return false}
   let pos = null;
   if(isSlotBuildType(type)){
+    if(o.pirateBase) return false;
     ensureBuildSites(o);
     const freeOfType = o.buildSites.filter(s => s.type === type && !slotBuilding(o, s));
     let slot = slotOpt || freeOfType[0] || null;
@@ -6393,6 +6471,7 @@ function newShoreTarget(c){
   if(c && c.isCaptain){ c.target = null; c.pk = null; c.pick = null; c.carry = null; if(c.st !== 'fight') c.st = 'shore'; return; }
   c.reachedLanding=false;c.afterBoat=null;c.crossing=false;c.route=null;
   const o = state.docked;
+  if(o?.pirateBase){seekFortTreasure(o,c);return}
   const pk = nearestPickup(c, 220);
   if(pk){
     const spot = o ? islandSpreadSpot(o, pk.x, pk.y, Math.max(0, (Number.isFinite(c.idx) ? c.idx : 0) - 1), 5.5) : {x:pk.x, y:pk.y};
@@ -6428,6 +6507,7 @@ function refreshGatherers(){
   }
 }
 function pickRes(o,worker){
+  if(o.pirateBase) return null;
   let avail = Object.keys(o.res).filter(k => o.res[k] > 0 && prio[k] !== 'ban');
   if(!avail.length) return null;
   // 生存意识：食物/水不足时优先自救
@@ -6616,7 +6696,9 @@ function updateCrew(dt){
       }
       if(assist){ c.target = assist; c.st = 'fight'; c.atkT = 0; }
     }
-    if(c.st === 'shore'){
+    if(o.pirateBase && !c.hidden && c.hp>0 && (c.st==='shore' || c.st==='gather')){
+      searchFortTreasure(o,c,dt);
+    } else if(c.st === 'shore'){
       if(moveTo(c, c.tx, c.ty, crewSpd(), dt, o)){
         if(isNight() && (!state.torchMode || state.res.wood <= 0)){
           // 夜间未开工：不出火把或没木材时停工
@@ -10185,6 +10267,12 @@ function syncGarrisonRoster(){
 }
 // assignment 只表示手选岗位。运行时保留建筑引用，避免移除建筑后错派到同一序号。
 function syncGarrisonDuties(o){
+  if(o.pirateBase){
+    for(const g of o.garrisonCrew){
+      g.post=null;g.patrol=false;g.working=false;g.fortDuty=true;
+    }
+    return;
+  }
   const free=new Set(o.buildings.filter(isProductionPost));
   for(const g of o.garrisonCrew){
     if(g.assignment && g.assignment!=='patrol' && !free.delete(g.assignment)) g.assignment=null;
@@ -10220,11 +10308,12 @@ function garrisonDuty(g){
   if(g.st==='fight') return '战斗';
   if(g.st==='rest') return '休整';
   if(g.repair) return '维修';
+  if(g.fortDuty) return g.treasure?.left?'翻宝藏':'待命';
   if(!g.patrol && !g.working) return '赴岗';
   return g.patrol?'巡逻':'生产';
 }
 function garrisonSummary(o){
-  const counts={生产:0,赴岗:0,巡逻:0,维修:0,战斗:0,休整:0};
+  const counts={翻宝藏:0,待命:0,生产:0,赴岗:0,巡逻:0,维修:0,战斗:0,休整:0};
   let job=null;
   for(const g of o.garrisonCrew||[]){
     if(g.hp<=0) continue;
@@ -10286,6 +10375,16 @@ function patrolIsland(o,g,dt){
   }
 }
 function updateGWorkers(o, dt){
+  if(o.pirateBase){
+    for(const w of o.garrisonCrew){
+      if(w.st!=='work'||w.hp<=0||w.repair||w.hidden||w.aboard||w.battleWound||w.buildJob){
+        w.treasure=null;w.digging=false;
+        continue;
+      }
+      if(dt) searchFortTreasure(o,w,dt);
+    }
+    return;
+  }
   const posts=o.buildings.filter(isProductionPost);
   const free=new Set(posts);
   for(const w of o.garrisonCrew){
@@ -10360,6 +10459,7 @@ function updateGarrison(dt){
     updateGarrisonCombat(o,dt);
     updateGarrisonRepairs(o,dt);
     updateGWorkers(o,dt);
+    if(o.pirateBase) continue;
     // 平安巡逻时保留原有的驻岛采集收益，维修、战斗与休整期间暂停。
     const workers=o.garrisonCrew.filter(g=>g.hp>0 && g.st==='work' && !g.repair && (g.patrol||atProductionPost(g)));
     const beastsAlive = o.beasts.some(b => b.hp > 0) || (o.boss && o.boss.hp > 0);
@@ -11253,6 +11353,7 @@ function regen(dt){
   if(regenT < 8) return;
   regenT = 0;
   for(const o of islands){
+    if(o.pirateBase) continue;
     const ks = Object.keys(o.res).filter(k => o.res[k] < o.max[k]);
     if(ks.length) o.res[ks[ri(0, ks.length-1)]]++;
   }
@@ -12701,7 +12802,9 @@ function drawFortress(o,x,y,t){
   fortTransform(o,x,y);
   ctx.drawImage(fortBackground(t),0,0);
   const lights=[],structures=campStructures(o);
+  for(const q of o.treasure) fortSprite(ctx,q.left?'prop_treasure_chest_closed':'prop_treasure_chest_open',q.u,q.v,t);
   for(const layer of [fortLayers.entity,fortLayers.overhead]) for(const p of layer){
+    if(p.id.startsWith('prop_treasure_chest')) continue;
     const b=structures.find(b=>FORT_BUILDINGS[b.type]===p.id);
     const fallen=p.id==='watchtower_beacon' && !o.beasts.some(g=>g.tower===p.role && g.hp>0);
     if(fallen || (b && (b.ruined || b.hp<=0))){
@@ -12742,7 +12845,6 @@ function drawIsland(o, t){
   if(x < -o.R-60 || y < -o.R-60 || x > viewW()+o.R+60 || y > viewH()+o.R+60) return;
   if(o.fortScale){
     drawFortress(o,x,y,t);
-    for(const n of o.nodes) if(o.res[n.kind]>0) drawResourceNode(n,t);
   }else drawNaturalIsland(o,x,y,t);
   drawIslandOccupants(o,t);
 }
@@ -12788,7 +12890,7 @@ function drawIslandOccupants(o,t){
     if(Math.sin(t*2.7 + cx) > 0.55) ctx.fillRect(cx-1, cy+1, 1, 1);
   }
   ensureBuildSites(o);
-  for(const s of o.buildSites){ if(!slotBuilding(o, s)) drawBuildSite(o, s, t); }
+  if(!o.pirateBase) for(const s of o.buildSites){ if(!slotBuilding(o, s)) drawBuildSite(o, s, t); }
   const raidThreat = o.beasts.some(b => b.isRaider && b.hp > 0);
   for(const bd of o.buildings){
     ensureBuildingState(bd);
@@ -13717,6 +13819,7 @@ function sailorPose(person,t){
   }else if(person.repair?.phase==='fix'){
     key='hamering';face=person.repair.building.pos.x<person.x?-1:1;
   }else if(person.carry || person.repair?.phase==='carry')key='carry';
+  else if(person.digging && !person.repair && ['shore','work'].includes(person.st))key='dig';
   else if(person.st==='gather')key=({wood:'axe',stone:'mining',food:'dig'})[person.pick]||'doing';
   else if(moving && ['rally','flee'].includes(person.st))key='run';
   let frame=sailorFrame(key,t,person.phase||person.seed||0);
@@ -14753,6 +14856,7 @@ function buildingIcon(type){
   return type==='lumber' ? portArt.saw : type==='fiberworks' ? portArt.sprig : BUILDINGS[type].icon;
 }
 function goalButton(key){
+  if(state.docked?.pirateBase) return '';
   const selected = goal===key;
   const label = (selected?'取消采集目标，':'设为采集目标，')+goalInfo(key).name;
   return '<button class="goalBtn" data-g="'+key+'" aria-pressed="'+selected+'" aria-label="'+label+
@@ -14818,18 +14922,23 @@ function updateDockPanel(force){
       ' · 敌方设施 '+o.campBuildings.filter(b=>b.hp>0).length+' 座。船长攻击或炮击可拆毁设施，缴获库存和海上宝箱。</div>';
     html+=pirateForgeHtml(o);
   }
-  const target = goalInfo(goal);
-  html += '<div class="dim" style="font-size:.78em;margin-bottom:2px">点资源行设优先级：· 普通 → ★ 优先 → ✕ 禁采</div>';
-  html += Object.keys(RES_CN).map(k => {
-    const pct = o.max[k] ? o.res[k]/o.max[k]*100 : 0;
-    const needed = target && target.cost[k]>state.res[k];
-    return '<div class="row pick'+(needed?' goalRow':'')+'" data-k="' + k + '" role="button" tabindex="0" aria-label="调整' + RES_CN[k] + '采集优先级">' +
-      '<span class="resName">' + (k==='fiber'?portArt.leaf:'') + RES_CN[k] + '</span>' +
-      (target?'<span class="mark" title="目标所需材料">'+(needed?'🎯':'')+'</span>':'')+
-      '<span class="mark ' + prio[k] + '">' + MARK[prio[k]] + '</span>' +
-      '<div class="bar"><i style="width:' + pct.toFixed(0) + '%"></i></div>' +
-      '<span class="num">' + o.res[k] + '</span></div>';
-  }).join('');
+  const target = o.pirateBase ? null : goalInfo(goal);
+  if(o.pirateBase){
+    const left=o.treasure.filter(q=>q.left).length;
+    html+='<div class="tip">'+(left?'藏宝点剩余 '+left+' / '+o.treasure.length+' · 船员和驻守者自动翻找':'藏宝点已搜空 · 船员待命')+'</div>';
+  }else{
+    html += '<div class="dim" style="font-size:.78em;margin-bottom:2px">点资源行设优先级：· 普通 → ★ 优先 → ✕ 禁采</div>';
+    html += Object.keys(RES_CN).map(k => {
+      const pct = o.max[k] ? o.res[k]/o.max[k]*100 : 0;
+      const needed = target && target.cost[k]>state.res[k];
+      return '<div class="row pick'+(needed?' goalRow':'')+'" data-k="' + k + '" role="button" tabindex="0" aria-label="调整' + RES_CN[k] + '采集优先级">' +
+        '<span class="resName">' + (k==='fiber'?portArt.leaf:'') + RES_CN[k] + '</span>' +
+        (target?'<span class="mark" title="目标所需材料">'+(needed?'🎯':'')+'</span>':'')+
+        '<span class="mark ' + prio[k] + '">' + MARK[prio[k]] + '</span>' +
+        '<div class="bar"><i style="width:' + pct.toFixed(0) + '%"></i></div>' +
+        '<span class="num">' + o.res[k] + '</span></div>';
+    }).join('');
+  }
   const hurt = crew.filter(c => c.st === 'injured' || c.st === 'down');
   const hurtTxt = hurt.length
     ? ' · <span style="color:#ffc857">🦴 伤员 ' + hurt.map(c => Math.ceil(c.t) + 's').join(' ') + '</span>' : '';
@@ -14856,7 +14965,8 @@ function updateDockPanel(force){
     (o.cave ? '<button id="btnCave" ' + (o.caveExplored || o.caveCd>0 ? 'disabled>'+caveStatus(o) : '>探索洞穴') + '</button>' : '') +
     '</div>';
   if(o.garrison) html += '<div class="tip">驻守 '+o.garrison+' 人 · '+duties.text+'</div>'+
-    '<div class="cardSub">每座生产建筑需 1 人到岗，多余人手巡逻。停靠时采集与生产直接入账，离岛后存入本岛，返回停靠时全部收取，也可派货船运输。维修优先用本岛库存，停靠时主船可补足缺额。</div>';
+    (o.pirateBase?'<div class="cardSub">离岛后，驻守者将找到的物资存入本岛。战斗、休整和维修优先。</div>':
+    '<div class="cardSub">每座生产建筑需 1 人到岗，多余人手巡逻。停靠时采集与生产直接入账，离岛后存入本岛，返回停靠时全部收取，也可派货船运输。维修优先用本岛库存，停靠时主船可补足缺额。</div>');
   html += '<div class="secTitle">🏠 已建建筑（' + o.buildings.length + ' 座' +
     (o.buildings.length && o.garrison <= 0 ? ' · 生产建筑需驻守；房屋除外' : '') + '）</div>';
   // 展示顺序与原数组解耦，所有操作仍按原索引寻址。
@@ -14912,6 +15022,7 @@ function updateDockPanel(force){
   }
   html += '<div class="secTitle">🛠 营地与生产建筑</div>';
   html += Object.keys(BUILDINGS).map(k => {
+    if(o.pirateBase && (isSlotBuildType(k)||BUILDINGS[k].interval)) return "";
     const def = BUILDINGS[k],locked=crewCount()<def.unlock&&!productionBlueprintKnown(def);
     if(locked)return '<div class="blueprintCard unknown">🔒 人口 '+def.unlock+' 解锁</div>';
     const needTech=def.tech&&!hasTech(def.tech),slotInfo=isSlotBuildType(k)?slotTypeCounts(o):null,slotFull=!!(slotInfo&&slotInfo.free[k]<=0);
@@ -15419,22 +15530,22 @@ function renderGarrisonPanel(){
   }
   list.innerHTML='<div class="sectionTitle">'+escapeCaptainHtml(o.name)+' · '+o.garrison+' 人驻守</div>'+
     (!o.garrison ? '<div class="tip">本岛暂无驻守船员。请在岛屿面板选择「留1人驻守」。</div>' :
-    '<div class="tip">自动分配生产与巡逻。改派已有人负责的建筑，原负责人将回到自动。战斗、休整和维修优先。</div>'+
+    (o.pirateBase?'<div class="tip">驻守者自动翻找宝藏。战斗、休整和维修优先。</div>':'<div class="tip">自动分配生产与巡逻。改派已有人负责的建筑，原负责人将回到自动。战斗、休整和维修优先。</div>')+
     (full?'<div class="tip">装备库已满，腾出空位后才能卸下。</div>':'')+
     o.garrisonCrew.map((g,i)=>{
       const post=g.repair?.building || g.post || g.assignment;
-      const duty=posts[o.buildings.indexOf(post)] || (g.patrol?'巡逻':'');
+      const duty=o.pirateBase?"":posts[o.buildings.indexOf(post)] || (g.patrol?'巡逻':'');
       return '<div class="crewRow" data-guard="'+i+'"><div class="garrisonDuty"><b>船员 '+(g.idx+1)+' · '+garrisonDuty(g)+
         (duty && duty!==garrisonDuty(g)?' · '+duty:'')+'</b>'+
-        '<label>岗位 <select data-gpost><option value="auto">自动</option>'+
+        (o.pirateBase?"":'<label>岗位 <select data-gpost><option value="auto">自动</option>'+
         '<option value="patrol" '+(g.assignment==='patrol'?'selected':'')+'>巡逻</option>'+
         posts.map((name,j)=>name?'<option value="'+j+'" '+(g.assignment===o.buildings[j]?'selected':'')+'>'+name+'</option>':'').join('')+
-        '</select></label></div><div class="tip">攻击 '+crewAtk(g)+' · 生命 '+Math.ceil(g.hp)+' / '+crewMaxHp(g)+' · 护甲 '+crewDefense(g)+'</div>'+
+        '</select></label>')+'</div><div class="tip">攻击 '+crewAtk(g)+' · 生命 '+Math.ceil(g.hp)+' / '+crewMaxHp(g)+' · 护甲 '+crewDefense(g)+'</div>'+
         slotRow(g,'weapon','武器')+slotRow(g,'armor','护甲')+'</div>';
     }).join(''));
   list.querySelectorAll('[data-guard]').forEach(row=>{
     const g=o.garrisonCrew[+row.dataset.guard];
-    row.querySelector('[data-gpost]').onchange=({target})=>{
+    if(!o.pirateBase) row.querySelector('[data-gpost]').onchange=({target})=>{
       setGarrisonDuty(o,g,target.value==='auto'?null:target.value==='patrol'?'patrol':o.buildings[+target.value]);
       renderGarrisonPanel();
     };

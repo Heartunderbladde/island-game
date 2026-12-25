@@ -8,12 +8,17 @@ module.exports = async (ctx) => {
       bases.length === 4 && !tutorialTargetIsland().pirateBase,
       "placement",
     );
+    for(const base of bases){
+      check(!base.nodes.length && !base.trees.length && base.treasure.length===6,'treasure replaces nodes');
+      check(base.treasure.every(q=>insideIsland(base,q.x,q.y) && fortLandRoute(base,base.campCenter,q.x,q.y)),'reachable chests');
+    }
     const o = bases[0];
     state.up.crew = 5;
     nearIsl = o;
     boat.x = o.x + o.R + 20;
     boat.y = o.y;
     toggleDock();
+    check(!$('dockPanel').querySelector('.pick,[data-b=lumber]') && !pickRes(o),'no harvesting UI or priority');
     updateCampBases(12);
     check(
       o.campBuildings.every((b) => b.stock > 0),
@@ -181,5 +186,39 @@ module.exports = async (ctx) => {
     const before=state.res.stone;
     captureCampForge(other);forgePirateWeapon(other,'hook');
     check(!other.capturedForge && state.res.stone===before,'ruined forge blocks crafting');
+    save();
+    const d=JSON.parse(localStorage.getItem(SAVE_KEY)),old=d.isl[islands.indexOf(o)];
+    delete old.campLoot;
+    old.res={wood:6,stone:6,fiber:6,food:6,water:6};
+    old.garrison=1;d.up.crew=6;
+    suppressSave=true;
+    localStorage.setItem(SAVE_KEY,JSON.stringify(d));
+  });
+  await p.reload();
+  await run(()=>{
+    const o=islands.find(i=>i.pirateBase);
+    const sum=obj=>Object.values(obj).reduce((a,b)=>a+b,0);
+    check(!o.nodes.length && o.treasure.every(q=>q.left===5),'legacy value divided without inflation');
+    nearIsl=o;boat.x=o.x+o.R+25;boat.y=o.y;toggleDock();
+    const start=sum(state.res);
+    let dug=false,stationed=false;
+    for(let i=0;i<3200;i++){
+      updateCrew(.05);updateGarrison(.05);
+      const workers=crew.slice(1).concat(o.garrisonCrew);
+      check(workers.every(w=>w.st!=='gather' && !w.pick) && !captainUnit().treasure,'no resource workers');
+      dug ||= crew.slice(1).some(w=>w.digging && sailorPose(w,i*.05).key==='dig');
+      stationed ||= o.garrisonCrew.some(w=>w.digging);
+      if(!sum(o.res)) break;
+    }
+    regen(10);
+    for(let i=0;i<100;i++){updateCrew(.05);updateGarrison(.05)}
+    check(dug && stationed && !sum(o.res) && sum(state.res)-start===30,'crew and garrison search exact inventory');
+    check(o.treasure.every(q=>!q.left) && crew.slice(1).every(w=>w.st==='wait') && !checkStrongholdClear(o),'depleted and clear once');
+    save();
+  });
+  await p.reload();
+  await run(()=>{
+    const o=islands.find(i=>i.pirateBase);
+    check(o.treasure.every(q=>!q.left) && !o.nodes.length && o.campChestDone,'empty after reload');
   });
 };

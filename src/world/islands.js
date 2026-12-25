@@ -65,6 +65,7 @@ function makeIsland(x, y, r, type, name){
 
 function addResourceNodes(o){
   o.nodes = [];
+  if(o.pirateBase) return;
   for(const k of Object.keys(o.max)){
     if(o.max[k] <= 0) continue;
     const base = Math.max(3, Math.min(8, Math.round(o.R/120)));

@@ -22,6 +22,7 @@ function sailorPose(person,t){
   }else if(person.repair?.phase==='fix'){
     key='hamering';face=person.repair.building.pos.x<person.x?-1:1;
   }else if(person.carry || person.repair?.phase==='carry')key='carry';
+  else if(person.digging && !person.repair && ['shore','work'].includes(person.st))key='dig';
   else if(person.st==='gather')key=({wood:'axe',stone:'mining',food:'dig'})[person.pick]||'doing';
   else if(moving && ['rally','flee'].includes(person.st))key='run';
   let frame=sailorFrame(key,t,person.phase||person.seed||0);

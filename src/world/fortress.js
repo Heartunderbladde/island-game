@@ -46,11 +46,11 @@ function setupFortress(o){
     Object.assign(b,p,{tx:p.x,ty:p.y,homeX:p.x,homeY:p.y});
     return p;
   });
-  // 保留岛上资源和建造位，避开建筑及通道；不消耗新的地图随机数。
+  // 保留旧建筑与洞穴位置，避开建筑及通道；不消耗新的地图随机数。
   const open=fortCells.filter(c=>!FORT_LAYOUT.placements.some(p=>p.role &&
     Math.abs(c.x-p.x)<FORT_ASSETS[p.id].w/2+12 && c.y>p.y-FORT_ASSETS[p.id].pivot[1] && c.y<p.y+20));
   const placed=[];
-  for(const pt of [o.cavePos,o.smithyPos,o.armoryPos,o.campPos,...(o.buildSites||[]),...o.nodes].filter(Boolean)){
+  for(const pt of [o.cavePos,o.smithyPos,o.armoryPos,o.campPos,...(o.buildSites||[])].filter(Boolean)){
     const available=open.filter(c=>{
       const p=fortWorld(o,c.x,c.y);
       return placed.every(q=>Math.hypot(p.x-q.x,p.y-q.y)>=24);
@@ -58,6 +58,7 @@ function setupFortress(o){
     Object.assign(pt,fortNearest(o,pt.x,pt.y,available.length?available:open));
     placed.push(pt);
   }
+  setupFortTreasure(o);
 }
 
 // 只连通共边的格子。保留拐角的格心，起点和终点可贴近任意岸线。

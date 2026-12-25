@@ -56,6 +56,7 @@ function regen(dt){
   if(regenT < 8) return;
   regenT = 0;
   for(const o of islands){
+    if(o.pirateBase) continue;
     const ks = Object.keys(o.res).filter(k => o.res[k] < o.max[k]);
     if(ks.length) o.res[ks[ri(0, ks.length-1)]]++;
   }

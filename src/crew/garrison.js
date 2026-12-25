@@ -18,6 +18,12 @@ function syncGarrisonRoster(){
 }
 // assignment 只表示手选岗位。运行时保留建筑引用，避免移除建筑后错派到同一序号。
 function syncGarrisonDuties(o){
+  if(o.pirateBase){
+    for(const g of o.garrisonCrew){
+      g.post=null;g.patrol=false;g.working=false;g.fortDuty=true;
+    }
+    return;
+  }
   const free=new Set(o.buildings.filter(isProductionPost));
   for(const g of o.garrisonCrew){
     if(g.assignment && g.assignment!=='patrol' && !free.delete(g.assignment)) g.assignment=null;
@@ -53,11 +59,12 @@ function garrisonDuty(g){
   if(g.st==='fight') return '战斗';
   if(g.st==='rest') return '休整';
   if(g.repair) return '维修';
+  if(g.fortDuty) return g.treasure?.left?'翻宝藏':'待命';
   if(!g.patrol && !g.working) return '赴岗';
   return g.patrol?'巡逻':'生产';
 }
 function garrisonSummary(o){
-  const counts={生产:0,赴岗:0,巡逻:0,维修:0,战斗:0,休整:0};
+  const counts={翻宝藏:0,待命:0,生产:0,赴岗:0,巡逻:0,维修:0,战斗:0,休整:0};
   let job=null;
   for(const g of o.garrisonCrew||[]){
     if(g.hp<=0) continue;
@@ -119,6 +126,16 @@ function patrolIsland(o,g,dt){
   }
 }
 function updateGWorkers(o, dt){
+  if(o.pirateBase){
+    for(const w of o.garrisonCrew){
+      if(w.st!=='work'||w.hp<=0||w.repair||w.hidden||w.aboard||w.battleWound||w.buildJob){
+        w.treasure=null;w.digging=false;
+        continue;
+      }
+      if(dt) searchFortTreasure(o,w,dt);
+    }
+    return;
+  }
   const posts=o.buildings.filter(isProductionPost);
   const free=new Set(posts);
   for(const w of o.garrisonCrew){
@@ -193,6 +210,7 @@ function updateGarrison(dt){
     updateGarrisonCombat(o,dt);
     updateGarrisonRepairs(o,dt);
     updateGWorkers(o,dt);
+    if(o.pirateBase) continue;
     // 平安巡逻时保留原有的驻岛采集收益，维修、战斗与休整期间暂停。
     const workers=o.garrisonCrew.filter(g=>g.hp>0 && g.st==='work' && !g.repair && (g.patrol||atProductionPost(g)));
     const beastsAlive = o.beasts.some(b => b.hp > 0) || (o.boss && o.boss.hp > 0);

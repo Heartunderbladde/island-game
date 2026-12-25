@@ -28,22 +28,22 @@ function renderGarrisonPanel(){
   }
   list.innerHTML='<div class="sectionTitle">'+escapeCaptainHtml(o.name)+' · '+o.garrison+' 人驻守</div>'+
     (!o.garrison ? '<div class="tip">本岛暂无驻守船员。请在岛屿面板选择「留1人驻守」。</div>' :
-    '<div class="tip">自动分配生产与巡逻。改派已有人负责的建筑，原负责人将回到自动。战斗、休整和维修优先。</div>'+
+    (o.pirateBase?'<div class="tip">驻守者自动翻找宝藏。战斗、休整和维修优先。</div>':'<div class="tip">自动分配生产与巡逻。改派已有人负责的建筑，原负责人将回到自动。战斗、休整和维修优先。</div>')+
     (full?'<div class="tip">装备库已满，腾出空位后才能卸下。</div>':'')+
     o.garrisonCrew.map((g,i)=>{
       const post=g.repair?.building || g.post || g.assignment;
-      const duty=posts[o.buildings.indexOf(post)] || (g.patrol?'巡逻':'');
+      const duty=o.pirateBase?"":posts[o.buildings.indexOf(post)] || (g.patrol?'巡逻':'');
       return '<div class="crewRow" data-guard="'+i+'"><div class="garrisonDuty"><b>船员 '+(g.idx+1)+' · '+garrisonDuty(g)+
         (duty && duty!==garrisonDuty(g)?' · '+duty:'')+'</b>'+
-        '<label>岗位 <select data-gpost><option value="auto">自动</option>'+
+        (o.pirateBase?"":'<label>岗位 <select data-gpost><option value="auto">自动</option>'+
         '<option value="patrol" '+(g.assignment==='patrol'?'selected':'')+'>巡逻</option>'+
         posts.map((name,j)=>name?'<option value="'+j+'" '+(g.assignment===o.buildings[j]?'selected':'')+'>'+name+'</option>':'').join('')+
-        '</select></label></div><div class="tip">攻击 '+crewAtk(g)+' · 生命 '+Math.ceil(g.hp)+' / '+crewMaxHp(g)+' · 护甲 '+crewDefense(g)+'</div>'+
+        '</select></label>')+'</div><div class="tip">攻击 '+crewAtk(g)+' · 生命 '+Math.ceil(g.hp)+' / '+crewMaxHp(g)+' · 护甲 '+crewDefense(g)+'</div>'+
         slotRow(g,'weapon','武器')+slotRow(g,'armor','护甲')+'</div>';
     }).join(''));
   list.querySelectorAll('[data-guard]').forEach(row=>{
     const g=o.garrisonCrew[+row.dataset.guard];
-    row.querySelector('[data-gpost]').onchange=({target})=>{
+    if(!o.pirateBase) row.querySelector('[data-gpost]').onchange=({target})=>{
       setGarrisonDuty(o,g,target.value==='auto'?null:target.value==='patrol'?'patrol':o.buildings[+target.value]);
       renderGarrisonPanel();
     };

@@ -82,6 +82,7 @@ function newShoreTarget(c){
   if(c && c.isCaptain){ c.target = null; c.pk = null; c.pick = null; c.carry = null; if(c.st !== 'fight') c.st = 'shore'; return; }
   c.reachedLanding=false;c.afterBoat=null;c.crossing=false;c.route=null;
   const o = state.docked;
+  if(o?.pirateBase){seekFortTreasure(o,c);return}
   const pk = nearestPickup(c, 220);
   if(pk){
     const spot = o ? islandSpreadSpot(o, pk.x, pk.y, Math.max(0, (Number.isFinite(c.idx) ? c.idx : 0) - 1), 5.5) : {x:pk.x, y:pk.y};
@@ -117,6 +118,7 @@ function refreshGatherers(){
   }
 }
 function pickRes(o,worker){
+  if(o.pirateBase) return null;
   let avail = Object.keys(o.res).filter(k => o.res[k] > 0 && prio[k] !== 'ban');
   if(!avail.length) return null;
   // 生存意识：食物/水不足时优先自救
@@ -305,7 +307,9 @@ function updateCrew(dt){
       }
       if(assist){ c.target = assist; c.st = 'fight'; c.atkT = 0; }
     }
-    if(c.st === 'shore'){
+    if(o.pirateBase && !c.hidden && c.hp>0 && (c.st==='shore' || c.st==='gather')){
+      searchFortTreasure(o,c,dt);
+    } else if(c.st === 'shore'){
       if(moveTo(c, c.tx, c.ty, crewSpd(), dt, o)){
         if(isNight() && (!state.torchMode || state.res.wood <= 0)){
           // 夜间未开工：不出火把或没木材时停工

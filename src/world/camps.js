@@ -66,9 +66,9 @@ function setupPirateStrongholds(arr){
       o.beasts.push(makeCampGuardObject(gp.x, gp.y, 14, lri(0, 999)));
     }
     // 旧版已有聚落可能在读档阶段取消据点，保留其原始海岸。
-    o.originalTerrain={R:o.R,coast:o.coast,carve:o.carve,lagoon:o.lagoon,nodes:o.nodes,cavePos:o.cavePos};
+    o.originalTerrain={R:o.R,coast:o.coast,carve:o.carve,lagoon:o.lagoon,trees:o.trees,nodes:o.nodes,cavePos:o.cavePos};
     o.coast={rOut:[],rIn:[]};
-    o.nodes=o.nodes.map(n=>({...n}));
+    o.trees=[];o.nodes=[];
     if(o.cavePos) o.cavePos={...o.cavePos};
     setupFortress(o);
     o.campRank=0;

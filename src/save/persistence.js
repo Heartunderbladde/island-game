@@ -16,6 +16,7 @@ function save(){
         bossFinal: !!(i.boss && i.boss.isFinal),
         buildings: i.buildings.map(b => ({type: b.type, level: b.level || 1, pos: b.pos,
           hp: b.hp, maxHp: b.maxHp, ruined: !!b.ruined})),
+        campLoot: i.pirateBase ? i.treasure.map(q=>q.loot) : undefined,
         campChestDone: !!i.campChestDone,
         capturedForge: i.capturedForge ? true : undefined,
         campB: i.pirateBase && i.campBuildings ? campStructures(i).map(b => [Math.round(b.hp), b.ruined ? 1 : 0, b.stock || 0, +(b.prodT || 0).toFixed(2)]) : null,
@@ -138,6 +139,8 @@ function load(){
             if(pos && !insideIsland(co,pos.x,pos.y)) Object.assign(pos,fortNearest(co,pos.x,pos.y));
           }
           co.campChestDone=!!r.campChestDone;
+          co.nodes=[];co.trees=[];
+          setupFortTreasure(co,r.campLoot);
         }
         if(islands[i].pirateBase && r.campB){
           const co = islands[i];

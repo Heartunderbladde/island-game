@@ -2,6 +2,7 @@ function buildingIcon(type){
   return type==='lumber' ? portArt.saw : type==='fiberworks' ? portArt.sprig : BUILDINGS[type].icon;
 }
 function goalButton(key){
+  if(state.docked?.pirateBase) return '';
   const selected = goal===key;
   const label = (selected?'取消采集目标，':'设为采集目标，')+goalInfo(key).name;
   return '<button class="goalBtn" data-g="'+key+'" aria-pressed="'+selected+'" aria-label="'+label+
@@ -67,18 +68,23 @@ function updateDockPanel(force){
       ' · 敌方设施 '+o.campBuildings.filter(b=>b.hp>0).length+' 座。船长攻击或炮击可拆毁设施，缴获库存和海上宝箱。</div>';
     html+=pirateForgeHtml(o);
   }
-  const target = goalInfo(goal);
-  html += '<div class="dim" style="font-size:.78em;margin-bottom:2px">点资源行设优先级：· 普通 → ★ 优先 → ✕ 禁采</div>';
-  html += Object.keys(RES_CN).map(k => {
-    const pct = o.max[k] ? o.res[k]/o.max[k]*100 : 0;
-    const needed = target && target.cost[k]>state.res[k];
-    return '<div class="row pick'+(needed?' goalRow':'')+'" data-k="' + k + '" role="button" tabindex="0" aria-label="调整' + RES_CN[k] + '采集优先级">' +
-      '<span class="resName">' + (k==='fiber'?portArt.leaf:'') + RES_CN[k] + '</span>' +
-      (target?'<span class="mark" title="目标所需材料">'+(needed?'🎯':'')+'</span>':'')+
-      '<span class="mark ' + prio[k] + '">' + MARK[prio[k]] + '</span>' +
-      '<div class="bar"><i style="width:' + pct.toFixed(0) + '%"></i></div>' +
-      '<span class="num">' + o.res[k] + '</span></div>';
-  }).join('');
+  const target = o.pirateBase ? null : goalInfo(goal);
+  if(o.pirateBase){
+    const left=o.treasure.filter(q=>q.left).length;
+    html+='<div class="tip">'+(left?'藏宝点剩余 '+left+' / '+o.treasure.length+' · 船员和驻守者自动翻找':'藏宝点已搜空 · 船员待命')+'</div>';
+  }else{
+    html += '<div class="dim" style="font-size:.78em;margin-bottom:2px">点资源行设优先级：· 普通 → ★ 优先 → ✕ 禁采</div>';
+    html += Object.keys(RES_CN).map(k => {
+      const pct = o.max[k] ? o.res[k]/o.max[k]*100 : 0;
+      const needed = target && target.cost[k]>state.res[k];
+      return '<div class="row pick'+(needed?' goalRow':'')+'" data-k="' + k + '" role="button" tabindex="0" aria-label="调整' + RES_CN[k] + '采集优先级">' +
+        '<span class="resName">' + (k==='fiber'?portArt.leaf:'') + RES_CN[k] + '</span>' +
+        (target?'<span class="mark" title="目标所需材料">'+(needed?'🎯':'')+'</span>':'')+
+        '<span class="mark ' + prio[k] + '">' + MARK[prio[k]] + '</span>' +
+        '<div class="bar"><i style="width:' + pct.toFixed(0) + '%"></i></div>' +
+        '<span class="num">' + o.res[k] + '</span></div>';
+    }).join('');
+  }
   const hurt = crew.filter(c => c.st === 'injured' || c.st === 'down');
   const hurtTxt = hurt.length
     ? ' · <span style="color:#ffc857">🦴 伤员 ' + hurt.map(c => Math.ceil(c.t) + 's').join(' ') + '</span>' : '';
@@ -105,7 +111,8 @@ function updateDockPanel(force){
     (o.cave ? '<button id="btnCave" ' + (o.caveExplored || o.caveCd>0 ? 'disabled>'+caveStatus(o) : '>探索洞穴') + '</button>' : '') +
     '</div>';
   if(o.garrison) html += '<div class="tip">驻守 '+o.garrison+' 人 · '+duties.text+'</div>'+
-    '<div class="cardSub">每座生产建筑需 1 人到岗，多余人手巡逻。停靠时采集与生产直接入账，离岛后存入本岛，返回停靠时全部收取，也可派货船运输。维修优先用本岛库存，停靠时主船可补足缺额。</div>';
+    (o.pirateBase?'<div class="cardSub">离岛后，驻守者将找到的物资存入本岛。战斗、休整和维修优先。</div>':
+    '<div class="cardSub">每座生产建筑需 1 人到岗，多余人手巡逻。停靠时采集与生产直接入账，离岛后存入本岛，返回停靠时全部收取，也可派货船运输。维修优先用本岛库存，停靠时主船可补足缺额。</div>');
   html += '<div class="secTitle">🏠 已建建筑（' + o.buildings.length + ' 座' +
     (o.buildings.length && o.garrison <= 0 ? ' · 生产建筑需驻守；房屋除外' : '') + '）</div>';
   // 展示顺序与原数组解耦，所有操作仍按原索引寻址。
@@ -161,6 +168,7 @@ function updateDockPanel(force){
   }
   html += '<div class="secTitle">🛠 营地与生产建筑</div>';
   html += Object.keys(BUILDINGS).map(k => {
+    if(o.pirateBase && (isSlotBuildType(k)||BUILDINGS[k].interval)) return "";
     const def = BUILDINGS[k],locked=crewCount()<def.unlock&&!productionBlueprintKnown(def);
     if(locked)return '<div class="blueprintCard unknown">🔒 人口 '+def.unlock+' 解锁</div>';
     const needTech=def.tech&&!hasTech(def.tech),slotInfo=isSlotBuildType(k)?slotTypeCounts(o):null,slotFull=!!(slotInfo&&slotInfo.free[k]<=0);

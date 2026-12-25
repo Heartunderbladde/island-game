@@ -4,6 +4,7 @@ core/runtime.js
 audio/playback.js
 world/fortress-assets.js
 world/fortress.js
+world/fort-treasure.js
 world/terrain.js
 world/camps.js
 combat/guardian-caves.js

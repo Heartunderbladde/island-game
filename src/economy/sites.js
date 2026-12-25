@@ -139,7 +139,7 @@ function ensureBuildSites(o){
   return sites;
 }
 function handleBuildSiteClick(o, s){
-  if(!o || !s) return false;
+  if(!o || o.pirateBase || !s) return false;
   const def = BUILDINGS[s.type];
   if(slotBuilding(o, s)){ banner('⚙ 这个资源点已经有' + def.name + '了'); return false; }
   if(state.docked !== o){
@@ -150,7 +150,7 @@ function handleBuildSiteClick(o, s){
 }
 function buildSiteHitAt(mx, my){
   for(const o of islands){
-    if(!o.buildSites || state.docked!==o || rally.active) continue;
+    if(o.pirateBase || !o.buildSites || state.docked!==o || rally.active) continue;
     for(const s of o.buildSites){
       if(slotBuilding(o, s)) continue;
       const px = s.x - cam.x, py = s.y - cam.y;
@@ -202,6 +202,7 @@ function build(o, type, slotOpt){
   if(def.tech&&!hasTech(def.tech)){banner('⚗ 需要先研究：'+TECHS[def.tech].name);return false}
   let pos = null;
   if(isSlotBuildType(type)){
+    if(o.pirateBase) return false;
     ensureBuildSites(o);
     const freeOfType = o.buildSites.filter(s => s.type === type && !slotBuilding(o, s));
     let slot = slotOpt || freeOfType[0] || null;
