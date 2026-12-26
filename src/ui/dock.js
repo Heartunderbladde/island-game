@@ -8,15 +8,15 @@ function goalButton(key){
   return '<button class="goalBtn" data-g="'+key+'" aria-pressed="'+selected+'" aria-label="'+label+
     '" title="'+label+'">'+(selected?'🎯 已选':'◎ 目标')+'</button>';
 }
-function converterStatusHtml(b){
+function converterStatus(b){
   const def=BUILDINGS[b.type];
-  if(!def?.inputs || !buildingIsActive(b))return '';
+  if(!def?.inputs || !buildingIsActive(b))return null;
   const missing=recipeMissing(def,state.docked);
   if(missing.length){
     const txt=missing.map(m=>RES_CN[m.key]+' '+m.lack).join('、');
-    return '<div class="cardSub" style="color:#ffc857">缺料（船队库存）：'+txt+'</div>';
+    return {short:true,text:'缺料（船队库存）：'+txt};
   }
-  return '<div class="cardSub" style="color:#9fe08a">原料齐备 · 可转化</div>';
+  return {short:false,text:'原料齐备 · 可转化'};
 }
 function pirateForgeHtml(o){
   const forge=o.capturedForge || o.campBuildings.find(b=>b.type==='forge');
@@ -154,7 +154,7 @@ function updateDockPanel(force){
 function repairMaterialText(items){
   return Object.entries(items).map(([k,n])=>RES_CN[k]+' '+n).join('、');
 }
-function buildingInfoText(o,b){
+function buildingInfoText(o,b,converter){
   const lv=b.level||1,def=BUILDINGS[b.type];
   let html='<p>'+buildingDesc(b.type,lv)+(b.type==='house'?' · '+houseStageName(lv)+' · 当前容量+'+houseCapacity(b):'')+'</p>'+
     '<p>耐久 '+Math.ceil(b.hp)+' / '+b.maxHp+'</p>';
@@ -162,7 +162,8 @@ function buildingInfoText(o,b){
   if(def.interval){
     const worker=o.garrisonCrew?.find(w=>w.post===b);
     html+='<p>每座生产建筑需 1 人到岗 · 本岛驻守 '+o.garrison+' 人 · '+
-      (worker?(atProductionPost(worker)?'已到岗':'前往岗位中'):'未到岗')+'</p>'+converterStatusHtml(b);
+      (worker?(atProductionPost(worker)?'已到岗':'前往岗位中'):'未到岗')+'</p>';
+    if(converter)html+='<p class="'+(converter.short?'infoWarn':'infoGood')+'">'+converter.text+'</p>';
   }
   if(o.garrison && b.hp<b.maxHp){
     const cost=repairCostFor(b),missing=repairShortfall(o,cost),{job}=garrisonSummary(o);
@@ -194,17 +195,18 @@ function builtCard(o,bi){
   const maxed=lv>=BUILD_MAX_LEVEL,locked=!maxed&&buildingMaxed(b);
   const key='upgrade:'+b.type+':'+lv,cost=maxed?null:goalInfo(key).cost;
   const short=cost&&!canAfford(cost);
-  const missing=BUILDINGS[b.type].inputs&&buildingIsActive(b)&&recipeMissing(BUILDINGS[b.type],o).length;
+  const converter=converterStatus(b),missing=converter?.short;
   const status=b.construction?'施工中':repairShort?'维修缺料':missing?'缺原料':maxed?'已满级':locked?'需研究':short?'缺材料':'可升级';
   const tech=TECHS.carpentry;
   const reason=locked?(crewCount()<tech.pop?'需先研究（人口 '+tech.pop+' 解锁）':'需先研究「'+tech.name+'」'):short?'升级材料不足':'';
   return {...card,status,tone:repairShort||missing||locked||short?'lock':maxed?'gold':'ok',cost,costLabel:'升级消耗',
+    recipe:converter?buildingRecipeLine(b.type,lv)+' · '+converter.text:'',
     classes:'card'+(goal===key?' goalRow':''),
     actions:(isSlotBuildType(b.type)?'':moveBuildingButton(bi,b.construction))+
       '<button class="btnMini" data-dem="'+bi+'" aria-label="拆除'+card.name+'" title="拆除只返还基础造价的一半（升级投入不返还）">拆除</button>'+
       (b.type==='clinic'?'<button data-heal="'+bi+'" title="救治本岛船员与驻守伤员" aria-label="救治，食物6 水4">救治（食物6 水4）</button>':'')+
       (maxed?'':goalButton(key)+'<button data-up="'+bi+'" '+(reason?'disabled title="'+reason+'"':'')+'>'+(locked?'需研究':'升级')+'</button>'),
-    details:()=>buildingInfoText(o,b)+(maxed?'<p>已满级</p>':(locked?'<p class="infoWarn">'+reason+'</p>':'')+
+    details:()=>buildingInfoText(o,b,converter)+(maxed?'<p>已满级</p>':(locked?'<p class="infoWarn">'+reason+'</p>':'')+
       (short?'<p class="infoBad">升级材料不足</p>':''))+'<p>拆除只返还基础造价的一半（升级投入不返还）</p>'};
 }
 
@@ -216,7 +218,8 @@ function buildingPreviewCard(o,k){
   const reason=needTech?'需先研究：'+TECHS[def.tech].name:slotFull?'本岛'+def.name+'资源点已用完，可去其它岛寻找橙色光点':short?'建造材料不足':'';
   const key='build:'+k;
   return {key,name:def.name,level:'Lv.1',art:buildingThumbnail(k),classes:'card'+(goal===key?' goalRow':''),
-    status:needTech?'需研究':slotFull?'槽位已满':short?'缺材料':'可建造',tone:reason?'lock':'ok',
+    recipe:def.inputs?buildingRecipeLine(k):'',
+    status:needTech?'需研究':slotFull?'槽位已满':short?(def.tech?'已解锁 · 缺材料':'缺材料'):'可建造',tone:reason?'lock':'ok',
     actions:goalButton(key)+'<button data-b="'+k+'" '+(reason?'disabled title="'+reason+'"':'')+'>建造</button>',
     cost:def.cost,costLabel:'建造消耗',
     details:()=>'<p>'+buildingDesc(k)+'</p><p>人口 '+def.unlock+' 解锁'+(def.interval?' · 每座生产建筑需 1 人到岗':'')+'</p>'+

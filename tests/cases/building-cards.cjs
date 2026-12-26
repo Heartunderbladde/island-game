@@ -74,7 +74,13 @@ module.exports=async({dock,p,width,run})=>{
   await open('build:collector');
   await run(()=>check($('cardInfo').textContent.includes(TECHS.rainCapture.name)&&$('cardInfo').textContent.includes(buildingDesc('collector')),'prerequisite'));
   await close();
-  await run(()=>{state.res.wood=0;updateDockPanel(true)});
+  await run(()=>{
+    state.res.wood=0;updateDockPanel(true);
+    const button=document.querySelector('[data-card-info="built:4"]');
+    const description=document.getElementById(button.getAttribute('aria-describedby'));
+    check(description.textContent.includes(buildingRecipeLine('kitchen'))&&description.textContent.includes('缺料'),'accessible recipe');
+    check(!button.closest('.compactCard').innerText.includes('配方'),'recipe shown in detail only');
+  });
   await open('built:4');
   await run(()=>check($('cardInfo').textContent.includes('缺料（船队库存）')&&$('cardInfo').textContent.includes('本岛驻守'),'recipe and staff'));
   await close();

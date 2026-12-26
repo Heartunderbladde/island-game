@@ -35,18 +35,21 @@ function compactCosts(cost){
   }).join('');
 }
 
-function cardInfoButton(key,name){
+function cardInfoButton(key,name,recipe){
   const label='查看'+name+'详情';
-  return '<button type="button" class="cardInfoBtn" data-card-info="'+key+'" aria-haspopup="dialog" aria-controls="cardInfo" title="'+label+'" aria-label="'+label+'">i</button>';
+  const description='recipe-'+key;
+  return '<button type="button" class="cardInfoBtn" data-card-info="'+key+'" aria-haspopup="dialog" aria-controls="cardInfo" title="'+label+'" aria-label="'+label+'"'+
+    (recipe?' aria-describedby="'+description+'"':'')+'>i</button>'+
+    (recipe?'<span id="'+description+'" hidden>'+recipe+'</span>':'');
 }
 
-function compactCard({key,name,level='',art,status,tone='ok',cost,actions='',meter='',extra='',classes='card'}){
+function compactCard({key,name,level='',art,status,tone='ok',cost,actions='',meter='',extra='',classes='card',recipe}){
   return '<div class="'+classes+' compactCard">'+
     '<div class="cardArt"'+(meter?'':' aria-hidden="true"')+'>'+art+meter+'</div>'+
     '<div class="compactSummary"><div class="compactHead"><strong class="cardTitle">'+name+'</strong>'+
     (level?'<span class="lvTag">'+level+'</span>':'')+
     '<span class="tag '+tone+'">'+status+'</span>'+
-    cardInfoButton(key,name)+'</div>'+
+    cardInfoButton(key,name,recipe)+'</div>'+
     (cost?'<div class="chips">'+compactCosts(cost)+'</div>':'')+
     (actions?'<div class="cardActions">'+actions+'</div>':'')+'</div>'+extra+'</div>';
 }
