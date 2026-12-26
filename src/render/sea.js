@@ -45,6 +45,7 @@ function drawDaylitSea(t,light){
     ctx.fillStyle=band;ctx.fillRect(0,0,w,h);
   }
   drawWaves(t,light,axis,width);
+  if(cloud)drawRainRipples(t,light);
 }
 function drawWaves(t,light,axis,width){
   const gs = 20;
@@ -86,6 +87,12 @@ function drawWaves(t,light,axis,width){
         if(phase>.55)ctx.fillRect(x+Math.round(light.sunX*2),y-2,2,1);
         ctx.globalAlpha=1;
       }
+      if(light.cloud && phase>.34){
+        ctx.fillStyle='#c4edff';
+        ctx.globalAlpha=light.cloud*(phase-.34)*(.38+.94*(light.flash||0));
+        ctx.fillRect(x-2,y,5,1);ctx.fillRect(x+3,y+1,2,1);
+        ctx.globalAlpha=1;
+      }
     }
   }
 }
@@ -102,34 +109,66 @@ function drawWind(t){
     ctx.lineTo(Math.round(x-w.x*len),Math.round(y-w.y*len));ctx.stroke();
   }
 }
-function drawRain(t){
-  const storm = weather === 'storm';
-  const n = storm ? 95 : 56;
-  const slant = storm ? -2 : -1;
-  ctx.fillStyle = 'rgba(195,225,252,' + (storm ? 0.55 : 0.42) + ')';
-  for(let i=0;i<n;i++){
-    const h = hash(i*17, Math.floor(t*11));
-    const h2 = hash(i*31, Math.floor(t*11)+5);
-    const x = Math.round(h*viewW()), y = Math.round(h2*viewH());
-    const len = storm ? 7 : 4;
-    ctx.fillRect(x, y, 1, len);
-    ctx.fillRect(x+slant, y+len, 1, Math.max(1, len-2));
+// 涟漪先于岛屿与船只绘制。每一滴从水花扩成断开的椭圆，再渐隐。
+function drawRainRipples(t,{cloud,flash=0}){
+  // 水花跟随世界坐标，视野外留出完整波纹的宽度再循环。
+  const w=Math.ceil(viewW())+20,h=Math.ceil(viewH())+20;
+  ctx.save();ctx.fillStyle='#c4efff';
+  for(let i=0;i<48;i++){
+    const age=t*2.2+hash(i,7),k=Math.floor(age),p=age-k;
+    const x=((Math.round(hash(i*37,k+3)*w-cam.x)%w+w)%w)-10;
+    const y=((Math.round(hash(i*23,k+9)*h-cam.y)%h+h)%h)-10;
+    ctx.globalAlpha=cloud*(.73+.27*flash)*(1-p);
+    if(p<.25){
+      ctx.fillRect(x,y,3,1);ctx.fillRect(x-1,y-2,1,1);ctx.fillRect(x+3,y-1,1,1);
+    }else{
+      const r=Math.round(p*6);
+      ctx.fillRect(x-r,y,2,1);ctx.fillRect(x+r,y,2,1);
+      ctx.fillRect(x-(r>>1),y-1,r,1);ctx.fillRect(x-(r>>1)+1,y+1,r,1);
+    }
   }
-  // 雨点在水面上的小水花
-  ctx.fillStyle = 'rgba(225,245,255,' + (storm ? 0.5 : 0.32) + ')';
-  for(let i=0;i<16;i++){
-    const h = hash(i*23, Math.floor(t*7)+3);
-    const h2 = hash(i*41, Math.floor(t*7)+11);
-    const x = Math.round(h*viewW()), y = Math.round(h2*viewH());
-    ctx.fillRect(x, y, 2, 1);
-    ctx.fillRect(x-1, y-1, 1, 1);
-    ctx.fillRect(x+2, y-1, 1, 1);
+  ctx.restore();
+}
+function drawRain(t,{cloud,flash}){
+  const w=viewW()+16,h=viewH()+16;
+  const breeze=windVector()?.x;
+  const wind=breeze || -.24-.09*Math.sin(t*.83);
+  const drift=breeze?t*breeze:-.24*t+.09/.83*Math.cos(t*.83);
+  ctx.save();ctx.fillStyle='#d4eeff';
+  for(let i=0;i<96;i++){
+    const near=i<43,speed=(near?208:112)*(1+.25*cloud)+hash(i,3)*48;
+    const v=t*speed,dx=speed*drift;
+    const x=Math.round(((hash(i,11)*w+dx)%w+w)%w)-8;
+    const y=Math.round((hash(i,53)*h+v)%h)-8;
+    const steps=near?3:2,len=near?3:2;
+    ctx.globalAlpha=cloud*((near?.55:.26)+flash*.22);
+    for(let j=0;j<steps;j++)ctx.fillRect(x+Math.round(wind*j*len),y+j*len,1,len);
   }
+  ctx.restore();
+}
+function drawWetHull(t,{cloud,flash}){
+  const x=Math.round(boat.x-cam.x),y=Math.round(boat.y-cam.y);
+  const bow=Math.cos(boat.angle)>=0?1:-1;
+  ctx.save();ctx.translate(x,y);ctx.scale(bow,1);
+  ctx.fillStyle='#cff6ff';ctx.globalAlpha=cloud*(.48+.12*Math.sin(t*4)+flash*.4);
+  ctx.fillRect(2,2,7,1);ctx.fillRect(9,1,4,1);
+  ctx.fillRect(7,6,6,1);ctx.fillRect(12,5,2,1);
+  ctx.restore();
+}
+function drawStormFlash(strength){
+  const w=viewW(),h=viewH(),x=lightningBolt?lightningBolt.x-cam.x:w/2;
+  const y=lightningBolt?lightningBolt.y-cam.y:h/2;
+  const glow=ctx.createRadialGradient(x,y,0,x,y,w*.66);
+  glow.addColorStop(0,'rgba(225,248,255,.52)');
+  glow.addColorStop(.35,'rgba(170,215,255,.29)');
+  glow.addColorStop(1,'rgba(110,160,221,.09)');
+  ctx.save();ctx.globalAlpha=strength;ctx.fillStyle=glow;ctx.fillRect(0,0,w,h);ctx.restore();
 }
 function drawLightning(){
   if(!lightningBolt || lightningBolt.life <= 0) return;
   const tx = lightningBolt.x - cam.x, ty = lightningBolt.y - cam.y;
   ctx.save();
+  ctx.globalAlpha=Math.min(1,lightningBolt.life*7);
   ctx.strokeStyle = 'rgba(236,250,255,0.95)';
   ctx.lineWidth = 2;
   ctx.beginPath();

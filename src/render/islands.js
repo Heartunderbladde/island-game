@@ -61,9 +61,25 @@ function drawNaturalCoast(o,t,light){
     if(crest<=0)continue;
     ctx.globalAlpha=crest*(f.open?.88:.44);
     ctx.fillRect(Math.round(px),Math.round(py+s*.5),Math.max(1,Math.round(s)),1);
+    if(light.cloud && crest>.58){
+      ctx.globalAlpha=light.cloud*crest*(.6+.4*light.flash);
+      ctx.fillStyle='#d3f7ff';
+      ctx.fillRect(Math.round(px)-1,Math.round(py)-1,3,1);
+      ctx.fillStyle=seaWaterColor(3,light);
+    }
   }
   ctx.globalAlpha=1;
   ctx.drawImage(ground,x,y,ground.width*s,ground.height*s);
+  if(light.cloud){
+    ctx.fillStyle='#c7edff';
+    for(let i=0;i<o.shape.main.length;i+=613){
+      if(!o.shape.main[i])continue;
+      const p=islandCellPoint(o,i),gx=Math.round(p.x-cam.x),gy=Math.round(p.y-cam.y);
+      if(gx<0||gy<0||gx>viewW()||gy>viewH())continue;
+      ctx.globalAlpha=light.cloud*(.23+.09*Math.sin(t*3+i)+.5*light.flash);
+      ctx.fillRect(gx-4,gy,8,1);ctx.fillRect(gx-1,gy+2,4,1);
+    }
+  }
   ctx.restore();
 }
 function drawNaturalIsland(o,x,y,t){

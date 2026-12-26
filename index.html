@@ -12905,6 +12905,7 @@ function drawDaylitSea(t,light){
     ctx.fillStyle=band;ctx.fillRect(0,0,w,h);
   }
   drawWaves(t,light,axis,width);
+  if(cloud)drawRainRipples(t,light);
 }
 function drawWaves(t,light,axis,width){
   const gs = 20;
@@ -12946,6 +12947,12 @@ function drawWaves(t,light,axis,width){
         if(phase>.55)ctx.fillRect(x+Math.round(light.sunX*2),y-2,2,1);
         ctx.globalAlpha=1;
       }
+      if(light.cloud && phase>.34){
+        ctx.fillStyle='#c4edff';
+        ctx.globalAlpha=light.cloud*(phase-.34)*(.38+.94*(light.flash||0));
+        ctx.fillRect(x-2,y,5,1);ctx.fillRect(x+3,y+1,2,1);
+        ctx.globalAlpha=1;
+      }
     }
   }
 }
@@ -12962,34 +12969,66 @@ function drawWind(t){
     ctx.lineTo(Math.round(x-w.x*len),Math.round(y-w.y*len));ctx.stroke();
   }
 }
-function drawRain(t){
-  const storm = weather === 'storm';
-  const n = storm ? 95 : 56;
-  const slant = storm ? -2 : -1;
-  ctx.fillStyle = 'rgba(195,225,252,' + (storm ? 0.55 : 0.42) + ')';
-  for(let i=0;i<n;i++){
-    const h = hash(i*17, Math.floor(t*11));
-    const h2 = hash(i*31, Math.floor(t*11)+5);
-    const x = Math.round(h*viewW()), y = Math.round(h2*viewH());
-    const len = storm ? 7 : 4;
-    ctx.fillRect(x, y, 1, len);
-    ctx.fillRect(x+slant, y+len, 1, Math.max(1, len-2));
+// 涟漪先于岛屿与船只绘制。每一滴从水花扩成断开的椭圆，再渐隐。
+function drawRainRipples(t,{cloud,flash=0}){
+  // 水花跟随世界坐标，视野外留出完整波纹的宽度再循环。
+  const w=Math.ceil(viewW())+20,h=Math.ceil(viewH())+20;
+  ctx.save();ctx.fillStyle='#c4efff';
+  for(let i=0;i<48;i++){
+    const age=t*2.2+hash(i,7),k=Math.floor(age),p=age-k;
+    const x=((Math.round(hash(i*37,k+3)*w-cam.x)%w+w)%w)-10;
+    const y=((Math.round(hash(i*23,k+9)*h-cam.y)%h+h)%h)-10;
+    ctx.globalAlpha=cloud*(.73+.27*flash)*(1-p);
+    if(p<.25){
+      ctx.fillRect(x,y,3,1);ctx.fillRect(x-1,y-2,1,1);ctx.fillRect(x+3,y-1,1,1);
+    }else{
+      const r=Math.round(p*6);
+      ctx.fillRect(x-r,y,2,1);ctx.fillRect(x+r,y,2,1);
+      ctx.fillRect(x-(r>>1),y-1,r,1);ctx.fillRect(x-(r>>1)+1,y+1,r,1);
+    }
   }
-  // 雨点在水面上的小水花
-  ctx.fillStyle = 'rgba(225,245,255,' + (storm ? 0.5 : 0.32) + ')';
-  for(let i=0;i<16;i++){
-    const h = hash(i*23, Math.floor(t*7)+3);
-    const h2 = hash(i*41, Math.floor(t*7)+11);
-    const x = Math.round(h*viewW()), y = Math.round(h2*viewH());
-    ctx.fillRect(x, y, 2, 1);
-    ctx.fillRect(x-1, y-1, 1, 1);
-    ctx.fillRect(x+2, y-1, 1, 1);
+  ctx.restore();
+}
+function drawRain(t,{cloud,flash}){
+  const w=viewW()+16,h=viewH()+16;
+  const breeze=windVector()?.x;
+  const wind=breeze || -.24-.09*Math.sin(t*.83);
+  const drift=breeze?t*breeze:-.24*t+.09/.83*Math.cos(t*.83);
+  ctx.save();ctx.fillStyle='#d4eeff';
+  for(let i=0;i<96;i++){
+    const near=i<43,speed=(near?208:112)*(1+.25*cloud)+hash(i,3)*48;
+    const v=t*speed,dx=speed*drift;
+    const x=Math.round(((hash(i,11)*w+dx)%w+w)%w)-8;
+    const y=Math.round((hash(i,53)*h+v)%h)-8;
+    const steps=near?3:2,len=near?3:2;
+    ctx.globalAlpha=cloud*((near?.55:.26)+flash*.22);
+    for(let j=0;j<steps;j++)ctx.fillRect(x+Math.round(wind*j*len),y+j*len,1,len);
   }
+  ctx.restore();
+}
+function drawWetHull(t,{cloud,flash}){
+  const x=Math.round(boat.x-cam.x),y=Math.round(boat.y-cam.y);
+  const bow=Math.cos(boat.angle)>=0?1:-1;
+  ctx.save();ctx.translate(x,y);ctx.scale(bow,1);
+  ctx.fillStyle='#cff6ff';ctx.globalAlpha=cloud*(.48+.12*Math.sin(t*4)+flash*.4);
+  ctx.fillRect(2,2,7,1);ctx.fillRect(9,1,4,1);
+  ctx.fillRect(7,6,6,1);ctx.fillRect(12,5,2,1);
+  ctx.restore();
+}
+function drawStormFlash(strength){
+  const w=viewW(),h=viewH(),x=lightningBolt?lightningBolt.x-cam.x:w/2;
+  const y=lightningBolt?lightningBolt.y-cam.y:h/2;
+  const glow=ctx.createRadialGradient(x,y,0,x,y,w*.66);
+  glow.addColorStop(0,'rgba(225,248,255,.52)');
+  glow.addColorStop(.35,'rgba(170,215,255,.29)');
+  glow.addColorStop(1,'rgba(110,160,221,.09)');
+  ctx.save();ctx.globalAlpha=strength;ctx.fillStyle=glow;ctx.fillRect(0,0,w,h);ctx.restore();
 }
 function drawLightning(){
   if(!lightningBolt || lightningBolt.life <= 0) return;
   const tx = lightningBolt.x - cam.x, ty = lightningBolt.y - cam.y;
   ctx.save();
+  ctx.globalAlpha=Math.min(1,lightningBolt.life*7);
   ctx.strokeStyle = 'rgba(236,250,255,0.95)';
   ctx.lineWidth = 2;
   ctx.beginPath();
@@ -13343,10 +13382,17 @@ function drawBuilding(bx, by, kind, t, level, running=true, bank=null){
   ctx.scale(bsc, bsc);
   const R = (x,y,w,h,c) => { ctx.fillStyle = c; ctx.fillRect(x,y,w,h); };
   const E = (x,y,rx,ry,c) => { ctx.fillStyle = c; ell(x,y,rx,ry); };
+  const wetRoof=(x,y,w)=>{
+    if(!frameLight?.cloud)return;
+    ctx.save();ctx.globalAlpha=frameLight.cloud*(.55+.11*Math.sin(t*2+bx)+.34*frameLight.flash);
+    R(x+4,y-4,w-8,1,'#bce4fa');R(x+1,y+1,Math.ceil(w*.4),1,'#e1f7ff');
+    R(x+w-6,y-1,4,1,'#bce4fa');ctx.restore();
+  };
   const roof = (x,y,w,c) => {
     R(x-2,y+3,w+4,2,'rgba(30,20,15,0.35)');
     R(x,y+1,w,3,c);R(x+2,y-2,w-4,3,c);R(x+4,y-4,w-8,2,c);
     R(x+2,y-2,w-4,1,'rgba(255,255,255,0.16)');
+    wetRoof(x,y,w);
   };
   const log = (x,y,w) => {
     R(x,y,w,3,'#6d4424');R(x+1,y,w-2,1,'#a97646');R(x,y,2,3,'#d1a66c');R(x+1,y+1,1,1,'#6d4424');
@@ -13538,6 +13584,7 @@ function drawBuilding(bx, by, kind, t, level, running=true, bank=null){
   } else {
     R(-16,-11,28,13,'#6a523a');roof(-17,-15,30,'#3e3226');R(-4,-6,7,8,'#2a2018');barrel(11,0);
   }
+  if(kind==='house' && level===1)wetRoof(-15,-12,28);
   ctx.restore();
 }
 const HOUSE_STAGE_NAMES=['营地木棚','木屋','石基木楼','潮汐庄园'];
@@ -14106,9 +14153,25 @@ function drawNaturalCoast(o,t,light){
     if(crest<=0)continue;
     ctx.globalAlpha=crest*(f.open?.88:.44);
     ctx.fillRect(Math.round(px),Math.round(py+s*.5),Math.max(1,Math.round(s)),1);
+    if(light.cloud && crest>.58){
+      ctx.globalAlpha=light.cloud*crest*(.6+.4*light.flash);
+      ctx.fillStyle='#d3f7ff';
+      ctx.fillRect(Math.round(px)-1,Math.round(py)-1,3,1);
+      ctx.fillStyle=seaWaterColor(3,light);
+    }
   }
   ctx.globalAlpha=1;
   ctx.drawImage(ground,x,y,ground.width*s,ground.height*s);
+  if(light.cloud){
+    ctx.fillStyle='#c7edff';
+    for(let i=0;i<o.shape.main.length;i+=613){
+      if(!o.shape.main[i])continue;
+      const p=islandCellPoint(o,i),gx=Math.round(p.x-cam.x),gy=Math.round(p.y-cam.y);
+      if(gx<0||gy<0||gx>viewW()||gy>viewH())continue;
+      ctx.globalAlpha=light.cloud*(.23+.09*Math.sin(t*3+i)+.5*light.flash);
+      ctx.fillRect(gx-4,gy,8,1);ctx.fillRect(gx-1,gy+2,4,1);
+    }
+  }
   ctx.restore();
 }
 function drawNaturalIsland(o,x,y,t){
@@ -16252,7 +16315,18 @@ function islandDaylight(o){
   for(const p of [o.smithyPos,o.armoryPos,o.dockPos])if(p)castDayShadow(p.x-cam.x,p.y-cam.y,19,20);
   for(const b of o.campBuildings||[])if(b.hp>0)castDayShadow(b.x-cam.x,b.y-cam.y+3,22,24);
 }
-function drawAmbientLight(light){
+function drawCloudLight(t,cloud){
+  // 云隙的冷光缓慢扫过水面与陆地，远处的水汽稍亮。
+  const w=viewW(),h=viewH(),drift=.13*Math.sin(t*.22+cam.y*.003);
+  const veil=ctx.createLinearGradient(0,0,w*.045,h);
+  veil.addColorStop(0,'rgba(182,220,239,.29)');
+  veil.addColorStop(.3+drift,'rgba(57,108,148,.14)');
+  veil.addColorStop(.55+drift,'rgba(152,211,240,.19)');
+  veil.addColorStop(.88+drift*.6,'rgba(8,36,69,.23)');
+  veil.addColorStop(1,'rgba(96,152,185,.13)');
+  ctx.save();ctx.globalAlpha=cloud;ctx.fillStyle=veil;ctx.fillRect(0,0,w,h);ctx.restore();
+}
+function drawAmbientLight(light,t){
   const {dawn,dusk,night,cloud,clear}=light;
   const tint=(rgb,alpha)=>{
     if(alpha<=0)return;
@@ -16261,8 +16335,8 @@ function drawAmbientLight(light){
   };
   tint('255,174,83',dawn*.24*clear);
   tint('255,111,46',dusk*.28*clear);
-  tint('90,118,139',cloud*.36);
-  tint('6,20,49',night*.43+cloud*.12);
+  if(cloud)drawCloudLight(t,cloud);
+  tint('6,20,49',night*.43+cloud*.085);
   if(!night)return;
   // 火堆与窗口用几层低透明度的像素暖色，夜幕下仍看得清。
   function lamplight(p,r){
@@ -16276,9 +16350,22 @@ function drawAmbientLight(light){
         ctx.fillRect(x-w,y+j,2*w+1,1);
       }
     }
+    if(cloud){
+      const halo=ctx.createRadialGradient(x,y,0,x,y,r*1.9);
+      halo.addColorStop(0,'rgba(255,188,91,'+night*cloud*.19+')');
+      halo.addColorStop(1,'rgba(255,155,64,0)');
+      ctx.fillStyle=halo;ctx.fillRect(x-2*r,y-2*r,4*r,4*r);
+      ctx.fillStyle='#ffbb67';
+      for(let i=0;i<6;i++){
+        ctx.globalAlpha=night*cloud*(.32-i*.045);
+        ctx.fillRect(x-4+Math.round(2*Math.sin(t*3+i*5)),y+8+i*2,9-i,1);
+      }
+      ctx.globalAlpha=1;
+    }
   }
   ctx.save();
   ctx.globalCompositeOperation='lighter';
+  if(cloud)lamplight(boat,9);
   for(const o of islands){
     if(o.firePos)lamplight(o.firePos,16);
     for(const b of o.buildings)if(b.pos && !b.ruined)lamplight(b.pos,7);
@@ -16289,6 +16376,7 @@ function render(t){
   ctx.save();
   ctx.scale(RENDER_SCALE*viewScale, RENDER_SCALE*viewScale);
   frameLight=sceneDaylight();
+  frameLight.flash=Math.min(1,Math.max(0,lightningFlash)/.35)**2;
   drawDaylitSea(t,frameLight);
   drawWind(t);
   for(const o of islands){drawIsland(o,t);islandDaylight(o)}
@@ -16301,6 +16389,7 @@ function render(t){
   if(monster) drawMonster(monster, t);
   castDayShadow(boat.x-cam.x,boat.y-cam.y,16,21);
   drawBoat(t);
+  if(frameLight.cloud)drawWetHull(t,frameLight);
   drawAutoNavWorld(t);
   if(nearIsl && !state.docked){
     ctx.strokeStyle = 'rgba(255,255,255,' + (0.35 + 0.25*Math.sin(t*3)).toFixed(2) + ')';
@@ -16381,14 +16470,11 @@ function render(t){
     ctx.strokeStyle = 'rgba(' + f.color + ',' + Math.min(1, f.life*2).toFixed(2) + ')';
     ctx.beginPath(); ctx.arc(Math.round(f.x-cam.x), Math.round(f.y-cam.y), f.r, 0, Math.PI*2); ctx.stroke();
   }
-  if(weather === 'rain' || weather === 'storm') drawRain(t);
-  drawAmbientLight(frameLight);
+  drawAmbientLight(frameLight,t);
+  if(frameLight.cloud)drawRain(t,frameLight);
+  if(frameLight.flash)drawStormFlash(frameLight.flash);
   frameLight=null;
   drawLightning();
-  if(lightningFlash > 0){
-    ctx.fillStyle = 'rgba(230,245,255,' + Math.min(0.55, lightningFlash*1.4).toFixed(2) + ')';
-    ctx.fillRect(0, 0, VW, VH);
-  }
   ctx.restore();
   drawBoarding(t);
 }

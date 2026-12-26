@@ -6,10 +6,17 @@ function drawBuilding(bx, by, kind, t, level, running=true, bank=null){
   ctx.scale(bsc, bsc);
   const R = (x,y,w,h,c) => { ctx.fillStyle = c; ctx.fillRect(x,y,w,h); };
   const E = (x,y,rx,ry,c) => { ctx.fillStyle = c; ell(x,y,rx,ry); };
+  const wetRoof=(x,y,w)=>{
+    if(!frameLight?.cloud)return;
+    ctx.save();ctx.globalAlpha=frameLight.cloud*(.55+.11*Math.sin(t*2+bx)+.34*frameLight.flash);
+    R(x+4,y-4,w-8,1,'#bce4fa');R(x+1,y+1,Math.ceil(w*.4),1,'#e1f7ff');
+    R(x+w-6,y-1,4,1,'#bce4fa');ctx.restore();
+  };
   const roof = (x,y,w,c) => {
     R(x-2,y+3,w+4,2,'rgba(30,20,15,0.35)');
     R(x,y+1,w,3,c);R(x+2,y-2,w-4,3,c);R(x+4,y-4,w-8,2,c);
     R(x+2,y-2,w-4,1,'rgba(255,255,255,0.16)');
+    wetRoof(x,y,w);
   };
   const log = (x,y,w) => {
     R(x,y,w,3,'#6d4424');R(x+1,y,w-2,1,'#a97646');R(x,y,2,3,'#d1a66c');R(x+1,y+1,1,1,'#6d4424');
@@ -201,6 +208,7 @@ function drawBuilding(bx, by, kind, t, level, running=true, bank=null){
   } else {
     R(-16,-11,28,13,'#6a523a');roof(-17,-15,30,'#3e3226');R(-4,-6,7,8,'#2a2018');barrel(11,0);
   }
+  if(kind==='house' && level===1)wetRoof(-15,-12,28);
   ctx.restore();
 }
 const HOUSE_STAGE_NAMES=['营地木棚','木屋','石基木楼','潮汐庄园'];
