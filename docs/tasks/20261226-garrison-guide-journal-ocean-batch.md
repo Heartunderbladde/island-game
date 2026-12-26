@@ -3,8 +3,9 @@
 > 前置：`20261226-seagull-upgrade-resource-flip` 已合并；本批从最新 `origin/main` 开分支。
 
 - 分支：`codex/20261226-garrison-guide-journal-ocean`。
-- 顺序：P1→P5，每任务单独 commit；P6 全量回归、合并、推送 `main`。
+- 顺序：P0→P5，每任务单独 commit；P6 全量回归、合并、推送 `main`。
 - 关键口径：
+  - 追加 debug：小地图点击（海域/已知岛）必须实际自动航行，不能让升级/装备/科技/情报/日志面板、实验室引导、教程或停靠状态静默卡在 `autoNavPaused`；普通面板让位，真正模态仍保留守卫。
   - 图一的“驻守 X 人 · 生产 X”和长段说明从岛屿面板移除，详细内容移到驻守栏末尾 `i`；`驻守管理` 改成与升级卡统一画风的紧凑卡片。
   - 图二的“住房已满”旁增加“去建造居民房屋”；停靠时直接打开/定位房屋建造卡，海上提示先停靠，不自动扣料。
   - 新引导中的“第二个最近小岛”按当前所在岛算第 1 个，目标取最近的下一个普通可探索岛；排除海盗/守卫/Boss 岛。触发条件为当前岛五类资源库存全部耗尽。
@@ -15,6 +16,7 @@
 
 | 顺序 | 用户编号/截图 | 任务单 | 交付 |
 | --- | --- | --- | --- |
+| P0 | 追加 debug | [20261226-minimap-auto-nav-debug.md](20261226-minimap-auto-nav-debug.md) | 修复小地图点击海域/岛屿自动前往静默失效 |
 | P1 | 图一 + 图二 + 驻守 | [20261226-garrison-ui-housing-cta.md](20261226-garrison-ui-housing-cta.md) | 驻守说明入 `i`、驻守管理卡片化、住房已满快捷建造入口 |
 | P2 | 1 | [20261226-stone-gather-sfx.md](20261226-stone-gather-sfx.md) | 修改石料采集音效 |
 | P3 | 2 | [20261226-next-island-guide.md](20261226-next-island-guide.md) | 资源采尽后的下一岛引导、虚线/地图位置/一键或手动航行 |
@@ -24,6 +26,7 @@
 
 ## 边界
 
+- P0 只修小地图点击海域/已知岛的自动航行资格、普通面板让位和停靠一键起航；不改寻路、船速、战斗、迷雾、真正模态流程或其它快捷键。
 - P1 只改驻守/住房相关信息归属和 UI；不改驻守分配、岗位规则、生产/巡逻/维修/货船/装备数值，不新建住房或自动扣材料。
 - P2 只改 `stone` 采集音色；不改触发时机、冷却、其它资源音效、音量偏好与采集速度。
 - P3 只加下一岛引导；不改采集量、岛屿生成、自动航行核心、天气、战斗或地图已知规则；手动航行不被强制接管。
@@ -41,7 +44,7 @@
 
 ## P6：收尾
 
-1. 确认工作区干净、分支包含 P1-P5 且接上最新 `origin/main`；有变化先 rebase 并适配。
+1. 确认工作区干净、分支包含 P0-P5 且接上最新 `origin/main`；有变化先 rebase 并适配。
 2. 运行：
 
 ```powershell
@@ -61,12 +64,12 @@ git push origin main
 ```
 
 不 force push；失败时保留分支并报告。
-4. 确认 `origin/main` 与 GitHub Pages 已更新；报告只写：分支/提交、改动文件、驻守/音效/引导/任务/音频结果、测试结果、线上状态、遗留风险。
+4. 确认 `origin/main` 与 GitHub Pages 已更新；报告只写：分支/提交、改动文件、小地图自动航行/驻守/音效/引导/任务/音频结果、测试结果、线上状态、遗留风险。
 
 ## 交接提示词
 
 ```text
 先读 AGENTS.md 和 docs/tasks/20261226-garrison-guide-journal-ocean-batch.md。
-从最新 origin/main 开 codex/20261226-garrison-guide-journal-ocean，按顺序连续完成 P1-P5，每任务单独 commit，不等确认；P6 跑全量回归、合并并推送 main。
+从最新 origin/main 开 codex/20261226-garrison-guide-journal-ocean，按顺序连续完成 P0-P5，每任务单独 commit，不等确认；P6 跑全量回归、合并并推送 main。
 只读 AGENTS.md、总纲、当前任务单和列出的文件；不要读旧任务单、index.html、dist、docs/history 或无关临时文件。
 ```
