@@ -31,6 +31,18 @@ module.exports=async({run,dock})=>{
         check(c.carry?.k===k&&c.carry.n===20-o.res[k]&&c.carry.n>0,'took '+k);
         check(calls.length===1&&calls.pop().kind===k&&sounds.length,'one sound '+k);
         voices.push(sounds[0].slice(0,4));
+        if(k==='stone'){
+          const [impact,grit]=sounds;
+          check(impact[0]==='tone'&&impact[3]==='triangle'&&impact[1]<300&&impact[5]<120&&impact[2]<.07,'short low impact');
+          check(grit[0]==='noise'&&grit[3]==='bandpass'&&grit[4]<1100&&grit[6]<450&&grit[1]<.08,'low gravel');
+          clock.currentTime+=.159;
+          SFX.gather('stone',true);
+          check(sounds.length===2,'stationed hit shares cooldown');
+          clock.currentTime+=.002;
+          SFX.gather('stone',true);
+          check(sounds.length===4&&sounds[2][4]<impact[4]&&sounds[3][2]<grit[2],'quieter after 160ms');
+          calls.length=0;
+        }
         sounds.length=0;
       }
       check(new Set(voices.map(v=>v[0]+v[2])).size===5,'different envelopes');

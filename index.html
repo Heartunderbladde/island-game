@@ -1546,8 +1546,8 @@ const SFX = {
         this.tone(310*pitch,.085,'triangle',v,125*pitch);
         this.noise(.04,v*.5,'lowpass',820,.5,300,random);break;
       case 'stone':
-        this.tone(1350*pitch,.09,'sine',v*.8,1120*pitch);
-        this.noise(.035,v*.4,'bandpass',1850,1,900,random);break;
+        this.tone(225*pitch,.055,'triangle',v*.85,96*pitch);
+        this.noise(.065,v*.75,'bandpass',960*pitch,.8,360*pitch,random);break;
       case 'fiber':
         this.noise(.105,v,'bandpass',2100*pitch,.7,580*pitch,random);break;
       case 'food':
