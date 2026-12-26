@@ -330,6 +330,24 @@ function syncCampfire(o,threats){
     c.ukulele=!!c.campSeat && players-->0;
   }
 }
+// 临时记住被自卫打断的警报，不改变其他船员的协助与掩护目标。
+const interruptedRaid=new WeakMap();
+function crewRaidResponse(o,c,threats){
+  const saved=interruptedRaid.get(c);
+  const alert=saved&&threats.includes(saved.alert)&&saved.alert.hp>0&&insideIsland(o,saved.alert.x,saved.alert.y)
+    ?saved.alert:raiderAlertTarget(o,c,threats);
+  const weapon=crewWeapon(c);
+  let attacker=null,nearest=Infinity;
+  for(const b of o.beasts){
+    if(!b.aggro||b.target!==c||b.isRaider||b.isCampPirate||b.isBoss||b.hp<=0)continue;
+    const d=Math.hypot(c.x-b.x,c.y-b.y);
+    const reach=weapon?.type==='musket'?weapon.range:combatRadius(c)+combatRadius(b)+5;
+    if(d<=reach+24&&d<nearest){attacker=b;nearest=d}
+  }
+  if(attacker)interruptedRaid.set(c,{alert,attacker});
+  else interruptedRaid.delete(c);
+  return attacker||alert;
+}
 function updateCrew(dt){
   updateBattleWounds(dt);
   if(!state.docked) return;
@@ -359,8 +377,14 @@ function updateCrew(dt){
     if(c.delay > 0){ c.delay -= dt; continue; }
     const x0=c.x,y0=c.y;
     const canRespond=c.hp>0&&!c.hidden&&!['explore','down','injured','flee'].includes(c.st)&&(c.st!=='rest'||c.hp>=crewMaxHp(c)*.62);
+    const interrupted=interruptedRaid.get(c);
+    if(interrupted&&(!canRespond||c.target!==interrupted.attacker||!threats.length)){
+      interruptedRaid.delete(c);
+      if(canRespond&&c.st==='fight'&&c.target===interrupted.attacker&&
+        (!c.target.aggro||c.target.target!==c||c.target.hp<=0))finishCombat(c);
+    }
     if(canRespond && threats.some(b=>b.hp>0)){
-      const target=raiderAlertTarget(o,c,threats);
+      const target=crewRaidResponse(o,c,threats);
       if(c.st!=='fight'||c.target!==target){
         c.target=target; c.st='fight'; c.route=null; c.crossing=false;
         c.pk=null; c.pick=null; c.atkT=Math.min(c.atkT||0,.25);

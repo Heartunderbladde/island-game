@@ -142,7 +142,9 @@ function updateShoreRaid(p, dt){
   p.angle = Math.atan2(dy,dx);
 }
 function pirateSupportFire(p,dt){
-  const cands=ships.filter(s=>s.hp>0).concat([boat]);let best=null,bd=Infinity;
+  const cands=ships.filter(s=>s.hp>0);
+  if(pirateTargetValid(boat))cands.push(boat);
+  let best=null,bd=Infinity;
   for(const t of cands){const d=Math.hypot(t.x-p.x,t.y-p.y);if(d<bd){bd=d;best=t}}
   p.target=best;p.targetIsBoat=best===boat;p.fireT-=dt;
   if(best&&bd<175&&p.fireT<=0){p.fireT=p.kind.fireCD+rnd(-0.2,0.3);pballs.push({x:p.x,y:p.y,tx:best.x,ty:best.y,target:best,targetIsBoat:best===boat,dmg:p.dmg})}

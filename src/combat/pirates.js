@@ -78,7 +78,7 @@ function updatePirates(dt){
     if(d <= Math.max(3, s)){
       pballs.splice(i, 1);
       const t = b.target;
-      const hit = (pirateTargetValid(t) || t === boat) && Math.hypot(b.tx-t.x, b.ty-t.y) < 10;
+      const hit = pirateTargetValid(t) && Math.hypot(b.tx-t.x, b.ty-t.y) < 10;
       if(hit){
         cannonBurst('hull',b.tx,b.ty,{lethal:t.hp<=(b.dmg||4)});
         if(t === boat){
