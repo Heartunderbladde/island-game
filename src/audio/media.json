@@ -2,6 +2,6 @@
   "rainAmbience": [],
   "rainImpact": [],
   "seagull": [],
-  "waves": [],
+  "waves": ["audio/waves-BV1hi4y187jn.ogg"],
   "ukulele": []
 }

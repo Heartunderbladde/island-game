@@ -1,4 +1,11 @@
-# 背景音乐署名与授权（Music Credits & Licenses）
+# 环境音与背景音乐署名
+
+## 海浪环境音
+
+- 素材取自 [8小时整晚伴着海浪入睡，在圣朱利亚海滩上沉睡的海洋之声](https://www.bilibili.com/video/BV1hi4y187jn/)（Bilibili BV1hi4y187jn，音轨 30280）。此录音的授权独立于下方背景音乐，公开分发前需确认授权。
+- 文件 `audio/waves-BV1hi4y187jn.ogg` 只选取 07:00–10:08。用 45 Hz 高通减轻低频风噪，首尾等功率交叉淡化 8 秒，增益 +5 dB。成品为 180 秒立体声 Ogg Opus，48 kHz，目标码率 80 kb/s，实测综合响度 −22.6 LUFS，真峰值 −3.4 dBTP。
+
+## 背景音乐署名与授权（Music Credits & Licenses）
 
 本目录中用于日常与战斗背景音乐的以下两个 MP3 文件，均来自作曲者 **Kevin MacLeod（incompetech.com）** 官方曲库，采用 **Creative Commons Attribution 4.0 International（CC BY 4.0）** 授权。
 
