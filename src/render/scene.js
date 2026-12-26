@@ -104,6 +104,7 @@ function render(t){
   frameLight=sceneDaylight();
   frameLight.flash=Math.min(1,Math.max(0,lightningFlash)/.35)**2;
   drawDaylitSea(t,frameLight);
+  drawDolphins();
   drawWind(t);
   for(const o of islands){drawIsland(o,t);islandDaylight(o)}
   for(const c of crates) drawCrate(c, t);

@@ -150,6 +150,7 @@ function loop(ts){
   }
   spreadIslandPeopleVisuals();
   focusGarrisonCamera();
+  updateDolphins(dt);
   render(t);
   drawMini();
   if($('bigMap').open && (newSea || t-chart.lastDraw>=.2))drawBigMap(t);

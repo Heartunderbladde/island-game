@@ -96,6 +96,127 @@ function drawWaves(t,light,axis,width){
     }
   }
 }
+// 海豚只存在于海面绘制层。独立随机流不会消耗遭遇、天气或战斗的随机数。
+const dolphinRandom=seededRandom(Date.now()>>>0);
+const dolphins=[];
+let dolphinWait=20+30*dolphinRandom();
+const DOLPHIN_AIR=1.08, DOLPHIN_LIFE=DOLPHIN_AIR+.52;
+function dolphinLaneClear(x,y){
+  // 包含整个抛物线、尾鳍和落水水花。内湖和海湾中的陆格都不算外海。
+  if(x<50||x>WORLD_W-50||y<40||y>WORLD_H-12)return false;
+  const near=p=>p && Math.abs(p.x-x)<72 && p.y>y-60 && p.y<y+38;
+  if(near(boat)||ships.some(near)||pirates.some(near))return false;
+  for(const o of islands){
+    if(near(o.jetty?.edge)||near(o.dockPos))return false;
+    if(Math.hypot(x-o.x,y-o.y)>o.R+66)continue;
+    if(!o.shape)return false;
+    const step=o.islandScale*.9;
+    for(let j=y-40;j<=y+12;j+=step)for(let i=x-50;i<=x+50;i+=step){
+      const k=islandPixel(o,i,j);
+      if(k>=0&&!o.shape.sea[k])return false;
+    }
+  }
+  return true;
+}
+function dolphinSpot(random){
+  const focus=camFocus(),w=viewW(),h=viewH();
+  const left=Math.max(cam.x+51,focus.x-205),right=Math.min(cam.x+w-51,focus.x+205);
+  const top=Math.max(cam.y+41,focus.y-116),bottom=Math.min(cam.y+h-13,focus.y+132);
+  if(left>=right||top>=bottom)return null;
+  const r=ctx.canvas.getBoundingClientRect();
+  const visible=(x,y)=>document.elementFromPoint(r.left+(x-cam.x)*r.width/w,r.top+(y-cam.y)*r.height/h)===ctx.canvas;
+  for(let i=0;i<64;i++){
+    const x=Math.round(left+random()*(right-left)),y=Math.round(top+random()*(bottom-top));
+    if(dolphins.some(d=>Math.abs(d.x-x)<90&&Math.abs(d.y-y)<46))continue;
+    if(!visible(x,y-24)||!visible(x-32,y)||!visible(x+32,y)||!dolphinLaneClear(x,y))continue;
+    return {x,y};
+  }
+  return null;
+}
+function updateDolphins(dt,random=dolphinRandom){
+  for(let i=dolphins.length-1;i>=0;i--){
+    const d=dolphins[i];
+    d.age+=dt;
+    if(d.age>=DOLPHIN_LIFE)dolphins.splice(i,1);
+  }
+  dolphinWait=Math.max(0,dolphinWait-dt);
+  if(dolphinWait||dolphins.length||!story.seen||observation||$('bigMap').open)return;
+  const count=random()<.35?2:1,dir=random()<.5?1:-1;
+  for(let i=0;i<count;i++){
+    const spot=dolphinSpot(random);
+    if(!spot)break;
+    dolphins.push({...spot,dir,age:-i*.28});
+  }
+  dolphinWait=dolphins.length?20+30*random():4;
+}
+// 透明像素母版。按速度方向生成九个姿态，尾柄在起跳和入水时反向摆动。
+const dolphinFrames=(()=>{
+  const rows=[
+    '..........kkk',
+    '...........kbkk',
+    '...........kbbbk',
+    '.........kkkbbbhkkkk',
+    '.......kkbbbhhhhhhhbkk',
+    'kk....kbbhhhhsssssssbk',
+    '.kk..kbhhsssssssssksskkk',
+    '..kksbhssssssssssskhssshkkk',
+    '...kbssssswwwwwwwwwwwwwwkk',
+    '..kkbwwwwwwbbbswwwwwkkkk',
+    '.kk.kkk.kkkksbbkkk',
+    'kk..........ksbk',
+    '.............kbk',
+    '..............kk'
+  ];
+  const palette={k:'#092e49',b:'#285e87',s:'#569ac2',h:'#9be1f2',w:'#def6ed'};
+  return Array.from({length:9},(_,i)=>{
+    const frame=document.createElement('canvas');
+    frame.width=frame.height=32;
+    const c=frame.getContext('2d'),u=i/8;
+    const angle=Math.atan2((2*u-1)*98,64),cs=Math.cos(angle),sn=Math.sin(angle);
+    for(let y=-16;y<16;y++)for(let x=-16;x<16;x++){
+      const a=Math.round(x*cs+y*sn)+13;
+      const flex=Math.max(0,8-a)*.42*Math.cos(u*Math.PI*2);
+      const b=Math.round(y*cs-x*sn-flex)+7;
+      const color=palette[rows[b]?.[a]];
+      if(color){c.fillStyle=color;c.fillRect(x+16,y+16,1,1)}
+    }
+    return frame;
+  });
+})();
+function dolphinSplash(x,age){
+  const p=age/.52;
+  if(p<0||p>=1)return;
+  ctx.save();ctx.translate(x,0);
+  ctx.globalAlpha=(1-p)*.86;ctx.fillStyle='#b7f6fa';
+  const r=Math.round(5+10*p);
+  for(const side of [-1,1]){
+    ctx.fillRect(side*r-2,0,5,1);ctx.fillRect(side*(r-3)-2,1,4,1);
+    ctx.fillRect(side*(r-5)-2,-1,5,1);
+    for(let i=0;i<4;i++){
+      const a=Math.min(1,p*(1.4+i*.22));
+      ctx.fillRect(Math.round(side*(1+a*(6+i*2))),Math.round(-a*(1-a)*(39-i*8)),2,2);
+    }
+  }
+  ctx.fillStyle='#fff';ctx.fillRect(-4,2,8,1);ctx.restore();
+}
+function drawDolphins(){
+  for(const d of dolphins){
+    if(d.age<0)continue;
+    const u=Math.min(1,d.age/DOLPHIN_AIR),x=Math.round(64*u-32);
+    const y=Math.round(11-140*u*(1-u));
+    ctx.save();ctx.translate(Math.round(d.x-cam.x),Math.round(d.y-cam.y));
+    ctx.scale(d.dir,1);
+    if(u<1){
+      ctx.fillStyle='rgba(5,43,74,.35)';ell(x,2,9,2);
+      const frame=dolphinFrames[Math.round(8*u)],h=Math.min(32,16-y);
+      ctx.imageSmoothingEnabled=false;
+      ctx.drawImage(frame,0,0,32,h,x-16,y-16,32,h);
+    }
+    dolphinSplash(-30,d.age);
+    dolphinSplash(30,d.age-DOLPHIN_AIR+.09);
+    ctx.restore();
+  }
+}
 function drawWind(t){
   if(!isWindy()) return;
   const w = windVector(), W = viewW(), H = viewH();
