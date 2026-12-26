@@ -143,12 +143,12 @@ function drawIslandOccupants(o,t){
     if(bd.type==='laboratory') drawLabProgress(bx,by,bd);
     const blv = bd.level || 1;
     for(let li=0;li<blv;li++){ctx.fillStyle=bd.ruined?'#8b8174':'#ffd94a';ctx.fillRect(bx-7+li*4,by+12,3,2)}
-    if(!bd.ruined && blv >= 2 && !BUILDINGS[bd.type]?.interval){
+    if(!bd.ruined && blv >= 2 && bd.type!=='laboratory' && !BUILDINGS[bd.type]?.interval){
       const sy = Math.round(Math.sin(t*2 + bd.pos.x)*1);
       ctx.fillStyle = 'rgba(220,220,230,0.55)';
       ctx.fillRect(bx+6,by-23-sy,2,2);ctx.fillRect(bx+8,by-28-sy,3,3);
     }
-    if(!bd.ruined && blv >= 4 && bd.type!=='house'){
+    if(!bd.ruined && blv >= 4 && bd.type!=='house' && bd.type!=='laboratory'){
       ctx.strokeStyle = 'rgba(255,217,74,'+(0.4+0.3*Math.sin(t*3)).toFixed(2)+')';
       ctx.strokeRect(bx-27,by-32,54,45);
     }

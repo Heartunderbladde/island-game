@@ -17,8 +17,7 @@ function finishConstruction(job,done){
   if(!constructionJobs.size) $('dockPanel').classList.remove('showConstruction');
 }
 function startConstruction(o,b){
-  // 房屋没有产出周期，但建造和升级同样走施工演出。
-  if((!BUILDINGS[b.type].interval && b.type !== 'house') || state.docked!==o){buildBurst(b.pos.x,b.pos.y);return}
+  if((!BUILDINGS[b.type].interval && !['house','laboratory'].includes(b.type)) || state.docked!==o){buildBurst(b.pos.x,b.pos.y);return}
   if(b.construction) finishConstruction(b.construction,false);
   const p=b.pos,spot=islandSpreadSpot(o,p.x,p.y,0,19+(b.level-1)*2);
   const distance=c=>Math.hypot(c.x-spot.x,c.y-spot.y);

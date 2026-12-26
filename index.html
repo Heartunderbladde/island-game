@@ -7446,8 +7446,7 @@ function finishConstruction(job,done){
   if(!constructionJobs.size) $('dockPanel').classList.remove('showConstruction');
 }
 function startConstruction(o,b){
-  // 房屋没有产出周期，但建造和升级同样走施工演出。
-  if((!BUILDINGS[b.type].interval && b.type !== 'house') || state.docked!==o){buildBurst(b.pos.x,b.pos.y);return}
+  if((!BUILDINGS[b.type].interval && !['house','laboratory'].includes(b.type)) || state.docked!==o){buildBurst(b.pos.x,b.pos.y);return}
   if(b.construction) finishConstruction(b.construction,false);
   const p=b.pos,spot=islandSpreadSpot(o,p.x,p.y,0,19+(b.level-1)*2);
   const distance=c=>Math.hypot(c.x-spot.x,c.y-spot.y);
@@ -13499,7 +13498,7 @@ function drawBuilding(bx, by, kind, t, level, running=true, bank=null){
   level = level || 1;
   ctx.save();
   ctx.translate(bx, by);
-  const bsc = kind==='house' ? ([0.72,1,1.14,1.28][level-1]||1) : (1 + (level-1)*0.12);
+  const bsc = kind==='house' ? ([0.72,1,1.14,1.28][level-1]||1) : kind==='laboratory'?1:(1 + (level-1)*0.12);
   ctx.scale(bsc, bsc);
   const R = (x,y,w,h,c) => { ctx.fillStyle = c; ctx.fillRect(x,y,w,h); };
   const E = (x,y,rx,ry,c) => { ctx.fillStyle = c; ell(x,y,rx,ry); };
@@ -13661,11 +13660,7 @@ function drawBuilding(bx, by, kind, t, level, running=true, bank=null){
     R(17,-8,2,7,'#aebdc2');R(17,-2,5,2,'#aebdc2');barrel(15,0,'#6a8aa8');
     if(running){R(13,1,1,2,Math.sin(t*5)>0?'#7fd4f5':'#4aa8e0');R(19,0,1,1,'#8fd3ff');}
   } else if(kind === 'laboratory'){
-    R(-18,2,36,4,'#455565');R(-16,-12,30,15,'#49677a');roof(-18,-17,34,'#263c50');
-    R(-12,-8,8,7,'#b8e5ef');R(5,-8,7,7,'#b8e5ef');R(-9,-8,1,7,'#edf6ff');R(8,-8,1,7,'#edf6ff');
-    R(-2,-8,6,11,'#182c3a');R(-13,0,26,2,'#a9c6d4');
-    E(0,-12,4,5,'rgba(90,210,220,.35)');R(-2,-15,4,8,'#8fd3d8');E(0,-7,4,3,'#6fe0c0');R(-1,-19,2,5,'#d8f4ff');
-    R(12,-22,2,12,'#a9c6d4');R(10,-23,6,2,'#ffe5a0');smoke(13,-25,.5);
+    drawLabStage(level,R,E,roof);
   } else if(kind === 'clinic'){
     R(-18,2,36,4,'#4d5c52');R(-16,-12,30,15,'#d0d9d2');roof(-18,-17,34,'#527068');
     R(-4,-8,8,11,'#31453f');R(-12,-8,6,6,'#9fd5e8');R(7,-8,6,6,'#9fd5e8');
@@ -13707,6 +13702,40 @@ function drawBuilding(bx, by, kind, t, level, running=true, bank=null){
   }
   if(kind==='house' && level===1)wetRoof(-15,-12,28);
   ctx.restore();
+}
+// 从观测舱向两侧扩建，保留中央发光的玻璃烧瓶。
+function drawLabStage(lv,R,E,roof){
+  const ink='#182c3a',steel='#49677a',rim='#a9c6d4',glass='#8fd3ff',light='#edf6ff',gold='#e8c979';
+  const w=[13,18,21,23][lv-1];
+  R(-w,1,2*w,5,ink);R(1-w,1,2*w-2,2,rim);
+  if(lv>=2){
+    R(8,-15,10,16,steel);R(11,-11,5,8,ink);R(12,-10,3,5,glass);
+    R(13,-29,2,14,rim);R(10,-26,8,2,ink);R(12,-30,4,3,gold);
+    R(-12,-19,32,5,ink);R(-12,-19,32,2,rim);
+    R(9,-16,2,12,gold);R(9,-4,8,2,gold);
+  }
+  if(lv>=3){
+    R(-20,-21,15,22,steel);
+    for(const x of [-18,-13]){R(x,-16,4,14,ink);R(x,-15,3,10,glass)}
+    E(-10,-23,11,12,ink);E(-10,-23,9,10,'#439daf');
+    R(-16,-29,4,5,glass);R(-15,-30,4,2,light);
+    R(-11,-33,2,12,rim);R(-21,-25,22,2,rim);
+    R(-22,-22,24,4,ink);R(-22,-22,24,2,lv===4?gold:rim);
+  }
+  if(lv===4){
+    R(-5,-32,12,19,ink);R(-3,-32,8,17,steel);
+    for(const x of [-4,4])R(x,-29,2,14,gold);
+    R(-7,-33,16,4,ink);R(-7,-33,16,2,gold);
+    E(1,-38,10,4,gold);E(1,-38,8,2,ink);
+    R(-2,-42,6,9,'#6fe0c0');R(0,-45,2,12,light);
+    R(-1,-46,4,2,'#ffe5a0');R(-5,-37,12,2,'#ffe5a0');
+    R(-21,3,42,2,gold);
+  }
+  R(-10,-12,20,14,steel);roof(-12,-14,24,'#263c50');
+  R(-10,-11,20,1,lv===4?gold:rim);
+  for(const x of [-8,5]){R(x,-8,4,8,ink);R(x,-8,3,5,glass);R(x,-8,1,4,light)}
+  R(-4,-9,9,11,ink);R(-1,-13,3,9,glass);R(-2,-13,5,2,light);
+  E(0,-3,3,3,'#6fe0c0');R(-2,-5,2,2,light);
 }
 const HOUSE_STAGE_NAMES=['营地木棚','木屋','石基木楼','潮汐庄园'];
 function houseStageName(level){return HOUSE_STAGE_NAMES[Math.max(0,Math.min(3,(level||1)-1))]}
@@ -13784,17 +13813,23 @@ function drawRuinedBuilding(bx,by,b,t){
   if(Math.sin(t*2+b.pos.x)>.65){ctx.fillStyle='rgba(184,164,137,.45)';ctx.fillRect(-8,-9,2,2);ctx.fillRect(7,-7,1,1)}
   ctx.restore();
 }
+function buildingBarOffset(b){
+  const i=(b.level||1)-1;
+  if(b.type==='laboratory')return [36,48,53,64][i];
+  if(b.type==='house')return [26,40,60,88][i];
+  return 36+6*i;
+}
 function drawLabProgress(bx,by,b){
   const project=TECHS[state.tech.active];
   if(!project || !buildingIsActive(b)) return;
-  const x=bx-15,y=by-43-6*((b.level||1)-1);
+  const x=bx-15,y=by-buildingBarOffset(b)-7;
   const ratio=Math.max(0,Math.min(1,state.tech.progress/project.time));
   ctx.fillStyle='#071626';ctx.fillRect(x-1,y-1,32,5);
   ctx.fillStyle='#12304a';ctx.fillRect(x,y,30,3);
   ctx.fillStyle='#8fd3ff';ctx.fillRect(x,y,Math.round(30*ratio),3);
 }
 function drawBuildingHealth(bx,by,b){
-  const ratio=Math.max(0,Math.min(1,b.hp/b.maxHp)),w=30,offset=b.type==='house'?[26,40,60,88][Math.max(0,Math.min(3,(b.level||1)-1))]:36+6*((b.level||1)-1),y=Math.round(by-offset);
+  const ratio=Math.max(0,Math.min(1,b.hp/b.maxHp)),w=30,y=Math.round(by-buildingBarOffset(b));
   ctx.fillStyle='rgba(5,12,20,.78)';ctx.fillRect(Math.round(bx-w/2)-1,y-1,w+2,5);
   ctx.fillStyle='#401d20';ctx.fillRect(Math.round(bx-w/2),y,w,3);
   ctx.fillStyle=ratio>.55?'#6fce62':ratio>.25?'#ffc857':'#ff5f56';
@@ -13841,7 +13876,7 @@ function drawWorksite(o,b,x,y,t){
   const {hits,age}=b.construction,lv=b.level,bank=b.type==='ranch'?fishingDirection(o,b.pos):null;
   if(lv>1 && hits<2)drawBuilding(x,y,b.type,t,lv-1,false,bank);
   ctx.save();ctx.beginPath();
-  ctx.rect(x-46,y-[0,11,42][hits],92,65);ctx.clip();
+  ctx.rect(x-46,y-[0,11,90][hits],92,120);ctx.clip();
   drawBuilding(x,y,b.type,t,lv,false,bank);
   ctx.restore();
   if(hits<2){
@@ -13859,9 +13894,10 @@ function drawWorksite(o,b,x,y,t){
     for(const dx of [-15,13]){ctx.fillStyle='#e9e3ca';ctx.fillRect(dx,2-h,2,1)}
     ctx.restore();
   }
-  worldLabel(lv===1?'建造中':'升级中',x,y-34,'#ffe5a0',7);
-  ctx.fillStyle='#112636';ctx.fillRect(x-16,y-32,32,3);
-  ctx.fillStyle='#e8c979';ctx.fillRect(x-15,y-31,Math.round(30*age/BUILD_FINISH),1);
+  const labelY=y-(b.type==='laboratory'?buildingBarOffset(b)-12:34);
+  worldLabel(lv===1?'建造中':'升级中',x,labelY,'#ffe5a0',7);
+  ctx.fillStyle='#112636';ctx.fillRect(x-16,labelY+2,32,3);
+  ctx.fillStyle='#e8c979';ctx.fillRect(x-15,labelY+3,Math.round(30*age/BUILD_FINISH),1);
 }
 function drawBuilder(job){
   const {age,b}=job,walking=age<BUILD_WALK;
@@ -14356,12 +14392,12 @@ function drawIslandOccupants(o,t){
     if(bd.type==='laboratory') drawLabProgress(bx,by,bd);
     const blv = bd.level || 1;
     for(let li=0;li<blv;li++){ctx.fillStyle=bd.ruined?'#8b8174':'#ffd94a';ctx.fillRect(bx-7+li*4,by+12,3,2)}
-    if(!bd.ruined && blv >= 2 && !BUILDINGS[bd.type]?.interval){
+    if(!bd.ruined && blv >= 2 && bd.type!=='laboratory' && !BUILDINGS[bd.type]?.interval){
       const sy = Math.round(Math.sin(t*2 + bd.pos.x)*1);
       ctx.fillStyle = 'rgba(220,220,230,0.55)';
       ctx.fillRect(bx+6,by-23-sy,2,2);ctx.fillRect(bx+8,by-28-sy,3,3);
     }
-    if(!bd.ruined && blv >= 4 && bd.type!=='house'){
+    if(!bd.ruined && blv >= 4 && bd.type!=='house' && bd.type!=='laboratory'){
       ctx.strokeStyle = 'rgba(255,217,74,'+(0.4+0.3*Math.sin(t*3)).toFixed(2)+')';
       ctx.strokeRect(bx-27,by-32,54,45);
     }

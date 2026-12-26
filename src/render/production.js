@@ -3,7 +3,7 @@ function drawWorksite(o,b,x,y,t){
   const {hits,age}=b.construction,lv=b.level,bank=b.type==='ranch'?fishingDirection(o,b.pos):null;
   if(lv>1 && hits<2)drawBuilding(x,y,b.type,t,lv-1,false,bank);
   ctx.save();ctx.beginPath();
-  ctx.rect(x-46,y-[0,11,42][hits],92,65);ctx.clip();
+  ctx.rect(x-46,y-[0,11,90][hits],92,120);ctx.clip();
   drawBuilding(x,y,b.type,t,lv,false,bank);
   ctx.restore();
   if(hits<2){
@@ -21,9 +21,10 @@ function drawWorksite(o,b,x,y,t){
     for(const dx of [-15,13]){ctx.fillStyle='#e9e3ca';ctx.fillRect(dx,2-h,2,1)}
     ctx.restore();
   }
-  worldLabel(lv===1?'建造中':'升级中',x,y-34,'#ffe5a0',7);
-  ctx.fillStyle='#112636';ctx.fillRect(x-16,y-32,32,3);
-  ctx.fillStyle='#e8c979';ctx.fillRect(x-15,y-31,Math.round(30*age/BUILD_FINISH),1);
+  const labelY=y-(b.type==='laboratory'?buildingBarOffset(b)-12:34);
+  worldLabel(lv===1?'建造中':'升级中',x,labelY,'#ffe5a0',7);
+  ctx.fillStyle='#112636';ctx.fillRect(x-16,labelY+2,32,3);
+  ctx.fillStyle='#e8c979';ctx.fillRect(x-15,labelY+3,Math.round(30*age/BUILD_FINISH),1);
 }
 function drawBuilder(job){
   const {age,b}=job,walking=age<BUILD_WALK;
