@@ -698,3 +698,59 @@ body.inCave #wrap{visibility:hidden}
   .mobile-ui #garrisonGuidePanel,.mobile-ui.dock-tutorial #tutorialPanel{width:29vw;left:2vw;max-height:42dvh}
   .mobile-ui.garrison-hint #dockPanel,.mobile-ui.dock-tutorial #dockPanel{left:66%!important;width:65vw!important}
 }
+
+/* 建造和蓝图用同一套图框、价格、操作行与独立滚动详情。 */
+.compactCard,.mobile-ui .compactCard{
+  display:grid;grid-template-columns:clamp(62px,8vmin,84px) minmax(0,1fr);align-items:center;
+  gap:0 10px;padding:6px 9px;margin:0;min-width:0;border-radius:1px;font-variant-numeric:tabular-nums;
+}
+.cardArt{display:grid;align-content:center;justify-items:center;gap:4px;font-size:36px;line-height:1;}
+.buildingThumb{display:block;width:100%;height:68px;image-rendering:pixelated;object-fit:contain;}
+.cardArt .bar{width:90%;height:6px;background:#071626;}
+.compactSummary,.compactHead{display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;min-width:0;}
+.compactHead{width:100%;padding-right:38px;position:relative;min-height:32px;}
+.compactHead .cardTitle,.mobile-ui .compactHead .cardTitle{font-size:clamp(14px,1em,17px);flex:none;}
+.compactHead .lvTag,.mobile-ui .compactHead .lvTag{font-size:12px;margin:0;}
+.compactCard .tag,#cardInfo .tag{font-size:12px;line-height:1.45;padding:1px 4px;}
+.compactCard .tag.lock,#cardInfo .tag.lock{border-color:#9a815a;color:#ffc857;background:#352d25;}
+.compactCard .chips,.mobile-ui .compactCard .chips{margin:0;gap:3px;}
+.compactCard .chip,.mobile-ui .compactCard .chip{padding:0 4px;white-space:nowrap;font-size:clamp(12px,.81em,14px);line-height:1.55;}
+.compactCard .cardActions{gap:5px;flex:1 0 max-content;max-width:100%;min-width:0;}
+.compactCard button,.mobile-ui .panel .compactCard button{
+  border-radius:2px;padding:2px 7px;font-size:clamp(12px,.86em,15px);min-height:30px;
+}
+.compactCard :is([data-dem],[data-ws-dem]){color:var(--ui-bad);border-color:#a75b56;}
+.compactCard :is([data-b],[data-up],[data-repair],[data-ws],[data-forge]):enabled{border-color:var(--ui-gold);color:#ffe5a0;}
+.compactCard .cardInfoBtn,.mobile-ui .panel .compactCard .cardInfoBtn{
+  position:absolute;right:0;top:0;width:32px;height:32px;padding:0;font-size:19px;font-weight:700;
+  color:var(--ui-info);background:#12304a;border-color:var(--ui-line);
+}
+.forgeOptions{grid-column:1/-1;}
+.forgeOptions h4{font-size:14px;color:var(--ui-gold);border-top:1px solid var(--ui-line-soft);margin-top:5px;padding-top:4px;}
+.forgeOptions .chips{flex:1;}
+#cardInfo{margin:auto;padding:0;width:min(460px,92vw);max-height:84dvh;overflow:hidden;
+  color:var(--ui-text);background:#0d243a;border:1px solid var(--ui-line);border-top:3px solid var(--ui-gold);
+  font:inherit;font-size:clamp(14px,1.7vmin,17px);line-height:1.55;box-shadow:4px 5px 0 rgba(2,10,18,.5);}
+#cardInfo[open]{display:flex;flex-direction:column;}
+#cardInfo::backdrop{background:rgba(2,10,18,.7);}
+#cardInfo header{display:flex;align-items:center;gap:14px;padding:12px 14px;border-bottom:1px solid var(--ui-line);background:#071626;}
+#cardInfoArt{flex:none;width:78px;}
+#cardInfoTitle{color:var(--ui-gold);font-size:1.15em;}
+#cardInfoClose{margin-left:auto;flex:none;width:38px;height:38px;padding:0;font-size:22px;}
+#cardInfoBody{overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;user-select:text;padding:14px 18px 18px;}
+#cardInfoBody:focus-visible{outline:2px solid #ffe5a0;outline-offset:-3px;}
+#cardInfoBody p,#cardInfoBody .cardSub{font-size:inherit;margin-top:7px;}
+#cardInfoBody h4{margin-top:12px;padding-top:8px;border-top:1px solid var(--ui-line-soft);color:var(--ui-gold);}
+#cardInfoBody .chip{font-size:clamp(12px,.9em,15px);padding:1px 5px;}
+.infoGood{color:var(--ui-good);}
+.infoBad{color:var(--ui-bad);}
+.infoWarn{color:var(--ui-warn);}
+.mobile-ui .compactCard{grid-template-columns:54px minmax(0,1fr);column-gap:7px;padding:5px 6px;}
+.mobile-ui .compactCard .buildingThumb{height:56px;}
+.mobile-ui .panel .compactCard button{min-height:34px;}
+.mobile-ui .compactHead{min-height:34px;}
+.mobile-ui .panel .compactCard .cardInfoBtn{width:34px;}
+.mobile-ui .compactCard .cardActions{gap:4px;}
+.mobile-ui .compactCard .chip{padding:0 2px;}
+.mobile-ui .panel .compactCard .goalBtn{padding:2px 4px;}
+.mobile-ui .compactCard .forgeRow{gap:4px;}

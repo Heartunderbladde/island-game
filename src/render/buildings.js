@@ -1,17 +1,21 @@
-function drawBuilding(bx, by, kind, t, level, running=true, bank=null){
+function buildingEllipse(g,x,y,rx,ry){
+  if(g===ctx)return ell(x,y,rx,ry);
+  g.beginPath();g.ellipse(x,y,rx,ry,0,0,Math.PI*2);g.fill();
+}
+function drawBuilding(bx, by, kind, t, level, running=true, bank=null, g=ctx){
   level = level || 1;
-  ctx.save();
-  ctx.translate(bx, by);
+  g.save();
+  g.translate(bx, by);
   const production=BUILDINGS[kind]?.interval;
   const bsc = kind==='house' ? ([0.72,1,1.14,1.28][level-1]||1) : kind==='laboratory'||production?1:(1 + (level-1)*0.12);
-  ctx.scale(bsc, bsc);
-  const R = (x,y,w,h,c) => { ctx.fillStyle = c; ctx.fillRect(x,y,w,h); };
-  const E = (x,y,rx,ry,c) => { ctx.fillStyle = c; ell(x,y,rx,ry); };
+  g.scale(bsc, bsc);
+  const R = (x,y,w,h,c) => { g.fillStyle = c; g.fillRect(x,y,w,h); };
+  const E = (x,y,rx,ry,c) => { g.fillStyle = c; buildingEllipse(g,x,y,rx,ry); };
   const wetRoof=(x,y,w)=>{
-    if(!frameLight?.cloud)return;
-    ctx.save();ctx.globalAlpha=frameLight.cloud*(.55+.11*Math.sin(t*2+bx)+.34*frameLight.flash);
+    if(g!==ctx || !frameLight?.cloud)return;
+    g.save();g.globalAlpha=frameLight.cloud*(.55+.11*Math.sin(t*2+bx)+.34*frameLight.flash);
     R(x+4,y-4,w-8,1,'#bce4fa');R(x+1,y+1,Math.ceil(w*.4),1,'#e1f7ff');
-    R(x+w-6,y-1,4,1,'#bce4fa');ctx.restore();
+    R(x+w-6,y-1,4,1,'#bce4fa');g.restore();
   };
   const roof = (x,y,w,c) => {
     R(x-2,y+3,w+4,2,'rgba(30,20,15,0.35)');
@@ -26,21 +30,21 @@ function drawBuilding(bx, by, kind, t, level, running=true, bank=null){
     R(x,y,5,6,c||'#7a5230');R(x-1,y+1,7,1,'#3e3a36');R(x-1,y+4,7,1,'#3e3a36');R(x+1,y,1,1,'rgba(255,255,255,0.25)');
   };
   const smoke = (x,y,seed) => {
-    ctx.save();
+    g.save();
     for(let i=0;i<4;i++){
       const p=(t*0.35+i*0.24+seed)%1;
-      ctx.globalAlpha=(1-p)*0.42;
+      g.globalAlpha=(1-p)*0.42;
       E(x+Math.round(Math.sin(p*5+i)*2),y-Math.round(p*14),1+p*2,1+p*1.4,'#e4e8e8');
     }
-    ctx.restore();
+    g.restore();
   };
   E(0,5,19,6,'rgba(0,0,0,0.22)');
   E(0,2,18,5,'rgba(92,70,42,0.22)');
   if(production && level>1){
-    ctx.save();
-    if(kind==='ranch' && bank?.x<0)ctx.scale(-1,1);
+    g.save();
+    if(kind==='ranch' && bank?.x<0)g.scale(-1,1);
     drawProductionExtension(kind,level,R,E,roof,log,running,t);
-    ctx.restore();
+    g.restore();
   }
   if(kind==='smithy'||kind==='armory'){
     const quality=forgeReqOk(2)?2:forgeReqOk(1)?1:0;
@@ -70,7 +74,7 @@ function drawBuilding(bx, by, kind, t, level, running=true, bank=null){
     R(-16,-6,5,4,'#92979e');R(-15,-7,3,1,'#d0d3d8');R(-12,-4,3,3,'#666b72');
     // 木吊架、滑轮、吊绳和吊桶
     R(9,-19,3,22,'#5a3a22');R(3,-19,14,2,'#7a5230');R(4,-20,12,1,'#b08a58');
-    ctx.strokeStyle='#6a4a2a';ctx.beginPath();ctx.moveTo(10,-16);ctx.lineTo(4,-5);ctx.stroke();
+    g.strokeStyle='#6a4a2a';g.beginPath();g.moveTo(10,-16);g.lineTo(4,-5);g.stroke();
     E(14,-17,2,2,'#3f454b');R(14,-15,1,10,'#2d2925');
     R(11,-6,6,4,'#5a4632');R(12,-6,4,1,'#b0b0b8');R(12,-3,4,2,'#777c84');
     // 轨道与矿车
@@ -100,15 +104,15 @@ function drawBuilding(bx, by, kind, t, level, running=true, bank=null){
     barrel(-11,0,'#9a7040');
   } else if(kind === 'ranch'){
     // 栈桥顺着水面伸出，遮阳棚、晾鱼架和木桶留在岸侧。
-    ctx.save(); ctx.rotate(bank ? Math.atan2(bank.y,bank.x) : 0);
+    g.save(); g.rotate(bank ? Math.atan2(bank.y,bank.x) : 0);
     R(-5,-5,23,11,'#553723');
     for(let i=-4;i<18;i+=3){
       R(i,-5,2.6,10,i%2?'#bc8756':'#d39b63');
       R(i,-4,1,1,'#f5d294'); R(i,3,1,1,'#684127');
     }
     for(const y of [-5,5]){ R(15,y-1,3,3,'#62442a'); R(15,y-1,3,1,'#f6cd80'); }
-    ctx.restore();
-    ctx.scale(bank?.x<0?-1:1,1);
+    g.restore();
+    g.scale(bank?.x<0?-1:1,1);
     R(-19,0,20,4,'#7f512d'); R(-18,0,18,1,'#e5ac6c');
     R(-18,-12,2,14,'#704427'); R(-4,-12,2,14,'#704427'); R(-16,-10,12,1,'#d3b47d');
     R(-19,-17,16,4,'#123d50'); R(-20,-14,19,4,'#236d84');
@@ -184,9 +188,9 @@ function drawBuilding(bx, by, kind, t, level, running=true, bank=null){
     E(0,4,17,5,'#5b5446');R(-8,-22,16,26,'#d6caa8');R(-10,-24,20,4,'#6b5740');
     R(-6,-32,12,9,'#34465a');R(-8,-34,16,3,'#d8b45a');R(-2,-38,4,5,'#6b5740');
     E(0,-28,4,4,'#fff0a0');R(-3,-29,6,2,'#fff6c8');
-    ctx.save();ctx.globalAlpha=.12+.05*Math.sin(t*3);R(0,-30,45,3,'#ffe5a0');ctx.restore();
+    g.save();g.globalAlpha=.12+.05*Math.sin(t*3);R(0,-30,45,3,'#ffe5a0');g.restore();
   } else if(kind === 'house'){
-    drawHouseStage(level,t,R,E,roof,smoke);
+    drawHouseStage(level,t,R,E,roof,smoke,g);
   } else if(kind === 'smithy'){
     R(-18,2,36,3,'#555158');
     // 石砌锻炉、烟囱与开放炉火
@@ -216,7 +220,7 @@ function drawBuilding(bx, by, kind, t, level, running=true, bank=null){
     R(-16,-11,28,13,'#6a523a');roof(-17,-15,30,'#3e3226');R(-4,-6,7,8,'#2a2018');barrel(11,0);
   }
   if(kind==='house' && level===1)wetRoof(-15,-12,28);
-  ctx.restore();
+  g.restore();
 }
 // 扩建部分置于原工作的设备后方，保留锯台、炉火与靠水栈桥的动作空间。
 function drawProductionExtension(kind,lv,R,E,roof,log,running,t){
@@ -348,13 +352,13 @@ function drawLabStage(lv,R,E,roof){
 }
 const HOUSE_STAGE_NAMES=['营地木棚','木屋','石基木楼','潮汐庄园'];
 function houseStageName(level){return HOUSE_STAGE_NAMES[Math.max(0,Math.min(3,(level||1)-1))]}
-function drawHouseStage(level,t,R,E,roof,smoke){
+function drawHouseStage(level,t,R,E,roof,smoke,g=ctx){
   const win=(x,y,w=5,h=5,warm=false)=>{
     R(x,y,w,h,'#3b2b22');R(x+1,y+1,w-2,h-2,warm?'#ffe59a':'#8fd3ff');
     R(x+2,y+1,1,h-2,'rgba(255,255,255,.45)');R(x+1,y+2,w-2,1,'rgba(50,40,30,.35)');
   };
   const lantern=(x,y)=>{
-    ctx.save();ctx.globalAlpha=.2+.12*Math.sin(t*4+x);E(x,y,4,4,'#ffd76a');ctx.restore();
+    g.save();g.globalAlpha=.2+.12*Math.sin(t*4+x);E(x,y,4,4,'#ffd76a');g.restore();
     R(x-1,y-2,3,4,'#3a2c22');R(x,y-1,1,2,'#ffe59a');
   };
   if(level<=1){
@@ -405,22 +409,22 @@ function drawHouseStage(level,t,R,E,roof,smoke){
     R(-20,3,9,2,'#6a4a2a');R(-19,1,7,2,'#e06a5a');R(11,3,10,2,'#6a4a2a');R(12,1,8,2,'#8fc76a');
     R(-15,-49,4,9,'#7b7f7d');R(-16,-50,6,2,'#555c5d');smoke(-13,-53,.1);smoke(14,-68,.55);
     lantern(-9,-9);lantern(9,-9);lantern(0,-19);
-    ctx.save();ctx.globalAlpha=.08+.04*Math.sin(t*2.5);E(0,-20,30,32,'#5fe0d0');ctx.restore();
+    g.save();g.globalAlpha=.08+.04*Math.sin(t*2.5);E(0,-20,30,32,'#5fe0d0');g.restore();
   }
 }
-function drawRuinedBuilding(bx,by,b,t){
+function drawRuinedBuilding(bx,by,b,t,g=ctx){
   const level=b.level||1,scale=1+(level-1)*.12;
-  ctx.save();ctx.translate(bx,by);ctx.scale(scale,scale);
-  ctx.fillStyle='rgba(0,0,0,.22)';ell(0,5,19,6);
-  ctx.fillStyle='#4d4740';ctx.fillRect(-17,1,34,4);
-  ctx.fillStyle='#696159';ctx.fillRect(-14,-5,8,7);ctx.fillRect(4,-3,10,5);
-  ctx.fillStyle='#918376';ctx.fillRect(-13,-6,6,2);ctx.fillRect(5,-4,7,2);
-  ctx.fillStyle='#302b28';ctx.fillRect(-12,-3,4,4);ctx.fillRect(6,-1,5,2);
-  ctx.save();ctx.translate(-1,-3);ctx.rotate(-.32);ctx.fillStyle='#51402f';ctx.fillRect(-12,-2,25,3);ctx.restore();
-  ctx.fillStyle='#a3937e';ctx.fillRect(-19,3,5,3);ctx.fillRect(14,2,6,3);ctx.fillRect(-5,4,5,2);
-  ctx.fillStyle='#6a5b4c';ctx.fillRect(-18,1,3,2);ctx.fillRect(16,-1,3,3);
-  if(Math.sin(t*2+b.pos.x)>.65){ctx.fillStyle='rgba(184,164,137,.45)';ctx.fillRect(-8,-9,2,2);ctx.fillRect(7,-7,1,1)}
-  ctx.restore();
+  g.save();g.translate(bx,by);g.scale(scale,scale);
+  g.fillStyle='rgba(0,0,0,.22)';buildingEllipse(g,0,5,19,6);
+  g.fillStyle='#4d4740';g.fillRect(-17,1,34,4);
+  g.fillStyle='#696159';g.fillRect(-14,-5,8,7);g.fillRect(4,-3,10,5);
+  g.fillStyle='#918376';g.fillRect(-13,-6,6,2);g.fillRect(5,-4,7,2);
+  g.fillStyle='#302b28';g.fillRect(-12,-3,4,4);g.fillRect(6,-1,5,2);
+  g.save();g.translate(-1,-3);g.rotate(-.32);g.fillStyle='#51402f';g.fillRect(-12,-2,25,3);g.restore();
+  g.fillStyle='#a3937e';g.fillRect(-19,3,5,3);g.fillRect(14,2,6,3);g.fillRect(-5,4,5,2);
+  g.fillStyle='#6a5b4c';g.fillRect(-18,1,3,2);g.fillRect(16,-1,3,3);
+  if(Math.sin(t*2+b.pos.x)>.65){g.fillStyle='rgba(184,164,137,.45)';g.fillRect(-8,-9,2,2);g.fillRect(7,-7,1,1)}
+  g.restore();
 }
 function buildingBarOffset(b){
   const i=(b.level||1)-1;

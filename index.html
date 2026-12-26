@@ -706,6 +706,62 @@ body.inCave #wrap{visibility:hidden}
   .mobile-ui #garrisonGuidePanel,.mobile-ui.dock-tutorial #tutorialPanel{width:29vw;left:2vw;max-height:42dvh}
   .mobile-ui.garrison-hint #dockPanel,.mobile-ui.dock-tutorial #dockPanel{left:66%!important;width:65vw!important}
 }
+
+/* 建造和蓝图用同一套图框、价格、操作行与独立滚动详情。 */
+.compactCard,.mobile-ui .compactCard{
+  display:grid;grid-template-columns:clamp(62px,8vmin,84px) minmax(0,1fr);align-items:center;
+  gap:0 10px;padding:6px 9px;margin:0;min-width:0;border-radius:1px;font-variant-numeric:tabular-nums;
+}
+.cardArt{display:grid;align-content:center;justify-items:center;gap:4px;font-size:36px;line-height:1;}
+.buildingThumb{display:block;width:100%;height:68px;image-rendering:pixelated;object-fit:contain;}
+.cardArt .bar{width:90%;height:6px;background:#071626;}
+.compactSummary,.compactHead{display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;min-width:0;}
+.compactHead{width:100%;padding-right:38px;position:relative;min-height:32px;}
+.compactHead .cardTitle,.mobile-ui .compactHead .cardTitle{font-size:clamp(14px,1em,17px);flex:none;}
+.compactHead .lvTag,.mobile-ui .compactHead .lvTag{font-size:12px;margin:0;}
+.compactCard .tag,#cardInfo .tag{font-size:12px;line-height:1.45;padding:1px 4px;}
+.compactCard .tag.lock,#cardInfo .tag.lock{border-color:#9a815a;color:#ffc857;background:#352d25;}
+.compactCard .chips,.mobile-ui .compactCard .chips{margin:0;gap:3px;}
+.compactCard .chip,.mobile-ui .compactCard .chip{padding:0 4px;white-space:nowrap;font-size:clamp(12px,.81em,14px);line-height:1.55;}
+.compactCard .cardActions{gap:5px;flex:1 0 max-content;max-width:100%;min-width:0;}
+.compactCard button,.mobile-ui .panel .compactCard button{
+  border-radius:2px;padding:2px 7px;font-size:clamp(12px,.86em,15px);min-height:30px;
+}
+.compactCard :is([data-dem],[data-ws-dem]){color:var(--ui-bad);border-color:#a75b56;}
+.compactCard :is([data-b],[data-up],[data-repair],[data-ws],[data-forge]):enabled{border-color:var(--ui-gold);color:#ffe5a0;}
+.compactCard .cardInfoBtn,.mobile-ui .panel .compactCard .cardInfoBtn{
+  position:absolute;right:0;top:0;width:32px;height:32px;padding:0;font-size:19px;font-weight:700;
+  color:var(--ui-info);background:#12304a;border-color:var(--ui-line);
+}
+.forgeOptions{grid-column:1/-1;}
+.forgeOptions h4{font-size:14px;color:var(--ui-gold);border-top:1px solid var(--ui-line-soft);margin-top:5px;padding-top:4px;}
+.forgeOptions .chips{flex:1;}
+#cardInfo{margin:auto;padding:0;width:min(460px,92vw);max-height:84dvh;overflow:hidden;
+  color:var(--ui-text);background:#0d243a;border:1px solid var(--ui-line);border-top:3px solid var(--ui-gold);
+  font:inherit;font-size:clamp(14px,1.7vmin,17px);line-height:1.55;box-shadow:4px 5px 0 rgba(2,10,18,.5);}
+#cardInfo[open]{display:flex;flex-direction:column;}
+#cardInfo::backdrop{background:rgba(2,10,18,.7);}
+#cardInfo header{display:flex;align-items:center;gap:14px;padding:12px 14px;border-bottom:1px solid var(--ui-line);background:#071626;}
+#cardInfoArt{flex:none;width:78px;}
+#cardInfoTitle{color:var(--ui-gold);font-size:1.15em;}
+#cardInfoClose{margin-left:auto;flex:none;width:38px;height:38px;padding:0;font-size:22px;}
+#cardInfoBody{overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;user-select:text;padding:14px 18px 18px;}
+#cardInfoBody:focus-visible{outline:2px solid #ffe5a0;outline-offset:-3px;}
+#cardInfoBody p,#cardInfoBody .cardSub{font-size:inherit;margin-top:7px;}
+#cardInfoBody h4{margin-top:12px;padding-top:8px;border-top:1px solid var(--ui-line-soft);color:var(--ui-gold);}
+#cardInfoBody .chip{font-size:clamp(12px,.9em,15px);padding:1px 5px;}
+.infoGood{color:var(--ui-good);}
+.infoBad{color:var(--ui-bad);}
+.infoWarn{color:var(--ui-warn);}
+.mobile-ui .compactCard{grid-template-columns:54px minmax(0,1fr);column-gap:7px;padding:5px 6px;}
+.mobile-ui .compactCard .buildingThumb{height:56px;}
+.mobile-ui .panel .compactCard button{min-height:34px;}
+.mobile-ui .compactHead{min-height:34px;}
+.mobile-ui .panel .compactCard .cardInfoBtn{width:34px;}
+.mobile-ui .compactCard .cardActions{gap:4px;}
+.mobile-ui .compactCard .chip{padding:0 2px;}
+.mobile-ui .panel .compactCard .goalBtn{padding:2px 4px;}
+.mobile-ui .compactCard .forgeRow{gap:4px;}
 body.observing #stage > :not(#game){visibility:hidden!important}
 #scopeView{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;
   margin:0;padding:0;border:none;background:transparent;color:#edf6ff;touch-action:none}
@@ -838,6 +894,14 @@ body.observing #stage > :not(#game){visibility:hidden!important}
     <div id="mBackdrop" aria-hidden="true"></div>
   </div>
 </div>
+<dialog id="cardInfo" aria-labelledby="cardInfoTitle">
+  <header>
+    <div id="cardInfoArt" class="cardArt" aria-hidden="true"></div>
+    <h3 id="cardInfoTitle"></h3>
+    <button type="button" id="cardInfoClose" title="关闭详情 (Esc)" aria-label="关闭详情" autofocus>×</button>
+  </header>
+  <div id="cardInfoBody" tabindex="0"></div>
+</dialog>
 <dialog id="bigMap" aria-labelledby="chartTitle">
   <div class="chartBar">
     <strong id="chartTitle">航线海图</strong><span id="chartCount" class="num"></span>
@@ -13596,20 +13660,24 @@ function drawGearSprite(px, py, g, t){
     ctx.fillRect(px + 5 - (ph % 3), py - 4 + bob, 1, 1);
   }
 }
-function drawBuilding(bx, by, kind, t, level, running=true, bank=null){
+function buildingEllipse(g,x,y,rx,ry){
+  if(g===ctx)return ell(x,y,rx,ry);
+  g.beginPath();g.ellipse(x,y,rx,ry,0,0,Math.PI*2);g.fill();
+}
+function drawBuilding(bx, by, kind, t, level, running=true, bank=null, g=ctx){
   level = level || 1;
-  ctx.save();
-  ctx.translate(bx, by);
+  g.save();
+  g.translate(bx, by);
   const production=BUILDINGS[kind]?.interval;
   const bsc = kind==='house' ? ([0.72,1,1.14,1.28][level-1]||1) : kind==='laboratory'||production?1:(1 + (level-1)*0.12);
-  ctx.scale(bsc, bsc);
-  const R = (x,y,w,h,c) => { ctx.fillStyle = c; ctx.fillRect(x,y,w,h); };
-  const E = (x,y,rx,ry,c) => { ctx.fillStyle = c; ell(x,y,rx,ry); };
+  g.scale(bsc, bsc);
+  const R = (x,y,w,h,c) => { g.fillStyle = c; g.fillRect(x,y,w,h); };
+  const E = (x,y,rx,ry,c) => { g.fillStyle = c; buildingEllipse(g,x,y,rx,ry); };
   const wetRoof=(x,y,w)=>{
-    if(!frameLight?.cloud)return;
-    ctx.save();ctx.globalAlpha=frameLight.cloud*(.55+.11*Math.sin(t*2+bx)+.34*frameLight.flash);
+    if(g!==ctx || !frameLight?.cloud)return;
+    g.save();g.globalAlpha=frameLight.cloud*(.55+.11*Math.sin(t*2+bx)+.34*frameLight.flash);
     R(x+4,y-4,w-8,1,'#bce4fa');R(x+1,y+1,Math.ceil(w*.4),1,'#e1f7ff');
-    R(x+w-6,y-1,4,1,'#bce4fa');ctx.restore();
+    R(x+w-6,y-1,4,1,'#bce4fa');g.restore();
   };
   const roof = (x,y,w,c) => {
     R(x-2,y+3,w+4,2,'rgba(30,20,15,0.35)');
@@ -13624,21 +13692,21 @@ function drawBuilding(bx, by, kind, t, level, running=true, bank=null){
     R(x,y,5,6,c||'#7a5230');R(x-1,y+1,7,1,'#3e3a36');R(x-1,y+4,7,1,'#3e3a36');R(x+1,y,1,1,'rgba(255,255,255,0.25)');
   };
   const smoke = (x,y,seed) => {
-    ctx.save();
+    g.save();
     for(let i=0;i<4;i++){
       const p=(t*0.35+i*0.24+seed)%1;
-      ctx.globalAlpha=(1-p)*0.42;
+      g.globalAlpha=(1-p)*0.42;
       E(x+Math.round(Math.sin(p*5+i)*2),y-Math.round(p*14),1+p*2,1+p*1.4,'#e4e8e8');
     }
-    ctx.restore();
+    g.restore();
   };
   E(0,5,19,6,'rgba(0,0,0,0.22)');
   E(0,2,18,5,'rgba(92,70,42,0.22)');
   if(production && level>1){
-    ctx.save();
-    if(kind==='ranch' && bank?.x<0)ctx.scale(-1,1);
+    g.save();
+    if(kind==='ranch' && bank?.x<0)g.scale(-1,1);
     drawProductionExtension(kind,level,R,E,roof,log,running,t);
-    ctx.restore();
+    g.restore();
   }
   if(kind==='smithy'||kind==='armory'){
     const quality=forgeReqOk(2)?2:forgeReqOk(1)?1:0;
@@ -13668,7 +13736,7 @@ function drawBuilding(bx, by, kind, t, level, running=true, bank=null){
     R(-16,-6,5,4,'#92979e');R(-15,-7,3,1,'#d0d3d8');R(-12,-4,3,3,'#666b72');
     // 木吊架、滑轮、吊绳和吊桶
     R(9,-19,3,22,'#5a3a22');R(3,-19,14,2,'#7a5230');R(4,-20,12,1,'#b08a58');
-    ctx.strokeStyle='#6a4a2a';ctx.beginPath();ctx.moveTo(10,-16);ctx.lineTo(4,-5);ctx.stroke();
+    g.strokeStyle='#6a4a2a';g.beginPath();g.moveTo(10,-16);g.lineTo(4,-5);g.stroke();
     E(14,-17,2,2,'#3f454b');R(14,-15,1,10,'#2d2925');
     R(11,-6,6,4,'#5a4632');R(12,-6,4,1,'#b0b0b8');R(12,-3,4,2,'#777c84');
     // 轨道与矿车
@@ -13698,15 +13766,15 @@ function drawBuilding(bx, by, kind, t, level, running=true, bank=null){
     barrel(-11,0,'#9a7040');
   } else if(kind === 'ranch'){
     // 栈桥顺着水面伸出，遮阳棚、晾鱼架和木桶留在岸侧。
-    ctx.save(); ctx.rotate(bank ? Math.atan2(bank.y,bank.x) : 0);
+    g.save(); g.rotate(bank ? Math.atan2(bank.y,bank.x) : 0);
     R(-5,-5,23,11,'#553723');
     for(let i=-4;i<18;i+=3){
       R(i,-5,2.6,10,i%2?'#bc8756':'#d39b63');
       R(i,-4,1,1,'#f5d294'); R(i,3,1,1,'#684127');
     }
     for(const y of [-5,5]){ R(15,y-1,3,3,'#62442a'); R(15,y-1,3,1,'#f6cd80'); }
-    ctx.restore();
-    ctx.scale(bank?.x<0?-1:1,1);
+    g.restore();
+    g.scale(bank?.x<0?-1:1,1);
     R(-19,0,20,4,'#7f512d'); R(-18,0,18,1,'#e5ac6c');
     R(-18,-12,2,14,'#704427'); R(-4,-12,2,14,'#704427'); R(-16,-10,12,1,'#d3b47d');
     R(-19,-17,16,4,'#123d50'); R(-20,-14,19,4,'#236d84');
@@ -13782,9 +13850,9 @@ function drawBuilding(bx, by, kind, t, level, running=true, bank=null){
     E(0,4,17,5,'#5b5446');R(-8,-22,16,26,'#d6caa8');R(-10,-24,20,4,'#6b5740');
     R(-6,-32,12,9,'#34465a');R(-8,-34,16,3,'#d8b45a');R(-2,-38,4,5,'#6b5740');
     E(0,-28,4,4,'#fff0a0');R(-3,-29,6,2,'#fff6c8');
-    ctx.save();ctx.globalAlpha=.12+.05*Math.sin(t*3);R(0,-30,45,3,'#ffe5a0');ctx.restore();
+    g.save();g.globalAlpha=.12+.05*Math.sin(t*3);R(0,-30,45,3,'#ffe5a0');g.restore();
   } else if(kind === 'house'){
-    drawHouseStage(level,t,R,E,roof,smoke);
+    drawHouseStage(level,t,R,E,roof,smoke,g);
   } else if(kind === 'smithy'){
     R(-18,2,36,3,'#555158');
     // 石砌锻炉、烟囱与开放炉火
@@ -13814,7 +13882,7 @@ function drawBuilding(bx, by, kind, t, level, running=true, bank=null){
     R(-16,-11,28,13,'#6a523a');roof(-17,-15,30,'#3e3226');R(-4,-6,7,8,'#2a2018');barrel(11,0);
   }
   if(kind==='house' && level===1)wetRoof(-15,-12,28);
-  ctx.restore();
+  g.restore();
 }
 // 扩建部分置于原工作的设备后方，保留锯台、炉火与靠水栈桥的动作空间。
 function drawProductionExtension(kind,lv,R,E,roof,log,running,t){
@@ -13946,13 +14014,13 @@ function drawLabStage(lv,R,E,roof){
 }
 const HOUSE_STAGE_NAMES=['营地木棚','木屋','石基木楼','潮汐庄园'];
 function houseStageName(level){return HOUSE_STAGE_NAMES[Math.max(0,Math.min(3,(level||1)-1))]}
-function drawHouseStage(level,t,R,E,roof,smoke){
+function drawHouseStage(level,t,R,E,roof,smoke,g=ctx){
   const win=(x,y,w=5,h=5,warm=false)=>{
     R(x,y,w,h,'#3b2b22');R(x+1,y+1,w-2,h-2,warm?'#ffe59a':'#8fd3ff');
     R(x+2,y+1,1,h-2,'rgba(255,255,255,.45)');R(x+1,y+2,w-2,1,'rgba(50,40,30,.35)');
   };
   const lantern=(x,y)=>{
-    ctx.save();ctx.globalAlpha=.2+.12*Math.sin(t*4+x);E(x,y,4,4,'#ffd76a');ctx.restore();
+    g.save();g.globalAlpha=.2+.12*Math.sin(t*4+x);E(x,y,4,4,'#ffd76a');g.restore();
     R(x-1,y-2,3,4,'#3a2c22');R(x,y-1,1,2,'#ffe59a');
   };
   if(level<=1){
@@ -14003,22 +14071,22 @@ function drawHouseStage(level,t,R,E,roof,smoke){
     R(-20,3,9,2,'#6a4a2a');R(-19,1,7,2,'#e06a5a');R(11,3,10,2,'#6a4a2a');R(12,1,8,2,'#8fc76a');
     R(-15,-49,4,9,'#7b7f7d');R(-16,-50,6,2,'#555c5d');smoke(-13,-53,.1);smoke(14,-68,.55);
     lantern(-9,-9);lantern(9,-9);lantern(0,-19);
-    ctx.save();ctx.globalAlpha=.08+.04*Math.sin(t*2.5);E(0,-20,30,32,'#5fe0d0');ctx.restore();
+    g.save();g.globalAlpha=.08+.04*Math.sin(t*2.5);E(0,-20,30,32,'#5fe0d0');g.restore();
   }
 }
-function drawRuinedBuilding(bx,by,b,t){
+function drawRuinedBuilding(bx,by,b,t,g=ctx){
   const level=b.level||1,scale=1+(level-1)*.12;
-  ctx.save();ctx.translate(bx,by);ctx.scale(scale,scale);
-  ctx.fillStyle='rgba(0,0,0,.22)';ell(0,5,19,6);
-  ctx.fillStyle='#4d4740';ctx.fillRect(-17,1,34,4);
-  ctx.fillStyle='#696159';ctx.fillRect(-14,-5,8,7);ctx.fillRect(4,-3,10,5);
-  ctx.fillStyle='#918376';ctx.fillRect(-13,-6,6,2);ctx.fillRect(5,-4,7,2);
-  ctx.fillStyle='#302b28';ctx.fillRect(-12,-3,4,4);ctx.fillRect(6,-1,5,2);
-  ctx.save();ctx.translate(-1,-3);ctx.rotate(-.32);ctx.fillStyle='#51402f';ctx.fillRect(-12,-2,25,3);ctx.restore();
-  ctx.fillStyle='#a3937e';ctx.fillRect(-19,3,5,3);ctx.fillRect(14,2,6,3);ctx.fillRect(-5,4,5,2);
-  ctx.fillStyle='#6a5b4c';ctx.fillRect(-18,1,3,2);ctx.fillRect(16,-1,3,3);
-  if(Math.sin(t*2+b.pos.x)>.65){ctx.fillStyle='rgba(184,164,137,.45)';ctx.fillRect(-8,-9,2,2);ctx.fillRect(7,-7,1,1)}
-  ctx.restore();
+  g.save();g.translate(bx,by);g.scale(scale,scale);
+  g.fillStyle='rgba(0,0,0,.22)';buildingEllipse(g,0,5,19,6);
+  g.fillStyle='#4d4740';g.fillRect(-17,1,34,4);
+  g.fillStyle='#696159';g.fillRect(-14,-5,8,7);g.fillRect(4,-3,10,5);
+  g.fillStyle='#918376';g.fillRect(-13,-6,6,2);g.fillRect(5,-4,7,2);
+  g.fillStyle='#302b28';g.fillRect(-12,-3,4,4);g.fillRect(6,-1,5,2);
+  g.save();g.translate(-1,-3);g.rotate(-.32);g.fillStyle='#51402f';g.fillRect(-12,-2,25,3);g.restore();
+  g.fillStyle='#a3937e';g.fillRect(-19,3,5,3);g.fillRect(14,2,6,3);g.fillRect(-5,4,5,2);
+  g.fillStyle='#6a5b4c';g.fillRect(-18,1,3,2);g.fillRect(16,-1,3,3);
+  if(Math.sin(t*2+b.pos.x)>.65){g.fillStyle='rgba(184,164,137,.45)';g.fillRect(-8,-9,2,2);g.fillRect(7,-7,1,1)}
+  g.restore();
 }
 function buildingBarOffset(b){
   const i=(b.level||1)-1;
@@ -16943,6 +17011,84 @@ for(const panel of [$('dockPanel'),$('intelPanel')]){
     setRoute(ships[+btn.dataset.route],d.b,d.r1,d.r2,d.a);
   });
 }
+// 同一外观只绘制一次。裁掉透明边缘，让木棚和高层庄园都能放进同一图框。
+const buildingThumbs=new Map();
+function buildingThumbnail(kind,level=1,ruined=false){
+  const forge=kind==='smithy'||kind==='armory';
+  const quality=forge?(forgeReqOk(2)?2:forgeReqOk(1)?1:0):0;
+  const key=[ruined?'ruin':kind,level,quality].join(':');
+  if(!buildingThumbs.has(key)){
+    const canvas=document.createElement('canvas');
+    canvas.width=320;canvas.height=300;
+    const g=canvas.getContext('2d');
+    g.scale(2,2);
+    if(ruined)drawRuinedBuilding(80,120,{level,pos:{x:0}},0,g);
+    else drawBuilding(80,120,kind,.2,level,false,null,g);
+    const {width,height}=canvas;
+    const pixels=g.getImageData(0,0,width,height);
+    let left=width,right=0,top=height,bottom=0;
+    for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+      if(!pixels.data[(y*width+x)*4+3])continue;
+      left=Math.min(left,x);right=Math.max(right,x);
+      top=Math.min(top,y);bottom=Math.max(bottom,y);
+    }
+    canvas.width=right-left+1;canvas.height=bottom-top+1;
+    g.putImageData(pixels,-left,-top);
+    buildingThumbs.set(key,canvas.toDataURL());
+  }
+  return '<img class="buildingThumb" alt="" draggable="false" src="'+buildingThumbs.get(key)+'">';
+}
+
+function compactCosts(cost){
+  return Object.entries(cost).map(([k,n])=>{
+    const lack=n-state.res[k],label=RES_CN[k]+' '+n+(lack>0?'，还缺 '+lack:'，已备齐');
+    return '<span class="chip '+(lack>0?'bad':'ok')+'" title="'+label+'" aria-label="'+label+'">'+
+      RES_CN[k]+' <b class="num">'+n+'</b>'+(lack>0?' !':'')+'</span>';
+  }).join('');
+}
+
+function compactCard({key,name,level='',art,status,tone='ok',cost,actions='',meter='',extra='',classes='card'}){
+  const label='查看'+name+'详情';
+  return '<div class="'+classes+' compactCard">'+
+    '<div class="cardArt" aria-hidden="true">'+art+meter+'</div>'+
+    '<div class="compactSummary"><div class="compactHead"><strong class="cardTitle">'+name+'</strong>'+
+    (level?'<span class="lvTag">'+level+'</span>':'')+
+    '<span class="tag '+tone+'">'+status+'</span>'+
+    '<button type="button" class="cardInfoBtn" data-card-info="'+key+'" aria-haspopup="dialog" aria-controls="cardInfo" title="'+label+'" aria-label="'+label+'">i</button></div>'+
+    (cost?'<div class="chips">'+compactCosts(cost)+'</div>':'')+
+    (actions?'<div class="cardActions">'+actions+'</div>':'')+'</div>'+extra+'</div>';
+}
+
+// 面板会周期性重建。只委托一次，在点按时重新读取状态，弹层独立保留此次快照。
+function bindCardInfo(panel,readCard){
+  panel.addEventListener('click',e=>{
+    const button=e.target.closest('[data-card-info]');
+    if(!button)return;
+    e.stopImmediatePropagation();
+    const card=readCard(button.dataset.cardInfo);
+    if(!card)return;
+    $('cardInfoArt').innerHTML=card.art;
+    $('cardInfoTitle').textContent=card.name+(card.level?' · '+card.level:'');
+    $('cardInfoBody').innerHTML='<span class="tag '+(card.tone||'ok')+'">'+card.status+'</span>'+
+      card.details()+(card.cost?'<h4>'+card.costLabel+' · 库存 / 需要</h4><div class="chips">'+materialChips(card.cost)+'</div>':'');
+    $('cardInfo').showModal();
+    $('cardInfoBody').scrollTop=0;
+  },true);
+}
+$('cardInfoClose').onclick=()=>$('cardInfo').close();
+$('cardInfo').onclick=e=>{
+  if(e.target!==$('cardInfo'))return;
+  const r=e.target.getBoundingClientRect();
+  if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)e.target.close();
+};
+window.addEventListener('keydown',e=>{
+  if(!$('cardInfo').open)return;
+  e.stopImmediatePropagation();
+  if(e.key==='Escape'){
+    e.preventDefault();
+    $('cardInfo').close();
+  }
+},true);
 // ================= UI =================
 // 只替换 HUD 的图案，保留数字节点和原有事件绑定。
 const fiberLabel=$('rFiber').parentElement;
@@ -17087,43 +17233,42 @@ function updatePrompt(){
   }
 }
 const MARK = {normal: '·', top: '★', ban: '✕'};
+function workshopCard(o,kind){
+  const smith=kind==='smithy',need=smith?30:40;
+  if(!o[kind]&&crewCount()<need)return null;
+  const desc=smith?'打造长剑与护甲，产物稀有度随机':'铸造高伤害火枪，产物稀有度随机';
+  const card={key:'workshop:'+kind,name:smith?'铁匠铺':'武器铺',art:buildingThumbnail(kind)};
+  if(!o[kind]){
+    const cost=smith?SMITHY_COST:ARMORY_COST,ready=canAfford(cost);
+    return {...card,status:ready?'可建造':'缺材料',tone:ready?'ok':'lock',cost,costLabel:'建造消耗',
+      actions:goalButton('build:'+kind)+'<button data-ws="'+kind+'" '+(ready?'':'disabled')+'>建造</button>',
+      details:()=>'<p>'+desc+'</p>'+popChip(need)+(ready?'':'<p class="infoBad">建造材料不足</p>')};
+  }
+  let extra='<div class="forgeOptions">';
+  const recipes=[];
+  for(const type of smith?['sword','armor']:['musket']){
+    const def=GEAR_TYPES[type];
+    extra+='<h4>'+def.icon+' '+def.name+'</h4>';
+    recipes.push(()=>'<h4>'+def.name+'</h4>');
+    FORGE_QUALITY.forEach(({name,req},q)=>{
+      const cost=forgeCost(type,q),unlocked=forgeReqOk(q),short=!canAfford(cost);
+      const reason=[unlocked?'':'需'+req,short?'材料不足':''].filter(Boolean).join(' · ');
+      const title=def.name+' · '+name+(reason?' · '+reason:'');
+      extra+='<div class="forgeRow"><button data-forge="'+type+':'+q+'" aria-label="'+title+'" title="'+title+'" '+(reason?'disabled':'')+'>'+
+        name+'</button><div class="chips">'+compactCosts(cost)+'</div>'+(unlocked?'':'<span class="tag lock">未解锁</span>')+'</div>';
+      recipes.push(()=>'<p>'+name+(q?' · '+req+(unlocked?'（已解锁）':'（未解锁）'):'')+(short?' · 材料不足':'')+'</p><div class="chips">'+materialChips(cost)+'</div>');
+    });
+  }
+  return {...card,status:'已建成',actions:moveBuildingButton(kind)+
+    '<button class="btnMini" data-ws-dem="'+kind+'" aria-label="拆除'+card.name+'" title="拆除只返还基础造价的一半">拆除</button>',
+    extra:extra+'</div>',details:()=>'<p>'+desc+'</p><p>拆除只返还基础造价的一半</p><p>锻造耗材 · 库存 / 需要</p>'+recipes.map(render=>render()).join('')};
+}
 function workshopHtml(o){
-  let h = '<div class="secTitle">⚒ 工坊</div>';
-  const station = (kind, label, desc, types) => {
-    if(!o[kind]){
-      const cost = kind === 'smithy' ? SMITHY_COST : ARMORY_COST;
-      const need = kind === 'smithy' ? 30 : 40;
-      const locked = crewCount() < need;
-      if(locked){h+='<div class="blueprintCard unknown">🔒 人口 '+need+' 解锁</div>';return}
-      const ready=canAfford(cost);
-      h += '<div class="card">' +
-        '<div class="cardHead"><span class="cardTitle">' + label + '</span>' +
-        (ready ? '<span class="tag ok">可建造</span>' : '<span class="tag lock">缺材料</span>') +
-        '<span class="cardActions">'+goalButton('build:'+kind)+'<button data-ws="' + kind + '" ' + (ready ? '' : 'disabled') + '>建造</button></span></div>' +
-        '<div class="cardSub">' + desc + '</div>' +
-        '<div class="chips">' + popChip(need) + ' ' + reqChips(cost) + '</div></div>';
-      return;
-    }
-    h += '<div class="card">' +
-      '<div class="cardHead"><span class="cardTitle">' + label + '</span>' +
-      '<span class="cardActions"><span class="tag ok">已建成</span>' + moveBuildingButton(kind) +
-      '<button class="btnMini" data-ws-dem="' + kind + '" title="拆除只返还基础造价的一半">拆除</button></span></div>' +
-      '<div class="cardSub">' + desc + '</div>';
-    for(const type of types){
-      const def = GEAR_TYPES[type];
-      h += '<div class="cardSub" style="color:var(--ui-gold);margin-top:6px">' + def.icon + ' ' + def.name + '</div>';
-      for(let q=0;q<3;q++){
-        const cost = forgeCost(type, q), ok = forgeReqOk(q) && canAfford(cost);
-        h += '<div class="forgeRow"><button data-forge="' + type + ':' + q + '" ' +
-          (ok ? '' : 'disabled') + '>' + FORGE_QUALITY[q].name + '</button>' +
-          '<span class="chips" style="flex:1">' + reqChips(cost) + '</span>' +
-          (forgeReqOk(q) ? '' : '<span class="tag lock">' + FORGE_QUALITY[q].req + '</span>') + '</div>';
-      }
-    }
-    h += '</div>';
-  };
-  station('smithy', '⚒ 铁匠铺', '打造长剑与护甲，产物稀有度随机', ['sword', 'armor']);
-  station('armory', '🗡 武器铺', '铸造高伤害火枪，产物稀有度随机', ['musket']);
+  let h='<div class="secTitle">⚒ 工坊</div>';
+  for(const kind of ['smithy','armory']){
+    const card=workshopCard(o,kind);
+    h+=card?compactCard(card):'<div class="blueprintCard unknown">🔒 人口 '+(kind==='smithy'?30:40)+' 解锁</div>';
+  }
   h += '<div class="btnRow"><button id="btnGearDock">装备与船员配装 (G)</button><button id="btnTechDock">方舟蓝图与研究 (T)</button></div>';
   return h;
 }
@@ -17206,7 +17351,7 @@ function updateDockPanel(force){
     duties.text,duties.job?.phase,o.buildings.indexOf(duties.job?.building),o.stock,
     o.buildings.map(b => [b.type,b.level||1,Math.ceil(b.hp||0),!!b.ruined,!!b.construction,b.pos]), o.dock, o.smithy, o.armory,
     cargoSignature(),
-    state.res, state.tech.researched, state.up.cannon, state.up.crew, Math.floor(state.housing.growthT), goal, Math.ceil(cannonT*2)]);
+    state.res, state.tech.researched, state.up.cannon, state.up.crew, forgeReqOk(1), forgeReqOk(2), Math.floor(state.housing.growthT), goal, Math.ceil(cannonT*2)]);
   if(!force && sigNow === dockSig) return;
   dockSig = sigNow;
   const busy = crew.filter(c => !c.hidden && c.st !== 'wait' && c.st !== 'rest' && c.st !== 'injured' && c.st !== 'down').length;
@@ -17291,61 +17436,13 @@ function updateDockPanel(force){
     rows.sort(({b:a},{b})=>(b.level||1)-(a.level||1) ||
       (a.pos?.x||0)-(b.pos?.x||0) || (a.pos?.y||0)-(b.pos?.y||0));
     return '<div class="sectionTitle" data-group="'+type+'">'+buildingIcon(type)+' '+def.name+' ×'+rows.length+'</div>'+
-      rows.map(({b,bi})=>builtCard(b,bi)).join('');
+      rows.map(({bi})=>compactCard(builtCard(o,bi))).join('');
   }).join('') || '<div class="tip dim">还没有建筑。</div>';
-  function builtCard(b,bi){
-    ensureBuildingState(b);
-    const def=BUILDINGS[b.type],lv=b.level||1,ratio=Math.max(0,b.hp/b.maxHp);
-    let maintenance='';
-    if(o.garrison && ratio<1){
-      const cost=repairCostFor(b), missing=repairShortfall(o,cost);
-      const materialText=items=>Object.keys(items).map(k=>RES_CN[k]+' '+items[k]).join('、');
-      const phase=duties.job?.building===b ? {fetch:'取料中',carry:'搬运中',fix:'施工中'}[duties.job.phase] : '等待派人';
-      const status=raidersAlive?'先击退登岛海盗':Object.keys(missing).length?'还缺'+materialText(missing):phase;
-      maintenance='<div class="cardSub" style="color:#ffc857">'+portArt.tools+'自动维修 · '+status+'<br>耗材 '+materialText(cost)+'</div>';
-    }
-    const hpCol=ratio>.55?'#6fce62':ratio>.25?'#ffc857':'#ff5f56';
-    const hpHtml='<div class="cardSub">耐久 '+Math.ceil(b.hp)+' / '+b.maxHp+'</div>'+
-      '<div class="bar"><i style="width:'+(ratio*100).toFixed(0)+'%;background:'+hpCol+'"></i></div>';
-    if(b.ruined){
-      const cost=repairCostFor(b),problem=repairProblem(o,b);
-      return '<div class="card locked"><div class="cardHead"><span class="cardTitle">'+def.name+
-        ' <span class="lvTag">Lv.'+lv+' · 废墟</span></span><span class="cardActions">'+
-        '<button data-repair="'+bi+'" title="'+(problem||'按累计投入的50%原地修复')+'" '+(problem?'disabled':'')+'>'+portArt.wrench+'修复</button>'+
-        '</span></div><div class="cardSub">原有功能已停止；修复后恢复原等级与满耐久</div>'+
-        maintenance+'<div class="chips">'+materialChips(cost)+'</div>'+
-        '<div class="cardSub" style="color:'+(problem?'#ff8f8f':'#9fe08a')+'">手动修复 · '+(problem||'材料齐备，可以修复')+'</div></div>';
-    }
-    const maxed=lv>=BUILD_MAX_LEVEL,locked=!maxed&&buildingMaxed(b);
-    const key='upgrade:'+b.type+':'+lv;
-    const uc=maxed?null:goalInfo(key).cost;
-    return '<div class="card'+(goal===key?' goalRow':'')+'"><div class="cardHead">'+
-      '<span class="cardTitle">'+def.name+(b.type==='house'?' · '+houseStageName(lv):'')+' <span class="lvTag">Lv.'+(maxed?'MAX':lv)+'</span></span>'+
-      '<span class="cardActions">'+(maxed?'<span class="tag gold">已满级</span>':
-        goalButton(key)+'<button data-up="'+bi+'" '+(locked||!canAfford(uc)?'disabled':'')+'>'+(locked?'需研究':'升级')+'</button>')+
-      (isSlotBuildType(b.type)?'':moveBuildingButton(bi,b.construction))+
-      '<button class="btnMini" data-dem="'+bi+'" title="拆除只返还基础造价的一半（升级投入不返还）">拆除</button>'+
-      '</span></div>'+hpHtml+maintenance+converterStatusHtml(b)+
-      '<div class="cardSub">'+buildingDesc(b.type,lv)+(b.type==='house'?' · 当前容量+'+houseCapacity(b):'')+'</div>'+
-      (b.type==='clinic'?'<div class="btnRow"><button data-heal="'+bi+'">救治（食物6 水4）</button></div>':'')+
-      (maxed?'':'<div class="chips">'+materialChips(uc)+'</div>')+'</div>';
-  }
   html += '<div class="secTitle">🛠 营地与生产建筑</div>';
-  html += Object.keys(BUILDINGS).map(k => {
-    if(o.pirateBase && (isSlotBuildType(k)||BUILDINGS[k].interval)) return "";
-    const def = BUILDINGS[k],locked=crewCount()<def.unlock&&!productionBlueprintKnown(def);
-    if(locked)return '<div class="blueprintCard unknown">🔒 人口 '+def.unlock+' 解锁</div>';
-    const needTech=def.tech&&!hasTech(def.tech),slotInfo=isSlotBuildType(k)?slotTypeCounts(o):null,slotFull=!!(slotInfo&&slotInfo.free[k]<=0);
-    const dis=needTech||slotFull||!canAfford(def.cost);
-    const bTitle=needTech?(' title="需先研究：'+TECHS[def.tech].name+'"'):(slotFull?(' title="本岛'+def.name+'资源点已用完，可去其它岛寻找橙色光点"'):(dis?' title="建造材料不足"':''));
-    const tagHtml=needTech?'需研究':slotFull?'槽位已满':dis?(def.tech?'已解锁 · 缺材料':'缺材料'):'可建造';
-    const key='build:'+k;
-    return '<div class="card'+(goal===key?' goalRow':'')+'">' +
-      '<div class="cardHead"><span class="cardTitle">'+buildingIcon(k)+' '+def.name+'</span>' +
-      '<span class="tag '+(dis?'lock':'ok')+'">'+tagHtml+'</span>'+
-      '<span class="cardActions">'+goalButton(key)+'<button data-b="'+k+'" '+(dis?'disabled':'')+bTitle+'>建造</button></span></div>'+
-      '<div class="cardSub">'+(needTech?'<span class="techReason">需先研究「'+TECHS[def.tech].name+'」</span><br>':'')+buildingDesc(k)+(slotInfo?('<br><span style="color:'+(slotInfo.free[k]>0?'#ffb347':'#ff8f8f')+'">本岛资源点：'+(slotInfo.free[k])+' / '+(slotInfo.total[k])+' 空闲'+(slotInfo.free[k]>0?'（橙色光点处可建）':'（已用完，去其它岛找橙色光点）')+'</span>'):'')+'</div>'+
-      '<div class="chips">'+materialChips(def.cost)+'</div></div>';
+  html += Object.keys(BUILDINGS).map(k=>{
+    if(o.pirateBase && (isSlotBuildType(k)||BUILDINGS[k].interval))return '';
+    const card=buildingPreviewCard(o,k);
+    return card?compactCard(card):'<div class="blueprintCard unknown">🔒 人口 '+BUILDINGS[k].unlock+' 解锁</div>';
   }).join('');
   html += workshopHtml(o);
   html += shipDockHtml(o);
@@ -17359,8 +17456,83 @@ function updateDockPanel(force){
   $('dockPanel').scrollTop = prevDockScroll;
 }
 
+function buildingInfoText(o,b){
+  const lv=b.level||1,def=BUILDINGS[b.type];
+  let html='<p>'+buildingDesc(b.type,lv)+(b.type==='house'?' · '+houseStageName(lv)+' · 当前容量+'+houseCapacity(b):'')+'</p>'+
+    '<p>耐久 '+Math.ceil(b.hp)+' / '+b.maxHp+'</p>';
+  if(b.construction)html+='<p>施工中 · 施工完成后可移动</p>';
+  if(def.interval){
+    const worker=o.garrisonCrew?.find(w=>w.post===b);
+    html+='<p>每座生产建筑需 1 人到岗 · 本岛驻守 '+o.garrison+' 人 · '+
+      (worker?(atProductionPost(worker)?'已到岗':'前往岗位中'):'未到岗')+'</p>'+converterStatusHtml(b);
+  }
+  if(o.garrison && b.hp<b.maxHp){
+    const cost=repairCostFor(b),missing=repairShortfall(o,cost),{job}=garrisonSummary(o);
+    const materialText=items=>Object.keys(items).map(k=>RES_CN[k]+' '+items[k]).join('、');
+    const phase=job?.building===b?{fetch:'取料中',carry:'搬运中',fix:'施工中'}[job.phase]:'等待派人';
+    const status=o.beasts.some(b=>b.isRaider&&b.hp>0)?'先击退登岛海盗':Object.keys(missing).length?'还缺'+materialText(missing):phase;
+    html+='<p class="infoWarn">'+portArt.tools+'自动维修 · '+status+'<br>耗材 '+materialText(cost)+'</p>';
+  }
+  return html;
+}
+function builtCard(o,bi){
+  const b=o.buildings[bi];
+  ensureBuildingState(b);
+  const lv=b.level||1,ratio=Math.max(0,b.hp/b.maxHp);
+  const hpCol=ratio>.55?'#6fce62':ratio>.25?'#ffc857':'#ff5f56';
+  const card={key:'built:'+bi,name:BUILDINGS[b.type].name,level:'Lv.'+lv,art:buildingThumbnail(b.type,lv,b.ruined),
+    meter:'<div class="bar"><i style="width:'+(ratio*100).toFixed(0)+'%;background:'+hpCol+'"></i></div>'};
+  if(b.ruined){
+    const problem=repairProblem(o,b);
+    return {...card,status:'废墟',tone:'lock',classes:'card locked',cost:repairCostFor(b),costLabel:'修复耗材',
+      actions:'<button data-repair="'+bi+'" title="'+(problem||'按累计投入的50%原地修复')+'" '+(problem?'disabled':'')+'>'+portArt.wrench+'修复</button>',
+      details:()=>'<p>原有功能已停止；修复后恢复原等级与满耐久</p>'+buildingInfoText(o,b)+
+        '<p>按累计投入的50%原地修复</p><p class="'+(problem?'infoBad':'infoGood')+'">手动修复 · '+(problem||'材料齐备，可以修复')+'</p>'};
+  }
+  const maxed=lv>=BUILD_MAX_LEVEL,locked=!maxed&&buildingMaxed(b);
+  const key='upgrade:'+b.type+':'+lv,cost=maxed?null:goalInfo(key).cost;
+  const short=cost&&!canAfford(cost);
+  const missing=BUILDINGS[b.type].inputs&&buildingIsActive(b)&&recipeMissing(BUILDINGS[b.type],o).length;
+  const status=b.construction?'施工中':missing?'缺原料':maxed?'已满级':locked?'需研究':short?'缺材料':'可升级';
+  const reason=locked?'需先研究「'+TECHS.carpentry.name+'」':short?'升级材料不足':'';
+  return {...card,status,tone:missing||locked||short?'lock':maxed?'gold':'ok',cost,costLabel:'升级消耗',
+    classes:'card'+(goal===key?' goalRow':''),
+    actions:(isSlotBuildType(b.type)?'':moveBuildingButton(bi,b.construction))+
+      '<button class="btnMini" data-dem="'+bi+'" aria-label="拆除'+card.name+'" title="拆除只返还基础造价的一半（升级投入不返还）">拆除</button>'+
+      (b.type==='clinic'?'<button data-heal="'+bi+'" title="救治本岛船员与驻守伤员" aria-label="救治，食物6 水4">救治（食物6 水4）</button>':'')+
+      (maxed?'':goalButton(key)+'<button data-up="'+bi+'" '+(reason?'disabled title="'+reason+'"':'')+'>'+(locked?'需研究':'升级')+'</button>'),
+    details:()=>buildingInfoText(o,b)+(maxed?'<p>已满级</p>':(locked?'<p class="infoWarn">'+reason+'</p>':'')+
+      (short?'<p class="infoBad">升级材料不足</p>':''))+'<p>拆除只返还基础造价的一半（升级投入不返还）</p>'};
+}
+
+function buildingPreviewCard(o,k){
+  const def=BUILDINGS[k];
+  if(crewCount()<def.unlock&&!productionBlueprintKnown(def))return null;
+  const needTech=def.tech&&!hasTech(def.tech),slotInfo=isSlotBuildType(k)?slotTypeCounts(o):null;
+  const slotFull=slotInfo&&slotInfo.free[k]<=0,short=!canAfford(def.cost);
+  const reason=needTech?'需先研究：'+TECHS[def.tech].name:slotFull?'本岛'+def.name+'资源点已用完，可去其它岛寻找橙色光点':short?'建造材料不足':'';
+  const key='build:'+k;
+  return {key,name:def.name,level:'Lv.1',art:buildingThumbnail(k),classes:'card'+(goal===key?' goalRow':''),
+    status:needTech?'需研究':slotFull?'槽位已满':short?'缺材料':'可建造',tone:reason?'lock':'ok',
+    actions:goalButton(key)+'<button data-b="'+k+'" '+(reason?'disabled title="'+reason+'"':'')+'>建造</button>',
+    cost:def.cost,costLabel:'建造消耗',
+    details:()=>'<p>'+buildingDesc(k)+'</p><p>人口 '+def.unlock+' 解锁'+(def.interval?' · 每座生产建筑需 1 人到岗':'')+'</p>'+
+      (def.tech?'<p class="infoWarn">'+(needTech?'需先研究':'已解锁')+'「'+TECHS[def.tech].name+'」 · 研究时间 '+TECHS[def.tech].time+' 秒</p>':'')+
+      (slotInfo?'<p class="'+(slotFull?'infoBad':'infoWarn')+'">本岛资源点：'+slotInfo.free[k]+' / '+slotInfo.total[k]+' 空闲'+
+        (slotFull?'（已用完，去其它岛找橙色光点）':'（橙色光点处可建）')+'</p>':'')+
+      (short?'<p class="infoBad">建造材料不足</p>':'')};
+}
+bindCardInfo($('dockPanel'),key=>{
+  const o=state.docked;
+  if(!o)return;
+  const [type,id]=key.split(':');
+  if(type==='built')return o.buildings[id]&&builtCard(o,id);
+  if(type==='workshop')return workshopCard(o,id);
+  return buildingPreviewCard(o,id);
+});
+
 function moveBuildingButton(id,busy=false){
-  return '<button class="btnMini" data-move="'+id+'" '+(busy?'disabled title="施工完成后可移动"':'title="同岛免费移动"')+'>移动</button>';
+  return '<button class="btnMini" aria-label="移动建筑" data-move="'+id+'" '+(busy?'disabled title="施工完成后可移动"':'title="同岛免费移动"')+'>移动</button>';
 }
 function beginBuildingMove(o,b){
   if(buildingMove){

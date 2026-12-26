@@ -80,6 +80,7 @@ render/crew.js
 render/pickups.js
 render/scene.js
 ui/cargo.js
+ui/cards.js
 ui/hud.js
 ui/dock.js
 ui/tech.js

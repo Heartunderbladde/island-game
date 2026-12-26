@@ -142,43 +142,42 @@ function updatePrompt(){
   }
 }
 const MARK = {normal: '·', top: '★', ban: '✕'};
+function workshopCard(o,kind){
+  const smith=kind==='smithy',need=smith?30:40;
+  if(!o[kind]&&crewCount()<need)return null;
+  const desc=smith?'打造长剑与护甲，产物稀有度随机':'铸造高伤害火枪，产物稀有度随机';
+  const card={key:'workshop:'+kind,name:smith?'铁匠铺':'武器铺',art:buildingThumbnail(kind)};
+  if(!o[kind]){
+    const cost=smith?SMITHY_COST:ARMORY_COST,ready=canAfford(cost);
+    return {...card,status:ready?'可建造':'缺材料',tone:ready?'ok':'lock',cost,costLabel:'建造消耗',
+      actions:goalButton('build:'+kind)+'<button data-ws="'+kind+'" '+(ready?'':'disabled')+'>建造</button>',
+      details:()=>'<p>'+desc+'</p>'+popChip(need)+(ready?'':'<p class="infoBad">建造材料不足</p>')};
+  }
+  let extra='<div class="forgeOptions">';
+  const recipes=[];
+  for(const type of smith?['sword','armor']:['musket']){
+    const def=GEAR_TYPES[type];
+    extra+='<h4>'+def.icon+' '+def.name+'</h4>';
+    recipes.push(()=>'<h4>'+def.name+'</h4>');
+    FORGE_QUALITY.forEach(({name,req},q)=>{
+      const cost=forgeCost(type,q),unlocked=forgeReqOk(q),short=!canAfford(cost);
+      const reason=[unlocked?'':'需'+req,short?'材料不足':''].filter(Boolean).join(' · ');
+      const title=def.name+' · '+name+(reason?' · '+reason:'');
+      extra+='<div class="forgeRow"><button data-forge="'+type+':'+q+'" aria-label="'+title+'" title="'+title+'" '+(reason?'disabled':'')+'>'+
+        name+'</button><div class="chips">'+compactCosts(cost)+'</div>'+(unlocked?'':'<span class="tag lock">未解锁</span>')+'</div>';
+      recipes.push(()=>'<p>'+name+(q?' · '+req+(unlocked?'（已解锁）':'（未解锁）'):'')+(short?' · 材料不足':'')+'</p><div class="chips">'+materialChips(cost)+'</div>');
+    });
+  }
+  return {...card,status:'已建成',actions:moveBuildingButton(kind)+
+    '<button class="btnMini" data-ws-dem="'+kind+'" aria-label="拆除'+card.name+'" title="拆除只返还基础造价的一半">拆除</button>',
+    extra:extra+'</div>',details:()=>'<p>'+desc+'</p><p>拆除只返还基础造价的一半</p><p>锻造耗材 · 库存 / 需要</p>'+recipes.map(render=>render()).join('')};
+}
 function workshopHtml(o){
-  let h = '<div class="secTitle">⚒ 工坊</div>';
-  const station = (kind, label, desc, types) => {
-    if(!o[kind]){
-      const cost = kind === 'smithy' ? SMITHY_COST : ARMORY_COST;
-      const need = kind === 'smithy' ? 30 : 40;
-      const locked = crewCount() < need;
-      if(locked){h+='<div class="blueprintCard unknown">🔒 人口 '+need+' 解锁</div>';return}
-      const ready=canAfford(cost);
-      h += '<div class="card">' +
-        '<div class="cardHead"><span class="cardTitle">' + label + '</span>' +
-        (ready ? '<span class="tag ok">可建造</span>' : '<span class="tag lock">缺材料</span>') +
-        '<span class="cardActions">'+goalButton('build:'+kind)+'<button data-ws="' + kind + '" ' + (ready ? '' : 'disabled') + '>建造</button></span></div>' +
-        '<div class="cardSub">' + desc + '</div>' +
-        '<div class="chips">' + popChip(need) + ' ' + reqChips(cost) + '</div></div>';
-      return;
-    }
-    h += '<div class="card">' +
-      '<div class="cardHead"><span class="cardTitle">' + label + '</span>' +
-      '<span class="cardActions"><span class="tag ok">已建成</span>' + moveBuildingButton(kind) +
-      '<button class="btnMini" data-ws-dem="' + kind + '" title="拆除只返还基础造价的一半">拆除</button></span></div>' +
-      '<div class="cardSub">' + desc + '</div>';
-    for(const type of types){
-      const def = GEAR_TYPES[type];
-      h += '<div class="cardSub" style="color:var(--ui-gold);margin-top:6px">' + def.icon + ' ' + def.name + '</div>';
-      for(let q=0;q<3;q++){
-        const cost = forgeCost(type, q), ok = forgeReqOk(q) && canAfford(cost);
-        h += '<div class="forgeRow"><button data-forge="' + type + ':' + q + '" ' +
-          (ok ? '' : 'disabled') + '>' + FORGE_QUALITY[q].name + '</button>' +
-          '<span class="chips" style="flex:1">' + reqChips(cost) + '</span>' +
-          (forgeReqOk(q) ? '' : '<span class="tag lock">' + FORGE_QUALITY[q].req + '</span>') + '</div>';
-      }
-    }
-    h += '</div>';
-  };
-  station('smithy', '⚒ 铁匠铺', '打造长剑与护甲，产物稀有度随机', ['sword', 'armor']);
-  station('armory', '🗡 武器铺', '铸造高伤害火枪，产物稀有度随机', ['musket']);
+  let h='<div class="secTitle">⚒ 工坊</div>';
+  for(const kind of ['smithy','armory']){
+    const card=workshopCard(o,kind);
+    h+=card?compactCard(card):'<div class="blueprintCard unknown">🔒 人口 '+(kind==='smithy'?30:40)+' 解锁</div>';
+  }
   h += '<div class="btnRow"><button id="btnGearDock">装备与船员配装 (G)</button><button id="btnTechDock">方舟蓝图与研究 (T)</button></div>';
   return h;
 }

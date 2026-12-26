@@ -46,7 +46,7 @@ function updateDockPanel(force){
     duties.text,duties.job?.phase,o.buildings.indexOf(duties.job?.building),o.stock,
     o.buildings.map(b => [b.type,b.level||1,Math.ceil(b.hp||0),!!b.ruined,!!b.construction,b.pos]), o.dock, o.smithy, o.armory,
     cargoSignature(),
-    state.res, state.tech.researched, state.up.cannon, state.up.crew, Math.floor(state.housing.growthT), goal, Math.ceil(cannonT*2)]);
+    state.res, state.tech.researched, state.up.cannon, state.up.crew, forgeReqOk(1), forgeReqOk(2), Math.floor(state.housing.growthT), goal, Math.ceil(cannonT*2)]);
   if(!force && sigNow === dockSig) return;
   dockSig = sigNow;
   const busy = crew.filter(c => !c.hidden && c.st !== 'wait' && c.st !== 'rest' && c.st !== 'injured' && c.st !== 'down').length;
@@ -131,61 +131,13 @@ function updateDockPanel(force){
     rows.sort(({b:a},{b})=>(b.level||1)-(a.level||1) ||
       (a.pos?.x||0)-(b.pos?.x||0) || (a.pos?.y||0)-(b.pos?.y||0));
     return '<div class="sectionTitle" data-group="'+type+'">'+buildingIcon(type)+' '+def.name+' ×'+rows.length+'</div>'+
-      rows.map(({b,bi})=>builtCard(b,bi)).join('');
+      rows.map(({bi})=>compactCard(builtCard(o,bi))).join('');
   }).join('') || '<div class="tip dim">还没有建筑。</div>';
-  function builtCard(b,bi){
-    ensureBuildingState(b);
-    const def=BUILDINGS[b.type],lv=b.level||1,ratio=Math.max(0,b.hp/b.maxHp);
-    let maintenance='';
-    if(o.garrison && ratio<1){
-      const cost=repairCostFor(b), missing=repairShortfall(o,cost);
-      const materialText=items=>Object.keys(items).map(k=>RES_CN[k]+' '+items[k]).join('、');
-      const phase=duties.job?.building===b ? {fetch:'取料中',carry:'搬运中',fix:'施工中'}[duties.job.phase] : '等待派人';
-      const status=raidersAlive?'先击退登岛海盗':Object.keys(missing).length?'还缺'+materialText(missing):phase;
-      maintenance='<div class="cardSub" style="color:#ffc857">'+portArt.tools+'自动维修 · '+status+'<br>耗材 '+materialText(cost)+'</div>';
-    }
-    const hpCol=ratio>.55?'#6fce62':ratio>.25?'#ffc857':'#ff5f56';
-    const hpHtml='<div class="cardSub">耐久 '+Math.ceil(b.hp)+' / '+b.maxHp+'</div>'+
-      '<div class="bar"><i style="width:'+(ratio*100).toFixed(0)+'%;background:'+hpCol+'"></i></div>';
-    if(b.ruined){
-      const cost=repairCostFor(b),problem=repairProblem(o,b);
-      return '<div class="card locked"><div class="cardHead"><span class="cardTitle">'+def.name+
-        ' <span class="lvTag">Lv.'+lv+' · 废墟</span></span><span class="cardActions">'+
-        '<button data-repair="'+bi+'" title="'+(problem||'按累计投入的50%原地修复')+'" '+(problem?'disabled':'')+'>'+portArt.wrench+'修复</button>'+
-        '</span></div><div class="cardSub">原有功能已停止；修复后恢复原等级与满耐久</div>'+
-        maintenance+'<div class="chips">'+materialChips(cost)+'</div>'+
-        '<div class="cardSub" style="color:'+(problem?'#ff8f8f':'#9fe08a')+'">手动修复 · '+(problem||'材料齐备，可以修复')+'</div></div>';
-    }
-    const maxed=lv>=BUILD_MAX_LEVEL,locked=!maxed&&buildingMaxed(b);
-    const key='upgrade:'+b.type+':'+lv;
-    const uc=maxed?null:goalInfo(key).cost;
-    return '<div class="card'+(goal===key?' goalRow':'')+'"><div class="cardHead">'+
-      '<span class="cardTitle">'+def.name+(b.type==='house'?' · '+houseStageName(lv):'')+' <span class="lvTag">Lv.'+(maxed?'MAX':lv)+'</span></span>'+
-      '<span class="cardActions">'+(maxed?'<span class="tag gold">已满级</span>':
-        goalButton(key)+'<button data-up="'+bi+'" '+(locked||!canAfford(uc)?'disabled':'')+'>'+(locked?'需研究':'升级')+'</button>')+
-      (isSlotBuildType(b.type)?'':moveBuildingButton(bi,b.construction))+
-      '<button class="btnMini" data-dem="'+bi+'" title="拆除只返还基础造价的一半（升级投入不返还）">拆除</button>'+
-      '</span></div>'+hpHtml+maintenance+converterStatusHtml(b)+
-      '<div class="cardSub">'+buildingDesc(b.type,lv)+(b.type==='house'?' · 当前容量+'+houseCapacity(b):'')+'</div>'+
-      (b.type==='clinic'?'<div class="btnRow"><button data-heal="'+bi+'">救治（食物6 水4）</button></div>':'')+
-      (maxed?'':'<div class="chips">'+materialChips(uc)+'</div>')+'</div>';
-  }
   html += '<div class="secTitle">🛠 营地与生产建筑</div>';
-  html += Object.keys(BUILDINGS).map(k => {
-    if(o.pirateBase && (isSlotBuildType(k)||BUILDINGS[k].interval)) return "";
-    const def = BUILDINGS[k],locked=crewCount()<def.unlock&&!productionBlueprintKnown(def);
-    if(locked)return '<div class="blueprintCard unknown">🔒 人口 '+def.unlock+' 解锁</div>';
-    const needTech=def.tech&&!hasTech(def.tech),slotInfo=isSlotBuildType(k)?slotTypeCounts(o):null,slotFull=!!(slotInfo&&slotInfo.free[k]<=0);
-    const dis=needTech||slotFull||!canAfford(def.cost);
-    const bTitle=needTech?(' title="需先研究：'+TECHS[def.tech].name+'"'):(slotFull?(' title="本岛'+def.name+'资源点已用完，可去其它岛寻找橙色光点"'):(dis?' title="建造材料不足"':''));
-    const tagHtml=needTech?'需研究':slotFull?'槽位已满':dis?(def.tech?'已解锁 · 缺材料':'缺材料'):'可建造';
-    const key='build:'+k;
-    return '<div class="card'+(goal===key?' goalRow':'')+'">' +
-      '<div class="cardHead"><span class="cardTitle">'+buildingIcon(k)+' '+def.name+'</span>' +
-      '<span class="tag '+(dis?'lock':'ok')+'">'+tagHtml+'</span>'+
-      '<span class="cardActions">'+goalButton(key)+'<button data-b="'+k+'" '+(dis?'disabled':'')+bTitle+'>建造</button></span></div>'+
-      '<div class="cardSub">'+(needTech?'<span class="techReason">需先研究「'+TECHS[def.tech].name+'」</span><br>':'')+buildingDesc(k)+(slotInfo?('<br><span style="color:'+(slotInfo.free[k]>0?'#ffb347':'#ff8f8f')+'">本岛资源点：'+(slotInfo.free[k])+' / '+(slotInfo.total[k])+' 空闲'+(slotInfo.free[k]>0?'（橙色光点处可建）':'（已用完，去其它岛找橙色光点）')+'</span>'):'')+'</div>'+
-      '<div class="chips">'+materialChips(def.cost)+'</div></div>';
+  html += Object.keys(BUILDINGS).map(k=>{
+    if(o.pirateBase && (isSlotBuildType(k)||BUILDINGS[k].interval))return '';
+    const card=buildingPreviewCard(o,k);
+    return card?compactCard(card):'<div class="blueprintCard unknown">🔒 人口 '+BUILDINGS[k].unlock+' 解锁</div>';
   }).join('');
   html += workshopHtml(o);
   html += shipDockHtml(o);
@@ -199,8 +151,83 @@ function updateDockPanel(force){
   $('dockPanel').scrollTop = prevDockScroll;
 }
 
+function buildingInfoText(o,b){
+  const lv=b.level||1,def=BUILDINGS[b.type];
+  let html='<p>'+buildingDesc(b.type,lv)+(b.type==='house'?' · '+houseStageName(lv)+' · 当前容量+'+houseCapacity(b):'')+'</p>'+
+    '<p>耐久 '+Math.ceil(b.hp)+' / '+b.maxHp+'</p>';
+  if(b.construction)html+='<p>施工中 · 施工完成后可移动</p>';
+  if(def.interval){
+    const worker=o.garrisonCrew?.find(w=>w.post===b);
+    html+='<p>每座生产建筑需 1 人到岗 · 本岛驻守 '+o.garrison+' 人 · '+
+      (worker?(atProductionPost(worker)?'已到岗':'前往岗位中'):'未到岗')+'</p>'+converterStatusHtml(b);
+  }
+  if(o.garrison && b.hp<b.maxHp){
+    const cost=repairCostFor(b),missing=repairShortfall(o,cost),{job}=garrisonSummary(o);
+    const materialText=items=>Object.keys(items).map(k=>RES_CN[k]+' '+items[k]).join('、');
+    const phase=job?.building===b?{fetch:'取料中',carry:'搬运中',fix:'施工中'}[job.phase]:'等待派人';
+    const status=o.beasts.some(b=>b.isRaider&&b.hp>0)?'先击退登岛海盗':Object.keys(missing).length?'还缺'+materialText(missing):phase;
+    html+='<p class="infoWarn">'+portArt.tools+'自动维修 · '+status+'<br>耗材 '+materialText(cost)+'</p>';
+  }
+  return html;
+}
+function builtCard(o,bi){
+  const b=o.buildings[bi];
+  ensureBuildingState(b);
+  const lv=b.level||1,ratio=Math.max(0,b.hp/b.maxHp);
+  const hpCol=ratio>.55?'#6fce62':ratio>.25?'#ffc857':'#ff5f56';
+  const card={key:'built:'+bi,name:BUILDINGS[b.type].name,level:'Lv.'+lv,art:buildingThumbnail(b.type,lv,b.ruined),
+    meter:'<div class="bar"><i style="width:'+(ratio*100).toFixed(0)+'%;background:'+hpCol+'"></i></div>'};
+  if(b.ruined){
+    const problem=repairProblem(o,b);
+    return {...card,status:'废墟',tone:'lock',classes:'card locked',cost:repairCostFor(b),costLabel:'修复耗材',
+      actions:'<button data-repair="'+bi+'" title="'+(problem||'按累计投入的50%原地修复')+'" '+(problem?'disabled':'')+'>'+portArt.wrench+'修复</button>',
+      details:()=>'<p>原有功能已停止；修复后恢复原等级与满耐久</p>'+buildingInfoText(o,b)+
+        '<p>按累计投入的50%原地修复</p><p class="'+(problem?'infoBad':'infoGood')+'">手动修复 · '+(problem||'材料齐备，可以修复')+'</p>'};
+  }
+  const maxed=lv>=BUILD_MAX_LEVEL,locked=!maxed&&buildingMaxed(b);
+  const key='upgrade:'+b.type+':'+lv,cost=maxed?null:goalInfo(key).cost;
+  const short=cost&&!canAfford(cost);
+  const missing=BUILDINGS[b.type].inputs&&buildingIsActive(b)&&recipeMissing(BUILDINGS[b.type],o).length;
+  const status=b.construction?'施工中':missing?'缺原料':maxed?'已满级':locked?'需研究':short?'缺材料':'可升级';
+  const reason=locked?'需先研究「'+TECHS.carpentry.name+'」':short?'升级材料不足':'';
+  return {...card,status,tone:missing||locked||short?'lock':maxed?'gold':'ok',cost,costLabel:'升级消耗',
+    classes:'card'+(goal===key?' goalRow':''),
+    actions:(isSlotBuildType(b.type)?'':moveBuildingButton(bi,b.construction))+
+      '<button class="btnMini" data-dem="'+bi+'" aria-label="拆除'+card.name+'" title="拆除只返还基础造价的一半（升级投入不返还）">拆除</button>'+
+      (b.type==='clinic'?'<button data-heal="'+bi+'" title="救治本岛船员与驻守伤员" aria-label="救治，食物6 水4">救治（食物6 水4）</button>':'')+
+      (maxed?'':goalButton(key)+'<button data-up="'+bi+'" '+(reason?'disabled title="'+reason+'"':'')+'>'+(locked?'需研究':'升级')+'</button>'),
+    details:()=>buildingInfoText(o,b)+(maxed?'<p>已满级</p>':(locked?'<p class="infoWarn">'+reason+'</p>':'')+
+      (short?'<p class="infoBad">升级材料不足</p>':''))+'<p>拆除只返还基础造价的一半（升级投入不返还）</p>'};
+}
+
+function buildingPreviewCard(o,k){
+  const def=BUILDINGS[k];
+  if(crewCount()<def.unlock&&!productionBlueprintKnown(def))return null;
+  const needTech=def.tech&&!hasTech(def.tech),slotInfo=isSlotBuildType(k)?slotTypeCounts(o):null;
+  const slotFull=slotInfo&&slotInfo.free[k]<=0,short=!canAfford(def.cost);
+  const reason=needTech?'需先研究：'+TECHS[def.tech].name:slotFull?'本岛'+def.name+'资源点已用完，可去其它岛寻找橙色光点':short?'建造材料不足':'';
+  const key='build:'+k;
+  return {key,name:def.name,level:'Lv.1',art:buildingThumbnail(k),classes:'card'+(goal===key?' goalRow':''),
+    status:needTech?'需研究':slotFull?'槽位已满':short?'缺材料':'可建造',tone:reason?'lock':'ok',
+    actions:goalButton(key)+'<button data-b="'+k+'" '+(reason?'disabled title="'+reason+'"':'')+'>建造</button>',
+    cost:def.cost,costLabel:'建造消耗',
+    details:()=>'<p>'+buildingDesc(k)+'</p><p>人口 '+def.unlock+' 解锁'+(def.interval?' · 每座生产建筑需 1 人到岗':'')+'</p>'+
+      (def.tech?'<p class="infoWarn">'+(needTech?'需先研究':'已解锁')+'「'+TECHS[def.tech].name+'」 · 研究时间 '+TECHS[def.tech].time+' 秒</p>':'')+
+      (slotInfo?'<p class="'+(slotFull?'infoBad':'infoWarn')+'">本岛资源点：'+slotInfo.free[k]+' / '+slotInfo.total[k]+' 空闲'+
+        (slotFull?'（已用完，去其它岛找橙色光点）':'（橙色光点处可建）')+'</p>':'')+
+      (short?'<p class="infoBad">建造材料不足</p>':'')};
+}
+bindCardInfo($('dockPanel'),key=>{
+  const o=state.docked;
+  if(!o)return;
+  const [type,id]=key.split(':');
+  if(type==='built')return o.buildings[id]&&builtCard(o,id);
+  if(type==='workshop')return workshopCard(o,id);
+  return buildingPreviewCard(o,id);
+});
+
 function moveBuildingButton(id,busy=false){
-  return '<button class="btnMini" data-move="'+id+'" '+(busy?'disabled title="施工完成后可移动"':'title="同岛免费移动"')+'>移动</button>';
+  return '<button class="btnMini" aria-label="移动建筑" data-move="'+id+'" '+(busy?'disabled title="施工完成后可移动"':'title="同岛免费移动"')+'>移动</button>';
 }
 function beginBuildingMove(o,b){
   if(buildingMove){
