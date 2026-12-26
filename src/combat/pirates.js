@@ -25,18 +25,18 @@ function updatePirates(dt){
       if(!p.escape)setPirateEscape(p);
       const ox=p.x,oy=p.y;p.retreatT=(p.retreatT||0)+dt;
       p.x+=p.escape.dx*p.speed*1.35*dt;p.y+=p.escape.dy*p.speed*1.35*dt;p.angle=Math.atan2(p.escape.dy,p.escape.dx);
+      // 凹岸和要塞墙角可能挡住退路，留在水面，沿用下方受阻转向。
+      if(p.raidLanding && !pirateRaidWater(p.raidLanding.island,p.x,p.y)){p.x=ox;p.y=oy}
       collideIslands(p,8);
       if(Math.hypot(p.x-ox,p.y-oy)<p.speed*dt*.15){const a=Math.atan2(p.escape.dy,p.escape.dx)+Math.PI/2;p.escape={dx:Math.cos(a),dy:Math.sin(a)}}
       pirateSupportFire(p,dt);
       if(p.retreatT>16||Math.hypot(p.x-boat.x,p.y-boat.y)>700){pirates.splice(pi,1);continue}
       continue;
     }
-    if(p.raidIsland && !p.raided){
-      updateGarrisonRaid(p,dt);pirateSupportFire(p,dt);collideIslands(p,8);continue;
-    }
-    if(state.docked && !p.raided){
+    if((p.raidIsland || state.docked) && !p.raided){
       updateShoreRaid(p, dt);pirateSupportFire(p,dt);collideIslands(p,8);continue;
     }
+    p.raidLanding=null;
     if(!pirateTargetValid(p.target)) pickPirateTarget(p);
     const t = p.target;
     // 追太久没结果就放弃（没有有效目标时同样计时，防止近海漂浮海盗永久卡住事件导演）

@@ -131,19 +131,23 @@ function maskShorePoint(o,x,y,margin){
   if(margin>=0) pushOffMask(o,p,margin);
   return {...p,cx:landing.x,cy:landing.y,dist:Math.hypot(p.x-x,p.y-y),inside:insideIsland(o,x,y)};
 }
-// 只给玩家选泊位。shore 是主岛与外海相邻的岸格，不含内湖和卫星礁。
+function maskOpenSea(o,x,y){
+  const k=islandPixel(o,x,y);
+  return k<0 || !!o.shape.sea[k];
+}
+// 只有玩家在栈桥旁优先使用栈桥。
 function maskPlayerBerth(o,x,y,range=Infinity){
-  const t=o.shape;
-  function open(px,py){
-    const k=islandPixel(o,px,py);
-    return k<0 || t.sea[k];
-  }
-  if(!open(x,y)) return null;
+  if(!maskOpenSea(o,x,y)) return null;
   const jetty=maskShorePoint(o,x,y,10);
-  if(jetty.dist<=8 && open(jetty.x,jetty.y))
+  if(jetty.dist<=8 && maskOpenSea(o,jetty.x,jetty.y))
     return {...jetty,landing:o.jetty.landing,dir:o.jetty.dir};
+  return maskCoastBerth(o,x,y,range,10);
+}
+// shore 是主岛与外海相邻的岸格，不含内湖和卫星礁。
+function maskCoastBerth(o,x,y,range,margin,reachable){
+  const t=o.shape;
   // 放大后大岛单格的半对角线可能超过 3，斜向停泊也要给船体留足半径。
-  const offset=10+Math.max(3,Math.SQRT1_2*o.islandScale+.1);
+  const offset=margin+Math.max(3,Math.SQRT1_2*o.islandScale+.1);
   const candidates=[],limit=(range+offset)**2;
   for(const k of t.shore){
     const edge=islandCellPoint(o,k),d=(edge.x-x)**2+(edge.y-y)**2;
@@ -154,11 +158,11 @@ function maskPlayerBerth(o,x,y,range=Infinity){
     const len=Math.sqrt(d),dx=(x-edge.x)/len,dy=(y-edge.y)/len;
     // 优先沿来船方向贴岸。窄湾中若外移会碰到对岸，保留已有的安全净空。
     const p={x:edge.x+dx*offset,y:edge.y+dy*offset};
-    if(maskContact(o,p.x,p.y,10)){
-      if(len>offset+1 || maskContact(o,x,y,10)) continue;
+    if(maskContact(o,p.x,p.y,margin)){
+      if(len>offset+1 || maskContact(o,x,y,margin)) continue;
       p.x=x;p.y=y;
     }
-    if(!open(p.x,p.y)) continue;
+    if(!maskOpenSea(o,p.x,p.y) || (reachable && !reachable(p))) continue;
     const dist=Math.hypot(x-p.x,y-p.y);
     if(dist>=range) continue;
     let landing=edge;

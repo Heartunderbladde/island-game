@@ -63,6 +63,38 @@ function pickPirateTarget(p){
   p.target = best; p.targetIsBoat = isBoat;
   return best;
 }
+function pirateRaidWater(o,x,y){
+  if(o.shape) return maskOpenSea(o,x,y) && !maskContact(o,x,y,8);
+  const dx=x-o.x,dy=y-o.y,c=coastAt(o,Math.atan2(dy,dx));
+  return !insideIsland(o,x,y) && (c.rIn>=c.rOut || Math.hypot(dx,dy)>=c.rOut+8-1e-6);
+}
+function pirateRaidLand(o,x,y){
+  return o.shape ? !!o.shape.main[islandPixel(o,x,y)] : insideIsland(o,x,y);
+}
+function findPirateLanding(p,o){
+  if(!pirateRaidWater(o,p.x,p.y)) return null;
+  // 只在选岸时查直达水路，跳过被岬角、卫星礁或要塞外墙挡住的泊位。
+  function reachable(q){
+    const dx=p.x-q.x,dy=p.y-q.y,d=Math.hypot(dx,dy);
+    for(let r=4;r<d && r<2*o.R+32;r+=4){
+      if(!pirateRaidWater(o,q.x+dx*r/d,q.y+dy*r/d)) return false;
+    }
+    return true;
+  }
+  if(o.shape) return maskCoastBerth(o,p.x,p.y,Infinity,8,reachable);
+  // 旧岛和要塞沿同一条外岸法线取水陆两点。要塞陆地以实际格网为准。
+  const sites=[];
+  for(let i=0;i<COAST_K;i++){
+    const a=i*Math.PI*2/COAST_K,dir={x:Math.cos(a),y:Math.sin(a)};
+    const {rOut,rIn}=coastAt(o,a);
+    if(rOut-rIn<8) continue;
+    const point=r=>({x:o.x+dir.x*r,y:o.y+dir.y*r});
+    const q=point(rOut+12),landing=point(rOut-Math.min(8,(rOut-rIn)/2));
+    if(!pirateRaidWater(o,q.x,q.y) || !pirateRaidLand(o,landing.x,landing.y)) continue;
+    sites.push({...q,landing,dir,dist:Math.hypot(q.x-p.x,q.y-p.y)});
+  }
+  return sites.sort((a,b)=>a.dist-b.dist).find(reachable);
+}
 function deployRaiders(p, o){
   if(p.raided || (state.docked !== o && p.raidIsland !== o)) return;
   p.raided = true;
@@ -71,10 +103,10 @@ function deployRaiders(p, o){
   const baseHp = p.kind.id === 'galleon' ? 18 : p.kind.id === 'brig' ? 14 : 10;
   const hp = Math.round(baseHp*(0.55+2.05*g));
   const dmg = (p.kind.id === 'sloop' ? 3 : 4)*(0.55+1.05*g);
-  const landing = islandShorePoint(o, p.x, p.y, -8);
+  const {landing} = p.raidLanding;
   for(let i=0;i<count;i++){
     let x = landing.x + rnd(-8,8), y = landing.y + rnd(-8,8);
-    if(!insideIsland(o,x,y)){ const q = sampleOn(o,10); x=q.x; y=q.y; }
+    if(!pirateRaidLand(o,x,y)){ x=landing.x; y=landing.y; }
     o.beasts.push({x,y,tx:landing.x,ty:landing.y,hp,maxHp:hp,wt:0,cool:0,atkT:rnd(0.2,0.8),
       respawnT:999999,aggro:true,flip:1,seed:Math.random()*10,isRaider:true,home:p,growth:g,
       demolisher:i%2===0,buildingTarget:null,
@@ -86,17 +118,28 @@ function deployRaiders(p, o){
   SFX.play('pirate');
 }
 function updateShoreRaid(p, dt){
-  const o = state.docked;
+  const o = p.raidIsland || state.docked;
   if(!o || p.raided) return;
-  const sp = islandShorePoint(o, p.x, p.y, 18);
+  const speed=Math.max(10,p.speed*.65);
+  let sp=p.raidLanding;
+  if(!sp || sp.island!==o || !pirateRaidWater(o,sp.x,sp.y) || !pirateRaidLand(o,sp.landing.x,sp.landing.y)){
+    // 出生点可能与放大后的岛体重叠，先按船体碰撞校正，再从实际位置选岸。
+    collideIslands(p,8);
+    sp=findPirateLanding(p,o);
+    if(!sp){p.retreat=true;setPirateEscape(p);return}
+    p.raidLanding=sp;
+    sp.island=o;
+    p.raidApproachT=0;
+    // 18 秒留给受阻时间，正常航程按船速另计，最长不超过一次追逐。
+    sp.timeout=Math.min(70,sp.dist/speed+18);
+  }
   const dx = sp.x-p.x, dy = sp.y-p.y, d = Math.hypot(dx,dy);
-  p.raidApproachT=(p.raidApproachT||0)+dt;
-  if(p.raidApproachT>18){if(d<200)deployRaiders(p,o);else{p.retreat=true;setPirateEscape(p)}return;}
-  if(d > 28){
-    const step = Math.min(d, Math.max(10,p.speed*0.65)*dt);
-    p.x += dx/d*step; p.y += dy/d*step;
-    p.angle = Math.atan2(dy,dx);
-  } else deployRaiders(p,o);
+  if(d<=12){deployRaiders(p,o);return}
+  p.raidApproachT+=dt;
+  if(p.raidApproachT>sp.timeout){p.retreat=true;setPirateEscape(p);return}
+  const step = Math.min(d, speed*dt);
+  p.x += dx/d*step; p.y += dy/d*step;
+  p.angle = Math.atan2(dy,dx);
 }
 function pirateSupportFire(p,dt){
   const cands=ships.filter(s=>s.hp>0).concat([boat]);let best=null,bd=Infinity;
@@ -106,17 +149,13 @@ function pirateSupportFire(p,dt){
   if(best===boat&&!state.docked&&!p.retreat)pirateSkills(p,best,dt);
 }
 function setPirateEscape(p){
+  if(p.raided && p.raidLanding){
+    const {x,y}=p.raidLanding.dir;
+    p.escape={dx:x,dy:y};p.retreatT=0;return;
+  }
   let o=p.raidIsland||(state.docked&&Math.hypot(p.x-state.docked.x,p.y-state.docked.y)<300?state.docked:null);
   let a=o?Math.atan2(p.y-o.y,p.x-o.x):Math.atan2(p.y-boat.y,p.x-boat.x);
   if(!Number.isFinite(a))a=0;p.escape={dx:Math.cos(a),dy:Math.sin(a)};p.retreatT=0;
-}
-function updateGarrisonRaid(p,dt){
-  const o=p.raidIsland;if(!o||p.raided)return;
-  const sp=islandShorePoint(o,p.x,p.y,18),dx=sp.x-p.x,dy=sp.y-p.y,d=Math.hypot(dx,dy);
-  p.raidApproachT=(p.raidApproachT||0)+dt;
-  if(p.raidApproachT>18){if(d<200)deployRaiders(p,o);else{p.retreat=true;setPirateEscape(p)}return;}
-  if(d>28){const step=Math.min(d,Math.max(10,p.speed*.65)*dt);p.x+=dx/d*step;p.y+=dy/d*step;p.angle=Math.atan2(dy,dx)}
-  else deployRaiders(p,o);
 }
 function pirateSpawnBlocked(){
   return piratePeaceActive() || pirates.some(p => p.event);
