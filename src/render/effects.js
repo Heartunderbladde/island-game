@@ -64,7 +64,8 @@ function cannonMuzzle(a){
   // 船体近似矩形，船首比舷侧多伸出几格。只沿射线移动火光起点。
   const {L,W}=boatHullDims(state.up.hull),local=a-(boat.angle||0);
   const c=Math.cos(local),s=Math.sin(local);
-  const r=1/Math.max(Math.abs(c)/(L/2+(c>0?3:0)),Math.abs(s)/(W/2));
+  const {bow,stern,edge}=mainShipWaterline(L,W);
+  const r=1/Math.max(Math.abs(c)/(c>0?bow:stern-1),Math.abs(s)/edge);
   cannonKickAngle=a;
   cannonBurst('muzzle',boat.x+Math.cos(a)*r,boat.y+Math.sin(a)*r,{angle:a});
 }

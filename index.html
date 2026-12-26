@@ -12354,7 +12354,7 @@ function emitMainWake(speed,dt){
   wakeT=.09;
   // 使用当前船尾而非船心，航向保留在水面采样点上，转向时旧浪不跟转。
   const {L,W}=boatHullDims(state.up.hull);
-  const angle=boat.angle,stern=L/2+3;
+  const angle=boat.angle,{stern}=mainShipWaterline(L,W);
   wake.push({
     x:boat.x-Math.cos(angle)*stern,y:boat.y-Math.sin(angle)*stern,
     angle,width:W,strength,life:.7
@@ -12469,7 +12469,8 @@ function cannonMuzzle(a){
   // 船体近似矩形，船首比舷侧多伸出几格。只沿射线移动火光起点。
   const {L,W}=boatHullDims(state.up.hull),local=a-(boat.angle||0);
   const c=Math.cos(local),s=Math.sin(local);
-  const r=1/Math.max(Math.abs(c)/(L/2+(c>0?3:0)),Math.abs(s)/(W/2));
+  const {bow,stern,edge}=mainShipWaterline(L,W);
+  const r=1/Math.max(Math.abs(c)/(c>0?bow:stern-1),Math.abs(s)/edge);
   cannonKickAngle=a;
   cannonBurst('muzzle',boat.x+Math.cos(a)*r,boat.y+Math.sin(a)*r,{angle:a});
 }
@@ -14221,11 +14222,35 @@ function boatBayMetrics(L,W){
   const bw = Math.min(10, Math.max(4, Math.round(L*0.15))), bh = Math.max(3.5, W/2 - 2.5), cx = -L*0.14;
   return {cx, bw, bh, x0: cx-bw, x1: cx+bw, y0: -bh, y1: bh};
 }
+function mainShipWaterline(L,W){
+  return {bow:L/2+5,stern:L/2+3,edge:W/2,depth:Math.round(W*.25)};
+}
 function boatHullPoly(L,W){
-  const x0=-L/2,x1=L/2,hw=W/2;
-  return [[x0,-hw+1],[x1-3,-hw],[x1+2,-hw+2],[x1+5,0],[x1+2,hw-2],[x1-3,hw],[x0,hw-1],[x0-2,hw-3],[x0-2,-hw+3]];
+  const {bow,stern,edge:h}=mainShipWaterline(L,W);
+  return [[-stern+3,-h+1],[L*.24,-h],[bow-6,-h+2],[bow-2,-h*.48],[bow,0],
+    [bow-2,h*.48],[bow-6,h-2],[L*.24,h],[-stern+3,h-1],[-stern+1,h-4],[-stern+1,-h+4]];
 }
 
+// 水线随航向旋转，干舷高度沿屏幕竖直方向投影。
+function drawMainFreeboard(hl,L,W,angle){
+  const {depth}=mainShipWaterline(L,W),poly=boatHullPoly(L,W);
+  ctx.save();
+  ctx.beginPath();
+  for(const [x,y] of poly)ctx.lineTo(x,y);
+  ctx.closePath();
+  for(let i=0;i<depth;i++){
+    ctx.fillStyle=i===0?'#10202d':i===2?(hl>=5?'#e5b659':'#c2884c'):hl<=3?'#603620':'#26384a';
+    ctx.fill();ctx.translate(-Math.sin(angle),-Math.cos(angle));
+  }
+  // 船尾楼及两舷的舷窗只在朝向镜头的一面出现。
+  if(hl>=3){
+    ctx.fillStyle=hl>=7?'#83edeb':'#ffdc86';
+    for(const side of [-1,1])if(side*Math.cos(angle)>.35)
+      for(let x=-L*.42;x<L*.3;x+=6)ctx.fillRect(x,side*(W/2-1),2,2);
+    if(Math.sin(angle)<-.35)for(let y=-W*.3;y<W*.32;y+=5)ctx.fillRect(-L/2-2,y,2,2);
+  }
+  ctx.restore();
+}
 
 function drawBoatCockpitBay(hl,L,W){
   const R=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))};
@@ -14347,68 +14372,50 @@ function drawBoatHullArt(hl,L,W,t){
   ctx.restore();
 }
 
-function drawBoatSailArt(sl,L,W,t){
-  const R=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))};
-  const E=(x,y,rx,ry,c)=>{ctx.fillStyle=c;ell(x,y,rx,ry)};
-  const panel=(x,w,len,col,trim)=>{
-    x=Math.round(x);w=Math.round(w);len=Math.round(len);
-    const y=-Math.floor(len/2);
-    R(x-1,y-2,1,len+4,'#5d3d24');
-    ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+w,y+1);ctx.lineTo(x+w,y+len-2);ctx.lineTo(x+w-1,y+len);ctx.lineTo(x+1,y+len-1);ctx.lineTo(x,y+len-2);ctx.closePath();
-    ctx.fillStyle=col;ctx.fill();ctx.strokeStyle='#4d3f30';ctx.lineWidth=1;ctx.stroke();
-    R(x,y,w,1,trim);R(x,y+len-2,w,1,trim);R(x,y,1,len-1,trim);
-  };
-  const bay=boatBayMetrics(L,W),x1=L/2;
-  let ox=0,mainX=0,mainLen=0;
-  ctx.save();
-  if(sl===1){
-    const defs=[[0,4,1.15,'#cbb996','#9d8b6d']],lDx=-1,rDx=4;
-    ox=Math.round(Math.min(x1-3-rDx,Math.max(bay.x1+2-lDx,L*0.12)));
-    const [dx,w,lf,col,tr]=defs[0];mainX=ox+dx;mainLen=Math.round(W*lf);panel(mainX,w,mainLen,col,tr);
-    const y0=-Math.floor(mainLen/2);R(mainX+1,y0+3,2,2,'#e8dcc0');R(mainX+1,y0+mainLen-6,2,3,'#8f7d60');
-  }else if(sl===2){
-    mainX=ox;const lDx=-1,rDx=5;ox=Math.round(Math.min(x1-3-rDx,Math.max(bay.x1+2-lDx,L*0.12)));mainX=ox;
-    mainLen=Math.round(W*1.12);panel(mainX,5,mainLen,'#eee4cf','#b8a786');
-    const y0=-Math.floor(mainLen/2);R(mainX+1,y0+3,3,1,'#b8a786');R(mainX+1,y0+mainLen-4,3,1,'#b8a786');R(mainX+1,y0+mainLen-7,3,3,'#d8c8a8');
-  }else if(sl===3){
-    const lDx=-1,rDx=5;ox=Math.round(Math.min(x1-3-rDx,Math.max(bay.x1+2-lDx,L*0.12)));mainX=ox;
-    mainLen=Math.round(W*1.1);panel(mainX,5,mainLen,'#f2ead8','#4a8ad1');
-    const y0=-Math.floor(mainLen/2);R(mainX,y0+2,5,2,'#4a8ad1');R(mainX,y0+mainLen-4,5,2,'#4a8ad1');R(mainX+2,-2,1,4,'#4a8ad1');
-  }else if(sl===4){
-    const lDx=-1,rDx=10;ox=Math.round(Math.min(x1-2-rDx,Math.max(bay.x1+2-lDx,L*0.14)));mainX=ox;
-    mainLen=Math.round(W*1.0);const lenB=Math.round(W*0.55);panel(mainX,5,mainLen,'#f2ead8','#4a8ad1');panel(mainX+7,3,lenB,'#e8dfc9','#4a8ad1');
-    const y0=-Math.floor(mainLen/2);R(mainX,y0+2,5,2,'#4a8ad1');R(mainX,y0+mainLen-4,5,2,'#4a8ad1');R(mainX+2,-2,1,4,'#4a8ad1');R(mainX+8,-1,1,2,'#4a8ad1');
-  }else if(sl===5){
-    const lDx=-1,rDx=11;ox=Math.round(Math.min(x1-2-rDx,Math.max(bay.x1+2-lDx,L*0.15)));mainX=ox;
-    mainLen=Math.round(W*0.95);const lenB=Math.round(W*0.58);panel(mainX,5,mainLen,'#3c9fb0','#e8c86a');panel(mainX+7,4,lenB,'#d8b45a','#fff0a0');
-    R(mainX+1,-Math.floor(mainLen/2)+3,1,mainLen-6,'#9fe5dc');R(mainX+8,-Math.floor(lenB/2)+2,1,lenB-4,'#fff2c8');
-    R(mainX-1,Math.floor(mainLen/2)-1,2,5,'#2f7f92');R(mainX+6,Math.floor(lenB/2)-1,2,5,'#d8b45a');
-  }else if(sl===6){
-    const lDx=-1,rDx=17;ox=Math.round(Math.min(x1-1-rDx,Math.max(bay.x1+2-lDx,L*0.15)));mainX=ox+6;
-    const l1=Math.round(W*0.8);mainLen=Math.round(W*0.95);const l3=Math.round(W*0.58);
-    panel(ox,4,l1,'#f5efe2','#e8c86a');panel(mainX,5,mainLen,'#f5efe2','#4aa8c8');panel(ox+13,4,l3,'#e8d7a6','#d8b45a');
-    R(mainX+2,-5,2,10,'#d8b45a');R(mainX,-1,5,3,'#d8b45a');R(mainX+2,-6,1,2,'#fff6c8');
-    R(ox-1,Math.floor(l1/2)-1,2,5,'#4aa8c8');R(ox+12,Math.floor(l3/2)-1,2,5,'#e8c86a');
-  }else if(sl===7){
-    const lDx=-1,rDx=19;ox=Math.round(Math.min(x1-rDx,Math.max(bay.x1+2-lDx,L*0.15)));mainX=ox+7;
-    const l1=Math.round(W*0.85);mainLen=Math.round(W*0.96);const l3=Math.round(W*0.64);
-    ctx.save();ctx.globalAlpha=.16+.08*Math.sin(t*4);E(mainX+2,0,11,Math.round(W*0.62),'#5ff5e8');ctx.restore();
-    panel(ox,5,l1,'#263a68','#6ff5e8');panel(mainX,5,mainLen,'#2c4275','#d8b45a');panel(ox+15,4,l3,'#263a68','#6ff5e8');
-    R(mainX+2,-6,2,12,'#6ff5e8');R(mainX,-1,5,2,'#d8b45a');
-    for(const [x,y] of [[ox+2,-4],[ox+16,-3],[ox+3,5],[ox+16,4]])R(x,y,1,1,'#fff6c8');
-    R(mainX,Math.floor(-mainLen/2)+2,1,mainLen-4,'rgba(111,245,232,.5)');
-  }else{
-    const lDx=-1,rDx=24;ox=Math.round(Math.min(x1-3-rDx,Math.max(bay.x1+2-lDx,L*0.15)));mainX=ox+6;
-    mainLen=Math.round(W*1.0);const l1=Math.round(W*0.86),l3=Math.round(W*0.92),l4=Math.round(W*0.55);
-    ctx.save();for(let i=0;i<6;i++){const p=(t+i*.17)%1;ctx.globalAlpha=(1-p)*.8;E(ox-2-p*22,-10+i*4,1.5,1.5,i%2?'#6ff5e8':'#ffe59a')}ctx.restore();
-    panel(ox,4,l1,'#f7f4e8','#e8c86a');panel(mainX,5,mainLen,'#e9fbf7','#e8c86a');panel(ox+13,5,l3,'#d8f3ee','#d8b45a');panel(ox+20,4,l4,'#f7f4e8','#e8c86a');
-    R(mainX+2,-8,2,16,'#d8b45a');R(mainX-1,-2,8,3,'#5ad6d0');R(mainX+3,-6,2,2,'#ffffff');R(mainX+8,-5,2,2,'#6ff5e8');R(mainX+15,-3,2,4,'#5ad6d0');
-    R(ox-1,Math.floor(l1/2)-1,2,6,'#5ad6d0');R(mainX-1,Math.floor(mainLen/2)-1,2,6,'#e8c86a');R(ox+19,Math.floor(l4/2)-1,2,5,'#5ad6d0');
+function mainRig(sl,L,W,angle){
+  const mast=Math.round(L*.23),{depth}=mainShipWaterline(L,W);
+  const x=Math.round(mast*Math.cos(angle)),y=Math.round(mast*Math.sin(angle))-depth;
+  const height=Math.round(17+W*.62+sl*2.8);
+  return {x,y,top:y-height,tiers:sl>=6?3:sl>=4?2:1,span:Math.round(W*.52+sl*.45)};
+}
+function drawBoatSailArt(sl,L,W,t,angle){
+  const {x,y,top,tiers,span}=mainRig(sl,L,W,angle);
+  const [cloth,shade,trim]=[
+    ['#d5bf96','#a88760','#a65d38'],['#f3e6c7','#c1a882','#b58b58'],
+    ['#fff4d8','#c8d9d8','#387cb4'],['#fff6dc','#c8dce1','#287697'],
+    ['#50b9be','#277689','#ffdb78'],['#fff6da','#a3d6db','#d59b34'],
+    ['#355788','#203461','#75f1e8'],['#edffff','#85dad7','#efb542']
+  ][sl-1];
+  const R=(x,y,w,h,color)=>{ctx.fillStyle=color;ctx.fillRect(x,y,w,h)};
+  ctx.save();ctx.translate(x,top);
+  const foot=y-top,step=Math.floor((foot-10)/tiers);
+  ctx.strokeStyle='#392b25';ctx.lineWidth=1;
+  for(const side of [-1,1]){
+    ctx.beginPath();ctx.moveTo(0,4);ctx.lineTo(side*span,foot);ctx.stroke();
   }
-  const mastX=mainX-1,topY=-Math.floor(mainLen/2)-5;
-  R(mastX,topY-2,1,6,'#5d3d24');
-  const fc=['#d64545','#4a8ad1','#4a8ad1','#4aa8c8','#2f8fa0','#d8b45a','#6ff5e8','#ffd76a'][sl-1]||'#d64545';
-  R(mastX+1,topY-2,4+(sl>4?1:0),2,fc);if(sl>=4)R(mastX+2,topY,3,1,fc);
+  R(-1,0,3,foot+1,'#492e21');R(0,0,1,foot,'#dc9b52');
+  R(1,0,8,2,sl===1?'#de5141':trim);R(1,2,5,1,'#ffe196');
+  for(let i=0;i<tiers;i++){
+    const a=6+i*step,w=span-3*(tiers-i-1);
+    R(-w-2,a-1,w*2+5,2,'#412e28');R(-w-1,a-1,w*2+3,1,'#d79449');
+    // 横帆逐行收边，帆腹的褶皱与两侧卷边随风略偏。
+    for(let j=1;j<step-1;j++){
+      const arch=Math.sin(Math.PI*j/(step-1));
+      const left=-w+Math.round((2+Math.sin(t*2+i))*arch),right=w+Math.round(2*arch);
+      R(left-1,a+j,right-left+2,1,'#43362d');
+      R(left,a+j,right-left,1,j===step-2?shade:cloth);
+      R(left,a+j,2,1,shade);R(right-3,a+j,2,1,shade);
+      R(left+3,a+j,1,1,'rgba(255,255,255,.38)');
+      if(sl>=3&&(j===2||j===step-3))R(left,a+j,right-left,1,trim);
+    }
+    const m=a+Math.floor(step/2);
+    if(sl===2)R(-3,m,5,4,shade);
+    if(sl>=5){
+      R(0,m-3,2,7,trim);R(-2,m-1,6,2,trim);
+      R(0,m-1,2,2,sl===8?'#208a99':'#fff9d8');
+      if(sl>=7)for(const side of [-1,1])R(side*6,m-1,2,2,trim);
+    }
+  }
   ctx.restore();
 }
 // 主船随船血条：始终显示在船体上方，低血变黄/红；漏水时描边转为红橙色
@@ -14418,7 +14425,8 @@ function drawBoatHealthBar(bx, by, L, W, angle){
   const ratio = Math.max(0, Math.min(1, hp / max));
   const bw = Math.round(Math.max(32, Math.min(48, L * 0.9)));
   const bh = 5;
-  const topExtent = (L/2)*Math.abs(Math.sin(angle)) + (W*0.62)*Math.abs(Math.cos(angle));
+  const topExtent = Math.max(-mainRig(state.up.sail,L,W,angle).top,
+    (L/2+12)*Math.abs(Math.sin(angle)) + (W*.7)*Math.abs(Math.cos(angle))+W*.25);
   const x = Math.round(bx - bw/2);
   const y = Math.round(by - topExtent - 16);
   worldLabel(Math.ceil(hp) + '/' + max, bx, y - 4, '#fff5df', 6);
@@ -14465,19 +14473,20 @@ function drawBowFoam(L,W,t){
   if(power<=0)return;
   ctx.save();
   ctx.globalAlpha*=power;
-  const bow=L/2+5, edge=W/2+Math.round((W-14)/7);
+  const {bow,edge}=mainShipWaterline(L,W);
+  const surge=power*(1+Math.sin(t*8));
   for(const side of [-1,1]){
     ctx.save();ctx.scale(1,side);
     // 沿尖船首向两舷展开，水线和飞沫都在船体下方。
     ctx.beginPath();
     ctx.moveTo(bow-3,0);ctx.lineTo(bow+1,0);
-    ctx.quadraticCurveTo(bow+1,edge+4,L*.15,edge+2);
+    ctx.quadraticCurveTo(bow+1+surge,edge+4+surge,L*.15,edge+2);
     ctx.lineTo(-L*.33,edge+1);ctx.lineTo(L*.15,edge-1);
     ctx.closePath();ctx.fillStyle='rgba(122,222,248,.72)';ctx.fill();
     for(let i=0;i<6;i++){
       const u=(t*(.76+.62*power)+i/6+(side===1 ? .13 : 0))%1;
       const x=Math.round(bow+1-(bow+L*.32)*u*u);
-      const y=Math.round(Math.min(1,u*2.3)*(edge+1));
+      const y=Math.round(Math.min(1,u*2.3)*(edge+1+surge));
       ctx.fillStyle=u<.63?'#f1ffff':'#a2e8ff';
       ctx.fillRect(x-2,y,3,u<.55?2:1);
       if(i%2===0 && u<.78){
@@ -14500,8 +14509,10 @@ function drawBoat(t){
   ctx.save();ctx.globalAlpha=.24;ctx.fillStyle='#06243f';ell(bx,by+W*0.28,L*.56,W*.74);ctx.restore();
   ctx.save();ctx.translate(bx,by);ctx.rotate(hullAngle);
   drawBowFoam(L,W,t);
+  drawMainFreeboard(hl,L,W,hullAngle);
+  const {depth}=mainShipWaterline(L,W);
+  ctx.translate(-depth*Math.sin(hullAngle),-depth*Math.cos(hullAngle));
   drawBoatHullArt(hl,L,W,t);
-  drawBoatSailArt(sl,L,W,t);
   const cn=state.up.cannon;
   if(cn>0){
     const n=Math.min(3,1+Math.floor((cn-1)/2)),gap=Math.max(4,Math.round(L*0.09));
@@ -14515,6 +14526,7 @@ function drawBoat(t){
   if(boat.leak){ctx.fillStyle='rgba(80,160,230,.8)';ctx.fillRect(Math.round(-L/2+2),Math.round(W/2-2),3,2);ctx.fillRect(Math.round(-L/2+4),Math.round(W/2),1,2)}
   ctx.fillStyle='#7a5230';ctx.fillRect(Math.round(-L/2-5),Math.round(W/2-2),6,3);
   ctx.restore();
+  ctx.save();ctx.translate(bx,by);drawBoatSailArt(sl,L,W,t,hullAngle);ctx.restore();
   const capAshore=!!(state.docked&&crew.find(c=>c&&c.isCaptain&&!c.aboard&&!c.rallyBoarded));
   const bay=boatBayMetrics(L,W),capLocalX=bay.cx,cs=1;
   const capX=Math.round(bx+capLocalX*Math.cos(hullAngle)-2.5*cs),capY=Math.round(by+capLocalX*Math.sin(hullAngle)+7.5*cs);
@@ -14522,7 +14534,7 @@ function drawBoat(t){
     ctx.save();ctx.translate(capX,capY);ctx.scale(cs,cs);drawCaptainFigure(t);ctx.restore();
   }
   drawBoatHelmRail(hl,capX,capY,W);
-  if(!capAshore){ const labelY=Math.round(by+(L/2)*Math.abs(Math.sin(hullAngle))+(W/2)*Math.abs(Math.cos(hullAngle))+14);worldLabel(captainDisplayName(),bx,labelY,'#ffe08a',6); }
+  if(!capAshore){ const labelY=Math.round(by+(L/2+10)*Math.abs(Math.sin(hullAngle))+(W/2)*Math.abs(Math.cos(hullAngle))+14);worldLabel(captainDisplayName(),bx,labelY,'#ffe08a',6); }
   drawBoatHealthBar(bx, by, L, W, hullAngle);
 }
 function drawShip(s, t){

@@ -261,7 +261,7 @@ function emitMainWake(speed,dt){
   wakeT=.09;
   // 使用当前船尾而非船心，航向保留在水面采样点上，转向时旧浪不跟转。
   const {L,W}=boatHullDims(state.up.hull);
-  const angle=boat.angle,stern=L/2+3;
+  const angle=boat.angle,{stern}=mainShipWaterline(L,W);
   wake.push({
     x:boat.x-Math.cos(angle)*stern,y:boat.y-Math.sin(angle)*stern,
     angle,width:W,strength,life:.7
