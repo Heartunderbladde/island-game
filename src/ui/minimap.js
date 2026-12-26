@@ -105,6 +105,19 @@ function navigateFromMini(e){
 for(const el of [mini,$('cardInfo'),$('mBackdrop')])el.addEventListener('pointerdown',navigateFromMini);
 $('autoNavChip').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); });
 $('autoNavChip').onclick = e => { e.stopPropagation(); cancelAutoNav(false); };
+// 海图范围外将指针放在边缘；图内以黄铜色圈出下一岛。
+function markNextIsland(c,x,y,w,h,r){
+  const px=Math.max(r,Math.min(w-r,x)),py=Math.max(r,Math.min(h-r,y));
+  c.save();c.translate(px,py);
+  c.strokeStyle='#ffe5a0';c.fillStyle='#ffe5a0';c.lineWidth=1.8;
+  c.beginPath();
+  if(px===x && py===y){
+    c.arc(0,0,r,0,Math.PI*2);c.stroke();
+  }else{
+    c.rotate(Math.atan2(y-py,x-px));c.moveTo(r,0);c.lineTo(-r,r*.8);c.lineTo(-r,-r*.8);c.fill();
+  }
+  c.restore();
+}
 function drawMini(){
   const v=miniView(),mw=v.mw,mh=v.mh,left=v.left,top=v.top,sx=v.sx,sy=v.sy;
   mctx.setTransform(MAP_SCALE,0,0,MAP_SCALE,0,0);
@@ -147,6 +160,11 @@ function drawMini(){
     const[gpx,gpy]=P(autoNav.x,autoNav.y,true);mctx.strokeStyle='#ffd94a';mctx.lineWidth=1.5;mctx.beginPath();mctx.arc(gpx,gpy,4.5,0,Math.PI*2);mctx.stroke();
     mctx.fillStyle='#ffd94a';mctx.fillRect(Math.round(gpx),Math.round(gpy)-11,1,7);mctx.fillRect(Math.round(gpx)+1,Math.round(gpy)-11,4,3);
     mctx.restore();
+  }
+  const next=nextIslandTarget();
+  if(next?.known&&autoNav?.islIdx!==state.nextIslandGuide.target){
+    const [gx,gy]=P(next.x,next.y);
+    markNextIsland(mctx,gx,gy,mw,mh,5);
   }
   if(miniHover){
     mctx.save();
@@ -282,6 +300,8 @@ function drawBigMap(t=performance.now()/1000){
     c.restore();
     if(x>=0&&x<=w&&y>=0&&y<=h)visible.push({o,x,y,r});
   }
+  const next=nextIslandTarget();
+  if(next?.known)markNextIsland(c,X(next.x),Y(next.y),w,h,Math.max(8,next.R*scale+3));
   chartNames(c,visible,w,h);
   $('chartCount').textContent=known.length+' / '+islands.length+' 岛';
   $('chartScale').textContent=chart.zoom+'×';
@@ -290,7 +310,7 @@ function drawBigMap(t=performance.now()/1000){
   const hint=canObserveIsland()?'点岛实时观测':'二级望远镜可观测';
   const o=chart.selected;
   const text=o?.known?o.name+' · X '+Math.round(o.x)+'  Y '+Math.round(o.y)+' · '+hint:
-    '点岛查看坐标 · '+hint+' · 放大后可拖动';
+    (next?'下一岛 · '+next.name+' · '+hint:'点岛查看坐标 · '+hint+' · 放大后可拖动');
   if($('chartInfo').textContent!==text)$('chartInfo').textContent=text;
   chart.lastDraw=t;
 }

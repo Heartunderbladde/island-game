@@ -36,6 +36,7 @@ function save(){
       tutorial: {version: 4, step: tutorial.step, done: tutorial.done, skipped: tutorial.skipped,
         target: tutorial.target, gathered: tutorial.gathered}, storySeen: story.seen,
       garrisonGuide: state.garrisonGuide,
+      nextIslandGuide: state.nextIslandGuide,
       labGuide: {unlocked: state.labGuide.unlocked, active: state.labGuide.active, done: state.labGuide.done,
         skipped: state.labGuide.skipped, step: state.labGuide.step, houseUpgraded: state.labGuide.houseUpgraded},
       housing: {legacy: state.housing.legacy, growthT: state.housing.growthT},
@@ -281,6 +282,13 @@ function load(){
       if(k>=0 && !o.shape.sea[k]) Object.assign(boat,maskShorePoint(o,boat.x,boat.y,20));
     }
     if(islands.some(o => insideIsland(o, boat.x, boat.y))) collideIslands(boat, 20);
+    const next=d.nextIslandGuide;
+    const validIndex=i=>Number.isInteger(i)&&!!islands[i];
+    state.nextIslandGuide={
+      target:validIndex(next?.target)?next.target:null,
+      seen:Array.isArray(next?.seen)?[...new Set(next.seen.filter(validIndex))]:[]
+    };
+    if(state.nextIslandGuide.target!==null)islands[next.target].known=true;
     restoreSeaTrail(d.seaTrail);
   }catch(e){console.error('存档恢复中断',e)}
 }

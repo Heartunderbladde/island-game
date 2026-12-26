@@ -106,6 +106,7 @@ function render(t){
   drawDaylitSea(t,frameLight);
   drawDolphins();
   drawWind(t);
+  drawNextIslandRoute();
   for(const o of islands){drawIsland(o,t);islandDaylight(o)}
   for(const c of crates) drawCrate(c, t);
   for(const p of wake)drawMainWake(p);

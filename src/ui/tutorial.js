@@ -138,7 +138,7 @@ function applyTutorialFocus(){
 }
 function updateTutorialUI(){
   const panel=$('tutorialPanel');
-  const dockHint=mobileMode && tutorial.active && state.docked && $('dockPanel').style.display==='block' &&
+  const dockHint=mobileMode && (tutorial.active || !nextIslandPanel.hidden) && state.docked && $('dockPanel').style.display==='block' &&
     !upOpen && !gearOpen && !loreOpen && !techOpen && !intelOpen;
   document.body.classList.toggle('dock-tutorial',!!dockHint);
   if(upOpen || gearOpen || loreOpen || techOpen || intelOpen){ panel.style.display='none'; return; }
@@ -357,4 +357,91 @@ function drawTutorial(t){
   }
 }
 $('tutorialSkip').onclick=()=>finishTutorial(true);
+
+// 目标和已提示过的岛随航程保存。手动路线只作绘制，不给船输入方向。
+function nextIslandTarget(){
+  return islands[state.nextIslandGuide.target] || null;
+}
+function nearestExplorableIsland(from){
+  const others=islands.filter(o=>o!==from);
+  const dist=o=>Math.hypot(o.x-from.x,o.y-from.y);
+  others.sort((a,b)=>dist(a)-dist(b));
+  return others.find(o=>!o.pirateBase&&!o.guardian&&!o.boss&&!o.fort)||others[0];
+}
+const nextIslandPanel=document.createElement('aside');
+nextIslandPanel.id='nextIslandPanel';
+nextIslandPanel.className='panel';
+nextIslandPanel.hidden=true;
+nextIslandPanel.style.cssText='position:fixed;z-index:45;padding:6px 9px;max-width:68vw;font-size:14px;pointer-events:auto';
+nextIslandPanel.innerHTML='<strong id="nextIslandLabel" style="color:var(--ui-gold)"></strong>'+
+  '<div class="btnRow" style="margin-top:3px;gap:4px"><button id="nextIslandGo">一键导航</button>'+
+  '<button id="nextIslandManual">手动前往</button><button id="nextIslandClose">关闭引导</button></div>';
+document.body.append(nextIslandPanel);
+$('nextIslandGo').onclick=()=>{
+  const o=nextIslandTarget();
+  if(o)setAutoNavDestination(o.x,o.y,0,o,true);
+};
+$('nextIslandManual').onclick=()=>{
+  cancelAutoNav(true);
+  if(state.docked&&!rally.active){
+    if($('dockPanel').style.display==='block')toggleDockPanel();
+    banner(mobileMode?'点「起航」后，用摇杆沿虚线航行':'按 E 起航，用方向键沿虚线航行');
+  }else banner(mobileMode?'用摇杆沿虚线航行':'用方向键沿虚线航行');
+};
+$('nextIslandClose').onclick=()=>{
+  state.nextIslandGuide.target=null;
+  nextIslandPanel.hidden=true;
+  save();
+};
+function updateNextIslandGuide(){
+  const g=state.nextIslandGuide,here=state.docked;
+  if(here && here===nextIslandTarget()){
+    g.target=null;
+    save();
+  }
+  if(!here && g.target===null){if(!nextIslandPanel.hidden)nextIslandPanel.hidden=true;return}
+  const ready=canUseMap()&&!tutorial.active&&!tutorialFadeT&&!state.labGuide.active&&!garrisonGuidePending();
+  if(ready && here && !rally.active && g.target===null && !g.seen.includes(islands.indexOf(here)) &&
+    ['wood','stone','fiber','food','water'].every(k=>(here.res[k]??0)===0)){
+    const o=nearestExplorableIsland(here);
+    if(o){
+      g.seen.push(islands.indexOf(here));
+      g.target=islands.indexOf(o);
+      o.known=true;
+      save();
+    }
+  }
+  const target=nextIslandTarget();
+  const hidden=!ready||!target||upOpen||gearOpen||loreOpen||techOpen||intelOpen||!!buildingMove;
+  if(nextIslandPanel.hidden!==hidden)nextIslandPanel.hidden=hidden;
+  if(nextIslandPanel.hidden)return;
+  const dx=target.x-boat.x,dy=target.y-boat.y;
+  const direction=['东','东南','南','西南','西','西北','北','东北'][(Math.round(Math.atan2(dy,dx)*4/Math.PI)+8)%8];
+  const label='下一岛 · '+target.name+' · '+direction+' '+Math.round(Math.hypot(dx,dy));
+  const style=nextIslandPanel.style;
+  style.left=mobileMode?'2vw':'auto';
+  style.right=mobileMode?'auto':'20%';
+  style.top=mobileMode?'calc(98px + env(safe-area-inset-top))':'8px';
+  if($('nextIslandLabel').textContent!==label)$('nextIslandLabel').textContent=label;
+  const navigating=autoNav?.islIdx===g.target;
+  if($('nextIslandGo').disabled!==navigating)$('nextIslandGo').disabled=navigating;
+}
+let nextIslandRoute=null;
+function drawNextIslandRoute(){
+  const goal=nextIslandTarget();
+  if(!goal||autoNav||observation||boarding||over||tutorial.active)return;
+  // 缓存手动航路，转向驶离原位置后再寻路。海岸、船体和敌人在其上层绘制。
+  if(nextIslandRoute?.goal!==goal || Math.hypot(boat.x-nextIslandRoute.x,boat.y-nextIslandRoute.y)>36){
+    const end=resolveAutoNavTarget(goal.x,goal.y,0,goal);
+    nextIslandRoute={goal,x:boat.x,y:boat.y,points:computeNavWaypoints(boat.x,boat.y,end.x,end.y)};
+  }
+  ctx.save();
+  ctx.setLineDash([6,4]);
+  ctx.beginPath();
+  ctx.moveTo(boat.x-cam.x,boat.y-cam.y);
+  for(const p of nextIslandRoute.points)ctx.lineTo(p.x-cam.x,p.y-cam.y);
+  ctx.lineWidth=3;ctx.strokeStyle='#071626';ctx.stroke();
+  ctx.lineWidth=1.5;ctx.strokeStyle='#ffe5a0';ctx.stroke();
+  ctx.restore();
+}
 

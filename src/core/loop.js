@@ -6,6 +6,7 @@ function loop(ts){
   last = t;
   SFX.media.update(dt);
   restoreGarrisonCamera();
+  if(!nextIslandPanel.hidden&&(!canUseMap()||gearOpen))nextIslandPanel.hidden=true;
   if($('bigMap').open && (over||boarding||caveRun||$('partyDialog').open))closeBigMap();
   if($('garrisonGuidePanel').style.display==='block' && !canShowGarrisonGuide()) hideGarrisonGuide();
   if(observation){
@@ -94,6 +95,7 @@ function loop(ts){
   updateTutorial(dt);
   updateGarrisonGuide(dt);
   updateLabGuide(dt);
+  updateNextIslandGuide();
   updateStory();
   regen(dt);
   consume(dt);
