@@ -427,6 +427,7 @@ function updateCrew(dt){
           o.res[c.pick] -= take;
           c.carry = {k: c.pick, n: take};
           c.st = 'boat';c.reachedLanding=false;
+          SFX.gather(c.pick);
         } else newShoreTarget(c);
       }
     } else if(c.st === 'toPickup'){

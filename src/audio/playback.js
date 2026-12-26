@@ -371,14 +371,14 @@ const SFX = {
     }catch(e){}
   },
   // 噪声（炮击/雷暴/拆除）：白噪声 + 滤波扫频 + 软包络
-  noise(dur, vol, filterType, freq, q, slideTo){
+  noise(dur, vol, filterType, freq, q, slideTo, random=Math.random){
     if(!this.ctx || !this.sfxGain) return;
     try{
       const t0 = this.ctx.currentTime;
       const len = Math.max(1, Math.floor(this.ctx.sampleRate * dur));
       const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
       const d = buf.getChannelData(0);
-      for(let i = 0; i < len; i++) d[i] = Math.random()*2 - 1;
+      for(let i = 0; i < len; i++) d[i] = random()*2 - 1;
       const src = this.ctx.createBufferSource(); src.buffer = buf;
       const f = this.ctx.createBiquadFilter();
       f.type = filterType || 'lowpass'; f.frequency.setValueAtTime(freq || 800, t0); f.Q.value = q || 0.6;
@@ -402,6 +402,30 @@ const SFX = {
   s_punchMiss(){ this.noise(0.06, 0.045, 'lowpass', 760, 0.6, 240); },
   s_splash(){ this.noise(0.12,0.055,'lowpass',720,0.3,180); },
   s_pickup(){ this.tone(520, 0.09, 'sine', 0.13, 780, {verb: true}); },
+  // 共用音频时钟，冷却长于最长包络（含释放尾音），一批收获最多一声。
+  gatherNext:0, gatherRandom:null,
+  gather(kind,stationed=false){
+    if(!this.pref.sfx||!this.ctx||this.ctx.state!=='running'||document.hidden||over||
+       this.ctx.currentTime<this.gatherNext)return;
+    const random=this.gatherRandom??=seededRandom(Date.now()>>>0);
+    const pitch=.94+random()*.12,v=stationed ? .035 : .06;
+    switch(kind){
+      case 'wood':
+        this.tone(310*pitch,.085,'triangle',v,125*pitch);
+        this.noise(.04,v*.5,'lowpass',820,.5,300,random);break;
+      case 'stone':
+        this.tone(1350*pitch,.09,'sine',v*.8,1120*pitch);
+        this.noise(.035,v*.4,'bandpass',1850,1,900,random);break;
+      case 'fiber':
+        this.noise(.105,v,'bandpass',2100*pitch,.7,580*pitch,random);break;
+      case 'food':
+        this.tone(480*pitch,.07,'sine',v,295*pitch);break;
+      case 'water':
+        this.tone(410*pitch,.11,'sine',v*.85,960*pitch);break;
+      default:return;
+    }
+    this.gatherNext=this.ctx.currentTime+.16;
+  },
   s_upgrade(){ this.tone(392, 0.12, 'triangle', 0.15, 587, {verb: true}); setTimeout(() => this.tone(587, 0.17, 'sine', 0.12, 784, {verb: true}), 100); },
   s_goal(){ [392, 494, 587, 784].forEach((f,i) => setTimeout(() => this.tone(f, 0.24, 'sine', 0.12, null, {verb: true}), i*115)); },
   s_buildup(){ [330, 392, 494, 659].forEach((f,i) => setTimeout(() => this.tone(f, 0.2, 'triangle', 0.12, null, {verb: true}), i*95)); },

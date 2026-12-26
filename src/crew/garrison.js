@@ -224,10 +224,17 @@ function updateGarrison(dt){
     if(workers.length&&o.prodT >= interval){
       o.prodT = 0;
       const amount=Math.max(1,Math.floor(carryAmt()/3));
+      let gathered=null;
       for(const g of workers){
         const pick = pickRes(o);
-        if(pick){ const n=Math.min(amount,o.res[pick]);o.res[pick]-=n;creditIsland(o,pick,n); }
+        if(pick){
+          const n=Math.min(amount,o.res[pick]);o.res[pick]-=n;creditIsland(o,pick,n);
+          if(n>0)gathered??=pick;
+        }
       }
+      if(gathered&&o===state.docked&&!observation&&
+         Math.abs(o.x-cam.x-viewW()/2)<o.R+viewW()/2&&
+         Math.abs(o.y-cam.y-viewH()/2)<o.R+viewH()/2)SFX.gather(gathered,true);
     }
   }
 }
