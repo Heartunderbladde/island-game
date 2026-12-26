@@ -56,12 +56,15 @@ function updateDockPanel(force){
   const cannonInfo = !state.up.cannon ? '未安装船炮'
     : cannonT > 0 ? '冷却 ' + cannonT.toFixed(1) + 's' : '就绪（空格）';
   let html = '<button class="closeX" id="dockClose" title="关闭面板 (Esc)">×</button>' +
-    '<h3>🏝 ' + o.name + (o.cave ? ' 🕳' : '') + '<span class="panelHint">Esc 关闭 · Tab 开合</span></h3>';
+    '<h3>🏝 ' + o.name + (o.cave ? ' 🕳' : '') + '<span class="panelHint">Esc 关闭 · Tab 开合</span>';
+  const caveButton=o.cave ? '<button id="btnCave" ' + (o.caveExplored || o.caveCd>0 ? 'disabled>'+caveStatus(o) : '>探索洞穴') + '</button>' : '';
   if(o.guardian){
     const sealed=state.trophies[o.guardian.id];
-    html+='<div class="cardHead"><b>守卫洞穴 · '+o.guardian.name+' '+o.guardian.stars+
-      '</b><button id="btnGuardian" '+(sealed?'disabled>已封印':'>选择队伍')+'</button></div>';
+    // 驻守引导会滚动面板。双洞入口随标题固定，返回后仍可直接选队。
+    html+='<span class="btnRow"><button id="btnGuardian" '+(sealed?'disabled>已封印':'>挑战守卫')+
+      '</button>'+caveButton+'<span>'+o.guardian.stars+'</span></span>';
   }
+  html+='</h3>';
   if(o.pirateBase){
     const guards = o.beasts.filter(b=>b.isCampPirate && b.hp>0).length;
     html += '<div class="tip">'+(guards? '⚔ 黑帆守卫 '+guards+' 人 · 登岛即迎战':'✓ 守卫已清剿')+
@@ -108,7 +111,7 @@ function updateDockPanel(force){
     '<button id="btnGarr">留1人驻守(' + o.garrison + ')</button>' +
     '<button id="btnGarrOut" ' + (o.garrison ? '' : 'disabled') + '>撤回1人</button>' +
     '<button id="btnGarrison" aria-controls="garrisonPanel">驻守管理</button>' +
-    (o.cave ? '<button id="btnCave" ' + (o.caveExplored || o.caveCd>0 ? 'disabled>'+caveStatus(o) : '>探索洞穴') + '</button>' : '') +
+    (o.guardian?'':caveButton) +
     '</div>';
   if(o.garrison) html += '<div class="tip">驻守 '+o.garrison+' 人 · '+duties.text+'</div>'+
     (o.pirateBase?'<div class="cardSub">离岛后，驻守者将找到的物资存入本岛。战斗、休整和维修优先。</div>':

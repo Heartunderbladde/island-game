@@ -21,21 +21,23 @@ function setupGuardianCaves(islands,startingIsland){
 }
 function chooseGuardianParty(o){
   if(caveRun || boarding || !o.guardian || state.trophies[o.guardian.id] || rally.active || state.docked!==o) return;
-  showCaveParty(o,false);
+  showCaveParty(o,'guardian');
 }
 function chooseCaveParty(o){
   if(!o?.cave || o.caveExplored || o.caveCd>0 || caveRun || boarding || rally.active || state.docked!==o)return;
-  showCaveParty(o,true);
+  showCaveParty(o,'explore');
 }
-function showCaveParty(o,exploring){
+function showCaveParty(o,mode){
   // 岸上遇袭后可能有空缺编号，出战前按现有随船名单对齐。
   if(crew.some((c,i)=>c.idx!==i))syncMainCrewRoster();
   const dialog=$('partyDialog');
   if(dialog.open)return;
+  const exploring=mode==='explore';
+  dialog.dataset.mode=mode;
   $('guardianBrief').hidden=exploring;
   $('exploreBrief').hidden=!exploring;
   resetInputState();
-  $('partyHeading').textContent=exploring?'洞穴探索 · 选择探险队':o.guardian.name+' '+o.guardian.stars+' · 选择出战船员';
+  $('partyHeading').textContent=exploring?'普通洞穴探索 · 选择探险队':'挑战守卫 · '+o.guardian.name+' '+o.guardian.stars+' · 选择出战船员';
   const eligible=availableFighters().filter(({idx})=>{
     const c=crew.find(person=>person.idx===idx);
     return c && c.hp>0 && !c.hidden && !['down','injured','explore'].includes(c.st);
@@ -45,20 +47,24 @@ function showCaveParty(o,exploring){
     const c={idx};
     return '<label><input type="checkbox" value="'+idx+'" '+(i<5?'checked':'')+'><span><b>'+name+
       ' · 战力 '+power+'</b><br>'+crewRoleLabel(c)+' · '+(crewWeapon(c)?.name||'空手')+' · '+(crewArmor(c)?.name||'无护甲')+'</span></label>';
-  }).join('') || '<p>暂时没有可出战的船员。</p>';
+  }).join('') || '<p>暂无可出战船员。'+[
+    crew.some(c=>c.st==='injured'||c.st==='down'||c.hp<=0)&&'有船员受伤，请等待恢复。',
+    crew.some(c=>c.st==='explore')&&'有船员仍在洞中。',
+    crew.some(c=>c.hidden)&&'有船员尚未上岸。'
+  ].filter(Boolean).join('')+'请返回岛屿后重试。</p>';
   const inputs=Array.from($('partyList').querySelectorAll('input'));
   function refresh(){
     const chosen=inputs.filter(i=>i.checked);
     inputs.forEach(i=>i.disabled=!i.checked && chosen.length>=5);
     $('partyFight').disabled=!chosen.length || chosen.length>5;
-    $('partyFight').textContent=(exploring?'开始探索 · ':'进入洞穴 · ')+chosen.length+'/5';
+    $('partyFight').textContent=(exploring?'开始探索 · ':'进入洞穴挑战守卫 · ')+chosen.length+'/5';
     return chosen.map(i=>({idx:Number(i.value)}));
   }
   $('partyList').onchange=refresh;
   $('partyCancel').onclick=()=>dialog.close();
   $('partyFight').onclick=()=>{
     const team=refresh();
-    if(team.length<1 || team.length>5 || state.docked!==o || boarding || caveRun || rally.active) return;
+    if(!dialog.open || dialog.dataset.mode!==mode || team.length<1 || team.length>5 || state.docked!==o || boarding || caveRun || rally.active) return;
     if(exploring ? (!o.cave || o.caveExplored || o.caveCd>0) : state.trophies[o.guardian.id])return;
     dialog.close();
     if(exploring)return startCaveRun(o,team);
