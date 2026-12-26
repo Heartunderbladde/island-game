@@ -133,6 +133,7 @@ function captainAttack(){
     if(b.hp <= 0) beastDeath(o, b);
   }
   if(hitAny) SFX.play('hit');
+  else if(bare) SFX.play('punchMiss');
   return true;
 }
 function captainStep(o, c, nx, ny){
