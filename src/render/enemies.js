@@ -316,20 +316,22 @@ function drawMonster(m,t){
 }
 
 function drawCaveGuardian(c,f,x,y,t){
-  const body=monsterBody(f),dead=f.hp<=0;
+  const id=f.guardian || f.offspring, scale=f.offspring ? .5 : 1;
+  const body=monsterBody({guardian:id}),dead=f.hp<=0;
   const bite=dead?0:f.lunge/.2,brace=!bite && f.atkT<.28 && f.target && Math.hypot(f.target.x-f.x,f.target.y-f.y)<=f.range+2;
   const moving=f.target && Math.hypot(f.target.x-f.x,f.target.y-f.y)>f.range;
   const fall=dead?Math.min(1,1-f.flash/.2+(boarding?.result?(1.6-boarding.resultT)*4:0)):0;
   c.save();c.translate(x,y);c.imageSmoothingEnabled=false;
+  c.scale(scale,scale);
   c.fillStyle='rgba(5,15,28,.55)';c.fillRect(-body.r,0,body.r*2,3);
   c.scale(f.target&&f.target.x>f.x?1:-1,1);
   if(dead){c.globalAlpha=1-.75*fall;c.scale(1,1-.8*fall)}
   c.translate(0,body.cy);
-  paintTideBody(c,f.guardian,{beat:t*(moving?10:4),phase:1,flash:!dead&&f.flash>0,
+  paintTideBody(c,id,{beat:t*(moving?10:4),phase:1,flash:!dead&&f.flash>0,
     open:bite>0,brace,thrust:dead?-4:brace?-2:Math.round(5*bite)});
   c.restore();
   if(dead)return;
-  const w=body.w,top=y+body.cy-body.h/2-5;
+  const w=Math.round(body.w*scale),top=y+Math.round((body.cy-body.h/2)*scale)-5;
   c.fillStyle='#170f24';c.fillRect(x-w/2-1,top-1,w+2,4);
   c.fillStyle='#ff8f8f';c.fillRect(x-w/2,top,Math.ceil(f.hp*w/f.maxHp),2);
 }

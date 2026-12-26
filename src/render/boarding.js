@@ -18,7 +18,9 @@ function drawBoarding(t){
   ctx.fillStyle = '#ffd94a'; ctx.font = canvasFont(10,700); ctx.textAlign = 'center';
   ctx.fillText((b.cave?b.cave.guardian.name+' · 洞穴战  ':'⚔ 甲板接舷战  ') + b.ours.length + 'v' + b.enemies.length, px+W/2, py+13);
   ctx.font = canvasFont(7); ctx.fillStyle = '#a9c7de';
-  ctx.fillText('蓝方 ' + ao + ' 人  ·  '+(b.cave?'守卫 ':'海盗 ') + ae + ' 人  ·  ' + Math.ceil(Math.max(0,45-b.t)) + 's', px+W/2, py+25);
+  const young=b.cave ? b.enemies.filter(e=>e.offspring && e.hp>0).length : 0;
+  const enemyStatus=b.cave ? '守卫 '+(ae-young)+' · 子嗣 '+young : '海盗 '+ae+' 人';
+  ctx.fillText('蓝方 ' + ao + ' 人  ·  '+enemyStatus+'  ·  ' + Math.ceil(Math.max(0,45-b.t)) + 's', px+W/2, py+25);
   const id=b.cave?.guardian.id;
   if(id==='serpent'||id==='crab'){
     drawGuardianHall(ctx,id==='serpent',t);
@@ -49,7 +51,7 @@ function drawBoarding(t){
   }
   const drawFighter = (f, i) => {
     let x = Math.round(ox+f.x), y = Math.round(oy+f.y);
-    if(f.guardian)return drawCaveGuardian(ctx,f,x,y,t);
+    if(f.guardian || f.offspring)return drawCaveGuardian(ctx,f,x,y,t);
     if(f.hp <= 0){
       if(!f.side && (f.casualty==='wounded' || f.battleWound || f.c.battleWound) &&
         paintArenaSailor(ctx,f,x,y,t))return;

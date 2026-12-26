@@ -2,10 +2,10 @@
 const MONSTER_TYPES = [
   {id: 'kraken',    name: '深海巨章', trophy: '巨章吸盘',   hp: 230, dmg: 16, speed: 36, color: '#2a6a4a'},
   {id: 'leviathan', name: '利维坦',   trophy: '利维坦之牙', hp: 300, dmg: 19, speed: 38, color: '#3a5a8a'},
-  {id: 'serpent',   name: '幽灵海蛇', trophy: '海蛇毒牙',   hp: 730,  dmg: 11, stars: '★',   caveTarget: [2800, 9500]},
-  {id: 'crab',      name: '远古巨蟹', trophy: '巨蟹巨螯',   hp: 1200, dmg: 15, stars: '★★★', caveTarget: [13200, 9500]}
+  {id: 'serpent',   name: '幽灵海蛇', trophy: '海蛇毒牙',   hp: 800, dmg: 9, youngHp:28, youngDmg:3, stars: '★',   caveTarget: [2800, 9500]},
+  {id: 'crab',      name: '远古巨蟹', trophy: '巨蟹巨螯',   hp: 960, dmg: 8, youngHp:40, youngDmg:4, stars: '★★★', caveTarget: [13200, 9500]}
 ];
-// Prefer separate islands. On cave-heavy maps keep both entrances and their progress independent.
+// 保留原选岛顺序和地图随机流，普通洞口由自然岛布局单独预留。
 function setupGuardianCaves(islands,startingIsland){
   for(const guardian of MONSTER_TYPES){
     if(!guardian.caveTarget) continue;
@@ -14,6 +14,7 @@ function setupGuardianCaves(islands,startingIsland){
     const o=islands.filter(i=>i!==startingIsland && !i.boss && !i.pirateBase && !i.guardian)
       .sort((a,b)=>Number(a.cave)-Number(b.cave) || distance(a)-distance(b))[0];
     o.guardian=guardian;
+    o.cave=true;
     o.name=guardian.name+'洞 · '+o.name;
   }
 }
@@ -60,10 +61,11 @@ function showCaveParty(o,exploring){
     if(exploring ? (!o.cave || o.caveExplored || o.caveCd>0) : state.trophies[o.guardian.id])return;
     dialog.close();
     if(exploring)return startCaveRun(o,team);
-    const crab=o.guardian.id==='crab';
+    const guardian=o.guardian;
     const enemies=[0,1,2].map(i=>{
-      const boss=i===1,hp=boss?o.guardian.hp:crab?19:10;
-      return {side:1,guardian:boss?o.guardian.id:null,hp,maxHp:hp,atk:boss?o.guardian.dmg:(crab?4:2),
+      const boss=i===1,hp=boss?guardian.hp:guardian.youngHp;
+      return {side:1,guardian:boss?guardian.id:null,offspring:boss?null:guardian.id,
+        hp,maxHp:hp,atk:boss?guardian.dmg:guardian.youngDmg,
         x:i===0?220:boss?211:184,y:formationY(i,3),range:i===0?38:10,ranged:i===0,speed:boss?12:15,
         cd:boss?1.3:1,atkT:.4,flash:0,lunge:0};
     });

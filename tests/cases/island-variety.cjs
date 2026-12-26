@@ -60,6 +60,11 @@ module.exports=async({run,p})=>{
         check(t!==natural[i-1]?.shape && Math.abs(o.R-t.radius*o.islandScale)<.01,'scale and variety');
         check(!o.guardian || t.slots.cave,'guardian template');
         if(!o.scenery) layoutNaturalIsland(o,['lumber','quarry','distillery','ranch']);
+        if(o.guardian){
+          const entrances=o.scenery.filter(q=>q.role==='guardian'||q.role==='cave');
+          check(o.cave && entrances.length===2 && entrances.every(q=>t.main[islandPixel(o,q.x,q.y)] &&
+            Math.hypot(q.x-o.jetty.landing.x,q.y-o.jetty.landing.y)>=q.r+21),'two reachable entrances');
+        }
         check(maskBankDirection(o,o.portSite) && o.buildSites.filter(s=>s.type==='ranch')
           .every(s=>fishingDirection(o,s)),'dock and fishing bank '+t.id);
         const fires=o.scenery.filter(q=>q.role==='camp');

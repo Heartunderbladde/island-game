@@ -115,7 +115,8 @@ function updateBoarding(dt){
     for(const [i,f] of fighters.entries()){
       if(f.hp<=0) continue;
       const priority=side===0 && liveOrders(b)[0];
-      let tgt = priority || (f.target && f.target.hp>0 && foes.includes(f.target) ? f.target : null);
+      // 守卫本体体型大，被前排挡住时就近出击，避免一直追逐后排而无法还手。
+      let tgt = priority || (!f.guardian && f.target && f.target.hp>0 && foes.includes(f.target) ? f.target : null);
       if(priority) f.target=priority;
       if(!tgt){
         let bd = Infinity;
@@ -147,7 +148,7 @@ function updateBoarding(dt){
           if(f.ranged){
             const shot={x:f.x,y:f.y,tx:tgt.x,ty:tgt.y+(tgt.guardian?monsterBody(tgt).cy+4:0),life:.18,max:.18,side};
             b.shots.push(shot);
-            if(!f.kind && !f.guardian)markMusketShot(f,shot,dx,dy);
+            if(!f.kind && !f.guardian && !f.offspring)markMusketShot(f,shot,dx,dy);
           }else f.lunge = 0.2;
           if(Math.random() < 0.25) SFX.play('hit');
         }

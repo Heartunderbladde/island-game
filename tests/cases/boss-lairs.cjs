@@ -18,7 +18,8 @@ module.exports=async({p,width})=>{
         const p=a.landmark;
         check(a.id===id&&p.r>12&&a.reefs.length>=2,'relic and shore '+id);
         check(insideIsland(o,p.x,p.y),'on land');
-        for(const q of [o.jetty.landing,o.guardianGate,o.firePos,...o.nodes,...o.buildSites]){
+        check(o.cave && Math.hypot(o.cavePos.x-o.guardianGate.x,o.cavePos.y-o.guardianGate.y)>=38,'separate gates');
+        for(const q of [o.jetty.landing,o.guardianGate,o.cavePos,o.firePos,...o.nodes,...o.buildSites]){
           check(o.shape.main[islandPixel(o,q.x,q.y)]&&Math.hypot(q.x-p.x,q.y-p.y)>=p.r+7,'reachable '+id);
         }
         check(!maskContact(o,islandShorePoint(o,o.x,o.y,10).x,islandShorePoint(o,o.x,o.y,10).y,10),'berth');

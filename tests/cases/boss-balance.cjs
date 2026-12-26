@@ -1,9 +1,10 @@
-// 旧→新 HP/单击：礁鲨 10/3→13/4，盲鳗 12/2→15/3，海蛇 92/5→730/11，巨蟹 116/8→1200/15。
+// 旧→新 HP/单击：礁鲨 10/3→13/4，盲鳗 12/2→15/3，海蛇 730/11→800/9，巨蟹 1200/15→960/8。
+// 5 人绿装挑战两座守卫洞，子嗣各 2 只（海蛇 28/3，巨蟹 40/4），另保留高装巨蟹回归。
 // 巨章 96/12→230/16（环 5→8、漩涡 2→3、墨 3→5），利维坦 108/13→300/19（浪 9→14、水柱 6→10）。
 // 深渊 1800→2160，近战 13/15/17→15/17/19，巨浪 12/14/16→13/15/17，环与水柱 10→14。
 module.exports=async({p,width})=>{
   const results=[];
-  for(const [id,n,rarity] of [['serpent',4,1],['serpent',5,1],['crab',5,1],['crab',5,3]]){
+  for(const [id,n,rarity] of [['serpent',4,1],['serpent',5,1],['crab',5,1],['crab',5,3],['crab',4,1]]){
     results.push(await p.evaluate(({id,n,rarity})=>{
       closePrologue();tutorial.active=false;tutorial.done=true;updateTutorialUI();
       suppressSave=true;Math.random=seededRandom(88);
@@ -19,12 +20,13 @@ module.exports=async({p,width})=>{
       check(!Object.keys(state.relics).length&&!itemCount(),'no buffs');
       for(let i=0;i<960&&!fight.result;i++)updateBoarding(.05);
       check(!!fight.result,'actual result');
-      if(id==='serpent'||rarity===3)check(fight.result===(n===4?'lose':'win'),id+' '+n+' '+fight.result+' '+boss.hp);
+      check(fight.result===(n===4?'lose':'win'),id+' '+n+' '+fight.result+' '+boss.hp);
+      if(rarity===1 && n===5)check(fight.t>18 && fight.t<45 && fight.ours.some(f=>f.hp<f.maxHp/2),'guardian pressure');
       return [id,n,rarity,boss.maxHp,boss.atk,fight.result,+fight.t.toFixed(2),boss.hp];
     },{id,n,rarity}));
     await p.reload();
   }
-  if(results[2][5]==='win'&&results[2][6]<=results[1][6])throw Error('crab too easy');
+  if(results[2][6]<=results[1][6])throw Error('crab too easy');
   results.push(...await p.evaluate(()=>{
     closePrologue();tutorial.active=false;tutorial.done=true;updateTutorialUI();
     Math.random=seededRandom(88);suppressSave=true;

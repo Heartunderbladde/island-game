@@ -18,7 +18,7 @@ module.exports = async (ctx) => {
     const gates = islands.filter((i) => i.guardian);
     check(
       gates.length === 2 && gates.every((o) =>
-        !o.cave && !o.boss && !o.pirateBase && o !== startingIsland &&
+        o.cave && insideIsland(o,o.cavePos.x,o.cavePos.y) && !o.boss && !o.pirateBase && o !== startingIsland &&
         insideIsland(o, o.guardianGate.x, o.guardianGate.y) &&
         voyageQuests[o.guardian.id === "crab" ? 5 : 3].hint.includes(o.name)),
       "gates",
@@ -82,7 +82,7 @@ module.exports = async (ctx) => {
   await run(() => {
     check(
       boarding.ours.length === 5 && boarding.ours[2].c.idx === 3 &&
-        boarding.enemies.length === 3 && $("wrap").inert,
+        boarding.enemies.length === 3 && boarding.enemies.filter(e=>e.offspring==='serpent').length===2 && $("wrap").inert,
       "five",
     );
     boarding.intro = 0;
