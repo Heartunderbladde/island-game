@@ -101,12 +101,7 @@ function updateDockPanel(force){
     const hint = goalBlockHint(target.cost);
     if(hint) html += '<div class="cardSub">'+hint+'</div>';
   }
-  const pop=populationStatus(),food30=(crewCount()*30/EAT_INTERVAL).toFixed(1),water30=(crewCount()*30/DRINK_INTERVAL).toFixed(1);
-  html+='<div class="secTitle">🏠 人口与住房</div><div class="card"><div class="cardHead"><span class="cardTitle">人口 '+crewCount()+' / '+pop.cap+'</span>'+
-    '<span class="tag '+(pop.reason==='增长中'?'ok':'lock')+'">'+pop.reason+'</span></div>'+
-    '<div class="cardSub">每30秒1人；下次出生消耗 食物 '+pop.cost.food+' + 水 '+pop.cost.water+'（每多1人两项各+1）。基础营地容量2。</div>'+
-    '<div class="cardSub">每人口每50秒吃1食物、每36秒喝1水，按全部人口核算；当前每30秒共耗 食物 '+food30+'、水 '+water30+'。</div>'+
-    '<div class="bar"><i style="width:'+Math.min(100,pop.progress*100).toFixed(0)+'%"></i></div></div>';
+  html+='<div class="secTitle">🏠 人口与住房</div>'+housingSummary('card');
   html += '<div class="btnRow">' +
     '<button id="btnGarr">留1人驻守(' + o.garrison + ')</button>' +
     '<button id="btnGarrOut" ' + (o.garrison ? '' : 'disabled') + '>撤回1人</button>' +
@@ -154,10 +149,34 @@ function updateDockPanel(force){
 function repairMaterialText(items){
   return Object.entries(items).map(([k,n])=>RES_CN[k]+' '+n).join('、');
 }
+function housingSummary(classes){
+  const {cap,reason,cost,progress}=populationStatus();
+  return '<div class="'+classes+' housingSummary"><div class="compactHead"><strong>人口 '+crewCount()+'/'+cap+'</strong>'+
+    '<span class="tag '+(reason==='增长中'?'ok':'lock')+'">'+reason+'</span>'+
+    '<span>下次出生 · 食物 '+cost.food+' + 水 '+cost.water+'</span>'+cardInfoButton('housing','人口与住房')+'</div>'+
+    '<div class="bar"><i style="width:'+Math.min(100,progress*100).toFixed(0)+'%"></i></div></div>';
+}
+function housingRules(){
+  const n=crewCount(),{cap,reason,cost}=populationStatus();
+  return '<p>人口 '+n+'/'+cap+' · '+reason+'。基础营地容量 2，房屋无需驻守即可增加容量。</p>'+
+    '<p>住房和物资充足时，每 '+GROWTH_PERIOD+' 秒增长 1 人。下次出生消耗食物 '+cost.food+'、水 '+cost.water+'，每多 1 人各增加 1。</p>'+
+    '<p>每人每 '+EAT_INTERVAL+' 秒吃 1 食物、每 '+DRINK_INTERVAL+' 秒喝 1 水。按全部人口核算，每 30 秒共耗食物 '+
+    (n*30/EAT_INTERVAL).toFixed(1)+'、水 '+(n*30/DRINK_INTERVAL).toFixed(1)+'。</p>';
+}
+function housingInfoCard(){
+  for(const o of [state.docked,...islands]){
+    if(!o)continue;
+    const i=o.buildings.findIndex(b=>b.type==='house'&&!b.ruined);
+    if(i>=0)return builtCard(o,i);
+  }
+  const {reason}=populationStatus();
+  return {name:'基础营地',art:'⛺',status:reason,tone:reason==='增长中'?'ok':'lock',details:housingRules};
+}
 function buildingInfoText(o,b,converter){
   const lv=b.level||1,def=BUILDINGS[b.type];
   let html='<p>'+buildingDesc(b.type,lv)+(b.type==='house'?' · '+houseStageName(lv)+' · 当前容量+'+houseCapacity(b):'')+'</p>'+
     '<p>耐久 '+Math.ceil(b.hp)+' / '+b.maxHp+'</p>';
+  if(b.type==='house')html+=housingRules();
   if(b.construction)html+='<p>施工中 · 施工完成后可移动</p>';
   if(def.interval){
     const worker=o.garrisonCrew?.find(w=>w.post===b);
@@ -222,7 +241,7 @@ function buildingPreviewCard(o,k){
     status:needTech?'需研究':slotFull?'槽位已满':short?(def.tech?'已解锁 · 缺材料':'缺材料'):'可建造',tone:reason?'lock':'ok',
     actions:goalButton(key)+'<button data-b="'+k+'" '+(reason?'disabled title="'+reason+'"':'')+'>建造</button>',
     cost:def.cost,costLabel:'建造消耗',
-    details:()=>'<p>'+buildingDesc(k)+'</p><p>人口 '+def.unlock+' 解锁'+(def.interval?' · 每座生产建筑需 1 人到岗':'')+'</p>'+
+    details:()=>(k==='house'?housingRules():'')+'<p>'+buildingDesc(k)+'</p><p>人口 '+def.unlock+' 解锁'+(def.interval?' · 每座生产建筑需 1 人到岗':'')+'</p>'+
       (def.tech?'<p class="infoWarn">'+(needTech?'需先研究':'已解锁')+'「'+TECHS[def.tech].name+'」 · 研究时间 '+TECHS[def.tech].time+' 秒</p>':'')+
       (slotInfo?'<p class="'+(slotFull?'infoBad':'infoWarn')+'">本岛资源点：'+slotInfo.free[k]+' / '+slotInfo.total[k]+' 空闲'+
         (slotFull?'（已用完，去其它岛找橙色光点）':'（橙色光点处可建）')+'</p>':'')+
@@ -232,6 +251,7 @@ bindCardInfo($('dockPanel'),key=>{
   const o=state.docked;
   if(!o)return;
   const [type,id]=key.split(':');
+  if(type==='housing')return housingInfoCard();
   if(type==='built')return o.buildings[id]&&builtCard(o,id);
   if(type==='workshop')return workshopCard(o,id);
   return buildingPreviewCard(o,id);

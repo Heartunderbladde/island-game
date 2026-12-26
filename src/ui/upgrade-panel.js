@@ -1,3 +1,4 @@
+bindCardInfo($('upPanel'),key=>key==='housing'&&housingInfoCard());
 function hullRepairRow(){
   const q=hullRepairQuote();
   const status='耐久 '+Math.ceil(boat.hp)+' / '+maxHp()+(boat.leak?' · 漏水':'');
@@ -29,11 +30,7 @@ function renderUpPanel(force){
     MONSTER_TYPES.map(m => '<span style="color:' + (state.trophies[m.id] ? '#9fe08a' : '#5a6a7a') + '">' +
       m.trophy + '·' + TROPHY_KEYS[m.id] + (state.trophies[m.id] ? '✓' : '✗') + '</span>').join(' ') +
     (trophyCount() >= 4 ? (islands.some(o=>o.boss&&o.boss.isFinal)?' → '+portArt.crown+' 深渊之主已苏醒！':' → 四钥齐聚，需完成方舟解析') : ' → 集齐可挑战深渊之主') + '</div>';
-  const pop=populationStatus();
-  const housingHtml = mobileMode
-    ? '<div class="upMetaCompact">🏠 人口 '+crewCount()+'/'+pop.cap+'（'+pop.reason+'）· 下次出生食物 '+pop.cost.food+' 水 '+pop.cost.water+' / 30秒 · 全人口消耗食物/50秒、水/36秒</div>'
-    : '<div class="milestoneBar">🏠 人口 '+crewCount()+'/'+pop.cap+' · '+pop.reason+
-      ' · 下次出生：食物 '+pop.cost.food+' + 水 '+pop.cost.water+' / 30秒（随人口各+1）<br><span class="dim">每人每50秒吃1食物、每36秒喝1水，按全部人口核算；房屋无需驻守提供容量。</span></div>';
+  const housingHtml=housingSummary(mobileMode?'upMetaCompact':'milestoneBar');
   const upCardsHtml = '<div class="upCardsWrap">' + Object.keys(UP_INFO).map(k => {
       const l = state.up[k], max = l >= MAX_UP[k],highLocked=!max && upgradeLock(k);
       const stageText=k==='hull'?hullStageName(l):k==='sail'?sailStageName(l):'',nextText=k==='hull'?hullStageName(l+1):k==='sail'?sailStageName(l+1):'';
