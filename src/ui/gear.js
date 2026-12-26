@@ -1,3 +1,22 @@
+const garrisonPortraits=new Map();
+function garrisonPortrait(idx){
+  const scarves=['#e8b75f','#f08464','#70cabe','#88bafa'];
+  const accent=scarves[idx%scarves.length];
+  if(!garrisonPortraits.has(accent)){
+    const c=document.createElement('canvas');
+    c.width=c.height=18;
+    const g=c.getContext('2d');
+    const box=(x,y,w,h,color)=>{g.fillStyle=color;g.fillRect(x,y,w,h)};
+    box(1,1,16,16,'#12304a');
+    box(4,5,10,7,'#503629');box(5,6,8,6,'#e8a569');box(5,6,7,5,'#ffd49a');
+    for(const x of [6,10])box(x,8,1,2,'#071626');
+    box(5,2,8,1,'#bdd2e2');box(4,3,10,2,'#edf6ff');box(3,5,11,2,'#275776');
+    box(8,4,2,2,'#e8b75f');box(5,12,8,2,accent);box(3,14,12,3,'#5482a5');
+    box(6,14,6,1,'#edf6ff');box(8,14,2,2,accent);
+    garrisonPortraits.set(accent,c.toDataURL());
+  }
+  return '<img class="guardPortrait" alt="" src="'+garrisonPortraits.get(accent)+'">';
+}
 function openGarrisonPanel(){
   if(!state.docked) return;
   const panel=$('garrisonPanel');
@@ -33,13 +52,16 @@ function renderGarrisonPanel(){
     o.garrisonCrew.map((g,i)=>{
       const post=g.repair?.building || g.post || g.assignment;
       const duty=o.pirateBase?"":posts[o.buildings.indexOf(post)] || (g.patrol?'巡逻':'');
-      return '<div class="crewRow" data-guard="'+i+'"><div class="garrisonDuty"><b>船员 '+(g.idx+1)+' · '+garrisonDuty(g)+
-        (duty && duty!==garrisonDuty(g)?' · '+duty:'')+'</b>'+
+      return '<div class="card compactCard" data-guard="'+i+'"><div class="cardArt">'+garrisonPortrait(g.idx)+'</div>'+
+        '<div class="compactSummary"><strong class="cardTitle">船员 '+(g.idx+1)+'</strong><span class="tag ok">'+garrisonDuty(g)+'</span>'+
+        (duty && duty!==garrisonDuty(g)?'<span class="lvTag">'+duty+'</span>':'')+
+        '<div class="chips"><span class="chip">攻击 '+crewAtk(g)+'</span><span class="chip">生命 '+Math.ceil(g.hp)+' / '+crewMaxHp(g)+'</span><span class="chip">护甲 '+crewDefense(g)+'</span></div></div>'+
+        '<div class="guardControls">'+
         (o.pirateBase?"":'<label>岗位 <select data-gpost><option value="auto">自动</option>'+
         '<option value="patrol" '+(g.assignment==='patrol'?'selected':'')+'>巡逻</option>'+
         posts.map((name,j)=>name?'<option value="'+j+'" '+(g.assignment===o.buildings[j]?'selected':'')+'>'+name+'</option>':'').join('')+
-        '</select></label>')+'</div><div class="tip">攻击 '+crewAtk(g)+' · 生命 '+Math.ceil(g.hp)+' / '+crewMaxHp(g)+' · 护甲 '+crewDefense(g)+'</div>'+
-        slotRow(g,'weapon','武器')+slotRow(g,'armor','护甲')+'</div>';
+        '</select></label>')+
+        slotRow(g,'weapon','武器')+slotRow(g,'armor','护甲')+'</div></div>';
     }).join(''));
   list.querySelectorAll('[data-guard]').forEach(row=>{
     const g=o.garrisonCrew[+row.dataset.guard];

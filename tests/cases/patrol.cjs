@@ -18,9 +18,11 @@ module.exports = async (ctx) => {
     const guards=o.garrisonCrew.filter(g=>g.patrol);
     check(guards.length===2 && availableGarrisonWorkers(o).length===4,"4 posts + 2 guards");
     updateDockPanel(true);
-    check($("dockPanel").textContent.includes("生产 4 · 巡逻 2") &&
+    $("dockPanel").querySelector('[data-card-info="garrison"]').click();
+    check($("cardInfoBody").textContent.includes("生产 4 · 巡逻 2") &&
       islandIntelInfo(o,0).dutyText.includes("巡逻 2") &&
       crewAssignments().filter(v=>v.includes("巡逻")).length===2,"duty labels");
+    $("cardInfo").close();
     const coords=guards.map(g=>[g.x,g.y]);
     for(let i=0;i<45;i++) updateGarrison(.05);
     check(guards.every((g,i)=>Math.hypot(g.x-coords[i][0],g.y-coords[i][1])>10 && !g.post),"moving patrol");

@@ -104,15 +104,11 @@ function updateDockPanel(force){
     if(hint) html += '<div class="cardSub">'+hint+'</div>';
   }
   html+='<div class="secTitle">🏠 人口与住房</div>'+housingSummary('card');
-  html += '<div class="btnRow">' +
+  html += '<div class="btnRow garrisonActions">' +
     '<button id="btnGarr">留1人驻守(' + o.garrison + ')</button>' +
     '<button id="btnGarrOut" ' + (o.garrison ? '' : 'disabled') + '>撤回1人</button>' +
     '<button id="btnGarrison" aria-controls="garrisonPanel">驻守管理</button>' +
-    (o.guardian?'':caveButton) +
-    '</div>';
-  if(o.garrison) html += '<div class="tip">驻守 '+o.garrison+' 人 · '+duties.text+'</div>'+
-    (o.pirateBase?'<div class="cardSub">离岛后，驻守者将找到的物资存入本岛。战斗、休整和维修优先。</div>':
-    '<div class="cardSub">每座生产建筑需 1 人到岗，多余人手巡逻。停靠时采集与生产直接入账，离岛后存入本岛，返回停靠时全部收取，也可派货船运输。维修优先用本岛库存，停靠时主船可补足缺额。</div>');
+    (o.guardian?'':caveButton) + cardInfoButton('garrison','驻守与生产')+'</div>';
   html += '<div class="secTitle">🏠 已建建筑（' + o.buildings.length + ' 座' +
     (o.buildings.length && o.garrison <= 0 ? ' · 生产建筑需驻守；房屋除外' : '') + '）</div>';
   // 展示顺序与原数组解耦，所有操作仍按原索引寻址。
@@ -139,9 +135,11 @@ function updateDockPanel(force){
   html += workshopHtml(o);
   html += shipDockHtml(o);
   const prevDockScroll = $('dockPanel').scrollTop;
+  const houseFocus=document.activeElement.matches('#dockPanel [data-card-info="build:house"],#dockPanel [data-b="house"]');
   const focusedResource=document.activeElement.closest('#dockPanel .pick')?.dataset.k;
   $('dockPanel').innerHTML = html;
   if(focusedResource)$('dockPanel').querySelector('.pick[data-k="'+focusedResource+'"]')?.focus({preventScroll:true});
+  if(houseFocus)focusHousePlan();
   $('btnGarrison').onclick = openGarrisonPanel;
   if($('captureForge')) $('captureForge').onclick=()=>captureCampForge(o);
   for(const button of $('dockPanel').querySelectorAll('[data-pirate-forge]')){
@@ -153,10 +151,35 @@ function updateDockPanel(force){
 function repairMaterialText(items){
   return Object.entries(items).map(([k,n])=>RES_CN[k]+' '+n).join('、');
 }
+function garrisonInfoCard(o){
+  return {name:'驻守与生产',art:garrisonPortrait(0),status:'驻守 '+o.garrison+' 人 · '+garrisonSummary(o).text,
+    details:()=> (o.pirateBase?'<p>海盗岛没有生产岗位，驻守者自动翻找宝藏，离岛后将找到的物资存入本岛。</p>':
+      '<p>每座生产建筑需 1 人到岗，多余人手巡逻。在驻守管理中改派岗位时，原负责人回到自动分配。</p>')+
+      '<p>停靠时采集与生产直接入账。离岛后物资存入本岛，返回停靠时全部收取，也可派货船运输。</p>'+
+      '<p>战斗、休整和维修优先。维修优先用本岛库存，停靠时主船可补足缺额。</p>'};
+}
+function focusHousePlan(){
+  const panel=$('dockPanel');
+  const target=panel.querySelector('[data-b="house"]:enabled')||panel.querySelector('[data-card-info="build:house"]');
+  target?.focus({preventScroll:true});
+  return target?.closest('.compactCard');
+}
+for(const panel of [$('dockPanel'),$('upPanel')])panel.addEventListener('click',e=>{
+  if(!e.target.closest('[data-house-plan]'))return;
+  e.stopPropagation();
+  if(!state.docked){banner('停靠岛屿后建造');return}
+  closeMobileMenu();
+  mobileCloseModals();
+  toggleDockPanel();
+  updateDockPanel(true);
+  focusHousePlan()?.scrollIntoView({block:'center'});
+});
 function housingSummary(classes){
   const {cap,reason,cost,progress}=populationStatus();
+  const shortcut=reason==='住房已满'&&crewCount()<POPULATION_CAP?
+    '<button type="button" data-house-plan aria-controls="dockPanel">去建造居民房屋</button>':'';
   return '<div class="'+classes+' housingSummary"><div class="compactHead"><strong>人口 '+crewCount()+'/'+cap+'</strong>'+
-    '<span class="tag '+(reason==='增长中'?'ok':'lock')+'">'+reason+'</span>'+
+    '<span class="tag '+(reason==='增长中'?'ok':'lock')+'">'+reason+'</span>'+shortcut+
     '<span>下次出生 · 食物 '+cost.food+' + 水 '+cost.water+'</span>'+cardInfoButton('housing','人口与住房')+'</div>'+
     '<div class="bar"><i style="width:'+Math.min(100,progress*100).toFixed(0)+'%"></i></div></div>';
 }
@@ -256,6 +279,7 @@ bindCardInfo($('dockPanel'),key=>{
   if(!o)return;
   const [type,id]=key.split(':');
   if(type==='housing')return housingInfoCard();
+  if(type==='garrison')return garrisonInfoCard(o);
   if(type==='built')return o.buildings[id]&&builtCard(o,id);
   if(type==='workshop')return workshopCard(o,id);
   return buildingPreviewCard(o,id);

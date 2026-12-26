@@ -244,12 +244,17 @@ button:not(:disabled):hover{background:#3a86c8;border-color:var(--ui-gold);}
 #garrisonPanel h3{min-height:36px;background:#071626;}
 #garrisonPanel .closeX{top:0;right:0;}
 #garrisonPanel select:hover{border-color:var(--ui-gold);}
-.garrisonDuty,.garrisonSlot{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:space-between;margin:5px 0;}
-.garrisonDuty b{color:var(--ui-gold);}
-.garrisonSlot span{flex:1 0 10em;}
-.garrisonSlot select{min-width:0;flex:2 1 14em;}
-.mobile-ui .garrisonSlot span{flex-basis:100%;}
-.mobile-ui .garrisonDuty{display:grid;justify-content:stretch;}
+.guardPortrait{width:100%;max-width:108px;image-rendering:pixelated}
+#garrisonRoster{display:grid;gap:6px;grid-template-columns:minmax(0,1fr)}
+#garrisonRoster .chips{width:100%}
+.guardControls{grid-column:1/-1;display:grid;gap:4px;margin-top:5px}
+.guardControls label,.garrisonSlot{display:grid;grid-template-columns:minmax(7em,35%) minmax(0,1fr) auto;align-items:center;gap:5px;font-size:clamp(12px,.9em,15px)}
+.guardControls select{min-width:0;width:100%}
+.guardControls label select{grid-column:2/-1}
+#dockPanel .garrisonActions .cardInfoBtn{position:static;flex:none;scroll-margin-block:54px}
+.housingSummary .tag.lock{color:var(--ui-warn);border-color:#9a815a}
+.panel .housingSummary [data-house-plan]{border-color:var(--ui-gold);color:#ffe5a0;font-size:13px;padding:3px 6px}
+#dockPanel .compactCard:has([data-b="house"]):focus-within{border-left-color:var(--ui-gold);background:#203952}
 .gearCard{display:flex;align-items:center;gap:10px;background:var(--ui-card);
   border:1px solid var(--rar,#365f85);border-radius:6px;padding:7px 10px;margin:5px 0;}
 .gearCard.glow{box-shadow:0 0 10px var(--rar);}
@@ -17855,15 +17860,11 @@ function updateDockPanel(force){
     if(hint) html += '<div class="cardSub">'+hint+'</div>';
   }
   html+='<div class="secTitle">🏠 人口与住房</div>'+housingSummary('card');
-  html += '<div class="btnRow">' +
+  html += '<div class="btnRow garrisonActions">' +
     '<button id="btnGarr">留1人驻守(' + o.garrison + ')</button>' +
     '<button id="btnGarrOut" ' + (o.garrison ? '' : 'disabled') + '>撤回1人</button>' +
     '<button id="btnGarrison" aria-controls="garrisonPanel">驻守管理</button>' +
-    (o.guardian?'':caveButton) +
-    '</div>';
-  if(o.garrison) html += '<div class="tip">驻守 '+o.garrison+' 人 · '+duties.text+'</div>'+
-    (o.pirateBase?'<div class="cardSub">离岛后，驻守者将找到的物资存入本岛。战斗、休整和维修优先。</div>':
-    '<div class="cardSub">每座生产建筑需 1 人到岗，多余人手巡逻。停靠时采集与生产直接入账，离岛后存入本岛，返回停靠时全部收取，也可派货船运输。维修优先用本岛库存，停靠时主船可补足缺额。</div>');
+    (o.guardian?'':caveButton) + cardInfoButton('garrison','驻守与生产')+'</div>';
   html += '<div class="secTitle">🏠 已建建筑（' + o.buildings.length + ' 座' +
     (o.buildings.length && o.garrison <= 0 ? ' · 生产建筑需驻守；房屋除外' : '') + '）</div>';
   // 展示顺序与原数组解耦，所有操作仍按原索引寻址。
@@ -17890,9 +17891,11 @@ function updateDockPanel(force){
   html += workshopHtml(o);
   html += shipDockHtml(o);
   const prevDockScroll = $('dockPanel').scrollTop;
+  const houseFocus=document.activeElement.matches('#dockPanel [data-card-info="build:house"],#dockPanel [data-b="house"]');
   const focusedResource=document.activeElement.closest('#dockPanel .pick')?.dataset.k;
   $('dockPanel').innerHTML = html;
   if(focusedResource)$('dockPanel').querySelector('.pick[data-k="'+focusedResource+'"]')?.focus({preventScroll:true});
+  if(houseFocus)focusHousePlan();
   $('btnGarrison').onclick = openGarrisonPanel;
   if($('captureForge')) $('captureForge').onclick=()=>captureCampForge(o);
   for(const button of $('dockPanel').querySelectorAll('[data-pirate-forge]')){
@@ -17904,10 +17907,35 @@ function updateDockPanel(force){
 function repairMaterialText(items){
   return Object.entries(items).map(([k,n])=>RES_CN[k]+' '+n).join('、');
 }
+function garrisonInfoCard(o){
+  return {name:'驻守与生产',art:garrisonPortrait(0),status:'驻守 '+o.garrison+' 人 · '+garrisonSummary(o).text,
+    details:()=> (o.pirateBase?'<p>海盗岛没有生产岗位，驻守者自动翻找宝藏，离岛后将找到的物资存入本岛。</p>':
+      '<p>每座生产建筑需 1 人到岗，多余人手巡逻。在驻守管理中改派岗位时，原负责人回到自动分配。</p>')+
+      '<p>停靠时采集与生产直接入账。离岛后物资存入本岛，返回停靠时全部收取，也可派货船运输。</p>'+
+      '<p>战斗、休整和维修优先。维修优先用本岛库存，停靠时主船可补足缺额。</p>'};
+}
+function focusHousePlan(){
+  const panel=$('dockPanel');
+  const target=panel.querySelector('[data-b="house"]:enabled')||panel.querySelector('[data-card-info="build:house"]');
+  target?.focus({preventScroll:true});
+  return target?.closest('.compactCard');
+}
+for(const panel of [$('dockPanel'),$('upPanel')])panel.addEventListener('click',e=>{
+  if(!e.target.closest('[data-house-plan]'))return;
+  e.stopPropagation();
+  if(!state.docked){banner('停靠岛屿后建造');return}
+  closeMobileMenu();
+  mobileCloseModals();
+  toggleDockPanel();
+  updateDockPanel(true);
+  focusHousePlan()?.scrollIntoView({block:'center'});
+});
 function housingSummary(classes){
   const {cap,reason,cost,progress}=populationStatus();
+  const shortcut=reason==='住房已满'&&crewCount()<POPULATION_CAP?
+    '<button type="button" data-house-plan aria-controls="dockPanel">去建造居民房屋</button>':'';
   return '<div class="'+classes+' housingSummary"><div class="compactHead"><strong>人口 '+crewCount()+'/'+cap+'</strong>'+
-    '<span class="tag '+(reason==='增长中'?'ok':'lock')+'">'+reason+'</span>'+
+    '<span class="tag '+(reason==='增长中'?'ok':'lock')+'">'+reason+'</span>'+shortcut+
     '<span>下次出生 · 食物 '+cost.food+' + 水 '+cost.water+'</span>'+cardInfoButton('housing','人口与住房')+'</div>'+
     '<div class="bar"><i style="width:'+Math.min(100,progress*100).toFixed(0)+'%"></i></div></div>';
 }
@@ -18007,6 +18035,7 @@ bindCardInfo($('dockPanel'),key=>{
   if(!o)return;
   const [type,id]=key.split(':');
   if(type==='housing')return housingInfoCard();
+  if(type==='garrison')return garrisonInfoCard(o);
   if(type==='built')return o.buildings[id]&&builtCard(o,id);
   if(type==='workshop')return workshopCard(o,id);
   return buildingPreviewCard(o,id);
@@ -18651,6 +18680,25 @@ function closeTopLayerByEsc(){
   return true;
 }
 panelManager.init();
+const garrisonPortraits=new Map();
+function garrisonPortrait(idx){
+  const scarves=['#e8b75f','#f08464','#70cabe','#88bafa'];
+  const accent=scarves[idx%scarves.length];
+  if(!garrisonPortraits.has(accent)){
+    const c=document.createElement('canvas');
+    c.width=c.height=18;
+    const g=c.getContext('2d');
+    const box=(x,y,w,h,color)=>{g.fillStyle=color;g.fillRect(x,y,w,h)};
+    box(1,1,16,16,'#12304a');
+    box(4,5,10,7,'#503629');box(5,6,8,6,'#e8a569');box(5,6,7,5,'#ffd49a');
+    for(const x of [6,10])box(x,8,1,2,'#071626');
+    box(5,2,8,1,'#bdd2e2');box(4,3,10,2,'#edf6ff');box(3,5,11,2,'#275776');
+    box(8,4,2,2,'#e8b75f');box(5,12,8,2,accent);box(3,14,12,3,'#5482a5');
+    box(6,14,6,1,'#edf6ff');box(8,14,2,2,accent);
+    garrisonPortraits.set(accent,c.toDataURL());
+  }
+  return '<img class="guardPortrait" alt="" src="'+garrisonPortraits.get(accent)+'">';
+}
 function openGarrisonPanel(){
   if(!state.docked) return;
   const panel=$('garrisonPanel');
@@ -18686,13 +18734,16 @@ function renderGarrisonPanel(){
     o.garrisonCrew.map((g,i)=>{
       const post=g.repair?.building || g.post || g.assignment;
       const duty=o.pirateBase?"":posts[o.buildings.indexOf(post)] || (g.patrol?'巡逻':'');
-      return '<div class="crewRow" data-guard="'+i+'"><div class="garrisonDuty"><b>船员 '+(g.idx+1)+' · '+garrisonDuty(g)+
-        (duty && duty!==garrisonDuty(g)?' · '+duty:'')+'</b>'+
+      return '<div class="card compactCard" data-guard="'+i+'"><div class="cardArt">'+garrisonPortrait(g.idx)+'</div>'+
+        '<div class="compactSummary"><strong class="cardTitle">船员 '+(g.idx+1)+'</strong><span class="tag ok">'+garrisonDuty(g)+'</span>'+
+        (duty && duty!==garrisonDuty(g)?'<span class="lvTag">'+duty+'</span>':'')+
+        '<div class="chips"><span class="chip">攻击 '+crewAtk(g)+'</span><span class="chip">生命 '+Math.ceil(g.hp)+' / '+crewMaxHp(g)+'</span><span class="chip">护甲 '+crewDefense(g)+'</span></div></div>'+
+        '<div class="guardControls">'+
         (o.pirateBase?"":'<label>岗位 <select data-gpost><option value="auto">自动</option>'+
         '<option value="patrol" '+(g.assignment==='patrol'?'selected':'')+'>巡逻</option>'+
         posts.map((name,j)=>name?'<option value="'+j+'" '+(g.assignment===o.buildings[j]?'selected':'')+'>'+name+'</option>':'').join('')+
-        '</select></label>')+'</div><div class="tip">攻击 '+crewAtk(g)+' · 生命 '+Math.ceil(g.hp)+' / '+crewMaxHp(g)+' · 护甲 '+crewDefense(g)+'</div>'+
-        slotRow(g,'weapon','武器')+slotRow(g,'armor','护甲')+'</div>';
+        '</select></label>')+
+        slotRow(g,'weapon','武器')+slotRow(g,'armor','护甲')+'</div></div>';
     }).join(''));
   list.querySelectorAll('[data-guard]').forEach(row=>{
     const g=o.garrisonCrew[+row.dataset.guard];

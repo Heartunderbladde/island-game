@@ -236,12 +236,17 @@ button:not(:disabled):hover{background:#3a86c8;border-color:var(--ui-gold);}
 #garrisonPanel h3{min-height:36px;background:#071626;}
 #garrisonPanel .closeX{top:0;right:0;}
 #garrisonPanel select:hover{border-color:var(--ui-gold);}
-.garrisonDuty,.garrisonSlot{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:space-between;margin:5px 0;}
-.garrisonDuty b{color:var(--ui-gold);}
-.garrisonSlot span{flex:1 0 10em;}
-.garrisonSlot select{min-width:0;flex:2 1 14em;}
-.mobile-ui .garrisonSlot span{flex-basis:100%;}
-.mobile-ui .garrisonDuty{display:grid;justify-content:stretch;}
+.guardPortrait{width:100%;max-width:108px;image-rendering:pixelated}
+#garrisonRoster{display:grid;gap:6px;grid-template-columns:minmax(0,1fr)}
+#garrisonRoster .chips{width:100%}
+.guardControls{grid-column:1/-1;display:grid;gap:4px;margin-top:5px}
+.guardControls label,.garrisonSlot{display:grid;grid-template-columns:minmax(7em,35%) minmax(0,1fr) auto;align-items:center;gap:5px;font-size:clamp(12px,.9em,15px)}
+.guardControls select{min-width:0;width:100%}
+.guardControls label select{grid-column:2/-1}
+#dockPanel .garrisonActions .cardInfoBtn{position:static;flex:none;scroll-margin-block:54px}
+.housingSummary .tag.lock{color:var(--ui-warn);border-color:#9a815a}
+.panel .housingSummary [data-house-plan]{border-color:var(--ui-gold);color:#ffe5a0;font-size:13px;padding:3px 6px}
+#dockPanel .compactCard:has([data-b="house"]):focus-within{border-left-color:var(--ui-gold);background:#203952}
 .gearCard{display:flex;align-items:center;gap:10px;background:var(--ui-card);
   border:1px solid var(--rar,#365f85);border-radius:6px;padding:7px 10px;margin:5px 0;}
 .gearCard.glow{box-shadow:0 0 10px var(--rar);}
