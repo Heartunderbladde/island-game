@@ -14,6 +14,7 @@ const state = {
   up:  {hull: 1, sail: 1, crew: 2, tools: 1, cannon: 0},
   housing: {legacy: 0, growthT: 0},
   tech: {researched: {}, active: null, progress: 0},
+  garrisonGuide: {started:false, productionSeen:false, done:false, skipped:false},
   labGuide: {unlocked: false, active: false, done: false, skipped: false, step: 0, houseUpgraded: false},
   roles: {},
   battleWounds: {}, // 随船编号 → 剩余恢复秒数，航行中也计时

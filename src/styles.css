@@ -398,10 +398,16 @@ select:disabled{color:#93a6b4;background:#263442;}
 #tutorialSkip{min-height:22px;padding:0 6px;font-size:.72em;background:transparent;color:var(--ui-dim);}
 #tutorialText{margin-top:4px;}
 #tutorialProgress{color:#ffe5a0;font-size:.88em;margin-top:3px;font-variant-numeric:tabular-nums;}
-#labGuidePanel{position:absolute;top:8px;right:calc(18% + 18px);width:min(26%,340px);z-index:36;pointer-events:none;
+#garrisonGuidePanel,#labGuidePanel{position:absolute;top:8px;right:calc(18% + 18px);width:min(26%,340px);z-index:36;pointer-events:none;
   background:rgba(7,22,38,.97);border:1px solid var(--ui-gold);border-left:3px solid var(--ui-gold);
   padding:8px 11px;color:var(--ui-text);font-size:clamp(12px,1.5vmin,16px);line-height:1.45;box-shadow:3px 3px 0 rgba(2,10,18,.45);}
-#labGuideStep{margin-left:auto;font-variant-numeric:tabular-nums;color:var(--ui-gold);font-weight:700;}
+#garrisonGuideStep,#labGuideStep{margin-left:auto;font-variant-numeric:tabular-nums;color:var(--ui-gold);font-weight:700;}
+#garrisonGuideSkip{pointer-events:auto;min-height:28px;padding:1px 8px}
+#garrisonGuideText{margin-top:4px}
+.garrisonFocus{outline:2px solid var(--ui-gold);outline-offset:2px}
+.garrison-view #dockPanel,.garrison-view #mBackdrop{visibility:hidden}
+.mobile-ui #garrisonGuidePanel{position:fixed;left:5vw;right:auto;top:calc(98px + env(safe-area-inset-top));
+  width:min(76vw,350px);padding:5px 8px;line-height:1.35;font-size:12px;z-index:65}
 #labGuidePanel button{pointer-events:auto;}
 #labGuideSkip{min-height:24px;padding:1px 8px;font-size:.78em;background:transparent;color:var(--ui-dim);}
 #labGuideClose{min-height:24px;min-width:24px;padding:1px 6px;font-size:.85em;background:transparent;color:var(--ui-dim);}
@@ -649,10 +655,10 @@ body.inCave #wrap{visibility:hidden}
 /* Leave the current objective and the highlighted resource visible together. */
 .mobile-ui.dock-tutorial #tutorialPanel{z-index:65;width:min(76vw,350px);right:auto;left:5vw;font-size:12px}
 @media (orientation:portrait){
-  .mobile-ui.dock-tutorial #dockPanel{top:calc(202px + env(safe-area-inset-top))!important;
+  .mobile-ui.garrison-hint #dockPanel,.mobile-ui.dock-tutorial #dockPanel{top:calc(202px + env(safe-area-inset-top))!important;
     transform:translateX(-50%)!important;max-height:min(520px,calc(100dvh - 216px - env(safe-area-inset-top)))!important}
 }
 @media (orientation:landscape){
-  .mobile-ui.dock-tutorial #tutorialPanel{width:29vw;left:2vw;max-height:42dvh}
-  .mobile-ui.dock-tutorial #dockPanel{left:66%!important;width:65vw!important}
+  .mobile-ui #garrisonGuidePanel,.mobile-ui.dock-tutorial #tutorialPanel{width:29vw;left:2vw;max-height:42dvh}
+  .mobile-ui.garrison-hint #dockPanel,.mobile-ui.dock-tutorial #dockPanel{left:66%!important;width:65vw!important}
 }

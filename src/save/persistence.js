@@ -31,6 +31,7 @@ function save(){
       prio: prio, goal: goal, won: state.won, ev: ev, finalWon: state.finalWon,
       tutorial: {version: 4, step: tutorial.step, done: tutorial.done, skipped: tutorial.skipped,
         target: tutorial.target, gathered: tutorial.gathered}, storySeen: story.seen,
+      garrisonGuide: state.garrisonGuide,
       labGuide: {unlocked: state.labGuide.unlocked, active: state.labGuide.active, done: state.labGuide.done,
         skipped: state.labGuide.skipped, step: state.labGuide.step, houseUpgraded: state.labGuide.houseUpgraded},
       housing: {legacy: state.housing.legacy, growthT: state.housing.growthT},
@@ -70,6 +71,12 @@ function load(){
     Object.keys(state.up).forEach(k => { if(typeof d.up[k] === 'number') state.up[k] = d.up[k]; });
     state.up.cannon=Math.min(12,Math.max(0,Math.floor(state.up.cannon)));
     state.up.crew=Math.max(1,Math.min(100,Math.floor(state.up.crew)));
+    hideGarrisonGuide();
+    const guide=d.garrisonGuide;
+    state.garrisonGuide={
+      started:!!guide?.started, productionSeen:!!guide?.productionSeen, skipped:!!guide?.skipped,
+      done:guide ? !!(guide.done || guide.skipped) : state.up.crew>=BUILDINGS.ranch.unlock
+    };
     state.housing.legacy=d.housing&&Number.isFinite(d.housing.legacy)?Math.max(0,d.housing.legacy):Math.max(0,state.up.crew-2);
     state.housing.growthT=d.housing&&Number.isFinite(d.housing.growthT)?Math.max(0,Math.min(30,d.housing.growthT)):0;
     if(d.tech){state.tech.researched=d.tech.researched&&typeof d.tech.researched==='object'?d.tech.researched:{};

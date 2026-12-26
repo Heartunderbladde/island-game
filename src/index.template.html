@@ -72,6 +72,10 @@ body.observing #stage > :not(#game){visibility:hidden!important}
       <div class="capNameBtns"><button id="captainNameOk">确认名字</button><button id="captainNameLater" class="btnMini">以后再说</button></div>
       <div class="capNameHint">回车确认 · 留空保持原名 · 之后可在装备面板点「改名」修改</div>
     </div>
+    <div id="garrisonGuidePanel" style="display:none">
+      <div class="tutorialHead">驻守引导 <span id="garrisonGuideStep"></span><button id="garrisonGuideSkip">跳过</button></div>
+      <div id="garrisonGuideText" aria-live="polite"></div>
+    </div>
     <div id="labGuidePanel" style="display:none" aria-label="实验室进阶教程">
       <div class="tutorialHead"><span style="white-space:nowrap">研究所进阶</span> <span id="labGuideStep">1/3</span><button id="labGuideSkip">跳过</button><button id="labGuideClose" title="关闭本步提示">×</button></div>
       <div id="labGuideText"></div><div id="labGuideProgress"></div>

@@ -406,10 +406,16 @@ select:disabled{color:#93a6b4;background:#263442;}
 #tutorialSkip{min-height:22px;padding:0 6px;font-size:.72em;background:transparent;color:var(--ui-dim);}
 #tutorialText{margin-top:4px;}
 #tutorialProgress{color:#ffe5a0;font-size:.88em;margin-top:3px;font-variant-numeric:tabular-nums;}
-#labGuidePanel{position:absolute;top:8px;right:calc(18% + 18px);width:min(26%,340px);z-index:36;pointer-events:none;
+#garrisonGuidePanel,#labGuidePanel{position:absolute;top:8px;right:calc(18% + 18px);width:min(26%,340px);z-index:36;pointer-events:none;
   background:rgba(7,22,38,.97);border:1px solid var(--ui-gold);border-left:3px solid var(--ui-gold);
   padding:8px 11px;color:var(--ui-text);font-size:clamp(12px,1.5vmin,16px);line-height:1.45;box-shadow:3px 3px 0 rgba(2,10,18,.45);}
-#labGuideStep{margin-left:auto;font-variant-numeric:tabular-nums;color:var(--ui-gold);font-weight:700;}
+#garrisonGuideStep,#labGuideStep{margin-left:auto;font-variant-numeric:tabular-nums;color:var(--ui-gold);font-weight:700;}
+#garrisonGuideSkip{pointer-events:auto;min-height:28px;padding:1px 8px}
+#garrisonGuideText{margin-top:4px}
+.garrisonFocus{outline:2px solid var(--ui-gold);outline-offset:2px}
+.garrison-view #dockPanel,.garrison-view #mBackdrop{visibility:hidden}
+.mobile-ui #garrisonGuidePanel{position:fixed;left:5vw;right:auto;top:calc(98px + env(safe-area-inset-top));
+  width:min(76vw,350px);padding:5px 8px;line-height:1.35;font-size:12px;z-index:65}
 #labGuidePanel button{pointer-events:auto;}
 #labGuideSkip{min-height:24px;padding:1px 8px;font-size:.78em;background:transparent;color:var(--ui-dim);}
 #labGuideClose{min-height:24px;min-width:24px;padding:1px 6px;font-size:.85em;background:transparent;color:var(--ui-dim);}
@@ -657,12 +663,12 @@ body.inCave #wrap{visibility:hidden}
 /* Leave the current objective and the highlighted resource visible together. */
 .mobile-ui.dock-tutorial #tutorialPanel{z-index:65;width:min(76vw,350px);right:auto;left:5vw;font-size:12px}
 @media (orientation:portrait){
-  .mobile-ui.dock-tutorial #dockPanel{top:calc(202px + env(safe-area-inset-top))!important;
+  .mobile-ui.garrison-hint #dockPanel,.mobile-ui.dock-tutorial #dockPanel{top:calc(202px + env(safe-area-inset-top))!important;
     transform:translateX(-50%)!important;max-height:min(520px,calc(100dvh - 216px - env(safe-area-inset-top)))!important}
 }
 @media (orientation:landscape){
-  .mobile-ui.dock-tutorial #tutorialPanel{width:29vw;left:2vw;max-height:42dvh}
-  .mobile-ui.dock-tutorial #dockPanel{left:66%!important;width:65vw!important}
+  .mobile-ui #garrisonGuidePanel,.mobile-ui.dock-tutorial #tutorialPanel{width:29vw;left:2vw;max-height:42dvh}
+  .mobile-ui.garrison-hint #dockPanel,.mobile-ui.dock-tutorial #dockPanel{left:66%!important;width:65vw!important}
 }
 body.observing #stage > :not(#game){visibility:hidden!important}
 #scopeView{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;
@@ -728,6 +734,10 @@ body.observing #stage > :not(#game){visibility:hidden!important}
       <input type="text" id="captainNameInput" maxlength="12" placeholder="输入船长名字（1–12字）" autocomplete="off" enterkeyhint="done">
       <div class="capNameBtns"><button id="captainNameOk">确认名字</button><button id="captainNameLater" class="btnMini">以后再说</button></div>
       <div class="capNameHint">回车确认 · 留空保持原名 · 之后可在装备面板点「改名」修改</div>
+    </div>
+    <div id="garrisonGuidePanel" style="display:none">
+      <div class="tutorialHead">驻守引导 <span id="garrisonGuideStep"></span><button id="garrisonGuideSkip">跳过</button></div>
+      <div id="garrisonGuideText" aria-live="polite"></div>
     </div>
     <div id="labGuidePanel" style="display:none" aria-label="实验室进阶教程">
       <div class="tutorialHead"><span style="white-space:nowrap">研究所进阶</span> <span id="labGuideStep">1/3</span><button id="labGuideSkip">跳过</button><button id="labGuideClose" title="关闭本步提示">×</button></div>
@@ -4160,6 +4170,7 @@ const state = {
   up:  {hull: 1, sail: 1, crew: 2, tools: 1, cannon: 0},
   housing: {legacy: 0, growthT: 0},
   tech: {researched: {}, active: null, progress: 0},
+  garrisonGuide: {started:false, productionSeen:false, done:false, skipped:false},
   labGuide: {unlocked: false, active: false, done: false, skipped: false, step: 0, houseUpgraded: false},
   roles: {},
   battleWounds: {}, // 随船编号 → 剩余恢复秒数，航行中也计时
@@ -4222,6 +4233,7 @@ function save(){
       prio: prio, goal: goal, won: state.won, ev: ev, finalWon: state.finalWon,
       tutorial: {version: 4, step: tutorial.step, done: tutorial.done, skipped: tutorial.skipped,
         target: tutorial.target, gathered: tutorial.gathered}, storySeen: story.seen,
+      garrisonGuide: state.garrisonGuide,
       labGuide: {unlocked: state.labGuide.unlocked, active: state.labGuide.active, done: state.labGuide.done,
         skipped: state.labGuide.skipped, step: state.labGuide.step, houseUpgraded: state.labGuide.houseUpgraded},
       housing: {legacy: state.housing.legacy, growthT: state.housing.growthT},
@@ -4261,6 +4273,12 @@ function load(){
     Object.keys(state.up).forEach(k => { if(typeof d.up[k] === 'number') state.up[k] = d.up[k]; });
     state.up.cannon=Math.min(12,Math.max(0,Math.floor(state.up.cannon)));
     state.up.crew=Math.max(1,Math.min(100,Math.floor(state.up.crew)));
+    hideGarrisonGuide();
+    const guide=d.garrisonGuide;
+    state.garrisonGuide={
+      started:!!guide?.started, productionSeen:!!guide?.productionSeen, skipped:!!guide?.skipped,
+      done:guide ? !!(guide.done || guide.skipped) : state.up.crew>=BUILDINGS.ranch.unlock
+    };
     state.housing.legacy=d.housing&&Number.isFinite(d.housing.legacy)?Math.max(0,d.housing.legacy):Math.max(0,state.up.crew-2);
     state.housing.growthT=d.housing&&Number.isFinite(d.housing.growthT)?Math.max(0,Math.min(30,d.housing.growthT)):0;
     if(d.tech){state.tech.researched=d.tech.researched&&typeof d.tech.researched==='object'?d.tech.researched:{};
@@ -17913,6 +17931,120 @@ function updateTutorial(dt){
   }
   updateTutorialUI();applyTutorialFocus();
 }
+// 驻守进度随航程保存，人物、岗位引用和镜头只在当前画面有效。
+let garrisonView=null, garrisonHintButton=null, garrisonHintKey='';
+function garrisonGuidePending(){
+  // 已经开始的教程先讲完，避免读档或直接进入研究所时被尚未显示的驻守提示抢占。
+  if(state.labGuide.active && !state.garrisonGuide.started)return false;
+  return !state.garrisonGuide.done && crewCount()>=BUILDINGS.ranch.unlock &&
+    (tutorial.done || tutorial.skipped) && !tutorial.active;
+}
+function canShowGarrisonGuide(){
+  return garrisonGuidePending() && story.seen && !tutorialFadeT && !captainNameModalOpen &&
+    !over && !boarding && !caveRun && !observation && !$('partyDialog').open &&
+    !$('garrisonPanel').open && !gearOpen && !intelOpen && !loreOpen && !upOpen && !techOpen;
+}
+function restoreGarrisonCamera(){
+  if(!garrisonView?.home)return;
+  Object.assign(cam,garrisonView.home);
+  viewScale=garrisonView.scale;
+  garrisonView.home=null;
+}
+function focusGarrisonCamera(){
+  const v=garrisonView;
+  if(!v || v.home)return;
+  v.home={...cam};
+  v.scale=viewScale;
+  viewScale=Math.max(1.6,viewScale);
+  const a=v.person, b=v.post?.pos || a;
+  cam.x=Math.round((a.x+b.x-viewW())/2);
+  cam.y=Math.round((a.y+b.y-viewH())/2);
+}
+function hideGarrisonGuide(){
+  restoreGarrisonCamera();
+  garrisonView=null;
+  garrisonHintButton?.classList.remove('garrisonFocus');
+  garrisonHintButton=null;
+  garrisonHintKey='';
+  $('garrisonGuidePanel').style.display='none';
+  document.body.classList.remove('garrison-hint','garrison-view');
+}
+function finishGarrisonGuide(skipped){
+  Object.assign(state.garrisonGuide,{done:true,skipped});
+  hideGarrisonGuide();
+  save();
+}
+$('garrisonGuideSkip').onclick=()=>finishGarrisonGuide(true);
+function showGarrisonHint(step,text,button){
+  $('garrisonGuidePanel').style.display='block';
+  const counter=$('garrisonGuideStep');
+  if(counter.textContent!==step+'/3')counter.textContent=step+'/3';
+  const label=$('garrisonGuideText');
+  if(label.textContent!==text)label.textContent=text;
+  document.body.classList.add('garrison-hint');
+  document.body.classList.toggle('garrison-view',!!garrisonView);
+  const key=button?.id || button?.dataset.b || '';
+  if(button!==garrisonHintButton){
+    garrisonHintButton?.classList.remove('garrisonFocus');
+    garrisonHintButton=button;
+    button?.classList.add('garrisonFocus');
+  }
+  if(button && key!==garrisonHintKey && button.closest('#dockPanel')){
+    const panel=$('dockPanel');
+    panel.scrollTop+=button.getBoundingClientRect().top-panel.getBoundingClientRect().top-panel.clientHeight*.35;
+  }
+  garrisonHintKey=key;
+}
+function updateGarrisonGuide(dt){
+  if(!canShowGarrisonGuide())return;
+  const o=state.docked, guide=state.garrisonGuide;
+  guide.started=true;
+  const jobs=o?.buildings.filter(isProductionPost) || [];
+  const slots=Math.min(2,jobs.length);
+  const workers=(o?.garrisonCrew || []).filter(w=>atProductionPost(w) && jobs.includes(w.post));
+  const building=o?.buildings.some(b=>b.construction && BUILDINGS[b.type].interval);
+  const full=slots>0 && (slots===2 || !building) && new Set(workers.map(w=>w.post)).size>=slots;
+  const patrolling=w=>w.patrol && w.st==='work' && w.hp>0 && !w.repair && !w.post;
+  if(garrisonView){
+    const v=garrisonView;
+    if(!full || v.island!==o || !o.garrisonCrew.includes(v.person) ||
+       (v.post ? !workers.includes(v.person) || v.person.post!==v.post : !patrolling(v.person))){
+      hideGarrisonGuide();
+    }else if((v.left-=dt)<=0){
+      if(!v.post)return finishGarrisonGuide(false);
+      guide.productionSeen=true;
+      hideGarrisonGuide();
+      save();
+      return showGarrisonHint(3,'生产岗位满后，多余人手会自动巡逻守卫。');
+    }else return;
+  }
+  if(!o || o.pirateBase)return showGarrisonHint(1,'停靠可建造的岛屿，开设捕鱼场和蒸馏厂。');
+  const panel=$('dockPanel'), open=panel.style.display==='block';
+  const islandButton=$(mobileMode?'mIsland':'btnIsland');
+  if(slots<2 && building)return showGarrisonHint(1,'正在建造。完工后，每座生产建筑需要 1 人驻守。');
+  if(!slots){
+    const target=panel.querySelector('[data-b="ranch"]:enabled,[data-b="distillery"]:enabled') ||
+      panel.querySelector('[data-b="ranch"],[data-b="distillery"]');
+    return showGarrisonHint(1,'在「岛屿」建捕鱼场和蒸馏厂，先建一座也可以。',open?target:islandButton);
+  }
+  const patrol=o.garrisonCrew.find(w=>patrolling(w) && w.patrolPoint);
+  if(full && (!guide.productionSeen || patrol)){
+    const person=guide.productionSeen ? patrol : workers[0];
+    garrisonView={island:o,person,post:person.post,left:3};
+    return guide.productionSeen ? showGarrisonHint(3,'船员正在巡逻守卫') :
+      showGarrisonHint(2,'船员们正在生产 · '+BUILDINGS[person.post.type].name);
+  }
+  const button=open?$('btnGarr'):islandButton;
+  if(!full){
+    const need=o.garrisonCrew.filter(w=>!w.patrol).length<slots;
+    return showGarrisonHint(2,'生产到岗 '+workers.length+'/'+slots+'。'+(need?
+      '在「岛屿」点「留1人驻守」，每座建筑需要 1 人。':'等待船员抵达生产岗位。'),need?button:null);
+  }
+  const extra=o.garrisonCrew.some(w=>w.patrol);
+  showGarrisonHint(3,extra?'多余人手会自动巡逻守卫，等待守卫出发。':
+    '在「岛屿」点「留1人驻守」。生产岗位满后，多余人手会自动巡逻守卫。',extra?null:button);
+}
+
 function drawTutorialGuideLine(sx,sy,tx,ty,t){
   const dx=tx-sx,dy=ty-sy,d=Math.hypot(dx,dy);
   if(d<24)return;
@@ -17984,7 +18116,7 @@ function clearLabGuideFocus(resetKey=true){
 }
 function labGuideVisible(){
   const g = state.labGuide;
-  return !!(g && g.unlocked && g.active && story.seen && !tutorial.active && !intelOpen);
+  return !!(g && g.unlocked && g.active && story.seen && !tutorial.active && !intelOpen && !garrisonGuidePending());
 }
 function finishLabGuide(skipped){
   const g = state.labGuide;
@@ -18362,6 +18494,8 @@ function loop(ts){
   const t = ts/1000;
   let dt = Math.min(0.05, t - (last || t));
   last = t;
+  restoreGarrisonCamera();
+  if($('garrisonGuidePanel').style.display==='block' && !canShowGarrisonGuide()) hideGarrisonGuide();
   if(observation){
     restoreObservationCamera();
     if(over||boarding||caveRun||!canObserveIsland())endObservation(false);
@@ -18445,6 +18579,7 @@ function loop(ts){
   updateTime(dt);
   updateEvents(dt);
   updateTutorial(dt);
+  updateGarrisonGuide(dt);
   updateLabGuide(dt);
   updateStory();
   regen(dt);
@@ -18502,6 +18637,7 @@ function loop(ts){
     else focusObservation();
   }
   spreadIslandPeopleVisuals();
+  focusGarrisonCamera();
   render(t);
   drawMini();
   syncRepairPrompts(t);

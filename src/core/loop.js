@@ -4,6 +4,8 @@ function loop(ts){
   const t = ts/1000;
   let dt = Math.min(0.05, t - (last || t));
   last = t;
+  restoreGarrisonCamera();
+  if($('garrisonGuidePanel').style.display==='block' && !canShowGarrisonGuide()) hideGarrisonGuide();
   if(observation){
     restoreObservationCamera();
     if(over||boarding||caveRun||!canObserveIsland())endObservation(false);
@@ -87,6 +89,7 @@ function loop(ts){
   updateTime(dt);
   updateEvents(dt);
   updateTutorial(dt);
+  updateGarrisonGuide(dt);
   updateLabGuide(dt);
   updateStory();
   regen(dt);
@@ -144,6 +147,7 @@ function loop(ts){
     else focusObservation();
   }
   spreadIslandPeopleVisuals();
+  focusGarrisonCamera();
   render(t);
   drawMini();
   syncRepairPrompts(t);

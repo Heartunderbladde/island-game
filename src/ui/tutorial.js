@@ -195,6 +195,120 @@ function updateTutorial(dt){
   }
   updateTutorialUI();applyTutorialFocus();
 }
+// 驻守进度随航程保存，人物、岗位引用和镜头只在当前画面有效。
+let garrisonView=null, garrisonHintButton=null, garrisonHintKey='';
+function garrisonGuidePending(){
+  // 已经开始的教程先讲完，避免读档或直接进入研究所时被尚未显示的驻守提示抢占。
+  if(state.labGuide.active && !state.garrisonGuide.started)return false;
+  return !state.garrisonGuide.done && crewCount()>=BUILDINGS.ranch.unlock &&
+    (tutorial.done || tutorial.skipped) && !tutorial.active;
+}
+function canShowGarrisonGuide(){
+  return garrisonGuidePending() && story.seen && !tutorialFadeT && !captainNameModalOpen &&
+    !over && !boarding && !caveRun && !observation && !$('partyDialog').open &&
+    !$('garrisonPanel').open && !gearOpen && !intelOpen && !loreOpen && !upOpen && !techOpen;
+}
+function restoreGarrisonCamera(){
+  if(!garrisonView?.home)return;
+  Object.assign(cam,garrisonView.home);
+  viewScale=garrisonView.scale;
+  garrisonView.home=null;
+}
+function focusGarrisonCamera(){
+  const v=garrisonView;
+  if(!v || v.home)return;
+  v.home={...cam};
+  v.scale=viewScale;
+  viewScale=Math.max(1.6,viewScale);
+  const a=v.person, b=v.post?.pos || a;
+  cam.x=Math.round((a.x+b.x-viewW())/2);
+  cam.y=Math.round((a.y+b.y-viewH())/2);
+}
+function hideGarrisonGuide(){
+  restoreGarrisonCamera();
+  garrisonView=null;
+  garrisonHintButton?.classList.remove('garrisonFocus');
+  garrisonHintButton=null;
+  garrisonHintKey='';
+  $('garrisonGuidePanel').style.display='none';
+  document.body.classList.remove('garrison-hint','garrison-view');
+}
+function finishGarrisonGuide(skipped){
+  Object.assign(state.garrisonGuide,{done:true,skipped});
+  hideGarrisonGuide();
+  save();
+}
+$('garrisonGuideSkip').onclick=()=>finishGarrisonGuide(true);
+function showGarrisonHint(step,text,button){
+  $('garrisonGuidePanel').style.display='block';
+  const counter=$('garrisonGuideStep');
+  if(counter.textContent!==step+'/3')counter.textContent=step+'/3';
+  const label=$('garrisonGuideText');
+  if(label.textContent!==text)label.textContent=text;
+  document.body.classList.add('garrison-hint');
+  document.body.classList.toggle('garrison-view',!!garrisonView);
+  const key=button?.id || button?.dataset.b || '';
+  if(button!==garrisonHintButton){
+    garrisonHintButton?.classList.remove('garrisonFocus');
+    garrisonHintButton=button;
+    button?.classList.add('garrisonFocus');
+  }
+  if(button && key!==garrisonHintKey && button.closest('#dockPanel')){
+    const panel=$('dockPanel');
+    panel.scrollTop+=button.getBoundingClientRect().top-panel.getBoundingClientRect().top-panel.clientHeight*.35;
+  }
+  garrisonHintKey=key;
+}
+function updateGarrisonGuide(dt){
+  if(!canShowGarrisonGuide())return;
+  const o=state.docked, guide=state.garrisonGuide;
+  guide.started=true;
+  const jobs=o?.buildings.filter(isProductionPost) || [];
+  const slots=Math.min(2,jobs.length);
+  const workers=(o?.garrisonCrew || []).filter(w=>atProductionPost(w) && jobs.includes(w.post));
+  const building=o?.buildings.some(b=>b.construction && BUILDINGS[b.type].interval);
+  const full=slots>0 && (slots===2 || !building) && new Set(workers.map(w=>w.post)).size>=slots;
+  const patrolling=w=>w.patrol && w.st==='work' && w.hp>0 && !w.repair && !w.post;
+  if(garrisonView){
+    const v=garrisonView;
+    if(!full || v.island!==o || !o.garrisonCrew.includes(v.person) ||
+       (v.post ? !workers.includes(v.person) || v.person.post!==v.post : !patrolling(v.person))){
+      hideGarrisonGuide();
+    }else if((v.left-=dt)<=0){
+      if(!v.post)return finishGarrisonGuide(false);
+      guide.productionSeen=true;
+      hideGarrisonGuide();
+      save();
+      return showGarrisonHint(3,'生产岗位满后，多余人手会自动巡逻守卫。');
+    }else return;
+  }
+  if(!o || o.pirateBase)return showGarrisonHint(1,'停靠可建造的岛屿，开设捕鱼场和蒸馏厂。');
+  const panel=$('dockPanel'), open=panel.style.display==='block';
+  const islandButton=$(mobileMode?'mIsland':'btnIsland');
+  if(slots<2 && building)return showGarrisonHint(1,'正在建造。完工后，每座生产建筑需要 1 人驻守。');
+  if(!slots){
+    const target=panel.querySelector('[data-b="ranch"]:enabled,[data-b="distillery"]:enabled') ||
+      panel.querySelector('[data-b="ranch"],[data-b="distillery"]');
+    return showGarrisonHint(1,'在「岛屿」建捕鱼场和蒸馏厂，先建一座也可以。',open?target:islandButton);
+  }
+  const patrol=o.garrisonCrew.find(w=>patrolling(w) && w.patrolPoint);
+  if(full && (!guide.productionSeen || patrol)){
+    const person=guide.productionSeen ? patrol : workers[0];
+    garrisonView={island:o,person,post:person.post,left:3};
+    return guide.productionSeen ? showGarrisonHint(3,'船员正在巡逻守卫') :
+      showGarrisonHint(2,'船员们正在生产 · '+BUILDINGS[person.post.type].name);
+  }
+  const button=open?$('btnGarr'):islandButton;
+  if(!full){
+    const need=o.garrisonCrew.filter(w=>!w.patrol).length<slots;
+    return showGarrisonHint(2,'生产到岗 '+workers.length+'/'+slots+'。'+(need?
+      '在「岛屿」点「留1人驻守」，每座建筑需要 1 人。':'等待船员抵达生产岗位。'),need?button:null);
+  }
+  const extra=o.garrisonCrew.some(w=>w.patrol);
+  showGarrisonHint(3,extra?'多余人手会自动巡逻守卫，等待守卫出发。':
+    '在「岛屿」点「留1人驻守」。生产岗位满后，多余人手会自动巡逻守卫。',extra?null:button);
+}
+
 function drawTutorialGuideLine(sx,sy,tx,ty,t){
   const dx=tx-sx,dy=ty-sy,d=Math.hypot(dx,dy);
   if(d<24)return;

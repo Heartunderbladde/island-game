@@ -20,7 +20,7 @@ function clearLabGuideFocus(resetKey=true){
 }
 function labGuideVisible(){
   const g = state.labGuide;
-  return !!(g && g.unlocked && g.active && story.seen && !tutorial.active && !intelOpen);
+  return !!(g && g.unlocked && g.active && story.seen && !tutorial.active && !intelOpen && !garrisonGuidePending());
 }
 function finishLabGuide(skipped){
   const g = state.labGuide;
