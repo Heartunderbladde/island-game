@@ -1,8 +1,8 @@
 const UP_INFO = {
-  hull:   {name: '船体', desc: l => '道具栏 ' + (2+2*l) + ' → ' + (2+2*(l+1)) + '，耐久上限 ' + maxHp() + ' → ' + (maxHp()+10) + '，升级修满并堵漏'},
-  sail:   {name: '船帆', desc: l => '航速加成 +' + ((l-1)*20) + '% → +' + (l*20) + '%，帆面更华丽'},
-  tools:  {name: '工具', desc: l => '采集效率 +' + toolGatherBonus(l) + '% → +' + toolGatherBonus(l+1) + '%，武器伤害 ' + toolDamageAt(l) + ' → ' + toolDamageAt(l+1) + '，工具变色'},
-  cannon: {name: '船炮', desc: l => {
+  hull:   {name: '船体', current: l=>'道具栏 '+(2+2*l)+'，耐久上限 '+maxHp(), desc: l => '道具栏 ' + (2+2*l) + ' → ' + (2+2*(l+1)) + '，耐久上限 ' + maxHp() + ' → ' + (maxHp()+10) + '，升级修满并堵漏'},
+  sail:   {name: '船帆', current: l=>'航速加成 +'+((l-1)*20)+'%', desc: l => '航速加成 +' + ((l-1)*20) + '% → +' + (l*20) + '%，帆面更华丽'},
+  tools:  {name: '工具', current: l=>'采集效率 +'+toolGatherBonus(l)+'%，武器伤害 '+toolDamageAt(l), desc: l => '采集效率 +' + toolGatherBonus(l) + '% → +' + toolGatherBonus(l+1) + '%，武器伤害 ' + toolDamageAt(l) + ' → ' + toolDamageAt(l+1) + '，工具变色'},
+  cannon: {name: '船炮', current: l=>'伤害 '+CANNON_DAMAGE[l]+' · 冷却 '+CANNON_CD[l].toFixed(2)+'s', desc: l => {
     const stat=i=>'伤害 '+CANNON_DAMAGE[i]+' · 冷却 '+CANNON_CD[i].toFixed(2)+'s';
     return (l?stat(l)+' → ':'安装船炮 · ')+stat(l+1)+([3,4].includes(l)?'，舷炮+1':'');
   }}

@@ -176,12 +176,21 @@ button:not(:disabled):hover{background:#3a86c8;border-color:var(--ui-gold);}
 .evHint{color:var(--ui-muted);font-size:.75em;margin-top:4px;}
 
 /* ---------- 升级面板 ---------- */
-#upPanel{left:50%;top:50%;transform:translate(-50%,-50%);width:min(92%,600px);
+#upPanel{left:50%;top:50%;transform:translate(-50%,-50%);width:min(92%,860px);
   max-height:84%;overflow-y:auto;z-index:20;}
 #upPanel h3{margin-right:40px;}
 #upPanel .hullRepair{margin-top:6px;padding-top:5px;border-top:1px solid #30526b;flex-wrap:wrap;gap:4px;}
 #upPanel .hullRepair button{font-size:12px;padding:4px 8px;}
-.upBtns{display:flex;gap:6px;align-items:center;margin-left:auto;flex:none;}
+.upCardsWrap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;}
+.upCardsWrap .compactCard{align-content:center;}
+.upCardsWrap :is(.hullRepair,.goalHint){grid-column:1/-1;}
+.upCardsWrap [data-k]:enabled{border-color:var(--ui-gold);color:var(--ui-gold);}
+#upPanel .voyageSummary{gap:4px 16px;color:var(--ui-gold);font-size:clamp(12px,.9em,16px);}
+.nextCover{display:flex;align-items:center;gap:12px;color:var(--ui-info);}
+.nextCover .upgradeCover{width:76px;}
+.mobile-ui #upPanel .upCardsWrap{grid-template-columns:minmax(0,1fr);gap:4px;}
+.mobile-ui #upPanel .upCardsWrap .compactCard{margin:0;}
+.housingSummary .compactHead{font-size:clamp(12px,.9em,16px);}
 .milestoneBar{background:rgba(255,217,122,.10);border:1px solid rgba(255,217,122,.45);
   border-radius:6px;padding:7px 10px;color:var(--ui-gold);font-weight:600;margin:8px 0;}
 .milestoneBar .dim{font-weight:400;}
@@ -516,7 +525,6 @@ body.mobile-ui .panel{touch-action:pan-y;user-select:text;-webkit-user-select:te
 .mobile-ui .cardTitle{min-width:0;flex:1;font-size:12px;}
 .mobile-ui .lvTag{font-size:11px;margin-left:2px;}
 .mobile-ui .cardActions{flex-wrap:wrap;gap:4px;}
-.mobile-ui .upBtns{margin-left:auto;gap:4px;flex:none;display:flex;align-items:center;}
 .mobile-ui .panel .goalBtn{padding:3px 6px;}
 .mobile-ui .cardSub{font-size:11px;line-height:1.28;margin-top:2px;}
 .mobile-ui .chips{gap:3px;margin-top:3px;}

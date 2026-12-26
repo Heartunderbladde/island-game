@@ -43,8 +43,8 @@ function cardInfoButton(key,name,recipe){
     (recipe?'<span id="'+description+'" hidden>'+recipe+'</span>':'');
 }
 
-function compactCard({key,name,level='',art,status,tone='ok',cost,actions='',meter='',extra='',classes='card',recipe}){
-  return '<div class="'+classes+' compactCard">'+
+function compactCard({key,name,level='',art,status,tone='ok',cost,actions='',meter='',extra='',classes='card',recipe,upgradeKey}){
+  return '<div class="'+classes+' compactCard"'+(upgradeKey?' data-upitem="'+upgradeKey+'"':'')+'>'+
     '<div class="cardArt"'+(meter?'':' aria-hidden="true"')+'>'+art+meter+'</div>'+
     '<div class="compactSummary"><div class="compactHead"><strong class="cardTitle">'+name+'</strong>'+
     (level?'<span class="lvTag">'+level+'</span>':'')+
