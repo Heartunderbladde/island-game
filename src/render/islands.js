@@ -124,6 +124,7 @@ function drawIslandOccupants(o,t){
       ctx.save();ctx.globalAlpha=Math.min(.55,bd.flashT*3);ctx.fillStyle='#ff493d';ell(bx,by-7,22,16);ctx.restore();
     }
     if(!bd.ruined && (bd.hp < bd.maxHp || raidThreat)) drawBuildingHealth(bx,by,bd);
+    if(bd.type==='laboratory') drawLabProgress(bx,by,bd);
     const blv = bd.level || 1;
     for(let li=0;li<blv;li++){ctx.fillStyle=bd.ruined?'#8b8174':'#ffd94a';ctx.fillRect(bx-7+li*4,by+12,3,2)}
     if(!bd.ruined && blv >= 2 && !BUILDINGS[bd.type]?.interval){

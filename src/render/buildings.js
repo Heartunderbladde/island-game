@@ -279,6 +279,15 @@ function drawRuinedBuilding(bx,by,b,t){
   if(Math.sin(t*2+b.pos.x)>.65){ctx.fillStyle='rgba(184,164,137,.45)';ctx.fillRect(-8,-9,2,2);ctx.fillRect(7,-7,1,1)}
   ctx.restore();
 }
+function drawLabProgress(bx,by,b){
+  const project=TECHS[state.tech.active];
+  if(!project || !buildingIsActive(b)) return;
+  const x=bx-15,y=by-43-6*((b.level||1)-1);
+  const ratio=Math.max(0,Math.min(1,state.tech.progress/project.time));
+  ctx.fillStyle='#071626';ctx.fillRect(x-1,y-1,32,5);
+  ctx.fillStyle='#12304a';ctx.fillRect(x,y,30,3);
+  ctx.fillStyle='#8fd3ff';ctx.fillRect(x,y,Math.round(30*ratio),3);
+}
 function drawBuildingHealth(bx,by,b){
   const ratio=Math.max(0,Math.min(1,b.hp/b.maxHp)),w=30,offset=b.type==='house'?[26,40,60,88][Math.max(0,Math.min(3,(b.level||1)-1))]:36+6*((b.level||1)-1),y=Math.round(by-offset);
   ctx.fillStyle='rgba(5,12,20,.78)';ctx.fillRect(Math.round(bx-w/2)-1,y-1,w+2,5);

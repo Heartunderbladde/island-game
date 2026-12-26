@@ -108,7 +108,7 @@ function captainAttack(){
   }
   // 近战武器或空手近战
   const bare = !w, sword = w?.type==='sword';
-  const reach = sword ? (w.range || 6) + 17 : 18, cd = w ? w.cd : 0.45;
+  const reach = sword ? (w.range || 6) + 17 : bare ? 21 : 18, cd = w ? w.cd : 0.45;
   c.atkT = cd;
   const raw = w ? crewAtk(c) : Math.max(2, crewDmg());
   const col = w ? RARITIES[w.rarity].color : '#f0e0b8';

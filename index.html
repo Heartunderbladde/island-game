@@ -6549,7 +6549,7 @@ function captainAttack(){
   }
   // 近战武器或空手近战
   const bare = !w, sword = w?.type==='sword';
-  const reach = sword ? (w.range || 6) + 17 : 18, cd = w ? w.cd : 0.45;
+  const reach = sword ? (w.range || 6) + 17 : bare ? 21 : 18, cd = w ? w.cd : 0.45;
   c.atkT = cd;
   const raw = w ? crewAtk(c) : Math.max(2, crewDmg());
   const col = w ? RARITIES[w.rarity].color : '#f0e0b8';
@@ -13395,6 +13395,15 @@ function drawRuinedBuilding(bx,by,b,t){
   if(Math.sin(t*2+b.pos.x)>.65){ctx.fillStyle='rgba(184,164,137,.45)';ctx.fillRect(-8,-9,2,2);ctx.fillRect(7,-7,1,1)}
   ctx.restore();
 }
+function drawLabProgress(bx,by,b){
+  const project=TECHS[state.tech.active];
+  if(!project || !buildingIsActive(b)) return;
+  const x=bx-15,y=by-43-6*((b.level||1)-1);
+  const ratio=Math.max(0,Math.min(1,state.tech.progress/project.time));
+  ctx.fillStyle='#071626';ctx.fillRect(x-1,y-1,32,5);
+  ctx.fillStyle='#12304a';ctx.fillRect(x,y,30,3);
+  ctx.fillStyle='#8fd3ff';ctx.fillRect(x,y,Math.round(30*ratio),3);
+}
 function drawBuildingHealth(bx,by,b){
   const ratio=Math.max(0,Math.min(1,b.hp/b.maxHp)),w=30,offset=b.type==='house'?[26,40,60,88][Math.max(0,Math.min(3,(b.level||1)-1))]:36+6*((b.level||1)-1),y=Math.round(by-offset);
   ctx.fillStyle='rgba(5,12,20,.78)';ctx.fillRect(Math.round(bx-w/2)-1,y-1,w+2,5);
@@ -13939,6 +13948,7 @@ function drawIslandOccupants(o,t){
       ctx.save();ctx.globalAlpha=Math.min(.55,bd.flashT*3);ctx.fillStyle='#ff493d';ell(bx,by-7,22,16);ctx.restore();
     }
     if(!bd.ruined && (bd.hp < bd.maxHp || raidThreat)) drawBuildingHealth(bx,by,bd);
+    if(bd.type==='laboratory') drawLabProgress(bx,by,bd);
     const blv = bd.level || 1;
     for(let li=0;li<blv;li++){ctx.fillStyle=bd.ruined?'#8b8174':'#ffd94a';ctx.fillRect(bx-7+li*4,by+12,3,2)}
     if(!bd.ruined && blv >= 2 && !BUILDINGS[bd.type]?.interval){

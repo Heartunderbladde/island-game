@@ -35,7 +35,7 @@ module.exports = async (ctx) => {
     captainAttack();
     check(o.beasts[0].hp<100 && o.beasts[1].hp===100 && !c.swing && traces.length===1,"single musket shot");
     c.atkT=0; delete state.equip[0];
-    o.beasts=[enemy(9,0),enemy(20,0)];
+    o.beasts=[enemy(9,0),enemy(22,0)];
     captainAttack();
     check(c.atkT===0.45 && !c.swing && traces.length===2 &&
       o.beasts[0].hp===100-Math.max(2,crewDmg()) && o.beasts[1].hp===100,"original bare hand");
