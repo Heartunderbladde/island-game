@@ -3405,9 +3405,11 @@ const CAMP_BUILD_TYPES = {
   depot: {name: '海盗赃物仓', res: 'wood', interval: 8, hp: 30, color: '#c9a45a', desc: '囤积掠夺木料'}
 };
 function makeCampGuardObject(x, y, hp, seed){
-  return {isCampPirate: true, x, y, tx: x, ty: y, homeX: x, homeY: y,
-    hp: Math.max(1, Math.round(hp)), maxHp: 14, wt: (seed % 20) * 0.12, cool: 0, atkT: 0,
-    aggro: false, provokeT: 0, flip: seed % 2 ? -1 : 1, seed: seed % 10, raiderDmg: 4, raidSpeed: 28, growth: 0, flashT: 0};
+  const b={isCampPirate: true, x, y, tx: x, ty: y, homeX: x, homeY: y,
+    wt: (seed % 20) * 0.12, cool: 0, atkT: 0,
+    aggro: false, provokeT: 0, flip: seed % 2 ? -1 : 1, seed: seed % 10, flashT: 0};
+  setCampStrength(b,0,hp==null ? undefined : Math.max(1,Math.round(hp)));
+  return b;
 }
 function setupPirateStrongholds(arr){
   const cx = WORLD_W / 2, cy = WORLD_H / 2;
@@ -3465,7 +3467,7 @@ function setupPirateStrongholds(arr){
     for(let g = 0; g < gn; g++){
       const gp = landPt(o, 12, 48);
       o.campGuardSpots.push(gp);
-      o.beasts.push(makeCampGuardObject(gp.x, gp.y, 14, lri(0, 999)));
+      o.beasts.push(makeCampGuardObject(gp.x, gp.y, null, lri(0, 999)));
     }
     // 旧版已有聚落可能在读档阶段取消据点，保留其原始海岸。
     o.originalTerrain={R:o.R,coast:o.coast,carve:o.carve,lagoon:o.lagoon,trees:o.trees,nodes:o.nodes,cavePos:o.cavePos};
@@ -3491,13 +3493,13 @@ function sampleOnLocal(o, lrng){
 // 塔和枪手共用一条耐久，战斗坐标固定在塔脚，射击和人物绘制从塔台起算。
 function setCampStrength(b,g,hp){
   b.growth=g;
-  b.maxHp=b.tower ? 24+Math.round(28*g) : 16+Math.round(18*g);
-  b.raiderDmg=b.tower ? 3+Math.round(4*g) : 4+Math.round(4*g);
+  b.maxHp=b.tower ? 34+Math.round(38*g) : 24+Math.round(26*g);
+  b.raiderDmg=b.tower ? 4+Math.round(5*g) : 5+Math.round(6*g);
   b.raidSpeed=28+5*g;
   b.hp=b.lastCampHp=Math.min(b.maxHp,hp??b.maxHp);
   if(b.tower){
-    b.ranged=true; b.range=112+Math.round(36*g);
-    b.shotInterval=2.6-.8*g;
+    b.ranged=true; b.range=120+Math.round(40*g);
+    b.shotInterval=2.4-.8*g;
   }
 }
 function addCampTowers(o,saved){
