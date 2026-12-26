@@ -2,8 +2,10 @@ function save(){
   if(suppressSave) return;
   try{
     hasSeaCoordinates();
+    markSeaTrail(boat);
     localStorage.setItem(SAVE_KEY, JSON.stringify({
       mapVersion:savedMap.version,
+      seaTrail:btoa(String.fromCharCode(...seaTrail)),
       res: state.res, up: state.up, items: state.items, gear: state.gear,
       battleWounds: Object.keys(state.battleWounds).length?state.battleWounds:undefined,
       equip: state.equip, gearSeq: gearSeq, relics: state.relics,
@@ -45,7 +47,7 @@ function save(){
 function load(){
   try{
     const d = JSON.parse(localStorage.getItem(SAVE_KEY));
-    if(!d) return;
+    if(!d){restoreSeaTrail();return}
     if(d.tutorial){
       tutorial.done = !!d.tutorial.done;
       tutorial.skipped = !!d.tutorial.skipped;
@@ -279,6 +281,7 @@ function load(){
       if(k>=0 && !o.shape.sea[k]) Object.assign(boat,maskShorePoint(o,boat.x,boat.y,20));
     }
     if(islands.some(o => insideIsland(o, boat.x, boat.y))) collideIslands(boat, 20);
+    restoreSeaTrail(d.seaTrail);
   }catch(e){console.error('存档恢复中断',e)}
 }
 const ships = [];

@@ -1,6 +1,8 @@
 // ================= 状态 =================
 const JOURNAL_LIMIT = 400;
 const boat = {x: WORLD_W/2, y: WORLD_H/2, vx: 0, vy: 0, angle: 0, hp: 40, leak: false};
+const TRAIL_CELL=200, TRAIL_COLS=Math.ceil(WORLD_W/TRAIL_CELL), TRAIL_ROWS=Math.ceil(WORLD_H/TRAIL_CELL);
+const seaTrail=new Uint8Array(Math.ceil(TRAIL_COLS*TRAIL_ROWS/8));
 const state = {
   res: {wood: 20, stone: 10, fiber: 10, food: 50, water: 50}, // 新航程补给
   items: {medkit: 0, keg: 0, fixkit: 0},

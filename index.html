@@ -4301,6 +4301,8 @@ try{
 // ================= 状态 =================
 const JOURNAL_LIMIT = 400;
 const boat = {x: WORLD_W/2, y: WORLD_H/2, vx: 0, vy: 0, angle: 0, hp: 40, leak: false};
+const TRAIL_CELL=200, TRAIL_COLS=Math.ceil(WORLD_W/TRAIL_CELL), TRAIL_ROWS=Math.ceil(WORLD_H/TRAIL_CELL);
+const seaTrail=new Uint8Array(Math.ceil(TRAIL_COLS*TRAIL_ROWS/8));
 const state = {
   res: {wood: 20, stone: 10, fiber: 10, food: 50, water: 50}, // 新航程补给
   items: {medkit: 0, keg: 0, fixkit: 0},
@@ -4348,8 +4350,10 @@ function save(){
   if(suppressSave) return;
   try{
     hasSeaCoordinates();
+    markSeaTrail(boat);
     localStorage.setItem(SAVE_KEY, JSON.stringify({
       mapVersion:savedMap.version,
+      seaTrail:btoa(String.fromCharCode(...seaTrail)),
       res: state.res, up: state.up, items: state.items, gear: state.gear,
       battleWounds: Object.keys(state.battleWounds).length?state.battleWounds:undefined,
       equip: state.equip, gearSeq: gearSeq, relics: state.relics,
@@ -4391,7 +4395,7 @@ function save(){
 function load(){
   try{
     const d = JSON.parse(localStorage.getItem(SAVE_KEY));
-    if(!d) return;
+    if(!d){restoreSeaTrail();return}
     if(d.tutorial){
       tutorial.done = !!d.tutorial.done;
       tutorial.skipped = !!d.tutorial.skipped;
@@ -4625,6 +4629,7 @@ function load(){
       if(k>=0 && !o.shape.sea[k]) Object.assign(boat,maskShorePoint(o,boat.x,boat.y,20));
     }
     if(islands.some(o => insideIsland(o, boat.x, boat.y))) collideIslands(boat, 20);
+    restoreSeaTrail(d.seaTrail);
   }catch(e){console.error('存档恢复中断',e)}
 }
 const ships = [];
@@ -17757,6 +17762,49 @@ function dismissBannerOnPointer(e){
   hideBanner();
 }
 window.addEventListener('pointerdown', dismissBannerOnPointer, {passive: true, capture: true});
+// 每格只写一次。两张海图复用同一张透明底图，不把航线或岛屿轮廓烘进存档。
+const trailCanvas=document.createElement('canvas');
+trailCanvas.width=TRAIL_COLS;trailCanvas.height=TRAIL_ROWS;
+const trailCtx=trailCanvas.getContext('2d');
+trailCtx.fillStyle='#529fc8';
+function markSeaTrail({x,y},radius=450){
+  let changed=false;
+  const left=Math.max(0,Math.floor((x-radius)/TRAIL_CELL)),right=Math.min(TRAIL_COLS-1,Math.floor((x+radius)/TRAIL_CELL));
+  const top=Math.max(0,Math.floor((y-radius)/TRAIL_CELL)),bottom=Math.min(TRAIL_ROWS-1,Math.floor((y+radius)/TRAIL_CELL));
+  for(let j=top;j<=bottom;j++)for(let i=left;i<=right;i++){
+    const n=j*TRAIL_COLS+i,bit=1<<(n&7);
+    if(seaTrail[n>>3]&bit)continue;
+    const wx=(i+.5)*TRAIL_CELL,wy=(j+.5)*TRAIL_CELL;
+    if((wx-x)**2+(wy-y)**2>radius**2)continue;
+    if(islands.some(o=>insideIsland(o,wx,wy)))continue;
+    seaTrail[n>>3]|=bit;
+    trailCtx.fillRect(i,j,1,1);
+    changed=true;
+  }
+  return changed;
+}
+function restoreSeaTrail(encoded){
+  seaTrail.fill(0);
+  trailCtx.clearRect(0,0,TRAIL_COLS,TRAIL_ROWS);
+  let bytes;
+  if(typeof encoded==='string' && encoded.length===4*Math.ceil(seaTrail.length/3)){
+    try{bytes=atob(encoded)}catch{} // 损坏的轨迹不影响其它存档字段
+  }
+  if(bytes?.length===seaTrail.length){
+    for(let i=0;i<bytes.length;i++)seaTrail[i]=bytes.charCodeAt(i);
+    for(let n=0;n<TRAIL_COLS*TRAIL_ROWS;n++){
+      if(seaTrail[n>>3]&(1<<(n&7)))trailCtx.fillRect(n%TRAIL_COLS,Math.floor(n/TRAIL_COLS),1,1);
+    }
+  }else{
+    for(const o of islands)if(o.known)markSeaTrail(o,o.R+200);
+  }
+  markSeaTrail(boat);
+}
+function drawSeaTrail(c,x,y,sx,sy){
+  c.save();c.imageSmoothingEnabled=false;
+  c.drawImage(trailCanvas,x,y,TRAIL_COLS*TRAIL_CELL*sx,TRAIL_ROWS*TRAIL_CELL*sy);
+  c.restore();
+}
 let miniFollow = false;
 $('mapMode').onclick=()=>{miniFollow=!miniFollow;$('mapMode').textContent=miniFollow?'全图':'跟随';};
 function miniView(){
@@ -17826,6 +17874,7 @@ function drawMini(){
   };
   const crown=(x,y)=>{mctx.fillStyle='#fff';mctx.fillRect(x-4,y-4,8,8);mctx.fillStyle='#d83949';mctx.fillRect(x-3,y-2,6,5);mctx.fillRect(x-3,y-4,1,2);mctx.fillRect(x-1,y-4,1,2);mctx.fillRect(x+2,y-4,1,2);mctx.fillStyle='#fff';mctx.fillRect(x-2,y,1,1);mctx.fillRect(x+1,y,1,1)};
   mctx.fillStyle='#123c5e';mctx.fillRect(0,0,mw,mh);
+  drawSeaTrail(mctx,-left*sx,-top*sy,sx,sy);
   for(const o of islands){
     if(!o.known)continue;
     const [x,y,inside]=P(o.x,o.y,!!o.boss);if(!inside&&!o.boss)continue;
@@ -17930,8 +17979,9 @@ function chartRoutes(){
   }
   return routes;
 }
-function chartGrid(c,{w,h,X,Y}){
+function chartGrid(c,{w,h,X,Y,scale}){
   c.fillStyle='#0d2a42';c.fillRect(0,0,Math.ceil(w),Math.ceil(h));
+  drawSeaTrail(c,X(0),Y(0),scale,scale);
   c.font=(w<520?'10':'12')+'px monospace';
   c.textAlign='center';c.textBaseline='middle';
   // 世界坐标刻度可与航海日志互查，不标出巢穴。
@@ -19018,6 +19068,7 @@ function loop(ts){
   SFX.updateBgm(dt);
   updateAutoNav(dt);
   updateBoat(dt);
+  const newSea=markSeaTrail(boat);
   updateConstruction(dt);
   updateCrew(dt);
   updateRally(dt);
@@ -19109,7 +19160,7 @@ function loop(ts){
   focusGarrisonCamera();
   render(t);
   drawMini();
-  if($('bigMap').open && t-chart.lastDraw>=.2)drawBigMap(t);
+  if($('bigMap').open && (newSea || t-chart.lastDraw>=.2))drawBigMap(t);
   syncRepairPrompts(t);
   updateHUD();
   updatePrompt();

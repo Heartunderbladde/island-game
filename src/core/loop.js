@@ -60,6 +60,7 @@ function loop(ts){
   SFX.updateBgm(dt);
   updateAutoNav(dt);
   updateBoat(dt);
+  const newSea=markSeaTrail(boat);
   updateConstruction(dt);
   updateCrew(dt);
   updateRally(dt);
@@ -151,7 +152,7 @@ function loop(ts){
   focusGarrisonCamera();
   render(t);
   drawMini();
-  if($('bigMap').open && t-chart.lastDraw>=.2)drawBigMap(t);
+  if($('bigMap').open && (newSea || t-chart.lastDraw>=.2))drawBigMap(t);
   syncRepairPrompts(t);
   updateHUD();
   updatePrompt();
