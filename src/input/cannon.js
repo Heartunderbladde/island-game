@@ -66,7 +66,7 @@ function updateAutoFire(){
   fireCannon(); // fireCannon 内部按 cannonCd() 判定冷却，等价完美手速连点
 }
 function fireCannon(){
-  if(!state.up.cannon || cannonT > 0 || boarding) return;
+  if(observation || !state.up.cannon || cannonT > 0 || boarding) return;
   aimActiveT=0.45;aimFireT=0.45;
   // 手动瞄准：朝鼠标指针方向发射（dev 模式下可自动锁定最近敌人）
   let tx = mouse.wx, ty = mouse.wy;

@@ -4,6 +4,10 @@ function loop(ts){
   const t = ts/1000;
   let dt = Math.min(0.05, t - (last || t));
   last = t;
+  if(observation){
+    restoreObservationCamera();
+    if(over||boarding||caveRun||!canObserveIsland())endObservation(false);
+  }
 
   if(over){ // 沉船后冻结画面等待重开
     SFX.bossMusic(false);
@@ -124,8 +128,8 @@ function loop(ts){
   if(typeof lightningFlash !== 'undefined') lightningFlash = Math.max(0, lightningFlash - dt);
 
   // 拖动平移：松手超过1.2秒缓回船位；指针缩放后先保持4秒构图
-  pan.zoomHoldT = Math.max(0, pan.zoomHoldT - dt);
-  if(!pan.dragging && pan.zoomHoldT <= 0 && t - pan.lastT > 1.2){
+  if(!observation)pan.zoomHoldT = Math.max(0, pan.zoomHoldT - dt);
+  if(!observation && !pan.dragging && pan.zoomHoldT <= 0 && t - pan.lastT > 1.2){
     pan.x -= pan.x * Math.min(1, dt*3);
     pan.y -= pan.y * Math.min(1, dt*3);
   }
@@ -135,6 +139,10 @@ function loop(ts){
   cam.y = Math.round(Math.max(0, Math.min(WORLD_H-viewH(), cf.y - viewH()/2 + pan.y)));
   document.body.classList.toggle('captain-control', captainControllable());
 
+  if(observation){
+    if(boarding||over)endObservation(false);
+    else focusObservation();
+  }
   spreadIslandPeopleVisuals();
   render(t);
   drawMini();

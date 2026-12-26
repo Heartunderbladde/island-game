@@ -664,6 +664,18 @@ body.inCave #wrap{visibility:hidden}
   .mobile-ui.dock-tutorial #tutorialPanel{width:29vw;left:2vw;max-height:42dvh}
   .mobile-ui.dock-tutorial #dockPanel{left:66%!important;width:65vw!important}
 }
+body.observing #stage > :not(#game){visibility:hidden!important}
+#scopeView{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;
+  margin:0;padding:0;border:none;background:transparent;color:#edf6ff;touch-action:none}
+#scopeView::backdrop{background:transparent}
+#scopeBar{position:absolute;left:50%;transform:translateX(-50%);top:max(10px,env(safe-area-inset-top));
+  display:flex;align-items:center;gap:10px;width:max-content;max-width:94%;box-sizing:border-box;
+  background:#071626f5;border:1px solid #5482a5;border-left:3px solid #e8c979;padding:6px 9px}
+#scopeBar strong{color:#ffe5a0;font-size:16px}
+#scopeNote{font-size:13px;color:#bdd2e2}
+#scopeBar button{min-height:40px;white-space:nowrap}
+#scopeBar button:focus-visible{outline:2px solid #ffe5a0}
+@media(max-width:640px){#scopeNote{display:none}#scopeBar{gap:6px}#scopeBar strong{font-size:14px}}
   </style>
 </head>
 <body>
@@ -779,6 +791,13 @@ body.inCave #wrap{visibility:hidden}
     <div id="mBackdrop" aria-hidden="true"></div>
   </div>
 </div>
+<dialog id="scopeView" aria-labelledby="scopeName">
+  <div id="scopeBar">
+    <strong id="scopeName"></strong><span id="scopeNote">实时观测 · 拖动查看</span>
+    <button id="scopeZoom" type="button">放大</button>
+    <button id="scopeExit" type="button" autofocus>返回情报</button>
+  </div>
+</dialog>
 <dialog id="partyDialog" aria-labelledby="partyHeading">
   <h3 id="partyHeading"></h3>
   <div id="guardianBrief">
@@ -4894,13 +4913,22 @@ function isEditableInputTarget(t){
   const tag = String(t.tagName).toUpperCase();
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || t.isContentEditable === true;
 }
-function resetInputState(){
+function clearManualControls(){
   for(const k of Object.keys(keys)) delete keys[k];
   joyX = 0; joyY = 0; mouseLeftHeld = false;
   if(typeof mouse !== 'undefined') mouse.leftHeld = false;
   if(typeof resetTouchControls === 'function') resetTouchControls();
+}
+function resetInputState(){
+  clearManualControls();
   boat.vx = 0; boat.vy = 0;
 }
+addEventListener('keydown', e => {
+  if(!observation)return;
+  e.stopImmediatePropagation();
+  if(e.code==='Escape'){e.preventDefault();if(!e.repeat)endObservation()}
+  else if(!['Tab','Enter'].includes(e.code))e.preventDefault();
+},true);
 addEventListener('keydown', e => {
   if(caveRun){
     if(e.code==='Escape') e.preventDefault();
@@ -5327,7 +5355,9 @@ const TECHS={
   rainCapture:{icon:'☔',name:'凝水集雨',pop:20,cost:{stone:45,fiber:30,water:25},time:28,desc:'解锁集雨水站。每轮用 1 木材和 1 纤维制取 6 水。'},
   telescope:{icon:'🔭',name:'潮汐望远镜',pop:28,cost:{wood:50,stone:40,fiber:30},time:30,desc:'解锁「岛屿情报」：远程实时查看各岛驻守、待运库存、建筑废墟与敌情，并可一键设为自动航行目标。'},
   medicine:{icon:'⚕',name:'航海医学',pop:30,cost:{wood:55,fiber:50,food:35},time:32,desc:'解锁潮汐诊所与停靠救治，恢复船员生命。'},
+  lowLight:{icon:'👓',name:'低光眼镜',pop:32,requires:'telescope',cost:{wood:65,stone:55,fiber:40},time:34,desc:'提升夜间观测亮度，解锁二级望远镜研究。'},
   engineering:{icon:'⚙',name:'旧世工程',pop:35,cost:{wood:80,stone:75,fiber:45},time:36,desc:'解锁船体与船帆的5–8级、工具的5–12级高阶改造。解锁船炮3–4级。'},
+  telescope2:{icon:'🔭',name:'二级望远镜',pop:38,requires:'lowLight',cost:{wood:85,stone:80,fiber:50},time:38,desc:'从岛屿情报进入实时观测，查看驻守、生产与战况。观测期间世界照常运行。'},
   ballistics:{icon:'💥',name:'破甲炮术',pop:40,cost:{wood:70,stone:95,fiber:55},time:40,desc:'炮弹可穿透重壳与装甲，保留高火力但需应对近身压力。解锁船炮5–6级。'},
   tactics:{icon:'🛡',name:'协同接舷',pop:50,cost:{wood:90,fiber:75,food:60},time:45,desc:'解锁抗伤/输出战术分工与更可靠的掩护协作。解锁船炮7–8级。'},
   cartography:{icon:'🗺',name:'潮汐测绘',pop:60,cost:{wood:100,stone:80,fiber:80},time:50,desc:'解锁四海潮汐守卫图鉴、封印状态与方舟航路记录。解锁船炮9–10级。'},
@@ -5342,6 +5372,7 @@ function researchBlockReason(id){
   const t=TECHS[id];if(!t)return '未知科技';
   if(hasTech(id))return '已研究';
   if(crewCount()<t.pop)return '需人口 '+t.pop+'（当前 '+crewCount()+'）';
+  if(t.requires&&!hasTech(t.requires))return '需先研究「'+TECHS[t.requires].name+'」';
   if(labPower()<=0)return '需先建方舟实验室';
   if(state.tech.active){
     const cur=TECHS[state.tech.active];
@@ -8286,7 +8317,7 @@ function updateAutoFire(){
   fireCannon(); // fireCannon 内部按 cannonCd() 判定冷却，等价完美手速连点
 }
 function fireCannon(){
-  if(!state.up.cannon || cannonT > 0 || boarding) return;
+  if(observation || !state.up.cannon || cannonT > 0 || boarding) return;
   aimActiveT=0.45;aimFireT=0.45;
   // 手动瞄准：朝鼠标指针方向发射（dev 模式下可自动锁定最近敌人）
   let tx = mouse.wx, ty = mouse.wy;
@@ -16699,7 +16730,7 @@ function renderIntelPanel(force){
   const infos = islands.map((o, idx) => islandIntelInfo(o, idx));
   const gCount = infos.filter(i => i.o.garrison > 0 || (i.o.garrisonCrew || []).length > 0).length;
   const aCount = infos.filter(i => i.alert).length;
-  const sig = cargoSignature() + intelFilter + '|' + infos.map(i => i.sig).join(';');
+  const sig = cargoSignature() + hasTech('telescope2') + intelFilter + '|' + infos.map(i => i.sig).join(';');
   if(!force && sig === intelSig) return;
   intelSig = sig;
   const filtered = infos.filter(i => intelFilter === 'garrison' ? (i.o.garrison > 0 || (i.o.garrisonCrew || []).length > 0) : intelFilter === 'alert' ? i.alert : true);
@@ -16738,7 +16769,9 @@ function renderIntelPanel(force){
       (i.shoreFight?' · 随船参战 '+i.shoreFight:'')+' · ' + stockLine + '</div>' +
       '<div class="cardSub">建筑 <b>' + o.buildings.length + '</b> 座（在用 ' + i.activeB + ' · 废墟 ' + i.ruins + '）· ' + bNames + '</div>' + repairLine +
       '<div class="cardSub">敌情：野兽 ' + i.beasts + ' · 登岛海盗 <b style="color:' + (i.raiders ? '#ff8f8f' : '#9fe08a') + '">' + i.raiders + '</b>' + (o.pirateBase?' · 黑帆守卫 '+i.guards:'') + bossLine + caveLine + '</div>' +
-      '<div class="intelActions"><button class="btnMini" data-intelgo="' + i.idx + '">🧭 设为航线前往</button><span class="dim" style="font-size:11px">远程情报不受航行影响；前往需正常离港/航行</span></div></div>';
+      '<div class="intelActions">' +
+      (canObserveIsland()?'<button class="btnMini" data-observe="'+i.idx+'">🔭 观测</button>':'') +
+      '<button class="btnMini" data-intelgo="' + i.idx + '">🧭 设为航线前往</button><span class="dim" style="font-size:11px">远程情报不受航行影响；前往需正常离港/航行</span></div></div>';
   }).join('');
   const st = panel.scrollTop;
   panel.innerHTML = html;
@@ -16764,9 +16797,80 @@ $('intelPanel').addEventListener('click', e => {
   if(e.target.closest('#intelClose')){ closeIntelPanel(); return; }
   const fb = e.target.closest('button[data-intelfilter]');
   if(fb){ intelFilter = fb.dataset.intelfilter; intelSig = ''; renderIntelPanel(true); return; }
+  const observe=e.target.closest('button[data-observe]');
+  if(observe){startObservation(+observe.dataset.observe);return}
   const gb = e.target.closest('button[data-intelgo]');
   if(gb){ const idx = +gb.dataset.intelgo; closeIntelPanel(); setAutoNavToIsland(idx); }
 });
+
+// 观测只借用绘制相机。模拟、自动航行与存档仍使用原视角。
+let observation=null;
+function canObserveIsland(){
+  return hasTech('telescope')&&hasTech('lowLight')&&hasTech('telescope2');
+}
+function startObservation(idx){
+  const island=islands[idx];
+  if(!canObserveIsland()||!island||!intelOpen||observation||boarding||over)return false;
+  observation={island,scroll:$('intelPanel').scrollTop,scale:viewScale,home:{...cam},
+    detail:false,dx:0,dy:0,drag:null};
+  closeIntelPanel();
+  clearManualControls();
+  pan.dragging=false;mouse.inside=false;
+  $('scopeName').textContent='🔭 '+island.name;
+  $('scopeZoom').textContent='放大';
+  document.body.classList.add('observing');
+  $('scopeView').showModal();
+  return true;
+}
+function restoreObservationCamera(){
+  viewScale=observation.scale;
+  Object.assign(cam,observation.home);
+}
+function focusObservation(){
+  const v=observation,o=v.island;
+  Object.assign(v.home,cam);
+  viewScale=v.detail?1.35:Math.max(.3,Math.min(1,VH/(2*o.R+30)));
+  cam.x=Math.round(o.x+v.dx-viewW()/2);
+  cam.y=Math.round(o.y+v.dy-viewH()/2);
+  canvas.style.filter=isNight()&&hasTech('lowLight')?'brightness(1.48)':'';
+}
+function endObservation(reopen=true){
+  if(!observation)return;
+  const {scroll,island}=observation;
+  restoreObservationCamera();
+  observation=null;
+  canvas.style.filter='';
+  $('scopeView').close();
+  document.body.classList.remove('observing');
+  clearManualControls();
+  if(reopen&&toggleIntelPanel()){
+    $('intelPanel').scrollTop=scroll;
+    $('intelPanel').querySelector('[data-observe="'+islands.indexOf(island)+'"]')?.focus({preventScroll:true});
+  }
+}
+$('scopeExit').onclick=()=>endObservation();
+$('scopeView').oncancel=e=>{e.preventDefault();endObservation()};
+$('scopeZoom').onclick=()=>{
+  const v=observation;
+  v.detail=!v.detail;
+  if(!v.detail)v.dx=v.dy=0;
+  $('scopeZoom').textContent=v.detail?'全岛':'放大';
+};
+$('scopeView').onpointerdown=e=>{
+  if(e.target!==$('scopeView'))return;
+  e.target.setPointerCapture(e.pointerId);
+  observation.drag={id:e.pointerId,x:e.clientX,y:e.clientY};
+};
+$('scopeView').onpointermove=e=>{
+  const v=observation,d=v?.drag;
+  if(!d||d.id!==e.pointerId)return;
+  const r=canvas.getBoundingClientRect(),limit=v.island.R;
+  const clamp=n=>Math.min(limit,Math.max(-limit,n));
+  v.dx=clamp(v.dx+(d.x-e.clientX)*viewW()/r.width);
+  v.dy=clamp(v.dy+(d.y-e.clientY)*viewH()/r.height);
+  d.x=e.clientX;d.y=e.clientY;
+};
+$('scopeView').onlostpointercapture=()=>{if(observation)observation.drag=null};
 const UP_INFO = {
   hull:   {name: '船体', desc: l => '道具栏 ' + (2+2*l) + ' → ' + (2+2*(l+1)) + '，耐久上限 ' + maxHp() + ' → ' + (maxHp()+10) + '，升级修满并堵漏'},
   sail:   {name: '船帆', desc: l => '航速加成 +' + ((l-1)*20) + '% → +' + (l*20) + '%，帆面更华丽'},
@@ -18256,6 +18360,10 @@ function loop(ts){
   const t = ts/1000;
   let dt = Math.min(0.05, t - (last || t));
   last = t;
+  if(observation){
+    restoreObservationCamera();
+    if(over||boarding||caveRun||!canObserveIsland())endObservation(false);
+  }
 
   if(over){ // 沉船后冻结画面等待重开
     SFX.bossMusic(false);
@@ -18376,8 +18484,8 @@ function loop(ts){
   if(typeof lightningFlash !== 'undefined') lightningFlash = Math.max(0, lightningFlash - dt);
 
   // 拖动平移：松手超过1.2秒缓回船位；指针缩放后先保持4秒构图
-  pan.zoomHoldT = Math.max(0, pan.zoomHoldT - dt);
-  if(!pan.dragging && pan.zoomHoldT <= 0 && t - pan.lastT > 1.2){
+  if(!observation)pan.zoomHoldT = Math.max(0, pan.zoomHoldT - dt);
+  if(!observation && !pan.dragging && pan.zoomHoldT <= 0 && t - pan.lastT > 1.2){
     pan.x -= pan.x * Math.min(1, dt*3);
     pan.y -= pan.y * Math.min(1, dt*3);
   }
@@ -18387,6 +18495,10 @@ function loop(ts){
   cam.y = Math.round(Math.max(0, Math.min(WORLD_H-viewH(), cf.y - viewH()/2 + pan.y)));
   document.body.classList.toggle('captain-control', captainControllable());
 
+  if(observation){
+    if(boarding||over)endObservation(false);
+    else focusObservation();
+  }
   spreadIslandPeopleVisuals();
   render(t);
   drawMini();

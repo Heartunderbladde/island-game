@@ -20,7 +20,9 @@ const TECHS={
   rainCapture:{icon:'☔',name:'凝水集雨',pop:20,cost:{stone:45,fiber:30,water:25},time:28,desc:'解锁集雨水站。每轮用 1 木材和 1 纤维制取 6 水。'},
   telescope:{icon:'🔭',name:'潮汐望远镜',pop:28,cost:{wood:50,stone:40,fiber:30},time:30,desc:'解锁「岛屿情报」：远程实时查看各岛驻守、待运库存、建筑废墟与敌情，并可一键设为自动航行目标。'},
   medicine:{icon:'⚕',name:'航海医学',pop:30,cost:{wood:55,fiber:50,food:35},time:32,desc:'解锁潮汐诊所与停靠救治，恢复船员生命。'},
+  lowLight:{icon:'👓',name:'低光眼镜',pop:32,requires:'telescope',cost:{wood:65,stone:55,fiber:40},time:34,desc:'提升夜间观测亮度，解锁二级望远镜研究。'},
   engineering:{icon:'⚙',name:'旧世工程',pop:35,cost:{wood:80,stone:75,fiber:45},time:36,desc:'解锁船体与船帆的5–8级、工具的5–12级高阶改造。解锁船炮3–4级。'},
+  telescope2:{icon:'🔭',name:'二级望远镜',pop:38,requires:'lowLight',cost:{wood:85,stone:80,fiber:50},time:38,desc:'从岛屿情报进入实时观测，查看驻守、生产与战况。观测期间世界照常运行。'},
   ballistics:{icon:'💥',name:'破甲炮术',pop:40,cost:{wood:70,stone:95,fiber:55},time:40,desc:'炮弹可穿透重壳与装甲，保留高火力但需应对近身压力。解锁船炮5–6级。'},
   tactics:{icon:'🛡',name:'协同接舷',pop:50,cost:{wood:90,fiber:75,food:60},time:45,desc:'解锁抗伤/输出战术分工与更可靠的掩护协作。解锁船炮7–8级。'},
   cartography:{icon:'🗺',name:'潮汐测绘',pop:60,cost:{wood:100,stone:80,fiber:80},time:50,desc:'解锁四海潮汐守卫图鉴、封印状态与方舟航路记录。解锁船炮9–10级。'},
@@ -35,6 +37,7 @@ function researchBlockReason(id){
   const t=TECHS[id];if(!t)return '未知科技';
   if(hasTech(id))return '已研究';
   if(crewCount()<t.pop)return '需人口 '+t.pop+'（当前 '+crewCount()+'）';
+  if(t.requires&&!hasTech(t.requires))return '需先研究「'+TECHS[t.requires].name+'」';
   if(labPower()<=0)return '需先建方舟实验室';
   if(state.tech.active){
     const cur=TECHS[state.tech.active];

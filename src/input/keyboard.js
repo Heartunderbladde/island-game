@@ -9,13 +9,22 @@ function isEditableInputTarget(t){
   const tag = String(t.tagName).toUpperCase();
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || t.isContentEditable === true;
 }
-function resetInputState(){
+function clearManualControls(){
   for(const k of Object.keys(keys)) delete keys[k];
   joyX = 0; joyY = 0; mouseLeftHeld = false;
   if(typeof mouse !== 'undefined') mouse.leftHeld = false;
   if(typeof resetTouchControls === 'function') resetTouchControls();
+}
+function resetInputState(){
+  clearManualControls();
   boat.vx = 0; boat.vy = 0;
 }
+addEventListener('keydown', e => {
+  if(!observation)return;
+  e.stopImmediatePropagation();
+  if(e.code==='Escape'){e.preventDefault();if(!e.repeat)endObservation()}
+  else if(!['Tab','Enter'].includes(e.code))e.preventDefault();
+},true);
 addEventListener('keydown', e => {
   if(caveRun){
     if(e.code==='Escape') e.preventDefault();

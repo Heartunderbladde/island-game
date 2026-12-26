@@ -7,6 +7,18 @@
 <title>海岛小船</title>
 <style>
 /* @styles */
+body.observing #stage > :not(#game){visibility:hidden!important}
+#scopeView{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;
+  margin:0;padding:0;border:none;background:transparent;color:#edf6ff;touch-action:none}
+#scopeView::backdrop{background:transparent}
+#scopeBar{position:absolute;left:50%;transform:translateX(-50%);top:max(10px,env(safe-area-inset-top));
+  display:flex;align-items:center;gap:10px;width:max-content;max-width:94%;box-sizing:border-box;
+  background:#071626f5;border:1px solid #5482a5;border-left:3px solid #e8c979;padding:6px 9px}
+#scopeBar strong{color:#ffe5a0;font-size:16px}
+#scopeNote{font-size:13px;color:#bdd2e2}
+#scopeBar button{min-height:40px;white-space:nowrap}
+#scopeBar button:focus-visible{outline:2px solid #ffe5a0}
+@media(max-width:640px){#scopeNote{display:none}#scopeBar{gap:6px}#scopeBar strong{font-size:14px}}
   </style>
 </head>
 <body>
@@ -122,6 +134,13 @@
     <div id="mBackdrop" aria-hidden="true"></div>
   </div>
 </div>
+<dialog id="scopeView" aria-labelledby="scopeName">
+  <div id="scopeBar">
+    <strong id="scopeName"></strong><span id="scopeNote">实时观测 · 拖动查看</span>
+    <button id="scopeZoom" type="button">放大</button>
+    <button id="scopeExit" type="button" autofocus>返回情报</button>
+  </div>
+</dialog>
 <dialog id="partyDialog" aria-labelledby="partyHeading">
   <h3 id="partyHeading"></h3>
   <div id="guardianBrief">

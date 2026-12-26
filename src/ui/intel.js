@@ -50,7 +50,7 @@ function renderIntelPanel(force){
   const infos = islands.map((o, idx) => islandIntelInfo(o, idx));
   const gCount = infos.filter(i => i.o.garrison > 0 || (i.o.garrisonCrew || []).length > 0).length;
   const aCount = infos.filter(i => i.alert).length;
-  const sig = cargoSignature() + intelFilter + '|' + infos.map(i => i.sig).join(';');
+  const sig = cargoSignature() + hasTech('telescope2') + intelFilter + '|' + infos.map(i => i.sig).join(';');
   if(!force && sig === intelSig) return;
   intelSig = sig;
   const filtered = infos.filter(i => intelFilter === 'garrison' ? (i.o.garrison > 0 || (i.o.garrisonCrew || []).length > 0) : intelFilter === 'alert' ? i.alert : true);
@@ -89,7 +89,9 @@ function renderIntelPanel(force){
       (i.shoreFight?' · 随船参战 '+i.shoreFight:'')+' · ' + stockLine + '</div>' +
       '<div class="cardSub">建筑 <b>' + o.buildings.length + '</b> 座（在用 ' + i.activeB + ' · 废墟 ' + i.ruins + '）· ' + bNames + '</div>' + repairLine +
       '<div class="cardSub">敌情：野兽 ' + i.beasts + ' · 登岛海盗 <b style="color:' + (i.raiders ? '#ff8f8f' : '#9fe08a') + '">' + i.raiders + '</b>' + (o.pirateBase?' · 黑帆守卫 '+i.guards:'') + bossLine + caveLine + '</div>' +
-      '<div class="intelActions"><button class="btnMini" data-intelgo="' + i.idx + '">🧭 设为航线前往</button><span class="dim" style="font-size:11px">远程情报不受航行影响；前往需正常离港/航行</span></div></div>';
+      '<div class="intelActions">' +
+      (canObserveIsland()?'<button class="btnMini" data-observe="'+i.idx+'">🔭 观测</button>':'') +
+      '<button class="btnMini" data-intelgo="' + i.idx + '">🧭 设为航线前往</button><span class="dim" style="font-size:11px">远程情报不受航行影响；前往需正常离港/航行</span></div></div>';
   }).join('');
   const st = panel.scrollTop;
   panel.innerHTML = html;
@@ -115,6 +117,77 @@ $('intelPanel').addEventListener('click', e => {
   if(e.target.closest('#intelClose')){ closeIntelPanel(); return; }
   const fb = e.target.closest('button[data-intelfilter]');
   if(fb){ intelFilter = fb.dataset.intelfilter; intelSig = ''; renderIntelPanel(true); return; }
+  const observe=e.target.closest('button[data-observe]');
+  if(observe){startObservation(+observe.dataset.observe);return}
   const gb = e.target.closest('button[data-intelgo]');
   if(gb){ const idx = +gb.dataset.intelgo; closeIntelPanel(); setAutoNavToIsland(idx); }
 });
+
+// 观测只借用绘制相机。模拟、自动航行与存档仍使用原视角。
+let observation=null;
+function canObserveIsland(){
+  return hasTech('telescope')&&hasTech('lowLight')&&hasTech('telescope2');
+}
+function startObservation(idx){
+  const island=islands[idx];
+  if(!canObserveIsland()||!island||!intelOpen||observation||boarding||over)return false;
+  observation={island,scroll:$('intelPanel').scrollTop,scale:viewScale,home:{...cam},
+    detail:false,dx:0,dy:0,drag:null};
+  closeIntelPanel();
+  clearManualControls();
+  pan.dragging=false;mouse.inside=false;
+  $('scopeName').textContent='🔭 '+island.name;
+  $('scopeZoom').textContent='放大';
+  document.body.classList.add('observing');
+  $('scopeView').showModal();
+  return true;
+}
+function restoreObservationCamera(){
+  viewScale=observation.scale;
+  Object.assign(cam,observation.home);
+}
+function focusObservation(){
+  const v=observation,o=v.island;
+  Object.assign(v.home,cam);
+  viewScale=v.detail?1.35:Math.max(.3,Math.min(1,VH/(2*o.R+30)));
+  cam.x=Math.round(o.x+v.dx-viewW()/2);
+  cam.y=Math.round(o.y+v.dy-viewH()/2);
+  canvas.style.filter=isNight()&&hasTech('lowLight')?'brightness(1.48)':'';
+}
+function endObservation(reopen=true){
+  if(!observation)return;
+  const {scroll,island}=observation;
+  restoreObservationCamera();
+  observation=null;
+  canvas.style.filter='';
+  $('scopeView').close();
+  document.body.classList.remove('observing');
+  clearManualControls();
+  if(reopen&&toggleIntelPanel()){
+    $('intelPanel').scrollTop=scroll;
+    $('intelPanel').querySelector('[data-observe="'+islands.indexOf(island)+'"]')?.focus({preventScroll:true});
+  }
+}
+$('scopeExit').onclick=()=>endObservation();
+$('scopeView').oncancel=e=>{e.preventDefault();endObservation()};
+$('scopeZoom').onclick=()=>{
+  const v=observation;
+  v.detail=!v.detail;
+  if(!v.detail)v.dx=v.dy=0;
+  $('scopeZoom').textContent=v.detail?'全岛':'放大';
+};
+$('scopeView').onpointerdown=e=>{
+  if(e.target!==$('scopeView'))return;
+  e.target.setPointerCapture(e.pointerId);
+  observation.drag={id:e.pointerId,x:e.clientX,y:e.clientY};
+};
+$('scopeView').onpointermove=e=>{
+  const v=observation,d=v?.drag;
+  if(!d||d.id!==e.pointerId)return;
+  const r=canvas.getBoundingClientRect(),limit=v.island.R;
+  const clamp=n=>Math.min(limit,Math.max(-limit,n));
+  v.dx=clamp(v.dx+(d.x-e.clientX)*viewW()/r.width);
+  v.dy=clamp(v.dy+(d.y-e.clientY)*viewH()/r.height);
+  d.x=e.clientX;d.y=e.clientY;
+};
+$('scopeView').onlostpointercapture=()=>{if(observation)observation.drag=null};
