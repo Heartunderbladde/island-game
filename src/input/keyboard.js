@@ -31,7 +31,13 @@ addEventListener('keydown', e => {
     else if(!['Tab','Enter'].includes(e.code))e.preventDefault();
     return;
   }
-  if(!observation)return;
+  if(!observation){
+    if(isMapShortcut(e) && !e.repeat){
+      openBigMap();
+      if($('bigMap').open){e.preventDefault();e.stopImmediatePropagation()}
+    }
+    return;
+  }
   e.stopImmediatePropagation();
   if(e.code==='Escape'){e.preventDefault();if(!e.repeat)endObservation()}
   else if(!['Tab','Enter'].includes(e.code))e.preventDefault();
@@ -57,14 +63,7 @@ addEventListener('keydown', e => {
       try{ e.target.blur(); }catch(_){} // 下拉框聚焦时按 WASD 字母：移焦并照常移动角色/船
     } else return;
   }
-  if(e.code==='KeyM'){
-    if(isMapShortcut(e) && !e.repeat && !buildingMove && !tutorial.active && !ev.active &&
-       !upOpen && !gearOpen && !techOpen && !intelOpen && !loreOpen){
-      openBigMap();
-      if($('bigMap').open)e.preventDefault();
-    }
-    return;
-  }
+  if(e.code==='KeyM')return;
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault();
   keys[e.code] = true;
   if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)) cancelAutoNav(true);

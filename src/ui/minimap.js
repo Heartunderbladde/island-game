@@ -164,6 +164,8 @@ const chartMasks=new WeakMap();
 function openBigMap(restore=false){
   if(!story.seen||over||boarding||caveRun||observation||captainNameModalOpen||
      $('partyDialog').open||$('garrisonPanel').open||$('bigMap').open)return;
+  if($('cardInfo').open)$('cardInfoClose').click();
+  if(buildingMove)endBuildingMove(true);
   clearManualControls();clearMiniAim();closeMobileMenu();
   if(!restore)Object.assign(chart,{zoom:1,x:WORLD_W/2,y:WORLD_H/2,selected:null});
   chart.drag=null;

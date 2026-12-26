@@ -21,8 +21,9 @@ module.exports = async (ctx) => {
   });
   await shot("controls-event");
   await p.keyboard.press("m");
+  await run(() => check(ev.active && $("bigMap").open, "M preserves event choices"));
+  await p.keyboard.press("m");
   await run(() => {
-    check(ev.active && !$("bigMap").open, "M leaves event choices alone");
     ev.active = null;
     refreshEventPanel(true);
     keys.Space = true;
@@ -37,8 +38,9 @@ module.exports = async (ctx) => {
   });
   await p.waitForTimeout(100);
   await p.keyboard.press("m");
+  await run(() => check(pauseTime === state.stats.time && $("bigMap").open, "gear stays paused under map"));
+  await p.keyboard.press("m");
   await run(() => {
-    check(pauseTime === state.stats.time && !$("bigMap").open, "pause");
     toggleGearPanel();
     const dock = startingIsland;
     check(
@@ -77,7 +79,7 @@ module.exports = async (ctx) => {
       document.dispatchEvent(new KeyboardEvent("keydown", {code:"KeyM", bubbles:true, cancelable:true}));
       check(!$("bigMap").open && !keys.KeyM, label);
     };
-    tutorial.active=true; blocked("tutorial"); tutorial.active=false;
+    story.seen=false; blocked("prologue"); story.seen=true;
     caveRun={}; blocked("cave"); caveRun=null;
     boarding={}; blocked("boarding"); boarding=null;
     over=true; blocked("game over"); over=false;
@@ -89,7 +91,7 @@ module.exports = async (ctx) => {
     check(buildingMove, "move setup");
   });
   await p.keyboard.press("m");
-  await run(() => check(buildingMove && !$("bigMap").open, "M leaves building move active"));
+  await run(() => check(!buildingMove && $("bigMap").open && !$("cancelBuildingMove"), "M cancels move"));
   await p.keyboard.press("Escape");
-  await run(() => check(!buildingMove, "Esc still cancels move"));
+  await run(() => check(!$("bigMap").open && $("dockPanel").offsetHeight, "Esc returns to dock panel"));
 };
