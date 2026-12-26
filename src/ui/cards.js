@@ -42,7 +42,7 @@ function cardInfoButton(key,name){
 
 function compactCard({key,name,level='',art,status,tone='ok',cost,actions='',meter='',extra='',classes='card'}){
   return '<div class="'+classes+' compactCard">'+
-    '<div class="cardArt" aria-hidden="true">'+art+meter+'</div>'+
+    '<div class="cardArt"'+(meter?'':' aria-hidden="true"')+'>'+art+meter+'</div>'+
     '<div class="compactSummary"><div class="compactHead"><strong class="cardTitle">'+name+'</strong>'+
     (level?'<span class="lvTag">'+level+'</span>':'')+
     '<span class="tag '+tone+'">'+status+'</span>'+

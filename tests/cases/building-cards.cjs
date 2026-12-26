@@ -4,7 +4,9 @@ module.exports=async({dock,p,width,run})=>{
   const info=key=>'#dockPanel [data-card-info="'+key+'"]';
   const open=async key=>{
     await p.locator(info(key)).evaluate(el=>el.scrollIntoView({block:'center'}));
-    await run(()=>{window.dockTop=$('dockPanel').scrollTop});
+    await run(()=>document.addEventListener('click',()=>{
+      window.dockTop=$('dockPanel').scrollTop;
+    },{capture:true,once:true}));
     await tap(info(key));
     await run(()=>{
       check($('cardInfo').open && $('cardInfoArt').querySelector('img').naturalWidth>0,'illustrated detail');
@@ -48,6 +50,24 @@ module.exports=async({dock,p,width,run})=>{
     check($('cardInfo').textContent===txt,'snapshot');
   });
   await close('esc');
+  await run(()=>{
+    const o=state.docked;
+    o.garrison=1;syncGarrisonRoster();
+    o.buildings[0].hp=80;
+    state.res.wood=o.stock.wood=0;
+    updateDockPanel(true);
+    const el=document.querySelector('[data-up="0"]').closest('.compactCard');
+    check(el.innerText.includes('维修缺料')&&!el.innerText.includes('耗材'),'compact repair warning');
+  });
+  const meter=p.getByRole('meter',{name:'居民房屋耐久'}).last();
+  await meter.evaluate(el=>check(document.getElementById(el.getAttribute('aria-describedby'))?.textContent.includes('还缺木材'),'accessible repair warning'));
+  await open('built:0');
+  await run(()=>check($('cardInfoBody').innerText.includes('自动维修 · 还缺木材')&&$('cardInfoBody').innerText.includes('耗材'),'repair details'));
+  await close();
+  await run(()=>{
+    state.docked.garrison=0;syncGarrisonRoster();
+    state.res.wood=5000;updateDockPanel(true);
+  });
   await open('built:1');
   await run(()=>check($('cardInfo').textContent.includes(houseStageName(4)),'manor'));
   await close('mask');
