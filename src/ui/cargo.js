@@ -14,7 +14,7 @@ function refreshCargoPanels(){
 function cargoPanelHtml(dock){
   if(!ships.length) return '';
   const intro='<div class="secTitle">⛵ 货船航线</div>'+
-    '<div class="tip">每航次最多 '+CARGO_LIMIT+' 件，只从岛上库存装货。船长在岛时产出直接入账，离岛后才有新货。送往船长的货船会循环取货，跟随主船或到停靠岛交接。</div>';
+    '<div class="tip">岛上目标物资攒满 '+CARGO_LIMIT+' 件才出航，每航次最多 '+CARGO_LIMIT+' 件。混装按合计，空返不等货。船长在岛时产出直接入账，离岛后才有新货。送往船长时循环取货，可在海上或停靠岛交接。各航段巡航为主船常规航速的 135%，最低 90，另计风向。</div>';
   const goods=Object.entries(RES_CN), ports=islands.map((o,i)=>[i,o.name]);
   const select=(label,key,i,list,value)=>'<label>'+label+'<select data-ship'+key+'="'+i+'">'+
     list.map(([id,name])=>'<option value="'+id+'"'+(id===value?' selected':'')+'>'+name+'</option>').join('')+
@@ -42,10 +42,12 @@ function cargoPanelHtml(dock){
     const cargo=goods.filter(([k])=>s.cargo?.[k]>0).map(([k,name])=>name+' '+s.cargo[k]).join(' · ');
     const route=returning?'返回 '+home.name:s.a.name+' → '+(s.captain?'船长本人':s.b.name)+
       ' · 去程'+(RES_CN[s.res1]||'混装')+(s.captain?'':' / 返程'+(RES_CN[s.res2]||'空载'));
-    const waiting=loading && s.waitT>0 && !cargo && !returning;
+    // 空返交接后也有靠港时间，只有停在本段取货点才是等货。
+    const pickup=loading?s.a:s.res2?s.b:null;
+    const waiting=pickup && s.waitT>0 && !cargo && !returning && islandShorePoint(pickup,s.x,s.y,20).dist<3;
     return head+'<span class="tag gold">'+(waiting?'等待装货':label)+'</span>'+
       (returning?'':'<button data-rmship="'+i+'">撤航返港</button>')+
-      '</div><div class="cardSub">'+route+'<br>货舱 · '+(cargo||'空载')+'<br>'+health+'</div></div>';
+      '</div><div class="cardSub">'+route+'<br>货舱上限 '+CARGO_LIMIT+' 件 · '+(cargo||'空载')+'<br>'+health+'</div></div>';
   }).join('');
 }
 function readCargoForm(form){

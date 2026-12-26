@@ -50,7 +50,8 @@ function windHudStatus(){
   return ' · ' + (a > 0.25 ? '顺风' : a < -0.25 ? '逆风' : '侧风') + ' ' + Math.round(windSpeedMul(boat.vx,boat.vy)*100) + '%';
 }
 function weatherWorkMul(){ return (weather === 'rain' || weather === 'storm') ? 1.4 : 1; }
-function maxSpeed(){ const sl = shipEquipOf('sails'); return 40 * (1 + 0.20*(state.up.sail-1)) * (1 + 0.04*(state.up.hull-1)) * (1 + 0.05*(state.relics.chart||0)) * (sl ? sl.spdMul : 1) * (state._dev ? state._dev.speed : 1) * boatSpeedStatusMul(); }
+function shipCruiseSpeed(){ const sl = shipEquipOf('sails'); return 40 * (1 + 0.20*(state.up.sail-1)) * (1 + 0.04*(state.up.hull-1)) * (1 + 0.05*(state.relics.chart||0)) * (sl ? sl.spdMul : 1); }
+function maxSpeed(){ return shipCruiseSpeed() * (state._dev ? state._dev.speed : 1) * boatSpeedStatusMul(); }
 function maxHp(){ const p = shipEquipOf('plate'); return 30 + 10*state.up.hull + 8*(state.relics.charm||0) + (p ? p.hp : 0); }
 function itemSlots(){ return 2 + 2*state.up.hull; }
 function itemCount(){ return state.items.medkit + state.items.keg + state.items.fixkit; }

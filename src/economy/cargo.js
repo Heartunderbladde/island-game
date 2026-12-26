@@ -19,7 +19,9 @@ function buildShip(o){
   save(); updateDockPanel(); updateHUD();
 }
 // home 是撤航后返回的船坞，a 是取货岛，b 是卸货岛。送给船长时 b 为空。
-const CARGO_LIMIT=20;
+const CARGO_LIMIT=100;
+// 沿用追船所需的速度余量，所有航段一致，不继承主船临时状态。
+function cargoCruiseSpeed(){return Math.max(90,shipCruiseSpeed()*1.35)}
 function setRoute(s,bi,res1,res2,ai){
   if(!s || s.state!=='idle' || !ships.includes(s) || !totalDocks()) return false;
   const a=ai===undefined?s.a:islands[ai], captain=bi==='captain', b=captain?null:islands[bi];
@@ -43,12 +45,13 @@ function clearRoute(s){
 function loadCargo(s,o,res){
   if(!res || o===state.docked) return 0;
   const keys=res==='all'?Object.keys(RES_CN):[res];
+  if(keys.reduce((n,k)=>n+Math.max(0,Math.floor(o.stock[k]||0)),0)<CARGO_LIMIT)return 0;
   let loaded=0;
   // 混装轮流取货，避免大宗木材挤掉食物和水。
   while(loaded<CARGO_LIMIT){
     const before=loaded;
     for(const k of keys){
-      if(!(o.stock[k]>0)) continue;
+      if(!(o.stock[k]>=1)) continue;
       o.stock[k]--;s.cargo[k]=(s.cargo[k]||0)+1;
       if(++loaded===CARGO_LIMIT) break;
     }
@@ -81,12 +84,10 @@ function cargoArrival(s,port){
   if(returning){
     Object.assign(s,{a:s.home,b:null,captain:false,state:'idle',res1:null,res2:null,leg:'toA'});
   }else if(outbound){
-    if(!s.captain) loadCargo(s,port,s.res2);
-    s.leg='toA';
+    // 指定返程货时留在 B 等满一批，空返或送船长无需等货。
+    if(s.captain || !s.res2 || loadCargo(s,port,s.res2))s.leg='toA';
   }else{
-    // 仅当对岸有返程货时才空船出发。否则在取货岛等下一批。
-    const loaded=loadCargo(s,port,s.res1);
-    if(loaded || (s.res2 && s.b?.stock[s.res2]>0)) s.leg='toB';
+    if(loadCargo(s,port,s.res1))s.leg='toB';
   }
 }
 // 沿用自动航行的远洋航点。在港湾等粗网格切过岸线的地方，补上局部水道。
@@ -129,7 +130,11 @@ function cargoJourney(s,target){
 }
 function updateCargoRoute(s,dt){
   if(s.state==='idle' || !s.crew) return;
-  if(s.waitT>0){s.waitT-=dt;return}
+  if(s.waitT>0){
+    const wait=Math.min(s.waitT,dt);
+    s.waitT-=wait;dt-=wait;
+    if(dt<=0)return;
+  }
   const delivery=s.state==='sail' && s.leg==='toB' && s.captain;
   const target=s.state==='return'?s.home:s.leg==='toA'?s.a:delivery?(state.docked||boat):s.b;
   if(!target) return;
@@ -145,21 +150,24 @@ function updateCargoRoute(s,dt){
     s.voyage=cargoJourney(s,target);
   }
   if(!s.voyage){s.waitT=1;return}
-  const {path}=s.voyage, p=path[0];
-  const dx=p.x-s.x,dy=p.y-s.y,d=Math.hypot(dx,dy);
-  if(d<=1.5){
+  const {path}=s.voyage,speed=cargoCruiseSpeed();
+  // 跨航点继续使用本帧剩余时间，转弯时按新航向取风速。
+  while(path.length && dt>0){
+    const p=path[0],dx=p.x-s.x,dy=p.y-s.y,d=Math.hypot(dx,dy);
+    if(d>0){
+      const velocity=speed*windSpeedMul(dx,dy),step=Math.min(d,velocity*dt);
+      s.angle=Math.atan2(dy,dx);
+      s.x+=dx/d*step;s.y+=dy/d*step;
+      collideIslands(s,8);
+      if(step<d)return;
+      dt-=step/velocity;
+    }
     path.shift();
     if(!path.length){
       if(atSea) s.voyage=null;
       else cargoArrival(s,target);
     }
-    return;
   }
-  const speed=atSea?Math.max(90,maxSpeed()*1.35):90;
-  const step=Math.min(d,speed*windSpeedMul(dx,dy)*dt);
-  s.angle=Math.atan2(dy,dx);
-  s.x+=dx/d*step;s.y+=dy/d*step;
-  collideIslands(s,8);
 }
 const shipballs = [];
 function nearestShipTarget(s){
