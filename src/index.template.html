@@ -167,7 +167,8 @@ body.observing #stage > :not(#game){visibility:hidden!important}
   </header>
   <canvas id="battleCanvas" width="810" height="426" aria-label="点选敌人安排集火顺序"></canvas>
   <div id="caveRoster" hidden></div>
-  <div id="caveBag" hidden></div>
+  <div id="caveBag" hidden><span id="caveLoot"></span></div>
+  <button id="caveMedkit" hidden title="回复洞内存活队员的全部生命"></button>
   <div class="battleOrders" id="battleOrders"><span>点敌人依次集火，再点移除</span><button id="clearOrders">清除指令</button></div>
   <footer id="caveControls" hidden>
     <div id="caveNote" role="status"></div>

@@ -618,7 +618,9 @@ body.inCave #wrap{visibility:hidden}
 #caveRoster i{position:absolute;bottom:0;left:0;height:3px;background:#9fe08a}
 #caveRoster .fallen{background:#211f2a;color:#ffd5cc}
 #caveRoster .fallen b{color:#ff8f8f}
-#caveBag{color:#e8c979;padding:5px 0 7px;border-bottom:1px solid #345675;line-height:1.5}
+#caveMedkit{min-height:42px;white-space:nowrap;touch-action:manipulation}
+#caveMedkit[hidden]{display:none}
+#caveBag{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#e8c979;padding:5px 0 7px;border-bottom:1px solid #345675;line-height:1.5}
 .dungeon #battleOrders{padding:6px 0 0;color:#bdd2e2}
 #caveControls,#caveActions{display:flex;align-items:center;gap:10px}
 #caveControls{justify-content:space-between;padding-top:9px}
@@ -830,7 +832,8 @@ body.observing #stage > :not(#game){visibility:hidden!important}
   </header>
   <canvas id="battleCanvas" width="810" height="426" aria-label="点选敌人安排集火顺序"></canvas>
   <div id="caveRoster" hidden></div>
-  <div id="caveBag" hidden></div>
+  <div id="caveBag" hidden><span id="caveLoot"></span></div>
+  <button id="caveMedkit" hidden title="回复洞内存活队员的全部生命"></button>
   <div class="battleOrders" id="battleOrders"><span>点敌人依次集火，再点移除</span><button id="clearOrders">清除指令</button></div>
   <footer id="caveControls" hidden>
     <div id="caveNote" role="status"></div>
@@ -3618,6 +3621,7 @@ function showCaveParty(o,exploring){
     $('wrap').inert=true;
     $('caveBackdrop').hidden=false;
     $('dockPanel').style.display='none';
+    updateCaveMedkit();
     drawBoarding(0);
   };
   refresh();
@@ -3628,6 +3632,7 @@ function finishGuardianFight(win){
   settleBattleFalls(boarding);
   const losses=battleLossText(boarding);
   boarding=null;
+  updateCaveMedkit();
   $('wrap').inert=false;
   $('caveBackdrop').hidden=true;
   if(win){
@@ -4953,11 +4958,12 @@ addEventListener('keydown', e => {
   else if(!['Tab','Enter'].includes(e.code))e.preventDefault();
 },true);
 addEventListener('keydown', e => {
-  if(caveRun){
+  if($('partyDialog').open) return;
+  if(caveRun || boarding?.cave){
+    if(e.code==='Digit1'){e.preventDefault();if(!e.repeat)useMedkit()}
     if(e.code==='Escape') e.preventDefault();
     return;
   }
-  if($('partyDialog').open || boarding?.cave) return;
   if(captainNameModalOpen){
     if(e.code === 'Escape'){ e.preventDefault(); closeCaptainNameModal(false); }
     return;
@@ -5288,7 +5294,25 @@ function reclaimStock(o){
 }
 
 // ================= 道具 =================
+function caveHealingTeam(){
+  if(boarding?.result || caveRun?.phase==='result') return null;
+  return caveRun?.team || (boarding?.cave ? boarding.ours : null);
+}
+function canHealCave(team){
+  return state.items.medkit>0 && team?.some(f=>f.hp>0 && f.hp<f.maxHp);
+}
 function useMedkit(){
+  if(caveRun || boarding?.cave){
+    const team=caveHealingTeam();
+    if(!canHealCave(team)) return;
+    state.items.medkit--;
+    for(const f of team)if(f.hp>0 && f.hp<f.maxHp)f.hp=f.maxHp;
+    save();
+    if(caveRun?.phase==='merchant')renderCaveRoom();
+    else if(caveRun)updateCaveInfo();
+    else updateCaveMedkit();
+    return;
+  }
   if(state.items.medkit <= 0) return;
   state.items.medkit--;
   for(const c of crew){
@@ -9115,6 +9139,7 @@ function arenaCombatSlot(f,tgt,lanes,laneY){
 function updateBoarding(dt){
   if(!boarding) return;
   const b = boarding;
+  if(b.cave)updateCaveMedkit();
   const atSea=!b.cave && !b.caveRun;
   if(atSea && (pirates.indexOf(b.p) < 0 || b.p.hp <= 0)){ boarding = null; boatStatus.tether = null; return; }
   if(b.result){
@@ -11395,10 +11420,10 @@ let caveRun=null;
 const CAVE_TRAVEL=28;
 const CAVE_ROOMS={beast:'猛兽巢穴',chest:'遗落宝箱',merchant:'地精商人',boss:'巨熊巢穴'};
 const CAVE_BEASTS={
-  bat:{name:'洞窟蝙蝠',hp:10,atk:2,cd:.8,speed:28,range:9},
-  lizard:{name:'岩甲蜥',hp:18,atk:3,cd:1.1,speed:13,range:10},
-  spider:{name:'毒囊蛛',hp:12,atk:2,cd:1,speed:15,range:45,ranged:true},
-  bear:{name:'洞穴巨熊',hp:70,atk:5,cd:1.2,speed:14,range:13}
+  bat:{name:'洞窟蝙蝠',hp:11,atk:2,cd:.8,speed:28,range:9},
+  lizard:{name:'岩甲蜥',hp:20,atk:3,cd:1.1,speed:13,range:10},
+  spider:{name:'毒囊蛛',hp:14,atk:3,cd:1,speed:15,range:45,ranged:true},
+  bear:{name:'洞穴巨熊',hp:78,atk:6,cd:1.2,speed:14,range:13}
 };
 const CAVE_ITEMS={medkit:'药包',keg:'火药桶',fixkit:'修理包'};
 const CAVE_SHOP={
@@ -11411,7 +11436,7 @@ function caveRooms(random=Math.random){
   let beasts=0;
   for(let i=0;i<3;i++){
     const r=random();
-    let type=r<.4?'beast':r<.75?'chest':'merchant';
+    let type=r<.5?'beast':r<.75?'chest':'merchant';
     if(type==='beast'){
       if(beasts===2)type=random()<.5?'chest':'merchant';
       else beasts++;
@@ -11947,6 +11972,17 @@ const CAVE_TRAIL=[
   ['矿轨在这里断了，队伍沿岸前行。','商人只收主船物资，每处摊位限购一件。','前面的矿道豁然开朗。'],
   ['脚下的岩石在震动。','石阶尽头传来一声低吼。','洞穴巨熊守着秘宝，先选定集火目标。']
 ];
+$('caveMedkit').onclick=()=>useMedkit();
+function updateCaveMedkit(){
+  const btn=$('caveMedkit'),team=caveHealingTeam();
+  btn.hidden=!team;
+  if(!team)return;
+  const row=$(caveRun?'caveBag':'battleOrders');
+  if(btn.parentNode!==row)row.append(btn);
+  setTxt(btn,'1 药包 ×'+state.items.medkit);
+  const disabled=!canHealCave(team);
+  if(btn.disabled!==disabled)btn.disabled=disabled;
+}
 function showCaveView(open){
   const panel=$('battleView');
   panel.hidden=!open;
@@ -12009,7 +12045,7 @@ function renderCaveRoom(){
   $('caveClock').textContent=r.floor+' / 4 层';
   $('caveNote').textContent=note;
   $('caveActions').innerHTML=actions;
-  $('caveBag').textContent=phase==='result'?
+  $('caveLoot').textContent=phase==='result'?
     (r.win?'带回主船 · '+r.rewards.join('、'):'探索背包 · 已清空')+
       (r.purchases.length?'　商人交易 · '+r.purchases.join('、'):''):
     '探索背包 · '+(r.bag.map(caveLootText).join('、')||'空');
@@ -12022,6 +12058,7 @@ function renderCaveRoom(){
   updateCaveInfo();
 }
 function updateCaveInfo(){
+  updateCaveMedkit();
   const r=caveRun,roster=$('caveRoster').children;
   r.team.forEach((f,i)=>{
     const row=roster[i],hp=Math.ceil(f.hp);

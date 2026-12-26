@@ -1,5 +1,23 @@
 // ================= 道具 =================
+function caveHealingTeam(){
+  if(boarding?.result || caveRun?.phase==='result') return null;
+  return caveRun?.team || (boarding?.cave ? boarding.ours : null);
+}
+function canHealCave(team){
+  return state.items.medkit>0 && team?.some(f=>f.hp>0 && f.hp<f.maxHp);
+}
 function useMedkit(){
+  if(caveRun || boarding?.cave){
+    const team=caveHealingTeam();
+    if(!canHealCave(team)) return;
+    state.items.medkit--;
+    for(const f of team)if(f.hp>0 && f.hp<f.maxHp)f.hp=f.maxHp;
+    save();
+    if(caveRun?.phase==='merchant')renderCaveRoom();
+    else if(caveRun)updateCaveInfo();
+    else updateCaveMedkit();
+    return;
+  }
   if(state.items.medkit <= 0) return;
   state.items.medkit--;
   for(const c of crew){

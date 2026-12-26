@@ -610,7 +610,9 @@ body.inCave #wrap{visibility:hidden}
 #caveRoster i{position:absolute;bottom:0;left:0;height:3px;background:#9fe08a}
 #caveRoster .fallen{background:#211f2a;color:#ffd5cc}
 #caveRoster .fallen b{color:#ff8f8f}
-#caveBag{color:#e8c979;padding:5px 0 7px;border-bottom:1px solid #345675;line-height:1.5}
+#caveMedkit{min-height:42px;white-space:nowrap;touch-action:manipulation}
+#caveMedkit[hidden]{display:none}
+#caveBag{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#e8c979;padding:5px 0 7px;border-bottom:1px solid #345675;line-height:1.5}
 .dungeon #battleOrders{padding:6px 0 0;color:#bdd2e2}
 #caveControls,#caveActions{display:flex;align-items:center;gap:10px}
 #caveControls{justify-content:space-between;padding-top:9px}

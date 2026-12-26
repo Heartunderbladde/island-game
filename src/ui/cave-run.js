@@ -4,6 +4,17 @@ const CAVE_TRAIL=[
   ['矿轨在这里断了，队伍沿岸前行。','商人只收主船物资，每处摊位限购一件。','前面的矿道豁然开朗。'],
   ['脚下的岩石在震动。','石阶尽头传来一声低吼。','洞穴巨熊守着秘宝，先选定集火目标。']
 ];
+$('caveMedkit').onclick=()=>useMedkit();
+function updateCaveMedkit(){
+  const btn=$('caveMedkit'),team=caveHealingTeam();
+  btn.hidden=!team;
+  if(!team)return;
+  const row=$(caveRun?'caveBag':'battleOrders');
+  if(btn.parentNode!==row)row.append(btn);
+  setTxt(btn,'1 药包 ×'+state.items.medkit);
+  const disabled=!canHealCave(team);
+  if(btn.disabled!==disabled)btn.disabled=disabled;
+}
 function showCaveView(open){
   const panel=$('battleView');
   panel.hidden=!open;
@@ -66,7 +77,7 @@ function renderCaveRoom(){
   $('caveClock').textContent=r.floor+' / 4 层';
   $('caveNote').textContent=note;
   $('caveActions').innerHTML=actions;
-  $('caveBag').textContent=phase==='result'?
+  $('caveLoot').textContent=phase==='result'?
     (r.win?'带回主船 · '+r.rewards.join('、'):'探索背包 · 已清空')+
       (r.purchases.length?'　商人交易 · '+r.purchases.join('、'):''):
     '探索背包 · '+(r.bag.map(caveLootText).join('、')||'空');
@@ -79,6 +90,7 @@ function renderCaveRoom(){
   updateCaveInfo();
 }
 function updateCaveInfo(){
+  updateCaveMedkit();
   const r=caveRun,roster=$('caveRoster').children;
   r.team.forEach((f,i)=>{
     const row=roster[i],hp=Math.ceil(f.hp);

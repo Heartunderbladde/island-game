@@ -73,6 +73,7 @@ function showCaveParty(o,exploring){
     $('wrap').inert=true;
     $('caveBackdrop').hidden=false;
     $('dockPanel').style.display='none';
+    updateCaveMedkit();
     drawBoarding(0);
   };
   refresh();
@@ -83,6 +84,7 @@ function finishGuardianFight(win){
   settleBattleFalls(boarding);
   const losses=battleLossText(boarding);
   boarding=null;
+  updateCaveMedkit();
   $('wrap').inert=false;
   $('caveBackdrop').hidden=true;
   if(win){

@@ -4,10 +4,10 @@ let caveRun=null;
 const CAVE_TRAVEL=28;
 const CAVE_ROOMS={beast:'猛兽巢穴',chest:'遗落宝箱',merchant:'地精商人',boss:'巨熊巢穴'};
 const CAVE_BEASTS={
-  bat:{name:'洞窟蝙蝠',hp:10,atk:2,cd:.8,speed:28,range:9},
-  lizard:{name:'岩甲蜥',hp:18,atk:3,cd:1.1,speed:13,range:10},
-  spider:{name:'毒囊蛛',hp:12,atk:2,cd:1,speed:15,range:45,ranged:true},
-  bear:{name:'洞穴巨熊',hp:70,atk:5,cd:1.2,speed:14,range:13}
+  bat:{name:'洞窟蝙蝠',hp:11,atk:2,cd:.8,speed:28,range:9},
+  lizard:{name:'岩甲蜥',hp:20,atk:3,cd:1.1,speed:13,range:10},
+  spider:{name:'毒囊蛛',hp:14,atk:3,cd:1,speed:15,range:45,ranged:true},
+  bear:{name:'洞穴巨熊',hp:78,atk:6,cd:1.2,speed:14,range:13}
 };
 const CAVE_ITEMS={medkit:'药包',keg:'火药桶',fixkit:'修理包'};
 const CAVE_SHOP={
@@ -20,7 +20,7 @@ function caveRooms(random=Math.random){
   let beasts=0;
   for(let i=0;i<3;i++){
     const r=random();
-    let type=r<.4?'beast':r<.75?'chest':'merchant';
+    let type=r<.5?'beast':r<.75?'chest':'merchant';
     if(type==='beast'){
       if(beasts===2)type=random()<.5?'chest':'merchant';
       else beasts++;

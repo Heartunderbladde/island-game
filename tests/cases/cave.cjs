@@ -44,8 +44,8 @@ module.exports = async ({ p, run, width, pointAtEnemy, shot }) => {
   });
   await run(() => {
     const plan = (...draws) => caveRooms(() => draws.shift()).join();
-    check(plan(.399, .4, .75) === "beast,chest,merchant,boss" &&
-      plan(.4, .74, .5) === "chest,chest,chest,boss" &&
+    check(plan(.499, .5, .75) === "beast,chest,merchant,boss" &&
+      plan(.5, .74, .5) === "chest,chest,chest,boss" &&
       plan(.75, .8, .9) === "merchant,merchant,merchant,boss" &&
       plan(0, 0, 0, .499) === "beast,beast,chest,boss" &&
       plan(0, 0, 0, .5) === "beast,beast,merchant,boss", "room weights and reroll");
@@ -58,10 +58,10 @@ module.exports = async ({ p, run, width, pointAtEnemy, shot }) => {
       Math.random = () => .99;
       check(caveChestLoot(true).length === 1, "final extras optional");
       const two = caveEnemies(2, false);
-      check(two.length === 2 && two[0].ranged && two[0].hp === 11 &&
-        two[1].kind === "bat" && two[1].hp === 9, "two survivors");
+      check(two.length === 2 && two[0].ranged && two[0].hp === 13 &&
+        two[1].kind === "bat" && two[1].hp === 10, "two survivors");
       Math.random = () => .4;
-      check(caveEnemies(3, false).every(e => e.kind === "lizard" && e.hp === 18), "lizard group");
+      check(caveEnemies(3, false).every(e => e.kind === "lizard" && e.hp === 20), "lizard group");
     } finally { Math.random = random; }
     state.labGuide.done = true;
     state.labGuide.active = false;
@@ -277,8 +277,8 @@ module.exports = async ({ p, run, width, pointAtEnemy, shot }) => {
   await run(() => {
     const b = boarding, bear = b.enemies[0];
     check(b.ours.length === 4 && b.ours[0].hp === 1 + b.ours[0].maxHp / 2 &&
-      b.enemies.length === 3 && bear.kind === "bear" && bear.hp === 77 &&
-      bear.atk === 5 && bear.cd === 1.2, "boss scaled to survivors");
+      b.enemies.length === 3 && bear.kind === "bear" && bear.hp === 86 &&
+      bear.atk === 6 && bear.cd === 1.2, "boss scaled to survivors");
     check(b.orders[0] === bear && b.orders[1] === b.enemies[1], "canvas and button focus");
     check($("caveActions").getBoundingClientRect().bottom <= innerHeight, "visible actions");
   });

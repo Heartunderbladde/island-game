@@ -82,6 +82,7 @@ function arenaCombatSlot(f,tgt,lanes,laneY){
 function updateBoarding(dt){
   if(!boarding) return;
   const b = boarding;
+  if(b.cave)updateCaveMedkit();
   const atSea=!b.cave && !b.caveRun;
   if(atSea && (pirates.indexOf(b.p) < 0 || b.p.hp <= 0)){ boarding = null; boatStatus.tether = null; return; }
   if(b.result){

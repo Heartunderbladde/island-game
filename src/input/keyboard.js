@@ -26,11 +26,12 @@ addEventListener('keydown', e => {
   else if(!['Tab','Enter'].includes(e.code))e.preventDefault();
 },true);
 addEventListener('keydown', e => {
-  if(caveRun){
+  if($('partyDialog').open) return;
+  if(caveRun || boarding?.cave){
+    if(e.code==='Digit1'){e.preventDefault();if(!e.repeat)useMedkit()}
     if(e.code==='Escape') e.preventDefault();
     return;
   }
-  if($('partyDialog').open || boarding?.cave) return;
   if(captainNameModalOpen){
     if(e.code === 'Escape'){ e.preventDefault(); closeCaptainNameModal(false); }
     return;
