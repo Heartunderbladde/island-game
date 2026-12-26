@@ -1,6 +1,7 @@
 function save(){
   if(suppressSave) return;
   try{
+    hasSeaCoordinates();
     localStorage.setItem(SAVE_KEY, JSON.stringify({
       res: state.res, up: state.up, items: state.items, gear: state.gear,
       battleWounds: Object.keys(state.battleWounds).length?state.battleWounds:undefined,
@@ -8,7 +9,7 @@ function save(){
       shipGear: state.shipGear, shipEquip: state.shipEquip,
       trophies: state.trophies, pos: [boat.x, boat.y], hp: boat.hp, leak: boat.leak,
       day: day, dayTime: dayTime, stats: state.stats, torchMode: state.torchMode,
-      isl: islands.map(i => ({sites: i.buildSites, res: i.res, garrison: i.garrison, stock: i.stock, caveCd: i.caveCd, caveExplored: !!i.caveExplored,
+      isl: islands.map(i => ({known:!!i.known, sites: i.buildSites, res: i.res, garrison: i.garrison, stock: i.stock, caveCd: i.caveCd, caveExplored: !!i.caveExplored,
         garrisonPosts: i.garrison ? i.garrisonCrew?.map(g =>
           g.assignment==='patrol' ? 'patrol' : g.assignment ? i.buildings.indexOf(g.assignment) : null) : undefined,
         dock: i.dock, dockPos: i.dockPos, smithy: !!i.smithy, smithyPos: i.smithyPos,
@@ -91,6 +92,7 @@ function load(){
     state.captainName = sanitizeCaptainName(d.captainName || '');
     state.captainNamePrompted = !!d.captainNamePrompted || !!state.captainName;
     state.questsDone = Number.isInteger(d.questsDone) ? Math.min(9,Math.max(0,d.questsDone)) : 0;
+    state.journal.seaCoordinates=!!d.journal?.seaCoordinates || crewCount()>=30;
     if(d.journal&&Array.isArray(d.journal.entries)){
       const seen=new Set();state.journal.entries=d.journal.entries.filter(e=>e&&typeof e.key==='string'&&!seen.has(e.key)&&seen.add(e.key)).map(e=>({key:e.key,day:Number(e.day)||1,seq:Number(e.seq)||1,type:String(e.type||'day'),title:String(e.title||''),text:String(e.text||'')})).slice(-JOURNAL_LIMIT);
       state.journal.seq=Math.max(Number(d.journal.seq)||1,...state.journal.entries.map(e=>e.seq+1),1);
@@ -114,6 +116,12 @@ function load(){
     boat.leak = !!d.leak;
     if(d.isl)
       d.isl.slice(0, islands.length).forEach((r,i) => {
+        const o=islands[i];
+        // 旧档的天然资源点、洞口和海盗建筑本身不代表曾到访。
+        o.known=o===startingIsland || !!r.known || (r.known===undefined && !!(
+          r.garrison || r.dock || r.smithy || r.armory || r.buildings?.length || r.caveExplored ||
+          r.caveCd>0 || r.campChestDone || r.capturedForge || r.campDefense?.engaged ||
+          (o.guardian && state.trophies[o.guardian.id]) || Object.values(r.stock||{}).some(n=>n>0)));
         islands[i].sitesReady = false;
         if(Array.isArray(r.sites) && r.sites.length) islands[i].buildSites = r.sites.map(s => ({type: s.type, x: Number(s.x), y: Number(s.y)}));
         if(r.res) islands[i].res = r.res;
@@ -195,6 +203,7 @@ function load(){
       if(s.b !== undefined && s.b !== -1 && s.b !== null && !islands[s.b]) return;
       const maxHp = typeof s.maxHp === 'number' ? s.maxHp : 60 + 5*state.up.hull + 5*Math.min(5,state.up.cannon);
       const hasRoute = !!s.captain || (s.b !== undefined && s.b !== -1 && s.b !== null);
+      for(const idx of [s.home,s.a,s.b])if(islands[idx])islands[idx].known=true;
       ships.push({x: s.x, y: s.y, angle: 0, a: islands[s.a], b: islands[s.b] || null,
         home:islands[s.home]||islands[s.a], captain:!!s.captain,
         res1: s.res1, res2: s.res2, cargo: s.cargo || {}, leg: s.leg || 'toB',

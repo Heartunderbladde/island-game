@@ -1,6 +1,7 @@
 // ================= 驻守分工 =================
 function syncGarrisonRoster(transfer){
   for(const o of islands){
+    if(o.garrison>0)o.known=true;
     if(!o.garrisonCrew)o.garrisonCrew=[];
     if(o.garrisonCrew.length<o.garrison&&!o.campPos)o.campPos=fixedCampPoint(o);
     while(o.garrisonCrew.length<o.garrison){

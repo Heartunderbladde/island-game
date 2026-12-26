@@ -113,7 +113,7 @@ function autoNavPaused(){
 }
 function resolveAutoNavTarget(wx, wy, snapWorldPx, fixedIsland){
   let targetIsl = fixedIsland || null;
-  if(!targetIsl){
+  if(!targetIsl && fixedIsland!==false){
     let bestD = Infinity;
     for(const o of islands){
       const d = Math.hypot(wx - o.x, wy - o.y), tol = Math.max(o.R || 100, snapWorldPx || 0);

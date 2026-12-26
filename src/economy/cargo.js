@@ -27,6 +27,8 @@ function setRoute(s,bi,res1,res2,ai){
   if(!Object.hasOwn(RES_CN,res1) && !(captain && res1==='all')) return false;
   if(captain || res2==='none') res2=null;
   if(res2 && (!Object.hasOwn(RES_CN,res2) || res2===res1)){banner('返程请选另一种物资或空载');return false}
+  a.known=true;
+  if(b)b.known=true;
   s.home=s.home||s.a;
   Object.assign(s,{a,b,captain,res1,res2,leg:'toA',state:'sail',waitT:0,voyage:null});
   save();refreshCargoPanels();
@@ -71,6 +73,7 @@ function unloadCargo(s,o){
   }
 }
 function cargoArrival(s,port){
+  if(port)port.known=true;
   const outbound=s.leg==='toB', returning=s.state==='return';
   unloadCargo(s,port);
   s.voyage=null;

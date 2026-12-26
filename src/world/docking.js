@@ -4,7 +4,9 @@ function findNear(){
   nearIsl = null;
   let best = null, bd = Infinity;
   for(const o of islands){
-    if(Math.hypot(o.x-boat.x, o.y-boat.y) > o.R + 60) continue;
+    const distance=Math.hypot(o.x-boat.x,o.y-boat.y);
+    if(distance<=o.R+180)o.known=true;
+    if(distance>o.R+60)continue;
     // 只有贴近真实沙滩边才能泊船
     const sp = o.shape ? maskPlayerBerth(o,boat.x,boat.y,26) : islandShorePoint(o,boat.x,boat.y,12);
     if(!sp) continue;
@@ -43,6 +45,7 @@ function toggleDock(){
   boat.vx = boat.vy = 0;
   boat.angle = Math.atan2(sp.y-sp.cy, sp.x-sp.cx);
   state.docked = o;
+  o.known=true;
   if(monster && (!monster.target || monster.target === boat)){
     monster = null; clearBossFx(); banner('🐙 海怪潜回了深海');
   } else if(monster){

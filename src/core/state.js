@@ -19,7 +19,7 @@ const state = {
   roles: {},
   battleWounds: {}, // 随船编号 → 剩余恢复秒数，航行中也计时
   questsDone: 0,
-  journal: {entries: [], seq: 1},
+  journal: {entries: [], seq: 1, seaCoordinates:false},
   captainName: '',
   captainNamePrompted: false,
   docked: null,

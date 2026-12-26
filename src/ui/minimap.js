@@ -22,6 +22,7 @@ function findMiniIslandAt(wx, wy, maxCssPx, rectW, spanW){
   const tolW = (maxCssPx / Math.max(1, rectW)) * spanW;
   let best = null, bestD = Infinity;
   for(const o of islands){
+    if(!o.known)continue;
     const d = Math.hypot(o.x - wx, o.y - wy);
     if(d <= Math.max((o.R || 80)*1.1, tolW) && d < bestD){ bestD = d; best = o; }
   }
@@ -46,7 +47,9 @@ mini.addEventListener('pointerdown', e => {
   }
   const p = miniWorldFromEvent(e);
   miniHover = { x: p.wx, y: p.wy, isl: findMiniIslandAt(p.wx, p.wy, 18, p.rectW, p.spanW) };
-  setAutoNavDestination(p.wx, p.wy, 18/Math.max(1, p.rectW)*p.spanW, miniHover.isl || null);
+  // 海面点击不再交给导航二次吸附，否则会选中未开图的岛。
+  if(islands.some(o=>!o.known && Math.hypot(o.x-p.wx,o.y-p.wy)<=o.R))return;
+  setAutoNavDestination(p.wx,p.wy,0,miniHover.isl || false);
 });
 $('autoNavChip').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); });
 $('autoNavChip').onclick = e => { e.stopPropagation(); cancelAutoNav(false); };
@@ -65,6 +68,7 @@ function drawMini(){
   const crown=(x,y)=>{mctx.fillStyle='#fff';mctx.fillRect(x-4,y-4,8,8);mctx.fillStyle='#d83949';mctx.fillRect(x-3,y-2,6,5);mctx.fillRect(x-3,y-4,1,2);mctx.fillRect(x-1,y-4,1,2);mctx.fillRect(x+2,y-4,1,2);mctx.fillStyle='#fff';mctx.fillRect(x-2,y,1,1);mctx.fillRect(x+1,y,1,1)};
   mctx.fillStyle='#123c5e';mctx.fillRect(0,0,mw,mh);
   for(const o of islands){
+    if(!o.known)continue;
     const [x,y,inside]=P(o.x,o.y,!!o.boss);if(!inside&&!o.boss)continue;
     if(o.guardian){diamond(x,y,'#8fd3ff',state.trophies[o.guardian.id]);continue}
     if(o.boss){crown(x,y);continue}
@@ -72,7 +76,6 @@ function drawMini(){
     mctx.fillStyle=o.garrison>0?'#ffd94a':'#4fae52';mctx.fillRect(x-1.5,y-1.5,3,3);
     if(o.dock){mctx.fillStyle='#8fd3ff';mctx.fillRect(x-1,y-3,2,1)}
   }
-  for(const l of bossLairs){const[x,y]=P(l.x,l.y,true);diamond(x,y,'#ffd94a',l.sealed||state.trophies[l.type.id])}
   mctx.fillStyle='#e0b84a';for(const c of crates){const[x,y,inside]=P(c.x,c.y);if(inside)mctx.fillRect(x-1.5,y-1.5,3,3)}
   for(const p of pirates){const[x,y,inside]=P(p.x,p.y);if(!inside)continue;mctx.fillStyle='#e04040';mctx.beginPath();mctx.arc(x,y,2,0,Math.PI*2);mctx.fill()}
   mctx.fillStyle='#5ee0c0';for(const s of ships){const[x,y,inside]=P(s.x,s.y);if(inside)mctx.fillRect(x-1,y-1,2,2)}

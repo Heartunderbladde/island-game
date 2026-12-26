@@ -3,7 +3,7 @@ function makeIsland(x, y, r, type, name){
              trees: [], deco: [], beasts: [], max: null, res: null,
              garrison: 0, stock: {wood:0,stone:0,fiber:0,food:0,water:0},
              prodT: 0, cave: false, cavePos: null, caveCd: 0, caveExplored: false, buildings: [],
-             dock: false, boss: null,
+             known:false, dock: false, boss: null,
              smithy: false, smithyPos: null, armory: false, armoryPos: null,
              nodes: [], patches: [], ground: []};
   if(type === 'round'){
@@ -131,7 +131,7 @@ function makeIslands(legacyCount=16){
   let near0 = arr[0];
   for(const o of arr) if(Math.hypot(o.x-WORLD_W/2, o.y-WORLD_H/2) < Math.hypot(near0.x-WORLD_W/2, near0.y-WORLD_H/2)) near0 = o;
   // 保留生成时的随机序列，在分配守卫和模板之前清掉初始岛洞口。
-  Object.assign(near0,{cave:false,cavePos:null,caveCd:0,caveExplored:false});
+  Object.assign(near0,{known:true,cave:false,cavePos:null,caveCd:0,caveExplored:false});
   Object.keys(near0.max).forEach(k => { if(near0.max[k] <= 0) near0.max[k] = ri(150, 260); });
   near0.res = Object.assign({}, near0.max);
   setupPirateStrongholds(arr);

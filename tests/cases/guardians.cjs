@@ -33,6 +33,8 @@ module.exports = async (ctx) => {
   for (const id of ["crab", "serpent"]) {
     const { x, y } = await p.evaluate((id) => {
       const o = islands.find((i) => i.guardian?.id === id);
+      Object.assign(boat,{x:o.x+o.R+120,y:o.y});
+      findNear();
       const r = mini.getBoundingClientRect();
       return { x: r.x + r.width * o.x / WORLD_W, y: r.y + r.height * o.y / WORLD_H };
     }, id);
