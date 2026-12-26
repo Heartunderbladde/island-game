@@ -76,6 +76,48 @@ function addResourceNodes(o){
     }
   }
 }
+// v2 先用最终外接半径预留水道，再生成岛上内容。独立随机流使补选落点不影响资源。
+function ringMapPlan(seed){
+  const rng=seededRandom(seed^0x4e415554),range=(a,b)=>a+(b-a)*rng();
+  const sites=[],lairs=[],tau=Math.PI*2;
+  const r=range(165,195),angle=range(0,tau),d=r*1.56+range(85,130);
+  const start={ring:1,x:WORLD_W/2+Math.cos(angle)*d,y:WORLD_H/2+Math.sin(angle)*d,
+    r,baseRadius:r,R:r*1.56};
+  sites.push(start);
+  function position(ring,angle,inner,outer,R){
+    for(let i=0;i<512;i++){
+      const a=angle+range(-1,1)*(i<24 ? .21 : i<80 ? .55 : Math.PI),dist=range(inner,outer);
+      const x=start.x+Math.cos(a)*dist,y=start.y+Math.sin(a)*dist;
+      if(Math.min(x,WORLD_W-x,y,WORLD_H-y)<R+180)continue;
+      if(sites.some(q=>Math.hypot(x-q.x,y-q.y)<R+q.R+700))continue;
+      if(lairs.some(q=>Math.hypot(x-q.x,y-q.y)<R+1200))continue;
+      return {x,y,ring};
+    }
+    throw Error('海图没有可用水道：环 '+ring);
+  }
+  for(const [ring,count,inner,outer] of [[1,3,1880,2060],[2,5,3440,3670],[3,5,4950,5400],[4,2,6500,6850]]){
+    const angle=ring===4?range(-.6,.6):range(0,tau);
+    for(let i=0;i<count;i++){
+      // 原始面积决定林木与兽群数量，模板岸线在基础尺寸上逐环放大。
+      const r=range(200,425),baseRadius=(275+(r-200)*.1)*(1+(ring-1)*.1),R=baseRadius*1.56;
+      sites.push({...position(ring,angle+i*tau/count,inner,outer,R),r,baseRadius,R});
+    }
+    if(ring===3){
+      for(const a of [angle+tau*.1,angle+tau*.7])lairs.push(position(3,a,inner,outer,700));
+    }
+  }
+  return {sites,lairs};
+}
+function makeRingIslands(plan){
+  const arr=plan.sites.map(({x,y,r,ring,baseRadius},i)=>{
+    const o=makeIsland(x,y,r,ISLAND_TYPES[i%ISLAND_TYPES.length],NAMES[i%NAMES.length]);
+    organicizeIsland(o,i);
+    Object.assign(o,{ring,baseRadius,R:baseRadius});
+    return o;
+  });
+  return finishIslands(arr);
+}
+// v1 保持原始随机流、索引和岛屿分配。
 function makeIslands(legacyCount=16){
   const arr = [];
   let guard = 0;
@@ -117,6 +159,9 @@ function makeIslands(legacyCount=16){
   arr.forEach((o, i) => organicizeIsland(o, i));
   // 旧版 unshift 起始岛后会留下第 17 项。只在新地图截断，旧档保留全部索引。
   arr.length=Math.min(arr.length,legacyCount);
+  return finishIslands(arr);
+}
+function finishIslands(arr){
   // 最远的岛变成 Boss 岛
   let far = arr[0];
   for(const o of arr) if(Math.hypot(o.x-WORLD_W/2, o.y-WORLD_H/2) > Math.hypot(far.x-WORLD_W/2, far.y-WORLD_H/2)) far = o;
@@ -140,12 +185,21 @@ function makeIslands(legacyCount=16){
   assignIslandShapes(arr,near0,far);
   return arr;
 }
+// 必须在生成之前选定版本，未标版本的存档继续走原生成器。
+const savedMap=(()=>{
+  try{
+    const data=JSON.parse(localStorage.getItem(SAVE_KEY));
+    // v2 只生成 16 岛。即便补写过版本号，17 岛档也必须完整重放，不能截掉最后一岛。
+    if(data?.isl?.length===17)return {version:1,count:17};
+    if(data && data.mapVersion!==2)return {version:1,count:16};
+  }catch(e){}
+  return {version:2};
+})();
+const ringPlan=savedMap.version===2 ? ringMapPlan(mapSeed) : null;
 let islands;
 try{
   Math.random = seededRandom(mapSeed);
-  let count=16;
-  try{ if(JSON.parse(localStorage.getItem(SAVE_KEY))?.isl?.length===17) count=17; }catch(e){}
-  islands = makeIslands(count);
+  islands = ringPlan ? makeRingIslands(ringPlan) : makeIslands(savedMap.count);
 }finally{
   Math.random = REAL_RANDOM;
 }

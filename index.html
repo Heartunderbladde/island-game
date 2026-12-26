@@ -3302,10 +3302,11 @@ function insideIsland(o, x, y){
   if(o.lagoon && Math.hypot(x-o.x, y-o.y) < Math.max(0, o.lagoon.r-4)) return false;
   return true;
 }
-function sampleOn(o, inset){
+function sampleOn(o, inset, fortRng){
   if(o.shape) return maskLandPoint(o,inset);
   if(o.fortScale){
-    const c=o.fort.cells[ri(0,o.fort.cells.length-1)];
+    const cells=o.fort.cells;
+    const c=cells[fortRng ? Math.floor(fortRng()*cells.length) : ri(0,cells.length-1)];
     return fortWorld(o,c.x,c.y);
   }
   for(let i=0;i<10&&o.lobes.length;i++){
@@ -3418,7 +3419,8 @@ function setupPirateStrongholds(arr){
   const cx = WORLD_W / 2, cy = WORLD_H / 2;
   let near0 = arr[0];
   for(const o of arr) if(Math.hypot(o.x - cx, o.y - cy) < Math.hypot(near0.x - cx, near0.y - cy)) near0 = o;
-  const cands = arr.filter(o => !o.boss && o !== near0 && Math.hypot(o.x - cx, o.y - cy) >= 1500 && Math.hypot(o.x - cx, o.y - cy) <= 9200);
+  const cands = arr.filter(o => !o.boss && o !== near0 && (o.ring ||
+    (Math.hypot(o.x - cx, o.y - cy) >= 1500 && Math.hypot(o.x - cx, o.y - cy) <= 9200)));
   const lrng = seededRandom((mapSeed ^ 0x6a09e667) >>> 0);
   const lr = (a, b) => a + (b - a) * lrng(), lri = (a, b) => Math.floor(lr(a, b + 1));
   const landPt = (o, minDHome, maxDHome) => {
@@ -3431,10 +3433,10 @@ function setupPirateStrongholds(arr){
   };
   const chosen = [], angles = [-2.35, -0.75, 0.75, 2.35];
   const angDiff = (a, b) => { let d = Math.abs(a - b) % (Math.PI * 2); return d > Math.PI ? Math.PI * 2 - d : d; };
-  for(const targetA of angles){
+  for(const [index,targetA] of angles.entries()){
     let best = null, bestScore = Infinity;
     for(const o of cands){
-      if(chosen.indexOf(o) >= 0) continue;
+      if(chosen.includes(o) || (o.ring && o.ring!==[1,2,2,3][index])) continue;
       const a = Math.atan2(o.y - cy, o.x - cx);
       const s = angDiff(a, targetA) * 1000 + Math.hypot(o.x - cx, o.y - cy) * 0.02;
       if(s < bestScore){ bestScore = s; best = o; }
@@ -3477,10 +3479,40 @@ function setupPirateStrongholds(arr){
     o.coast={rOut:[],rIn:[]};
     o.trees=[];o.nodes=[];
     if(o.cavePos) o.cavePos={...o.cavePos};
+    // 要塞模板原有大小两档。新地图从同一档起放大，塔与后续增援按最终格距定位。
+    if(o.ring)o.R=384;
     setupFortress(o);
+    if(o.ring>1)scaleRingFort(o);
     o.campRank=0;
-    for(const b of o.beasts) setCampStrength(b,0);
+    for(const b of o.beasts) setCampStrength(b,0,undefined,o);
     addCampTowers(o);
+  }
+}
+function scaleRingFort(o){
+  const factor=1+.1*(o.ring-1);
+  o.R*=factor;
+  o.fortScale*=factor;
+  // 渔场与泊位按极坐标岸线寻岸，必须和格子碰撞同步缩放。
+  for(const radii of [o.coast.rOut,o.coast.rIn]){
+    for(let k=0;k<radii.length;k++)radii[k]*=factor;
+  }
+  // 从模板原坐标直接投影，避免浮点二次缩放使建筑与交互锚点分离。
+  const t=o.fort,center=fortTilePoint(o,t.center);
+  Object.assign(o.campCenter,center);Object.assign(o.campPos,center);
+  const ids={still:'pirate_tavern',forge:'black_sail_armory',depot:'pirate_loot_warehouse'};
+  for(const b of o.campBuildings){
+    const p=t.placements.find(p=>p.id===ids[b.type]);
+    Object.assign(b,fortWorld(o,p.x,p.y));
+  }
+  for(const [i,b] of o.beasts.entries()){
+    const {x,y}=fortTilePoint(o,t.guards[i]);
+    Object.assign(o.campGuardSpots[i],{x,y});
+    Object.assign(b,{x,y,tx:x,ty:y,homeX:x,homeY:y});
+  }
+  for(const q of o.treasure)Object.assign(q,fortWorld(o,q.u,q.v));
+  if(o.cavePos){
+    o.cavePos.x=o.x+(o.cavePos.x-o.x)*factor;
+    o.cavePos.y=o.y+(o.cavePos.y-o.y)*factor;
   }
 }
 function sampleOnLocal(o, lrng){
@@ -3494,10 +3526,11 @@ function sampleOnLocal(o, lrng){
 
 
 // 塔和枪手共用一条耐久，战斗坐标固定在塔脚，射击和人物绘制从塔台起算。
-function setCampStrength(b,g,hp){
+function setCampStrength(b,g,hp,o){
+  const factor=o?.ring===1 ? .85 : o?.ring===3 ? 1.2 : 1;
   b.growth=g;
-  b.maxHp=b.tower ? 34+Math.round(38*g) : 24+Math.round(26*g);
-  b.raiderDmg=b.tower ? 4+Math.round(5*g) : 5+Math.round(6*g);
+  b.maxHp=Math.round(factor*(b.tower ? 34+Math.round(38*g) : 24+Math.round(26*g)));
+  b.raiderDmg=Math.round(factor*(b.tower ? 4+Math.round(5*g) : 5+Math.round(6*g)));
   b.raidSpeed=28+5*g;
   b.hp=b.lastCampHp=Math.min(b.maxHp,hp??b.maxHp);
   if(b.tower){
@@ -3514,7 +3547,7 @@ function addCampTowers(o,saved){
     b.tower=p.role;
     b.platformHeight=Math.round(50*o.fortScale);
     b.atkT=.65;
-    setCampStrength(b,o.campRank,hp);
+    setCampStrength(b,o.campRank,hp,o);
     o.beasts.push(b);
   }
 }
@@ -3529,7 +3562,7 @@ function scaleCampDefenses(o,g){
     o.beasts.push(makeCampGuardObject(spot.x,spot.y,1,point[0]*FORT_TILE));
   }
   o.campRank=g;
-  for(const b of o.beasts) if(b.isCampPirate && b.hp>0) setCampStrength(b,g);
+  for(const b of o.beasts) if(b.isCampPirate && b.hp>0) setCampStrength(b,g,undefined,o);
 }
 
 // 占领后移出敌方设施列表，船长和炮弹都不再锁定它。存档仍按原三座设施的顺序写入。
@@ -3559,7 +3592,8 @@ function setupGuardianCaves(islands,startingIsland){
     if(!guardian.caveTarget) continue;
     const [x,y]=guardian.caveTarget;
     const distance=o=>Math.hypot(o.x-x,o.y-y);
-    const o=islands.filter(i=>i!==startingIsland && !i.boss && !i.pirateBase && !i.guardian)
+    const ring=guardian.id==='serpent'?2:3;
+    const o=islands.filter(i=>i!==startingIsland && !i.boss && !i.pirateBase && !i.guardian && (!i.ring || i.ring===ring))
       .sort((a,b)=>Number(a.cave)-Number(b.cave) || distance(a)-distance(b))[0];
     o.guardian=guardian;
     o.cave=true;
@@ -4089,6 +4123,48 @@ function addResourceNodes(o){
     }
   }
 }
+// v2 先用最终外接半径预留水道，再生成岛上内容。独立随机流使补选落点不影响资源。
+function ringMapPlan(seed){
+  const rng=seededRandom(seed^0x4e415554),range=(a,b)=>a+(b-a)*rng();
+  const sites=[],lairs=[],tau=Math.PI*2;
+  const r=range(165,195),angle=range(0,tau),d=r*1.56+range(85,130);
+  const start={ring:1,x:WORLD_W/2+Math.cos(angle)*d,y:WORLD_H/2+Math.sin(angle)*d,
+    r,baseRadius:r,R:r*1.56};
+  sites.push(start);
+  function position(ring,angle,inner,outer,R){
+    for(let i=0;i<512;i++){
+      const a=angle+range(-1,1)*(i<24 ? .21 : i<80 ? .55 : Math.PI),dist=range(inner,outer);
+      const x=start.x+Math.cos(a)*dist,y=start.y+Math.sin(a)*dist;
+      if(Math.min(x,WORLD_W-x,y,WORLD_H-y)<R+180)continue;
+      if(sites.some(q=>Math.hypot(x-q.x,y-q.y)<R+q.R+700))continue;
+      if(lairs.some(q=>Math.hypot(x-q.x,y-q.y)<R+1200))continue;
+      return {x,y,ring};
+    }
+    throw Error('海图没有可用水道：环 '+ring);
+  }
+  for(const [ring,count,inner,outer] of [[1,3,1880,2060],[2,5,3440,3670],[3,5,4950,5400],[4,2,6500,6850]]){
+    const angle=ring===4?range(-.6,.6):range(0,tau);
+    for(let i=0;i<count;i++){
+      // 原始面积决定林木与兽群数量，模板岸线在基础尺寸上逐环放大。
+      const r=range(200,425),baseRadius=(275+(r-200)*.1)*(1+(ring-1)*.1),R=baseRadius*1.56;
+      sites.push({...position(ring,angle+i*tau/count,inner,outer,R),r,baseRadius,R});
+    }
+    if(ring===3){
+      for(const a of [angle+tau*.1,angle+tau*.7])lairs.push(position(3,a,inner,outer,700));
+    }
+  }
+  return {sites,lairs};
+}
+function makeRingIslands(plan){
+  const arr=plan.sites.map(({x,y,r,ring,baseRadius},i)=>{
+    const o=makeIsland(x,y,r,ISLAND_TYPES[i%ISLAND_TYPES.length],NAMES[i%NAMES.length]);
+    organicizeIsland(o,i);
+    Object.assign(o,{ring,baseRadius,R:baseRadius});
+    return o;
+  });
+  return finishIslands(arr);
+}
+// v1 保持原始随机流、索引和岛屿分配。
 function makeIslands(legacyCount=16){
   const arr = [];
   let guard = 0;
@@ -4130,6 +4206,9 @@ function makeIslands(legacyCount=16){
   arr.forEach((o, i) => organicizeIsland(o, i));
   // 旧版 unshift 起始岛后会留下第 17 项。只在新地图截断，旧档保留全部索引。
   arr.length=Math.min(arr.length,legacyCount);
+  return finishIslands(arr);
+}
+function finishIslands(arr){
   // 最远的岛变成 Boss 岛
   let far = arr[0];
   for(const o of arr) if(Math.hypot(o.x-WORLD_W/2, o.y-WORLD_H/2) > Math.hypot(far.x-WORLD_W/2, far.y-WORLD_H/2)) far = o;
@@ -4153,12 +4232,21 @@ function makeIslands(legacyCount=16){
   assignIslandShapes(arr,near0,far);
   return arr;
 }
+// 必须在生成之前选定版本，未标版本的存档继续走原生成器。
+const savedMap=(()=>{
+  try{
+    const data=JSON.parse(localStorage.getItem(SAVE_KEY));
+    // v2 只生成 16 岛。即便补写过版本号，17 岛档也必须完整重放，不能截掉最后一岛。
+    if(data?.isl?.length===17)return {version:1,count:17};
+    if(data && data.mapVersion!==2)return {version:1,count:16};
+  }catch(e){}
+  return {version:2};
+})();
+const ringPlan=savedMap.version===2 ? ringMapPlan(mapSeed) : null;
 let islands;
 try{
   Math.random = seededRandom(mapSeed);
-  let count=16;
-  try{ if(JSON.parse(localStorage.getItem(SAVE_KEY))?.isl?.length===17) count=17; }catch(e){}
-  islands = makeIslands(count);
+  islands = ringPlan ? makeRingIslands(ringPlan) : makeIslands(savedMap.count);
 }finally{
   Math.random = REAL_RANDOM;
 }
@@ -4214,6 +4302,7 @@ function save(){
   try{
     hasSeaCoordinates();
     localStorage.setItem(SAVE_KEY, JSON.stringify({
+      mapVersion:savedMap.version,
       res: state.res, up: state.up, items: state.items, gear: state.gear,
       battleWounds: Object.keys(state.battleWounds).length?state.battleWounds:undefined,
       equip: state.equip, gearSeq: gearSeq, relics: state.relics,
@@ -4394,7 +4483,7 @@ function load(){
               if(!(hp>0)) return;
               const sp=co.campGuardSpots[gi%co.campGuardSpots.length];
               const b=makeCampGuardObject(sp.x,sp.y,hp,(i*31+gi*7)%10);
-              setCampStrength(b,co.campRank,hp);
+              setCampStrength(b,co.campRank,hp,co);
               co.beasts.push(b);
             });
             addCampTowers(co,def?.towers);
@@ -5797,7 +5886,7 @@ function desiredSiteTypes(o){
   const rng = buildSiteRng(Math.round(o.x * 7 + o.y * 13) + idx * 977);
   const base = RESOURCE_SLOT_TYPES.slice();
   for(let i = base.length - 1; i > 0; i--){ const j = Math.floor(rng() * (i + 1)); const tmp = base[i]; base[i] = base[j]; base[j] = tmp; }
-  const count = 3 + Math.floor(rng() * 3);
+  const count = o.ring ? Math.min(5,o.ring+1+Math.floor(rng()*2)) : 3+Math.floor(rng()*3);
   const out = base.slice(0, Math.min(count, 4));
   while(out.length < count) out.push(base[Math.floor(rng() * 4)]);
   return out;
@@ -5867,6 +5956,7 @@ function ensureBuildSites(o){
     return o.buildSites;
   }
   const types = desiredSiteTypes(o), usedB = new Set(), sites = [];
+  const fortRng=o.ring ? buildSiteRng(mapSeed^Math.round(o.x*7+o.y*13)) : null;
   const fixedObstacles = [...(o.campBuildings || [])];
   if(o.cavePos) fixedObstacles.push(o.cavePos);
   if(o.guardianGate) fixedObstacles.push(o.guardianGate);
@@ -5886,7 +5976,7 @@ function ensureBuildSites(o){
     if(!pt){
       let fallback = null, clearance = -1;
       for(let attempt = 0; attempt < 160; attempt++){
-        const c = sampleOn(o, 24);
+        const c = sampleOn(o, 24, fortRng);
         const d = Math.min(100, ...[...fixedObstacles,...sites,...o.buildings.map(b=>b.pos).filter(Boolean)].map(q=>Math.hypot(q.x-c.x,q.y-c.y)));
         if(d>clearance){ fallback=c; clearance=d; }
         const relax = attempt >= 90;
@@ -7814,7 +7904,7 @@ function flushDeferredTutorialBeasts(){
   for(const o of islands){
     if(!o.deferredBeasts || !o.deferredBeasts.length) continue;
     for(const b of o.deferredBeasts){
-      const p = sampleOn(o, 10), hp = beastGrowthStats().hp;
+      const p = sampleOn(o, 10), hp = islandBeastStats(o).hp;
       b.x = b.tx = p.x; b.y = b.ty = p.y; b.hp = b.maxHp = hp;
       b.aggro = false; b.wt = 0; b.cool = 0; b.atkT = rnd(0.2, 0.8); b.route = null; b.crossing = false;
       o.beasts.push(b);
@@ -7916,6 +8006,12 @@ function approachLandTarget(o,f,target,speed,dt,rangedRange=0){
   return range;
 }
 
+function islandBeastStats(o){
+  const stats=beastGrowthStats();
+  if(!o.ring || o.ring===1)return stats;
+  const factor=1+.12*(o.ring-1);
+  return {...stats,hp:Math.round(stats.hp*factor),dmg:stats.dmg*factor};
+}
 function updateBeasts(dt){
   flushDeferredTutorialBeasts();
   for(const o of islands){
@@ -7935,9 +8031,10 @@ function updateBeasts(dt){
     if(!Number.isFinite(b.tx)||!Number.isFinite(b.ty)||!insideIsland(o,b.tx,b.ty)){b.tx=b.x;b.ty=b.y}
     const boss = !!b.isBoss;
     const finalBoss = !!b.isFinal;
-    const bs = !boss && !b.isRaider ? beastGrowthStats() : null;
+    const bs = !boss && !b.isRaider ? islandBeastStats(o) : null;
     if(bs){
-      if(b.hp > 0 && b.maxHp && bs.hp > b.maxHp) b.hp += bs.hp-b.maxHp;
+      const previous=b.maxHp ?? (o.ring ? 4 : bs.hp);
+      if(b.hp > 0 && bs.hp > previous) b.hp += bs.hp-previous;
       b.maxHp = bs.hp; b.growth = bs.g;
     }
     // Boss 与登岛海盗主动索敌；普通陆兽随成长平滑提高警戒与追击
@@ -9563,7 +9660,7 @@ function monsterBody(m){
 const BOSS_LEASH_RADIUS = 620;
 const seaGuardians = MONSTER_TYPES.filter(t=>!t.caveTarget);
 const bossLairs = seaGuardians.map((type, i) => ({
-  type, x: i ? 13200 : 2800, y: 2500, respawnT: 0
+  type, ...(ringPlan ? ringPlan.lairs[i] : {x:i ? 13200 : 2800,y:2500}), respawnT: 0
 }));
 let roamingBossReadyDay = 4;
 // 巢穴位置固定；若某张旧地图恰好在这里生成了岛，只沿最近岸线向外推，不消耗随机数

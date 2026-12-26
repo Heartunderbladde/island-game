@@ -11,7 +11,8 @@ function setupGuardianCaves(islands,startingIsland){
     if(!guardian.caveTarget) continue;
     const [x,y]=guardian.caveTarget;
     const distance=o=>Math.hypot(o.x-x,o.y-y);
-    const o=islands.filter(i=>i!==startingIsland && !i.boss && !i.pirateBase && !i.guardian)
+    const ring=guardian.id==='serpent'?2:3;
+    const o=islands.filter(i=>i!==startingIsland && !i.boss && !i.pirateBase && !i.guardian && (!i.ring || i.ring===ring))
       .sort((a,b)=>Number(a.cave)-Number(b.cave) || distance(a)-distance(b))[0];
     o.guardian=guardian;
     o.cave=true;

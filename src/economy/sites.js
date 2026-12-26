@@ -30,7 +30,7 @@ function desiredSiteTypes(o){
   const rng = buildSiteRng(Math.round(o.x * 7 + o.y * 13) + idx * 977);
   const base = RESOURCE_SLOT_TYPES.slice();
   for(let i = base.length - 1; i > 0; i--){ const j = Math.floor(rng() * (i + 1)); const tmp = base[i]; base[i] = base[j]; base[j] = tmp; }
-  const count = 3 + Math.floor(rng() * 3);
+  const count = o.ring ? Math.min(5,o.ring+1+Math.floor(rng()*2)) : 3+Math.floor(rng()*3);
   const out = base.slice(0, Math.min(count, 4));
   while(out.length < count) out.push(base[Math.floor(rng() * 4)]);
   return out;
@@ -100,6 +100,7 @@ function ensureBuildSites(o){
     return o.buildSites;
   }
   const types = desiredSiteTypes(o), usedB = new Set(), sites = [];
+  const fortRng=o.ring ? buildSiteRng(mapSeed^Math.round(o.x*7+o.y*13)) : null;
   const fixedObstacles = [...(o.campBuildings || [])];
   if(o.cavePos) fixedObstacles.push(o.cavePos);
   if(o.guardianGate) fixedObstacles.push(o.guardianGate);
@@ -119,7 +120,7 @@ function ensureBuildSites(o){
     if(!pt){
       let fallback = null, clearance = -1;
       for(let attempt = 0; attempt < 160; attempt++){
-        const c = sampleOn(o, 24);
+        const c = sampleOn(o, 24, fortRng);
         const d = Math.min(100, ...[...fixedObstacles,...sites,...o.buildings.map(b=>b.pos).filter(Boolean)].map(q=>Math.hypot(q.x-c.x,q.y-c.y)));
         if(d>clearance){ fallback=c; clearance=d; }
         const relax = attempt >= 90;

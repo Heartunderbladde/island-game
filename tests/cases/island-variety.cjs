@@ -29,7 +29,7 @@ module.exports=async({run,p})=>{
           check(!maskPlayerBerth(o,WORLD_W/2,WORLD_H/2,26),'start outside docking range');
           check(Math.abs(o.R/o.baseRadius-1.3*1.2)<1e-6,'natural islands grow another 20%');
         }
-        if(mapSeed!==1 || count!==16) continue;
+        if(o.ring || mapSeed!==1 || count!==16) continue;
         if(!o.shape){
           check(o.R===radii[i] && o.fortScale===radii[i]/512,'original fortress');
           continue;
@@ -147,11 +147,17 @@ module.exports=async({run,p})=>{
     old.buildings=[{type:'lumber',level:3,pos:{x:1,y:1}}];
     old.garrison=1;old.dock=true;old.dockPos={x:0,y:0};old.caveExplored=true;
     old.cave=true;old.cavePos={x:1,y:1};old.caveCd=120;
-    const other=islands.findIndex(o=>o.shape && o.cave);
+    // 用同一地图种子的旧版索引构造无版本 17 岛档，不能向 v2 人为追加一岛。
+    delete d.mapVersion;
+    let legacy;
+    try{Math.random=seededRandom(mapSeed);legacy=makeIslands(17)}finally{Math.random=random}
+    d.isl=legacy.map(o=>({}));
+    d.isl[0]=old;
+    const other=legacy.findIndex(o=>o.shape && o.cave);
     check(other>=0,'ordinary cave survives');
     d.isl[other].caveCd=90;
     old.sites.forEach(s=>s.x=s.y=1);
-    d.isl.push({stock:{wood:27},caveExplored:true});
+    Object.assign(d.isl[16],{stock:{wood:27},caveExplored:true});
     suppressSave=true;
     localStorage.setItem(SAVE_KEY,JSON.stringify(d));
   });

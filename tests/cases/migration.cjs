@@ -2,6 +2,15 @@
 // Extracted from the former single-file harness; keep checks in this file.
 module.exports = async (ctx) => {
   const { p, run } = ctx;
+  // 先加载真实旧地图，再按旧岛索引设置港口与航线。
+  await run(()=>{
+    save();
+    const d=JSON.parse(localStorage.getItem(SAVE_KEY));
+    delete d.mapVersion;
+    d.isl=Array.from({length:16},()=>({}));
+    suppressSave=true;localStorage.setItem(SAVE_KEY,JSON.stringify(d));
+  });
+  await p.reload();
   const index = await run(() => {
     save();
     const d = JSON.parse(localStorage.getItem(SAVE_KEY));

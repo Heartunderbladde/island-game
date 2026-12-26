@@ -19,7 +19,7 @@ function monsterBody(m){
 const BOSS_LEASH_RADIUS = 620;
 const seaGuardians = MONSTER_TYPES.filter(t=>!t.caveTarget);
 const bossLairs = seaGuardians.map((type, i) => ({
-  type, x: i ? 13200 : 2800, y: 2500, respawnT: 0
+  type, ...(ringPlan ? ringPlan.lairs[i] : {x:i ? 13200 : 2800,y:2500}), respawnT: 0
 }));
 let roamingBossReadyDay = 4;
 // 巢穴位置固定；若某张旧地图恰好在这里生成了岛，只沿最近岸线向外推，不消耗随机数

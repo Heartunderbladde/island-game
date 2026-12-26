@@ -92,6 +92,12 @@ function approachLandTarget(o,f,target,speed,dt,rangedRange=0){
   return range;
 }
 
+function islandBeastStats(o){
+  const stats=beastGrowthStats();
+  if(!o.ring || o.ring===1)return stats;
+  const factor=1+.12*(o.ring-1);
+  return {...stats,hp:Math.round(stats.hp*factor),dmg:stats.dmg*factor};
+}
 function updateBeasts(dt){
   flushDeferredTutorialBeasts();
   for(const o of islands){
@@ -111,9 +117,10 @@ function updateBeasts(dt){
     if(!Number.isFinite(b.tx)||!Number.isFinite(b.ty)||!insideIsland(o,b.tx,b.ty)){b.tx=b.x;b.ty=b.y}
     const boss = !!b.isBoss;
     const finalBoss = !!b.isFinal;
-    const bs = !boss && !b.isRaider ? beastGrowthStats() : null;
+    const bs = !boss && !b.isRaider ? islandBeastStats(o) : null;
     if(bs){
-      if(b.hp > 0 && b.maxHp && bs.hp > b.maxHp) b.hp += bs.hp-b.maxHp;
+      const previous=b.maxHp ?? (o.ring ? 4 : bs.hp);
+      if(b.hp > 0 && bs.hp > previous) b.hp += bs.hp-previous;
       b.maxHp = bs.hp; b.growth = bs.g;
     }
     // Boss 与登岛海盗主动索敌；普通陆兽随成长平滑提高警戒与追击

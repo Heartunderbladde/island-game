@@ -196,7 +196,7 @@ function flushDeferredTutorialBeasts(){
   for(const o of islands){
     if(!o.deferredBeasts || !o.deferredBeasts.length) continue;
     for(const b of o.deferredBeasts){
-      const p = sampleOn(o, 10), hp = beastGrowthStats().hp;
+      const p = sampleOn(o, 10), hp = islandBeastStats(o).hp;
       b.x = b.tx = p.x; b.y = b.ty = p.y; b.hp = b.maxHp = hp;
       b.aggro = false; b.wt = 0; b.cool = 0; b.atkT = rnd(0.2, 0.8); b.route = null; b.crossing = false;
       o.beasts.push(b);

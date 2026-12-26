@@ -15,7 +15,8 @@ function setupPirateStrongholds(arr){
   const cx = WORLD_W / 2, cy = WORLD_H / 2;
   let near0 = arr[0];
   for(const o of arr) if(Math.hypot(o.x - cx, o.y - cy) < Math.hypot(near0.x - cx, near0.y - cy)) near0 = o;
-  const cands = arr.filter(o => !o.boss && o !== near0 && Math.hypot(o.x - cx, o.y - cy) >= 1500 && Math.hypot(o.x - cx, o.y - cy) <= 9200);
+  const cands = arr.filter(o => !o.boss && o !== near0 && (o.ring ||
+    (Math.hypot(o.x - cx, o.y - cy) >= 1500 && Math.hypot(o.x - cx, o.y - cy) <= 9200)));
   const lrng = seededRandom((mapSeed ^ 0x6a09e667) >>> 0);
   const lr = (a, b) => a + (b - a) * lrng(), lri = (a, b) => Math.floor(lr(a, b + 1));
   const landPt = (o, minDHome, maxDHome) => {
@@ -28,10 +29,10 @@ function setupPirateStrongholds(arr){
   };
   const chosen = [], angles = [-2.35, -0.75, 0.75, 2.35];
   const angDiff = (a, b) => { let d = Math.abs(a - b) % (Math.PI * 2); return d > Math.PI ? Math.PI * 2 - d : d; };
-  for(const targetA of angles){
+  for(const [index,targetA] of angles.entries()){
     let best = null, bestScore = Infinity;
     for(const o of cands){
-      if(chosen.indexOf(o) >= 0) continue;
+      if(chosen.includes(o) || (o.ring && o.ring!==[1,2,2,3][index])) continue;
       const a = Math.atan2(o.y - cy, o.x - cx);
       const s = angDiff(a, targetA) * 1000 + Math.hypot(o.x - cx, o.y - cy) * 0.02;
       if(s < bestScore){ bestScore = s; best = o; }
@@ -74,10 +75,40 @@ function setupPirateStrongholds(arr){
     o.coast={rOut:[],rIn:[]};
     o.trees=[];o.nodes=[];
     if(o.cavePos) o.cavePos={...o.cavePos};
+    // 要塞模板原有大小两档。新地图从同一档起放大，塔与后续增援按最终格距定位。
+    if(o.ring)o.R=384;
     setupFortress(o);
+    if(o.ring>1)scaleRingFort(o);
     o.campRank=0;
-    for(const b of o.beasts) setCampStrength(b,0);
+    for(const b of o.beasts) setCampStrength(b,0,undefined,o);
     addCampTowers(o);
+  }
+}
+function scaleRingFort(o){
+  const factor=1+.1*(o.ring-1);
+  o.R*=factor;
+  o.fortScale*=factor;
+  // 渔场与泊位按极坐标岸线寻岸，必须和格子碰撞同步缩放。
+  for(const radii of [o.coast.rOut,o.coast.rIn]){
+    for(let k=0;k<radii.length;k++)radii[k]*=factor;
+  }
+  // 从模板原坐标直接投影，避免浮点二次缩放使建筑与交互锚点分离。
+  const t=o.fort,center=fortTilePoint(o,t.center);
+  Object.assign(o.campCenter,center);Object.assign(o.campPos,center);
+  const ids={still:'pirate_tavern',forge:'black_sail_armory',depot:'pirate_loot_warehouse'};
+  for(const b of o.campBuildings){
+    const p=t.placements.find(p=>p.id===ids[b.type]);
+    Object.assign(b,fortWorld(o,p.x,p.y));
+  }
+  for(const [i,b] of o.beasts.entries()){
+    const {x,y}=fortTilePoint(o,t.guards[i]);
+    Object.assign(o.campGuardSpots[i],{x,y});
+    Object.assign(b,{x,y,tx:x,ty:y,homeX:x,homeY:y});
+  }
+  for(const q of o.treasure)Object.assign(q,fortWorld(o,q.u,q.v));
+  if(o.cavePos){
+    o.cavePos.x=o.x+(o.cavePos.x-o.x)*factor;
+    o.cavePos.y=o.y+(o.cavePos.y-o.y)*factor;
   }
 }
 function sampleOnLocal(o, lrng){
@@ -91,10 +122,11 @@ function sampleOnLocal(o, lrng){
 
 
 // 塔和枪手共用一条耐久，战斗坐标固定在塔脚，射击和人物绘制从塔台起算。
-function setCampStrength(b,g,hp){
+function setCampStrength(b,g,hp,o){
+  const factor=o?.ring===1 ? .85 : o?.ring===3 ? 1.2 : 1;
   b.growth=g;
-  b.maxHp=b.tower ? 34+Math.round(38*g) : 24+Math.round(26*g);
-  b.raiderDmg=b.tower ? 4+Math.round(5*g) : 5+Math.round(6*g);
+  b.maxHp=Math.round(factor*(b.tower ? 34+Math.round(38*g) : 24+Math.round(26*g)));
+  b.raiderDmg=Math.round(factor*(b.tower ? 4+Math.round(5*g) : 5+Math.round(6*g)));
   b.raidSpeed=28+5*g;
   b.hp=b.lastCampHp=Math.min(b.maxHp,hp??b.maxHp);
   if(b.tower){
@@ -111,7 +143,7 @@ function addCampTowers(o,saved){
     b.tower=p.role;
     b.platformHeight=Math.round(50*o.fortScale);
     b.atkT=.65;
-    setCampStrength(b,o.campRank,hp);
+    setCampStrength(b,o.campRank,hp,o);
     o.beasts.push(b);
   }
 }
@@ -126,7 +158,7 @@ function scaleCampDefenses(o,g){
     o.beasts.push(makeCampGuardObject(spot.x,spot.y,1,point[0]*FORT_TILE));
   }
   o.campRank=g;
-  for(const b of o.beasts) if(b.isCampPirate && b.hp>0) setCampStrength(b,g);
+  for(const b of o.beasts) if(b.isCampPirate && b.hp>0) setCampStrength(b,g,undefined,o);
 }
 
 // 占领后移出敌方设施列表，船长和炮弹都不再锁定它。存档仍按原三座设施的顺序写入。

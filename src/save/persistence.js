@@ -3,6 +3,7 @@ function save(){
   try{
     hasSeaCoordinates();
     localStorage.setItem(SAVE_KEY, JSON.stringify({
+      mapVersion:savedMap.version,
       res: state.res, up: state.up, items: state.items, gear: state.gear,
       battleWounds: Object.keys(state.battleWounds).length?state.battleWounds:undefined,
       equip: state.equip, gearSeq: gearSeq, relics: state.relics,
@@ -183,7 +184,7 @@ function load(){
               if(!(hp>0)) return;
               const sp=co.campGuardSpots[gi%co.campGuardSpots.length];
               const b=makeCampGuardObject(sp.x,sp.y,hp,(i*31+gi*7)%10);
-              setCampStrength(b,co.campRank,hp);
+              setCampStrength(b,co.campRank,hp,co);
               co.beasts.push(b);
             });
             addCampTowers(co,def?.towers);

@@ -178,10 +178,11 @@ function insideIsland(o, x, y){
   if(o.lagoon && Math.hypot(x-o.x, y-o.y) < Math.max(0, o.lagoon.r-4)) return false;
   return true;
 }
-function sampleOn(o, inset){
+function sampleOn(o, inset, fortRng){
   if(o.shape) return maskLandPoint(o,inset);
   if(o.fortScale){
-    const c=o.fort.cells[ri(0,o.fort.cells.length-1)];
+    const cells=o.fort.cells;
+    const c=cells[fortRng ? Math.floor(fortRng()*cells.length) : ri(0,cells.length-1)];
     return fortWorld(o,c.x,c.y);
   }
   for(let i=0;i<10&&o.lobes.length;i++){
