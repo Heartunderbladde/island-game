@@ -80,6 +80,7 @@ function updatePirates(dt){
       const t = b.target;
       const hit = (pirateTargetValid(t) || t === boat) && Math.hypot(b.tx-t.x, b.ty-t.y) < 10;
       if(hit){
+        cannonBurst('hull',b.tx,b.ty,{lethal:t.hp<=(b.dmg||4)});
         if(t === boat){
           const dmg = b.dmg || 4;
           boat.hp -= dmg;
@@ -94,6 +95,7 @@ function updatePirates(dt){
           damageShip(t, b.dmg || 4, '海盗船');
         }
       } else {
+        cannonBurst('water',b.tx,b.ty);
         flashes.push({x: b.tx, y: b.ty, r: 3, life: 0.2, color: '200,220,255'});
       }
       continue;

@@ -8282,6 +8282,7 @@ function fireCannon(){
   lastFireT = 0.12;
   cannonballs.push({x: boat.x, y: boat.y, dx: Math.cos(a), dy: Math.sin(a),
                     speed: 110, traveled: 0, range: 150});
+  cannonMuzzle(a);
   SFX.play('cannon');
 }
 
@@ -8566,6 +8567,8 @@ function updateShotFeedback(dt){
 }
 function drawHitFlash(e,x,y,r){if(e&&e.flashT>0){ctx.save();ctx.globalAlpha=Math.min(0.65,e.flashT*3);ctx.fillStyle='#fff';ell(x,y-3,r,r*0.7);ctx.restore()}}
 function cannonHitFeedback(hit,dealt,x,y){
+  const kind=hit.isPirate?'hull':hit.isMonster?'sea':'hide';
+  cannonBurst(kind,x,y,{strong:hit.boss||hit.isBoss,lethal:hit.hp<=0});
   hitMarkerT=0.28;hit.flashT=0.22;hit.hpFlashT=1.2;
   flashes.push({x,y,r:8,life:0.35,color:'255,230,150'});
   sparkBurst(x,y,'#ffd94a',8);
@@ -8576,6 +8579,7 @@ function monsterInSight(m,x,y){
   return Math.hypot(m.x-x,m.y+body.cy-y)<body.r;
 }
 function updateCannonballs(dt){
+  tickCannonBursts(dt);
   cannonT = Math.max(0, cannonT - dt);
   updateAutoFire();
   lastFireT = Math.max(0, lastFireT - dt);
@@ -8602,6 +8606,7 @@ function updateCannonballs(dt){
     if(hit){
       if(hit.isCampBuilding){
         damageCampBuilding(hitIsland,hit,cannonDmg(),null);
+        cannonBurst('stone',ball.x,ball.y,{lethal:hit.hp<=0});
         cannonballs.splice(i,1);
         continue;
       }
@@ -8621,6 +8626,7 @@ function updateCannonballs(dt){
     }
     if(ball.traveled >= ball.range){
       flashes.push({x: ball.x, y: ball.y, r: 5, life: 0.3, color: '140,220,255'});
+      cannonBurst('water',ball.x,ball.y);
       SFX.play('splash');
       cannonballs.splice(i, 1);
     }
@@ -9331,6 +9337,7 @@ function updatePirates(dt){
       const t = b.target;
       const hit = (pirateTargetValid(t) || t === boat) && Math.hypot(b.tx-t.x, b.ty-t.y) < 10;
       if(hit){
+        cannonBurst('hull',b.tx,b.ty,{lethal:t.hp<=(b.dmg||4)});
         if(t === boat){
           const dmg = b.dmg || 4;
           boat.hp -= dmg;
@@ -9345,6 +9352,7 @@ function updatePirates(dt){
           damageShip(t, b.dmg || 4, '海盗船');
         }
       } else {
+        cannonBurst('water',b.tx,b.ty);
         flashes.push({x: b.tx, y: b.ty, r: 3, life: 0.2, color: '200,220,255'});
       }
       continue;
@@ -12390,6 +12398,106 @@ function buildBurst(x, y){
   SFX.play('buildup');
 }
 
+// 一次爆炸只存一个起点。碎片按序号和寿命推算轨迹，不占用掉落/战斗的随机流。
+const cannonBursts=[];
+const cannonDebris={
+  muzzle:['#fff1b2','#ff903e'],water:['#cbfaff','#6abcf0'],
+  hull:['#d38943','#ffde91'],stone:['#b3b3ac','#efe2c3'],
+  hide:['#f7ae72','#deb069'],sea:['#5bc4ce','#ccf6dd']
+};
+let cannonKickAngle=0;
+function cannonBurst(kind,x,y,{angle=0,strong=false,lethal=false}={}){
+  if(cannonBursts.length>=20)cannonBursts.shift();
+  const duration=lethal ? .52 : kind==='muzzle' ? .32 : .42;
+  cannonBursts.push({kind,x,y,angle,strong,lethal,age:0,duration});
+}
+function cannonMuzzle(a){
+  // 船体近似矩形，船首比舷侧多伸出几格。只沿射线移动火光起点。
+  const {L,W}=boatHullDims(state.up.hull),local=a-(boat.angle||0);
+  const c=Math.cos(local),s=Math.sin(local);
+  const r=1/Math.max(Math.abs(c)/(L/2+(c>0?3:0)),Math.abs(s)/(W/2));
+  cannonKickAngle=a;
+  cannonBurst('muzzle',boat.x+Math.cos(a)*r,boat.y+Math.sin(a)*r,{angle:a});
+}
+function tickCannonBursts(dt){
+  for(let i=cannonBursts.length-1;i>=0;i--){
+    const e=cannonBursts[i];
+    if((e.age+=dt)>=e.duration)cannonBursts.splice(i,1);
+  }
+}
+function drawCannonBursts(){
+  if(!cannonBursts.length)return;
+  const px=tideBrush(ctx,false);
+  for(const e of cannonBursts){
+    const x=Math.round(e.x-cam.x),y=Math.round(e.y-cam.y);
+    if(x<-40||y<-40||x>viewW()+40||y>viewH()+40)continue;
+    const f=e.age/e.duration,fade=1-f,water=e.kind==='water',muzzle=e.kind==='muzzle';
+    const scale=e.lethal?1.46:e.strong?1.24:1;
+    ctx.save();ctx.translate(x,y);
+    const [dark,light]=cannonDebris[e.kind];
+    // 扁平水纹，命中则为间断冲击环。炮焰沿弹道喷出。
+    if(!muzzle){
+      const r=(3+Math.sqrt(f)*14)*scale;
+      ctx.globalAlpha=.82*fade;
+      for(let i=0;i<24;i++){
+        const a=i*Math.PI/12;
+        px(water?light:'#ffdc96',Math.cos(a)*r,Math.sin(a)*r*(water ? .38 : .83),2,1);
+        if(water&&f>.25)px(dark,Math.cos(a)*r*.64,Math.sin(a)*r*.22,2);
+      }
+    }
+    if(!water){
+      ctx.globalAlpha=.54*fade;
+      for(let i=0;i<4;i++){
+        const a=muzzle?e.angle+(i-1.5)*.43:i*1.85;
+        const sx=Math.cos(a)*(4+9*f),sy=Math.sin(a)*(4+7*f)-7*f;
+        const w=2+Math.floor(f*3);
+        const smoke=i%2?'#646572':'#cbc3b0';
+        px(smoke,sx-w,sy-w+1,w*2,w*2-2);
+        px(smoke,sx-w+1,sy-w,w*2-2,w*2);
+        px('#f3dfbf',sx-w+1,sy-w,w,1);
+      }
+    }
+    ctx.globalAlpha=Math.min(1,fade*1.8);
+    const n=e.lethal?18:e.strong?14:muzzle?8:11;
+    for(let i=0;i<n;i++){
+      const a=muzzle?e.angle+(i%5-2)*.26:water?-2.8+i*.24:i*2.4;
+      const d=(4+i%3+Math.sqrt(f)*(8+i%5*2))*scale;
+      const dx=Math.cos(a)*d,dy=Math.sin(a)*d+f*f*(water?14:7);
+      if(i%3===1){
+        if(e.kind==='hull')px('#b27041',dx,dy,4,1);
+        if(e.kind==='stone')px('#837772',dx,dy,3,3);
+        if(e.kind==='sea')px('#96f1eb',dx,dy-4,1,5);
+        if(e.kind==='hide')px('#d96d44',dx,dy+2,2,2);
+      }
+      px(i%2?light:dark,dx,dy,i%3?2:1,water?3:2);
+      if(!water&&i%3===0)px('#ff963f',dx*.8,dy*.8,2);
+    }
+    if(f<.38){
+      const size=Math.ceil((1-f/.38)*4*scale);
+      if(muzzle){
+        // 沿弹道逐格收窄，斜射也保持像素边缘。
+        const dx=Math.cos(e.angle),dy=Math.sin(e.angle);
+        for(let i=size*3;i>=0;i--){
+          const w=1+Math.floor((size*3-i)/4);
+          px('#f87d2c',dx*i-w,dy*i-w,w*2,w*2);
+        }
+        for(const side of [-1,1]){
+          px('#ffa336',size*(dx-dy*side)-1,size*(dy+dx*side)-1,3,3);
+        }
+        for(let i=size*2;i>=0;i--)px(i>size?'#ffd561':'#fff9db',dx*i-1,dy*i-1,3,3);
+      }else{
+        const rim=water?'#94deff':'#f87d2c',core=water?'#e2feff':'#ffd561';
+        px(rim,-size-2,-1,size*2+4,3);
+        px(rim,-1,-size-2,3,size+2+(water?1:size));
+        px(core,-size,-2,size*2,4);
+        px(core,-2,-size,4,water?size:size*2);
+        px('#fff9db',-1,-2,2,4);
+        px('#fff9db',-2,-1,4,2);
+      }
+    }
+    ctx.restore();
+  }
+}
 // ================= 渲染 =================
 function ell(x, y, rx, ry){
   ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI*2); ctx.fill();
@@ -14324,7 +14432,10 @@ function drawBowFoam(L,W,t){
   ctx.restore();
 }
 function drawBoat(t){
-  const bob=state.docked?Math.sin(t*2):0,bx=Math.round(boat.x-cam.x),by=Math.round(boat.y-cam.y+bob);
+  const bob=state.docked?Math.sin(t*2):0;
+  const kick=2.5*lastFireT/.12;
+  const bx=Math.round(boat.x-cam.x-Math.cos(cannonKickAngle)*kick);
+  const by=Math.round(boat.y-cam.y+bob-Math.sin(cannonKickAngle)*kick);
   const hl=state.up.hull,sl=state.up.sail,{L,W}=boatHullDims(hl);
   const hullAngle=Number.isFinite(boat.angle)?boat.angle:0;
   ctx.save();ctx.globalAlpha=.24;ctx.fillStyle='#06243f';ell(bx,by+W*0.28,L*.56,W*.74);ctx.restore();
@@ -14340,7 +14451,6 @@ function drawBoat(t){
       ctx.fillStyle='#1a2028';ctx.fillRect(cx-1,Math.round(W/2-3),4,3);
       ctx.fillStyle='#3a3a42';ctx.fillRect(cx,Math.round(W/2-3),2,2);
       ctx.fillStyle='#22222a';ctx.fillRect(cx,Math.round(W/2-1),2,2);ctx.fillStyle='#b0b0b8';ctx.fillRect(cx,Math.round(W/2-3),2,1);
-      if(lastFireT>0){ctx.fillStyle='#ffd94a';ctx.fillRect(cx-1,Math.round(W/2+1),3,2);ctx.fillStyle='#ff8a3a';ctx.fillRect(cx,Math.round(W/2+3),1,1)}
     }
   }
   if(boat.leak){ctx.fillStyle='rgba(80,160,230,.8)';ctx.fillRect(Math.round(-L/2+2),Math.round(W/2-2),3,2);ctx.fillRect(Math.round(-L/2+4),Math.round(W/2),1,2)}
@@ -15696,6 +15806,7 @@ function render(t){
   drawRallyDust(t);
   if(state.docked) for(const c of crew) drawCrew(c, t);
   drawRallyFlag(t);
+  drawCannonBursts();
   if(state.docked) drawCaptainLasso();
   // 移动瞄准/射击后短暂显示；面板打开或停止操作后完全隐藏
   const touchAiming=mobileMode&&touchPts.size===1;

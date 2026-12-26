@@ -279,6 +279,8 @@ function updateShotFeedback(dt){
 }
 function drawHitFlash(e,x,y,r){if(e&&e.flashT>0){ctx.save();ctx.globalAlpha=Math.min(0.65,e.flashT*3);ctx.fillStyle='#fff';ell(x,y-3,r,r*0.7);ctx.restore()}}
 function cannonHitFeedback(hit,dealt,x,y){
+  const kind=hit.isPirate?'hull':hit.isMonster?'sea':'hide';
+  cannonBurst(kind,x,y,{strong:hit.boss||hit.isBoss,lethal:hit.hp<=0});
   hitMarkerT=0.28;hit.flashT=0.22;hit.hpFlashT=1.2;
   flashes.push({x,y,r:8,life:0.35,color:'255,230,150'});
   sparkBurst(x,y,'#ffd94a',8);

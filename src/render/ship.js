@@ -286,7 +286,10 @@ function drawBowFoam(L,W,t){
   ctx.restore();
 }
 function drawBoat(t){
-  const bob=state.docked?Math.sin(t*2):0,bx=Math.round(boat.x-cam.x),by=Math.round(boat.y-cam.y+bob);
+  const bob=state.docked?Math.sin(t*2):0;
+  const kick=2.5*lastFireT/.12;
+  const bx=Math.round(boat.x-cam.x-Math.cos(cannonKickAngle)*kick);
+  const by=Math.round(boat.y-cam.y+bob-Math.sin(cannonKickAngle)*kick);
   const hl=state.up.hull,sl=state.up.sail,{L,W}=boatHullDims(hl);
   const hullAngle=Number.isFinite(boat.angle)?boat.angle:0;
   ctx.save();ctx.globalAlpha=.24;ctx.fillStyle='#06243f';ell(bx,by+W*0.28,L*.56,W*.74);ctx.restore();
@@ -302,7 +305,6 @@ function drawBoat(t){
       ctx.fillStyle='#1a2028';ctx.fillRect(cx-1,Math.round(W/2-3),4,3);
       ctx.fillStyle='#3a3a42';ctx.fillRect(cx,Math.round(W/2-3),2,2);
       ctx.fillStyle='#22222a';ctx.fillRect(cx,Math.round(W/2-1),2,2);ctx.fillStyle='#b0b0b8';ctx.fillRect(cx,Math.round(W/2-3),2,1);
-      if(lastFireT>0){ctx.fillStyle='#ffd94a';ctx.fillRect(cx-1,Math.round(W/2+1),3,2);ctx.fillStyle='#ff8a3a';ctx.fillRect(cx,Math.round(W/2+3),1,1)}
     }
   }
   if(boat.leak){ctx.fillStyle='rgba(80,160,230,.8)';ctx.fillRect(Math.round(-L/2+2),Math.round(W/2-2),3,2);ctx.fillRect(Math.round(-L/2+4),Math.round(W/2),1,2)}

@@ -3,6 +3,7 @@ function monsterInSight(m,x,y){
   return Math.hypot(m.x-x,m.y+body.cy-y)<body.r;
 }
 function updateCannonballs(dt){
+  tickCannonBursts(dt);
   cannonT = Math.max(0, cannonT - dt);
   updateAutoFire();
   lastFireT = Math.max(0, lastFireT - dt);
@@ -29,6 +30,7 @@ function updateCannonballs(dt){
     if(hit){
       if(hit.isCampBuilding){
         damageCampBuilding(hitIsland,hit,cannonDmg(),null);
+        cannonBurst('stone',ball.x,ball.y,{lethal:hit.hp<=0});
         cannonballs.splice(i,1);
         continue;
       }
@@ -48,6 +50,7 @@ function updateCannonballs(dt){
     }
     if(ball.traveled >= ball.range){
       flashes.push({x: ball.x, y: ball.y, r: 5, life: 0.3, color: '140,220,255'});
+      cannonBurst('water',ball.x,ball.y);
       SFX.play('splash');
       cannonballs.splice(i, 1);
     }
