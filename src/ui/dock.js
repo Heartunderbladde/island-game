@@ -189,7 +189,8 @@ function builtCard(o,bi){
   const short=cost&&!canAfford(cost);
   const missing=BUILDINGS[b.type].inputs&&buildingIsActive(b)&&recipeMissing(BUILDINGS[b.type],o).length;
   const status=b.construction?'施工中':missing?'缺原料':maxed?'已满级':locked?'需研究':short?'缺材料':'可升级';
-  const reason=locked?'需先研究「'+TECHS.carpentry.name+'」':short?'升级材料不足':'';
+  const tech=TECHS.carpentry;
+  const reason=locked?(crewCount()<tech.pop?'需先研究（人口 '+tech.pop+' 解锁）':'需先研究「'+tech.name+'」'):short?'升级材料不足':'';
   return {...card,status,tone:missing||locked||short?'lock':maxed?'gold':'ok',cost,costLabel:'升级消耗',
     classes:'card'+(goal===key?' goalRow':''),
     actions:(isSlotBuildType(b.type)?'':moveBuildingButton(bi,b.construction))+

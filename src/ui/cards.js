@@ -10,6 +10,7 @@ function buildingThumbnail(kind,level=1,ruined=false){
     const g=canvas.getContext('2d');
     g.scale(2,2);
     if(ruined)drawRuinedBuilding(80,120,{level,pos:{x:0}},0,g);
+    else if(kind==='dock')drawDockShape(g,60,100,-.25,.2);
     else drawBuilding(80,120,kind,.2,level,false,null,g);
     const {width,height}=canvas;
     const pixels=g.getImageData(0,0,width,height);
@@ -34,14 +35,18 @@ function compactCosts(cost){
   }).join('');
 }
 
-function compactCard({key,name,level='',art,status,tone='ok',cost,actions='',meter='',extra='',classes='card'}){
+function cardInfoButton(key,name){
   const label='查看'+name+'详情';
+  return '<button type="button" class="cardInfoBtn" data-card-info="'+key+'" aria-haspopup="dialog" aria-controls="cardInfo" title="'+label+'" aria-label="'+label+'">i</button>';
+}
+
+function compactCard({key,name,level='',art,status,tone='ok',cost,actions='',meter='',extra='',classes='card'}){
   return '<div class="'+classes+' compactCard">'+
     '<div class="cardArt" aria-hidden="true">'+art+meter+'</div>'+
     '<div class="compactSummary"><div class="compactHead"><strong class="cardTitle">'+name+'</strong>'+
     (level?'<span class="lvTag">'+level+'</span>':'')+
     '<span class="tag '+tone+'">'+status+'</span>'+
-    '<button type="button" class="cardInfoBtn" data-card-info="'+key+'" aria-haspopup="dialog" aria-controls="cardInfo" title="'+label+'" aria-label="'+label+'">i</button></div>'+
+    cardInfoButton(key,name)+'</div>'+
     (cost?'<div class="chips">'+compactCosts(cost)+'</div>':'')+
     (actions?'<div class="cardActions">'+actions+'</div>':'')+'</div>'+extra+'</div>';
 }

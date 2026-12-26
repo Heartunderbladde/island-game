@@ -456,6 +456,9 @@ function drawDock(o, t){
   if(!isFinite(ang)) ang = 0.6;
   const px = Math.round(sp.x - cam.x);
   const py = Math.round(sp.y - cam.y);
+  drawDockShape(ctx,px,py,ang,t);
+}
+function drawDockShape(ctx,px,py,ang,t){
   ctx.save();
   ctx.translate(px, py);
   ctx.rotate(ang);
