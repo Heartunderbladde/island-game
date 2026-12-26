@@ -141,11 +141,17 @@ body.observing #stage > :not(#game){visibility:hidden!important}
 </div>
 <dialog id="cardInfo" aria-labelledby="cardInfoTitle">
   <header>
-    <div id="cardInfoArt" class="cardArt" aria-hidden="true"></div>
     <h3 id="cardInfoTitle"></h3>
+    <button type="button" id="cardInfoFlip" aria-controls="cardInfoSides" aria-label="翻面显示详细说明" aria-pressed="false">↻ 翻面</button>
     <button type="button" id="cardInfoClose" title="关闭详情 (Esc)" aria-label="关闭详情" autofocus>×</button>
   </header>
-  <div id="cardInfoBody" tabindex="0"></div>
+  <div id="cardInfoSides">
+    <section id="cardInfoFront" class="infoFace" aria-label="正面摘要" tabindex="0">
+      <div id="cardInfoArt" class="cardArt" aria-hidden="true"></div>
+      <div id="cardInfoBrief"></div>
+    </section>
+    <section id="cardInfoBody" class="infoFace" aria-label="背面详解" tabindex="0"></section>
+  </div>
 </dialog>
 <dialog id="bigMap" aria-labelledby="chartTitle">
   <div class="chartBar">

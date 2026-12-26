@@ -54,22 +54,51 @@ function compactCard({key,name,level='',art,status,tone='ok',cost,actions='',met
     (actions?'<div class="cardActions">'+actions+'</div>':'')+'</div>'+extra+'</div>';
 }
 
-// 面板会周期性重建。只委托一次，在点按时重新读取状态，弹层独立保留此次快照。
+// 两面共用一次点击时的快照，不保留列表中的操作按钮或定时刷新的 DOM。
+let cardFlipTimer;
+function showCardFace(back){
+  clearTimeout(cardFlipTimer);
+  const dialog=$('cardInfo'),flip=$('cardInfoFlip');
+  dialog.dataset.face=back?'back':'front';
+  flip.setAttribute('aria-pressed',String(back));
+  flip.title=back?'查看正面摘要':'查看背面详解';
+  for(const face of [$('cardInfoBody'),$('cardInfoFront')]){
+    const hidden=(face.id==='cardInfoBody')!==back;
+    if(hidden&&face.contains(document.activeElement))flip.focus({preventScroll:true});
+    face.inert=hidden;
+    face.setAttribute('aria-hidden',String(hidden));
+  }
+}
+function openCardInfo(card){
+  const dialog=$('cardInfo');
+  if(dialog.open)return;
+  const status='<span class="tag '+(card.tone||'ok')+'">'+card.status+'</span>';
+  $('cardInfoTitle').textContent=card.name+(card.level?' · '+card.level:'');
+  $('cardInfoArt').innerHTML=card.art;
+  $('cardInfoBrief').innerHTML=status+(card.cost?'<h4>'+card.costLabel+'</h4><div class="chips">'+compactCosts(card.cost)+'</div>':'');
+  $('cardInfoBody').innerHTML=status+card.details()+
+    (card.cost?'<h4>'+card.costLabel+' · 库存 / 需要</h4><div class="chips">'+materialChips(card.cost)+'</div>':'');
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  showCardFace(reduced);
+  dialog.showModal();
+  $('cardInfoBody').scrollTop=$('cardInfoFront').scrollTop=0;
+  if(!reduced)cardFlipTimer=setTimeout(()=>{if(dialog.open)showCardFace(true)},280);
+}
 function bindCardInfo(panel,readCard){
   panel.addEventListener('click',e=>{
     const button=e.target.closest('[data-card-info]');
     if(!button)return;
     e.stopImmediatePropagation();
     const card=readCard(button.dataset.cardInfo);
-    if(!card)return;
-    $('cardInfoArt').innerHTML=card.art;
-    $('cardInfoTitle').textContent=card.name+(card.level?' · '+card.level:'');
-    $('cardInfoBody').innerHTML='<span class="tag '+(card.tone||'ok')+'">'+card.status+'</span>'+
-      card.details()+(card.cost?'<h4>'+card.costLabel+' · 库存 / 需要</h4><div class="chips">'+materialChips(card.cost)+'</div>':'');
-    $('cardInfo').showModal();
-    $('cardInfoBody').scrollTop=0;
+    if(card)openCardInfo(card);
   },true);
 }
+$('cardInfoFlip').onclick=()=>showCardFace($('cardInfo').dataset.face!=='back');
+$('cardInfoSides').onclick=e=>{
+  if(!e.target.closest('.infoFace')||!getSelection().isCollapsed)return;
+  $('cardInfoFlip').click();
+};
+$('cardInfo').onclose=()=>{if(!$('cardInfo').open)clearTimeout(cardFlipTimer)};
 $('cardInfoClose').onclick=()=>$('cardInfo').close();
 $('cardInfo').onclick=e=>{
   if(e.target!==$('cardInfo'))return;

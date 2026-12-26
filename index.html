@@ -774,14 +774,27 @@ body.inCave #wrap{visibility:hidden}
 #cardInfo{margin:auto;padding:0;width:min(460px,92vw);max-height:84dvh;overflow:hidden;
   color:var(--ui-text);background:#0d243a;border:1px solid var(--ui-line);border-top:3px solid var(--ui-gold);
   font:inherit;font-size:clamp(14px,1.7vmin,17px);line-height:1.55;box-shadow:4px 5px 0 rgba(2,10,18,.5);}
-#cardInfo[open]{display:flex;flex-direction:column;}
+#cardInfo[open]{display:flex;flex-direction:column;perspective:1100px;}
 #cardInfo::backdrop{background:rgba(2,10,18,.7);}
-#cardInfo header{display:flex;align-items:center;gap:14px;padding:12px 14px;border-bottom:1px solid var(--ui-line);background:#071626;}
-#cardInfoArt{flex:none;width:78px;}
-#cardInfoTitle{color:var(--ui-gold);font-size:1.15em;}
-#cardInfoClose{margin-left:auto;flex:none;width:38px;height:38px;padding:0;font-size:22px;}
-#cardInfoBody{overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;user-select:text;padding:14px 18px 18px;}
-#cardInfoBody:focus-visible{outline:2px solid #ffe5a0;outline-offset:-3px;}
+#cardInfo header{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--ui-line);background:#071626;}
+#cardInfoTitle{color:var(--ui-gold);font-size:1.1em;line-height:1.45;}
+#cardInfoFlip,#cardInfoClose{flex:none;height:38px;}
+#cardInfoClose{width:38px;padding:0;font-size:22px;}
+#cardInfoFlip{margin-left:auto;min-width:68px;font-size:14px;color:var(--ui-gold);}
+#cardInfoSides{display:grid;grid-template-rows:minmax(0,1fr);min-height:0;max-height:min(62dvh,84dvh - 94px);transform-style:preserve-3d;
+  transition:transform .38s cubic-bezier(.3,.1,.25,1);}
+#cardInfo[data-face="back"] #cardInfoSides,#cardInfoBody{transform:rotateY(180deg);}
+@media(prefers-reduced-motion:reduce){#cardInfoSides{transition:none;}}
+.infoFace{grid-area:1/1;min-width:0;min-height:0;max-height:inherit;backface-visibility:hidden;background:#0d243a;
+  overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;user-select:text;padding:14px 18px 18px;}
+.infoFace:focus-visible{outline:2px solid #ffe5a0;outline-offset:-3px;}
+.infoFace[inert]{pointer-events:none;}
+#cardInfoFront{text-align:center;align-content:safe center;}
+#cardInfoArt{font-size:72px;height:clamp(96px,20dvh,156px);margin:0 auto 10px;}
+#cardInfoArt .buildingThumb{height:clamp(96px,20dvh,156px);width:min(100%,210px);}
+#cardInfoBrief h4{color:var(--ui-dim);font-size:14px;margin-top:10px;}
+#cardInfoBrief .chips{justify-content:center;}
+#cardInfoBrief .chip{font-size:14px;padding:1px 6px;}
 #cardInfoBody p,#cardInfoBody .cardSub{font-size:inherit;margin-top:7px;}
 #cardInfoBody h4{margin-top:12px;padding-top:8px;border-top:1px solid var(--ui-line-soft);color:var(--ui-gold);}
 #cardInfoBody .chip{font-size:clamp(12px,.9em,15px);padding:1px 5px;}
@@ -932,11 +945,17 @@ body.observing #stage > :not(#game){visibility:hidden!important}
 </div>
 <dialog id="cardInfo" aria-labelledby="cardInfoTitle">
   <header>
-    <div id="cardInfoArt" class="cardArt" aria-hidden="true"></div>
     <h3 id="cardInfoTitle"></h3>
+    <button type="button" id="cardInfoFlip" aria-controls="cardInfoSides" aria-label="翻面显示详细说明" aria-pressed="false">↻ 翻面</button>
     <button type="button" id="cardInfoClose" title="关闭详情 (Esc)" aria-label="关闭详情" autofocus>×</button>
   </header>
-  <div id="cardInfoBody" tabindex="0"></div>
+  <div id="cardInfoSides">
+    <section id="cardInfoFront" class="infoFace" aria-label="正面摘要" tabindex="0">
+      <div id="cardInfoArt" class="cardArt" aria-hidden="true"></div>
+      <div id="cardInfoBrief"></div>
+    </section>
+    <section id="cardInfoBody" class="infoFace" aria-label="背面详解" tabindex="0"></section>
+  </div>
 </dialog>
 <dialog id="bigMap" aria-labelledby="chartTitle">
   <div class="chartBar">
@@ -17438,22 +17457,51 @@ function compactCard({key,name,level='',art,status,tone='ok',cost,actions='',met
     (actions?'<div class="cardActions">'+actions+'</div>':'')+'</div>'+extra+'</div>';
 }
 
-// 面板会周期性重建。只委托一次，在点按时重新读取状态，弹层独立保留此次快照。
+// 两面共用一次点击时的快照，不保留列表中的操作按钮或定时刷新的 DOM。
+let cardFlipTimer;
+function showCardFace(back){
+  clearTimeout(cardFlipTimer);
+  const dialog=$('cardInfo'),flip=$('cardInfoFlip');
+  dialog.dataset.face=back?'back':'front';
+  flip.setAttribute('aria-pressed',String(back));
+  flip.title=back?'查看正面摘要':'查看背面详解';
+  for(const face of [$('cardInfoBody'),$('cardInfoFront')]){
+    const hidden=(face.id==='cardInfoBody')!==back;
+    if(hidden&&face.contains(document.activeElement))flip.focus({preventScroll:true});
+    face.inert=hidden;
+    face.setAttribute('aria-hidden',String(hidden));
+  }
+}
+function openCardInfo(card){
+  const dialog=$('cardInfo');
+  if(dialog.open)return;
+  const status='<span class="tag '+(card.tone||'ok')+'">'+card.status+'</span>';
+  $('cardInfoTitle').textContent=card.name+(card.level?' · '+card.level:'');
+  $('cardInfoArt').innerHTML=card.art;
+  $('cardInfoBrief').innerHTML=status+(card.cost?'<h4>'+card.costLabel+'</h4><div class="chips">'+compactCosts(card.cost)+'</div>':'');
+  $('cardInfoBody').innerHTML=status+card.details()+
+    (card.cost?'<h4>'+card.costLabel+' · 库存 / 需要</h4><div class="chips">'+materialChips(card.cost)+'</div>':'');
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  showCardFace(reduced);
+  dialog.showModal();
+  $('cardInfoBody').scrollTop=$('cardInfoFront').scrollTop=0;
+  if(!reduced)cardFlipTimer=setTimeout(()=>{if(dialog.open)showCardFace(true)},280);
+}
 function bindCardInfo(panel,readCard){
   panel.addEventListener('click',e=>{
     const button=e.target.closest('[data-card-info]');
     if(!button)return;
     e.stopImmediatePropagation();
     const card=readCard(button.dataset.cardInfo);
-    if(!card)return;
-    $('cardInfoArt').innerHTML=card.art;
-    $('cardInfoTitle').textContent=card.name+(card.level?' · '+card.level:'');
-    $('cardInfoBody').innerHTML='<span class="tag '+(card.tone||'ok')+'">'+card.status+'</span>'+
-      card.details()+(card.cost?'<h4>'+card.costLabel+' · 库存 / 需要</h4><div class="chips">'+materialChips(card.cost)+'</div>':'');
-    $('cardInfo').showModal();
-    $('cardInfoBody').scrollTop=0;
+    if(card)openCardInfo(card);
   },true);
 }
+$('cardInfoFlip').onclick=()=>showCardFace($('cardInfo').dataset.face!=='back');
+$('cardInfoSides').onclick=e=>{
+  if(!e.target.closest('.infoFace')||!getSelection().isCollapsed)return;
+  $('cardInfoFlip').click();
+};
+$('cardInfo').onclose=()=>{if(!$('cardInfo').open)clearTimeout(cardFlipTimer)};
 $('cardInfoClose').onclick=()=>$('cardInfo').close();
 $('cardInfo').onclick=e=>{
   if(e.target!==$('cardInfo'))return;
