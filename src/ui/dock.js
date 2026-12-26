@@ -201,7 +201,7 @@ function updateDockPanel(force){
 let techOpen=false,techSig='';
 function blueprintList(){
   const rows=Object.keys(BUILDINGS).map(id=>({id,kind:'building',pop:BUILDINGS[id].unlock,icon:buildingIcon(id),name:BUILDINGS[id].name,cost:BUILDINGS[id].cost,desc:buildingDesc(id)}));
-  rows.push({id:'smithy',kind:'building',pop:30,icon:'⚒',name:'铁匠铺',cost:SMITHY_COST,desc:'锻造长剑与护甲，建立抗伤基础。'},
+  rows.push({id:'smithy',kind:'building',pop:30,icon:'⚒',name:'铁匠铺',cost:SMITHY_COST,desc:'人口 30，备齐材料即可建造，无需研究。锻造长剑与护甲。'},
     {id:'dock',kind:'building',pop:35,icon:'⚓',name:'船坞',cost:DOCK_COST,desc:'建造货船，开设双向航线或向船长送货。'},
     {id:'armory',kind:'building',pop:40,icon:'🗡',name:'武器铺',cost:ARMORY_COST,desc:'锻造火枪，组建远程输出船员。'});
   for(const[id,t]of Object.entries(TECHS))rows.push({id,kind:'tech',pop:t.pop,icon:t.icon,name:t.name,cost:t.cost,desc:t.desc,time:t.time});

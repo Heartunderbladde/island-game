@@ -150,10 +150,11 @@ function workshopHtml(o){
       const need = kind === 'smithy' ? 30 : 40;
       const locked = crewCount() < need;
       if(locked){h+='<div class="blueprintCard unknown">🔒 人口 '+need+' 解锁</div>';return}
-      h += '<div class="card' + (locked ? ' locked' : '') + '">' +
+      const ready=canAfford(cost);
+      h += '<div class="card">' +
         '<div class="cardHead"><span class="cardTitle">' + label + '</span>' +
-        (locked ? '<span class="tag lock">🔒 需 ' + need + ' 人口</span>' : '<span class="tag ok">可建造</span>') +
-        '<span class="cardActions">'+goalButton('build:'+kind)+'<button data-ws="' + kind + '" ' + (locked || !canAfford(cost) ? 'disabled' : '') + '>建造</button></span></div>' +
+        (ready ? '<span class="tag ok">可建造</span>' : '<span class="tag lock">缺材料</span>') +
+        '<span class="cardActions">'+goalButton('build:'+kind)+'<button data-ws="' + kind + '" ' + (ready ? '' : 'disabled') + '>建造</button></span></div>' +
         '<div class="cardSub">' + desc + '</div>' +
         '<div class="chips">' + popChip(need) + ' ' + reqChips(cost) + '</div></div>';
       return;

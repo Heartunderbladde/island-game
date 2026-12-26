@@ -21,7 +21,7 @@ function drawWorksite(o,b,x,y,t){
     for(const dx of [-15,13]){ctx.fillStyle='#e9e3ca';ctx.fillRect(dx,2-h,2,1)}
     ctx.restore();
   }
-  const labelY=y-(b.type==='laboratory'?buildingBarOffset(b)-12:34);
+  const labelY=y-(b.type==='laboratory'||BUILDINGS[b.type]?.interval?buildingBarOffset(b)-12:34);
   worldLabel(lv===1?'建造中':'升级中',x,labelY,'#ffe5a0',7);
   ctx.fillStyle='#112636';ctx.fillRect(x-16,labelY+2,32,3);
   ctx.fillStyle='#e8c979';ctx.fillRect(x-15,labelY+3,Math.round(30*age/BUILD_FINISH),1);

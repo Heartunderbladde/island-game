@@ -2,7 +2,8 @@ function drawBuilding(bx, by, kind, t, level, running=true, bank=null){
   level = level || 1;
   ctx.save();
   ctx.translate(bx, by);
-  const bsc = kind==='house' ? ([0.72,1,1.14,1.28][level-1]||1) : kind==='laboratory'?1:(1 + (level-1)*0.12);
+  const production=BUILDINGS[kind]?.interval;
+  const bsc = kind==='house' ? ([0.72,1,1.14,1.28][level-1]||1) : kind==='laboratory'||production?1:(1 + (level-1)*0.12);
   ctx.scale(bsc, bsc);
   const R = (x,y,w,h,c) => { ctx.fillStyle = c; ctx.fillRect(x,y,w,h); };
   const E = (x,y,rx,ry,c) => { ctx.fillStyle = c; ell(x,y,rx,ry); };
@@ -35,6 +36,16 @@ function drawBuilding(bx, by, kind, t, level, running=true, bank=null){
   };
   E(0,5,19,6,'rgba(0,0,0,0.22)');
   E(0,2,18,5,'rgba(92,70,42,0.22)');
+  if(production && level>1){
+    ctx.save();
+    if(kind==='ranch' && bank?.x<0)ctx.scale(-1,1);
+    drawProductionExtension(kind,level,R,E,roof,log,running,t);
+    ctx.restore();
+  }
+  if(kind==='smithy'||kind==='armory'){
+    const quality=forgeReqOk(2)?2:forgeReqOk(1)?1:0;
+    if(quality)drawForgeExtension(kind,quality,R,E,roof,t);
+  }
   if(kind === 'lumber'){
     R(-18,2,36,3,'#5c4a36');R(-16,2,32,1,'#9a815a');
     // 开放式锯木棚、木柱与木板墙
@@ -207,6 +218,100 @@ function drawBuilding(bx, by, kind, t, level, running=true, bank=null){
   if(kind==='house' && level===1)wetRoof(-15,-12,28);
   ctx.restore();
 }
+// 扩建部分置于原工作的设备后方，保留锯台、炉火与靠水栈桥的动作空间。
+function drawProductionExtension(kind,lv,R,E,roof,log,running,t){
+  const dark='#453225',wood='#a97646',iron='#455565',rim='#a9c6d4',gold='#e8c979';
+  const mill=lv>=3,master=lv===4;
+  const tank=(x,y,color)=>{
+    R(x,y,10,-y,iron);R(x+1,y,8,-y-1,color);R(x+2,y,2,-y-2,rim);
+    E(x+5,y,5,2,rim);R(x-1,y+4,12,2,iron);R(x-1,y+11,12,2,iron);
+  };
+  const wheel=(x,y,r)=>{
+    E(x,y,r,r,dark);E(x,y,r-1,r-1,master?gold:rim);E(x,y,r-3,r-3,iron);
+    for(let i=0;i<4;i++){
+      const a=i*Math.PI/2+(running?t*2:0);
+      R(x-1+Math.round(Math.cos(a)*(r-3)),y-1+Math.round(Math.sin(a)*(r-3)),2,2,'#edf6ff');
+    }
+    E(x,y,2,2,wood);
+  };
+  if(kind==='lumber'){
+    R(8,-17,12,20,dark);roof(5,-19,17,'#784931');
+    for(let i=0;i<4;i++)log(9,-15+3*i,10);
+    if(mill){R(-7,-28,21,16,wood);roof(-10,-29,26,'#59382a');wheel(5,-23,7)}
+    if(master){R(-20,-32,4,35,dark);wheel(-15,-29,7);R(-19,-23,10,2,gold)}
+  }else if(kind==='quarry'){
+    R(-18,-14,20,9,iron);R(-15,-19,14,5,rim);R(-11,-22,8,4,'#777c84');
+    for(let x=-17;x<0;x+=6)R(x,-13,4,5,'#aab0b8');
+    if(mill){
+      R(-5,-29,4,29,dark);R(-18,-31,25,4,wood);R(-15,-28,1,10,iron);wheel(-3,-28,5);
+      R(-19,-21,9,5,dark);R(-18,-20,7,2,rim);
+    }
+    if(master){R(5,-32,7,15,iron);R(3,-33,18,3,gold);R(18,-30,1,10,dark);wheel(8,-30,6)}
+  }else if(kind==='ranch'){
+    R(-22,-20,3,24,dark);R(-22,-22,22,3,wood);R(-10,-22,2,9,wood);
+    for(let x=-19;x<-4;x+=4)R(x,-19,2,4,'#d3eded');
+    if(mill){
+      R(-13,-30,3,14,dark);R(-14,-32,22,3,'#276c80');R(5,-30,1,16,dark);
+      E(5,-14,5,4,'#538da0');R(2,-15,6,2,'#d3eded');wheel(-11,-26,5);
+    }
+    if(master){roof(-22,-34,24,'#123d50');R(-21,-32,22,2,gold);R(-20,-31,2,10,wood)}
+  }else if(kind==='fiberworks'){
+    R(-8,-22,2,17,dark);R(15,-22,2,15,dark);R(-9,-23,27,2,wood);
+    for(let i=0;i<6;i++)R(-5+i*3,-21,2,7,i%2?'#b8c978':'#eee4b0');
+    if(mill){R(-17,-28,12,12,dark);wheel(-11,-24,8);roof(-20,-30,18,'#526039')}
+    if(master){roof(-5,-32,27,'#386048');R(-5,-29,27,2,gold);wheel(9,-24,6)}
+  }else if(kind==='kitchen'){
+    R(16,-16,3,18,dark);roof(1,-18,20,'#ac5131');R(2,-15,18,2,'#ffd598');
+    if(mill){
+      R(-3,-28,18,10,wood);roof(-5,-29,22,'#8a3927');
+      for(let x=0;x<14;x+=5)R(x,-25,3,5,running?'#ffd94a':dark);
+    }
+    if(master){R(11,-37,7,18,iron);R(10,-38,9,3,gold);R(11,-31,7,2,gold);roof(-20,-31,17,'#ac5131')}
+  }else if(kind==='distillery'){
+    tank(10,-22,'#b86b36');
+    if(mill){
+      tank(-4,-31,'#b86b36');R(4,-28,13,2,wood);R(15,-27,2,6,wood);
+      for(let y=-27;y<-15;y+=4)R(-6,y,14,2,'#f7b875');
+    }
+    if(master){tank(-20,-33,'#bd7441');R(-16,-36,18,2,gold);wheel(-14,-22,5)}
+  }else if(kind==='collector'){
+    tank(10,-22,'#4aa8e0');
+    if(mill){
+      R(4,-29,3,18,iron);R(-9,-30,28,4,'#316483');R(-11,-33,8,4,iron);R(13,-33,8,4,iron);
+      R(-8,-29,26,2,'#8fd3ff');R(5,-27,1,10,'#8fd3ff');
+    }
+    if(master){tank(-20,-30,'#3479ac');roof(-21,-34,24,iron);R(-20,-31,23,2,gold)}
+  }
+  if(master){
+    const x=kind==='ranch'?-13:0;
+    R(x,-41,2,14,dark);R(x+2,-41,10,6,gold);R(x+11,-39,4,5,'#c78938');
+    R(x+4,-40,3,3,'#fff0a0');R(-20,2,40,3,gold);
+  }
+}
+function drawForgeExtension(kind,q,R,E,roof,t){
+  const master=q===2,smith=kind==='smithy',steel='#34465a',gold='#e8c979';
+  R(-4,-18,23,20,master?steel:'#69462f');roof(-6,-21,27,master?'#285674':'#524338');
+  R(-4,-17,24,2,master?gold:'#be8e54');
+  if(smith){
+    R(4,-13,12,12,'#251f1d');
+    for(let i=0;i<3;i++)R(5,-12+3*i,10,2,'#b47036');
+  }else{
+    for(let x=3;x<19;x+=4){R(x,-24,2,20,'#abbac6');R(x-1,-20,4,2,gold)}
+  }
+  if(master){
+    for(const x of [-3,10]){
+      R(x,-32,6,11,steel);R(x-1,-33,8,3,gold);R(x,-27,6,2,'#8fd3ff');
+      R(x+2,-36-Math.round(Math.sin(t*9+x)),1,2,'#ffb041');
+    }
+    R(-18,2,38,3,gold);R(-19,-14,3,17,steel);
+    if(smith){
+      R(3,-15,14,13,'#171b22');R(5,-13,10,10,'#c44b2e');
+      E(10,-8,4,4,'#ff8a3a');R(8,-9,4,5,'#fff0a0');
+    }else{
+      R(-16,-27,12,9,steel);R(-14,-29,8,13,gold);R(-11,-27,2,9,steel);
+    }
+  }
+}
 // 从观测舱向两侧扩建，保留中央发光的玻璃烧瓶。
 function drawLabStage(lv,R,E,roof){
   const ink='#182c3a',steel='#49677a',rim='#a9c6d4',glass='#8fd3ff',light='#edf6ff',gold='#e8c979';
@@ -320,6 +425,7 @@ function drawRuinedBuilding(bx,by,b,t){
 function buildingBarOffset(b){
   const i=(b.level||1)-1;
   if(b.type==='laboratory')return [36,48,53,64][i];
+  if(BUILDINGS[b.type]?.interval)return [46,48,54,60][i];
   if(b.type==='house')return [26,40,60,88][i];
   return 36+6*i;
 }

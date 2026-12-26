@@ -4,7 +4,7 @@ function renderTechPanel(force){
   if(!force&&sig===techSig)return;techSig=sig;
   const active=state.tech.active?TECHS[state.tech.active]:null,power=labPower();
   let html='<button class="closeX" id="techClose">×</button><h3>📜 方舟蓝图<span class="panelHint">T / Esc</span></h3>'+
-    '<div class="tip">人口揭示未知蓝图；建造研究设施后，消耗材料与时间逐项研究。设施效率 '+power.toFixed(1)+' 倍。</div>'+
+    '<div class="tip">人口揭示蓝图。标有研究要求的项目需在实验室研究，工坊可直接建造。设施效率 '+power.toFixed(1)+' 倍。</div>'+
     (active?'<div class="milestoneBar">'+active.icon+' 研究中：'+active.name+' · '+Math.floor(state.tech.progress)+'/'+active.time+' 秒'+(power?'':' · 无实验室，已暂停')+'<div class="bar"><i style="width:'+Math.min(100,state.tech.progress/active.time*100).toFixed(0)+'%"></i></div></div>':'<div class="tip dim">当前没有研究项目。达到人口门槛后，选择一项已揭示科技。</div>');
   html+='<div class="blueprintGrid">'+blueprintList().map(r=>{
     if(crewCount()<r.pop && !(r.kind==='tech'?hasTech(r.id)||state.tech.active===r.id:productionBlueprintKnown(BUILDINGS[r.id])))return '<div class="blueprintCard unknown">🔒 人口 '+r.pop+' 解锁</div>';
@@ -12,9 +12,11 @@ function renderTechPanel(force){
       let built=0;if(BUILDINGS[r.id])for(const o of islands)built+=o.buildings.filter(b=>b.type===r.id).length;
       else if(r.id==='dock')built=islands.filter(o=>o.dock).length;else built=islands.filter(o=>o[r.id]).length;
       const bd=BUILDINGS[r.id],reqTech=bd&&bd.tech?TECHS[bd.tech]:null;
-      const known=productionBlueprintKnown(bd);
+      const workshop=r.id==='smithy'||r.id==='armory';
+      const known=workshop || productionBlueprintKnown(bd);
       const techNote=reqTech?(hasTech(bd.tech)?'已研究「'+reqTech.name+'」':'<span class="techReason">需先研究科技「'+reqTech.name+'」</span>'):'';
-      return '<div class="blueprintCard'+(built||known?' done':'')+'"><b>'+r.icon+' '+r.name+'</b>'+(known?'<span class="tag ok">已解锁</span>':'')+'<div class="techMeta">'+r.desc+'<br>'+(techNote?techNote+'<br>':'')+'建筑卡片 · 已建 '+built+' · '+(bd&&bd.tech&&!hasTech(bd.tech)?'研究解锁后':'')+'停靠岛屿建造</div><div class="chips">'+materialChips(r.cost)+'</div>'+(known&&state.docked?'<button data-blueprint="'+r.id+'">前往建造</button>':'')+'</div>';
+      const link=known&&state.docked&&!(workshop&&state.docked[r.id])?'<button data-blueprint="'+r.id+'">前往建造</button>':'';
+      return '<div class="blueprintCard'+(built||known?' done':'')+'"><b>'+r.icon+' '+r.name+'</b>'+(known?'<span class="tag ok">已解锁</span>':'')+'<div class="techMeta">'+r.desc+'<br>'+(techNote?techNote+'<br>':'')+'建筑卡片 · 已建 '+built+' · '+(bd&&bd.tech&&!hasTech(bd.tech)?'研究解锁后':'')+'停靠岛屿建造</div><div class="chips">'+materialChips(r.cost)+'</div>'+link+'</div>';
     }
     const done=hasTech(r.id),working=state.tech.active===r.id,why=done||working?'':researchBlockReason(r.id),dis=done||working||!!why;
     const btnHtml=done?'<span class="tag ok">✓ 已研究</span>':working?'<span class="tag ok">研究中</span>':
@@ -33,7 +35,8 @@ function renderTechPanel(force){
     toggleTechPanel();
     $('dockPanel').style.display='block';
     updateDockPanel(true);
-    const target=$('dockPanel').querySelector('[data-b="'+btn.dataset.blueprint+'"]');
+    const id=btn.dataset.blueprint;
+    const target=$('dockPanel').querySelector('[data-b="'+id+'"],[data-ws="'+id+'"]');
     target?.closest('.card').scrollIntoView({block:'center'});
     target?.focus({preventScroll:true});
   });

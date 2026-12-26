@@ -13498,7 +13498,8 @@ function drawBuilding(bx, by, kind, t, level, running=true, bank=null){
   level = level || 1;
   ctx.save();
   ctx.translate(bx, by);
-  const bsc = kind==='house' ? ([0.72,1,1.14,1.28][level-1]||1) : kind==='laboratory'?1:(1 + (level-1)*0.12);
+  const production=BUILDINGS[kind]?.interval;
+  const bsc = kind==='house' ? ([0.72,1,1.14,1.28][level-1]||1) : kind==='laboratory'||production?1:(1 + (level-1)*0.12);
   ctx.scale(bsc, bsc);
   const R = (x,y,w,h,c) => { ctx.fillStyle = c; ctx.fillRect(x,y,w,h); };
   const E = (x,y,rx,ry,c) => { ctx.fillStyle = c; ell(x,y,rx,ry); };
@@ -13531,6 +13532,16 @@ function drawBuilding(bx, by, kind, t, level, running=true, bank=null){
   };
   E(0,5,19,6,'rgba(0,0,0,0.22)');
   E(0,2,18,5,'rgba(92,70,42,0.22)');
+  if(production && level>1){
+    ctx.save();
+    if(kind==='ranch' && bank?.x<0)ctx.scale(-1,1);
+    drawProductionExtension(kind,level,R,E,roof,log,running,t);
+    ctx.restore();
+  }
+  if(kind==='smithy'||kind==='armory'){
+    const quality=forgeReqOk(2)?2:forgeReqOk(1)?1:0;
+    if(quality)drawForgeExtension(kind,quality,R,E,roof,t);
+  }
   if(kind === 'lumber'){
     R(-18,2,36,3,'#5c4a36');R(-16,2,32,1,'#9a815a');
     // 开放式锯木棚、木柱与木板墙
@@ -13703,6 +13714,100 @@ function drawBuilding(bx, by, kind, t, level, running=true, bank=null){
   if(kind==='house' && level===1)wetRoof(-15,-12,28);
   ctx.restore();
 }
+// 扩建部分置于原工作的设备后方，保留锯台、炉火与靠水栈桥的动作空间。
+function drawProductionExtension(kind,lv,R,E,roof,log,running,t){
+  const dark='#453225',wood='#a97646',iron='#455565',rim='#a9c6d4',gold='#e8c979';
+  const mill=lv>=3,master=lv===4;
+  const tank=(x,y,color)=>{
+    R(x,y,10,-y,iron);R(x+1,y,8,-y-1,color);R(x+2,y,2,-y-2,rim);
+    E(x+5,y,5,2,rim);R(x-1,y+4,12,2,iron);R(x-1,y+11,12,2,iron);
+  };
+  const wheel=(x,y,r)=>{
+    E(x,y,r,r,dark);E(x,y,r-1,r-1,master?gold:rim);E(x,y,r-3,r-3,iron);
+    for(let i=0;i<4;i++){
+      const a=i*Math.PI/2+(running?t*2:0);
+      R(x-1+Math.round(Math.cos(a)*(r-3)),y-1+Math.round(Math.sin(a)*(r-3)),2,2,'#edf6ff');
+    }
+    E(x,y,2,2,wood);
+  };
+  if(kind==='lumber'){
+    R(8,-17,12,20,dark);roof(5,-19,17,'#784931');
+    for(let i=0;i<4;i++)log(9,-15+3*i,10);
+    if(mill){R(-7,-28,21,16,wood);roof(-10,-29,26,'#59382a');wheel(5,-23,7)}
+    if(master){R(-20,-32,4,35,dark);wheel(-15,-29,7);R(-19,-23,10,2,gold)}
+  }else if(kind==='quarry'){
+    R(-18,-14,20,9,iron);R(-15,-19,14,5,rim);R(-11,-22,8,4,'#777c84');
+    for(let x=-17;x<0;x+=6)R(x,-13,4,5,'#aab0b8');
+    if(mill){
+      R(-5,-29,4,29,dark);R(-18,-31,25,4,wood);R(-15,-28,1,10,iron);wheel(-3,-28,5);
+      R(-19,-21,9,5,dark);R(-18,-20,7,2,rim);
+    }
+    if(master){R(5,-32,7,15,iron);R(3,-33,18,3,gold);R(18,-30,1,10,dark);wheel(8,-30,6)}
+  }else if(kind==='ranch'){
+    R(-22,-20,3,24,dark);R(-22,-22,22,3,wood);R(-10,-22,2,9,wood);
+    for(let x=-19;x<-4;x+=4)R(x,-19,2,4,'#d3eded');
+    if(mill){
+      R(-13,-30,3,14,dark);R(-14,-32,22,3,'#276c80');R(5,-30,1,16,dark);
+      E(5,-14,5,4,'#538da0');R(2,-15,6,2,'#d3eded');wheel(-11,-26,5);
+    }
+    if(master){roof(-22,-34,24,'#123d50');R(-21,-32,22,2,gold);R(-20,-31,2,10,wood)}
+  }else if(kind==='fiberworks'){
+    R(-8,-22,2,17,dark);R(15,-22,2,15,dark);R(-9,-23,27,2,wood);
+    for(let i=0;i<6;i++)R(-5+i*3,-21,2,7,i%2?'#b8c978':'#eee4b0');
+    if(mill){R(-17,-28,12,12,dark);wheel(-11,-24,8);roof(-20,-30,18,'#526039')}
+    if(master){roof(-5,-32,27,'#386048');R(-5,-29,27,2,gold);wheel(9,-24,6)}
+  }else if(kind==='kitchen'){
+    R(16,-16,3,18,dark);roof(1,-18,20,'#ac5131');R(2,-15,18,2,'#ffd598');
+    if(mill){
+      R(-3,-28,18,10,wood);roof(-5,-29,22,'#8a3927');
+      for(let x=0;x<14;x+=5)R(x,-25,3,5,running?'#ffd94a':dark);
+    }
+    if(master){R(11,-37,7,18,iron);R(10,-38,9,3,gold);R(11,-31,7,2,gold);roof(-20,-31,17,'#ac5131')}
+  }else if(kind==='distillery'){
+    tank(10,-22,'#b86b36');
+    if(mill){
+      tank(-4,-31,'#b86b36');R(4,-28,13,2,wood);R(15,-27,2,6,wood);
+      for(let y=-27;y<-15;y+=4)R(-6,y,14,2,'#f7b875');
+    }
+    if(master){tank(-20,-33,'#bd7441');R(-16,-36,18,2,gold);wheel(-14,-22,5)}
+  }else if(kind==='collector'){
+    tank(10,-22,'#4aa8e0');
+    if(mill){
+      R(4,-29,3,18,iron);R(-9,-30,28,4,'#316483');R(-11,-33,8,4,iron);R(13,-33,8,4,iron);
+      R(-8,-29,26,2,'#8fd3ff');R(5,-27,1,10,'#8fd3ff');
+    }
+    if(master){tank(-20,-30,'#3479ac');roof(-21,-34,24,iron);R(-20,-31,23,2,gold)}
+  }
+  if(master){
+    const x=kind==='ranch'?-13:0;
+    R(x,-41,2,14,dark);R(x+2,-41,10,6,gold);R(x+11,-39,4,5,'#c78938');
+    R(x+4,-40,3,3,'#fff0a0');R(-20,2,40,3,gold);
+  }
+}
+function drawForgeExtension(kind,q,R,E,roof,t){
+  const master=q===2,smith=kind==='smithy',steel='#34465a',gold='#e8c979';
+  R(-4,-18,23,20,master?steel:'#69462f');roof(-6,-21,27,master?'#285674':'#524338');
+  R(-4,-17,24,2,master?gold:'#be8e54');
+  if(smith){
+    R(4,-13,12,12,'#251f1d');
+    for(let i=0;i<3;i++)R(5,-12+3*i,10,2,'#b47036');
+  }else{
+    for(let x=3;x<19;x+=4){R(x,-24,2,20,'#abbac6');R(x-1,-20,4,2,gold)}
+  }
+  if(master){
+    for(const x of [-3,10]){
+      R(x,-32,6,11,steel);R(x-1,-33,8,3,gold);R(x,-27,6,2,'#8fd3ff');
+      R(x+2,-36-Math.round(Math.sin(t*9+x)),1,2,'#ffb041');
+    }
+    R(-18,2,38,3,gold);R(-19,-14,3,17,steel);
+    if(smith){
+      R(3,-15,14,13,'#171b22');R(5,-13,10,10,'#c44b2e');
+      E(10,-8,4,4,'#ff8a3a');R(8,-9,4,5,'#fff0a0');
+    }else{
+      R(-16,-27,12,9,steel);R(-14,-29,8,13,gold);R(-11,-27,2,9,steel);
+    }
+  }
+}
 // 从观测舱向两侧扩建，保留中央发光的玻璃烧瓶。
 function drawLabStage(lv,R,E,roof){
   const ink='#182c3a',steel='#49677a',rim='#a9c6d4',glass='#8fd3ff',light='#edf6ff',gold='#e8c979';
@@ -13816,6 +13921,7 @@ function drawRuinedBuilding(bx,by,b,t){
 function buildingBarOffset(b){
   const i=(b.level||1)-1;
   if(b.type==='laboratory')return [36,48,53,64][i];
+  if(BUILDINGS[b.type]?.interval)return [46,48,54,60][i];
   if(b.type==='house')return [26,40,60,88][i];
   return 36+6*i;
 }
@@ -13894,7 +14000,7 @@ function drawWorksite(o,b,x,y,t){
     for(const dx of [-15,13]){ctx.fillStyle='#e9e3ca';ctx.fillRect(dx,2-h,2,1)}
     ctx.restore();
   }
-  const labelY=y-(b.type==='laboratory'?buildingBarOffset(b)-12:34);
+  const labelY=y-(b.type==='laboratory'||BUILDINGS[b.type]?.interval?buildingBarOffset(b)-12:34);
   worldLabel(lv===1?'建造中':'升级中',x,labelY,'#ffe5a0',7);
   ctx.fillStyle='#112636';ctx.fillRect(x-16,labelY+2,32,3);
   ctx.fillStyle='#e8c979';ctx.fillRect(x-15,labelY+3,Math.round(30*age/BUILD_FINISH),1);
@@ -16867,10 +16973,11 @@ function workshopHtml(o){
       const need = kind === 'smithy' ? 30 : 40;
       const locked = crewCount() < need;
       if(locked){h+='<div class="blueprintCard unknown">🔒 人口 '+need+' 解锁</div>';return}
-      h += '<div class="card' + (locked ? ' locked' : '') + '">' +
+      const ready=canAfford(cost);
+      h += '<div class="card">' +
         '<div class="cardHead"><span class="cardTitle">' + label + '</span>' +
-        (locked ? '<span class="tag lock">🔒 需 ' + need + ' 人口</span>' : '<span class="tag ok">可建造</span>') +
-        '<span class="cardActions">'+goalButton('build:'+kind)+'<button data-ws="' + kind + '" ' + (locked || !canAfford(cost) ? 'disabled' : '') + '>建造</button></span></div>' +
+        (ready ? '<span class="tag ok">可建造</span>' : '<span class="tag lock">缺材料</span>') +
+        '<span class="cardActions">'+goalButton('build:'+kind)+'<button data-ws="' + kind + '" ' + (ready ? '' : 'disabled') + '>建造</button></span></div>' +
         '<div class="cardSub">' + desc + '</div>' +
         '<div class="chips">' + popChip(need) + ' ' + reqChips(cost) + '</div></div>';
       return;
@@ -17132,7 +17239,7 @@ function updateDockPanel(force){
 let techOpen=false,techSig='';
 function blueprintList(){
   const rows=Object.keys(BUILDINGS).map(id=>({id,kind:'building',pop:BUILDINGS[id].unlock,icon:buildingIcon(id),name:BUILDINGS[id].name,cost:BUILDINGS[id].cost,desc:buildingDesc(id)}));
-  rows.push({id:'smithy',kind:'building',pop:30,icon:'⚒',name:'铁匠铺',cost:SMITHY_COST,desc:'锻造长剑与护甲，建立抗伤基础。'},
+  rows.push({id:'smithy',kind:'building',pop:30,icon:'⚒',name:'铁匠铺',cost:SMITHY_COST,desc:'人口 30，备齐材料即可建造，无需研究。锻造长剑与护甲。'},
     {id:'dock',kind:'building',pop:35,icon:'⚓',name:'船坞',cost:DOCK_COST,desc:'建造货船，开设双向航线或向船长送货。'},
     {id:'armory',kind:'building',pop:40,icon:'🗡',name:'武器铺',cost:ARMORY_COST,desc:'锻造火枪，组建远程输出船员。'});
   for(const[id,t]of Object.entries(TECHS))rows.push({id,kind:'tech',pop:t.pop,icon:t.icon,name:t.name,cost:t.cost,desc:t.desc,time:t.time});
@@ -17144,7 +17251,7 @@ function renderTechPanel(force){
   if(!force&&sig===techSig)return;techSig=sig;
   const active=state.tech.active?TECHS[state.tech.active]:null,power=labPower();
   let html='<button class="closeX" id="techClose">×</button><h3>📜 方舟蓝图<span class="panelHint">T / Esc</span></h3>'+
-    '<div class="tip">人口揭示未知蓝图；建造研究设施后，消耗材料与时间逐项研究。设施效率 '+power.toFixed(1)+' 倍。</div>'+
+    '<div class="tip">人口揭示蓝图。标有研究要求的项目需在实验室研究，工坊可直接建造。设施效率 '+power.toFixed(1)+' 倍。</div>'+
     (active?'<div class="milestoneBar">'+active.icon+' 研究中：'+active.name+' · '+Math.floor(state.tech.progress)+'/'+active.time+' 秒'+(power?'':' · 无实验室，已暂停')+'<div class="bar"><i style="width:'+Math.min(100,state.tech.progress/active.time*100).toFixed(0)+'%"></i></div></div>':'<div class="tip dim">当前没有研究项目。达到人口门槛后，选择一项已揭示科技。</div>');
   html+='<div class="blueprintGrid">'+blueprintList().map(r=>{
     if(crewCount()<r.pop && !(r.kind==='tech'?hasTech(r.id)||state.tech.active===r.id:productionBlueprintKnown(BUILDINGS[r.id])))return '<div class="blueprintCard unknown">🔒 人口 '+r.pop+' 解锁</div>';
@@ -17152,9 +17259,11 @@ function renderTechPanel(force){
       let built=0;if(BUILDINGS[r.id])for(const o of islands)built+=o.buildings.filter(b=>b.type===r.id).length;
       else if(r.id==='dock')built=islands.filter(o=>o.dock).length;else built=islands.filter(o=>o[r.id]).length;
       const bd=BUILDINGS[r.id],reqTech=bd&&bd.tech?TECHS[bd.tech]:null;
-      const known=productionBlueprintKnown(bd);
+      const workshop=r.id==='smithy'||r.id==='armory';
+      const known=workshop || productionBlueprintKnown(bd);
       const techNote=reqTech?(hasTech(bd.tech)?'已研究「'+reqTech.name+'」':'<span class="techReason">需先研究科技「'+reqTech.name+'」</span>'):'';
-      return '<div class="blueprintCard'+(built||known?' done':'')+'"><b>'+r.icon+' '+r.name+'</b>'+(known?'<span class="tag ok">已解锁</span>':'')+'<div class="techMeta">'+r.desc+'<br>'+(techNote?techNote+'<br>':'')+'建筑卡片 · 已建 '+built+' · '+(bd&&bd.tech&&!hasTech(bd.tech)?'研究解锁后':'')+'停靠岛屿建造</div><div class="chips">'+materialChips(r.cost)+'</div>'+(known&&state.docked?'<button data-blueprint="'+r.id+'">前往建造</button>':'')+'</div>';
+      const link=known&&state.docked&&!(workshop&&state.docked[r.id])?'<button data-blueprint="'+r.id+'">前往建造</button>':'';
+      return '<div class="blueprintCard'+(built||known?' done':'')+'"><b>'+r.icon+' '+r.name+'</b>'+(known?'<span class="tag ok">已解锁</span>':'')+'<div class="techMeta">'+r.desc+'<br>'+(techNote?techNote+'<br>':'')+'建筑卡片 · 已建 '+built+' · '+(bd&&bd.tech&&!hasTech(bd.tech)?'研究解锁后':'')+'停靠岛屿建造</div><div class="chips">'+materialChips(r.cost)+'</div>'+link+'</div>';
     }
     const done=hasTech(r.id),working=state.tech.active===r.id,why=done||working?'':researchBlockReason(r.id),dis=done||working||!!why;
     const btnHtml=done?'<span class="tag ok">✓ 已研究</span>':working?'<span class="tag ok">研究中</span>':
@@ -17173,7 +17282,8 @@ function renderTechPanel(force){
     toggleTechPanel();
     $('dockPanel').style.display='block';
     updateDockPanel(true);
-    const target=$('dockPanel').querySelector('[data-b="'+btn.dataset.blueprint+'"]');
+    const id=btn.dataset.blueprint;
+    const target=$('dockPanel').querySelector('[data-b="'+id+'"],[data-ws="'+id+'"]');
     target?.closest('.card').scrollIntoView({block:'center'});
     target?.focus({preventScroll:true});
   });
