@@ -20,7 +20,9 @@ module.exports = async (ctx) => {
     );
   });
   await shot("controls-event");
+  await p.keyboard.press("m");
   await run(() => {
+    check(ev.active && !$("bigMap").open, "M leaves event choices alone");
     ev.active = null;
     refreshEventPanel(true);
     keys.Space = true;
@@ -34,8 +36,9 @@ module.exports = async (ctx) => {
     window.pauseTime = state.stats.time;
   });
   await p.waitForTimeout(100);
+  await p.keyboard.press("m");
   await run(() => {
-    check(pauseTime === state.stats.time, "pause");
+    check(pauseTime === state.stats.time && !$("bigMap").open, "pause");
     toggleGearPanel();
     const dock = startingIsland;
     check(
@@ -44,4 +47,49 @@ module.exports = async (ctx) => {
     );
     cancelAutoNav(true);
   });
+  await dock();
+  await p.keyboard.down("w");
+  await p.keyboard.press("m");
+  await run(() => check(state.docked && $("bigMap").open && !keys.KeyW && !keys.KeyM, "M clears held input at dock"));
+  await p.keyboard.up("w");
+  await p.keyboard.press("Escape");
+  await p.keyboard.down("w");
+  await run(() => check(!$("bigMap").open && keys.KeyW, "Esc restores controls after M"));
+  await p.keyboard.up("w");
+
+  await run(() => openCaptainNameModal());
+  await p.locator("#captainNameInput").fill("");
+  await p.keyboard.press("m");
+  await run(() => {
+    check(captainNameModalOpen && $("captainNameInput").value === "m" && !$("bigMap").open, "type m in name");
+    closeCaptainNameModal(false);
+  });
+  for (const id of ["partyDialog", "garrisonPanel"]) {
+    await p.evaluate(id => $(id).showModal(), id);
+    await p.keyboard.press("m");
+    await p.evaluate(id => {
+      check($(id).open && !$("bigMap").open, "M leaves " + id + " open");
+      $(id).close();
+    }, id);
+  }
+  await run(() => {
+    const blocked = label => {
+      document.dispatchEvent(new KeyboardEvent("keydown", {code:"KeyM", bubbles:true, cancelable:true}));
+      check(!$("bigMap").open && !keys.KeyM, label);
+    };
+    tutorial.active=true; blocked("tutorial"); tutorial.active=false;
+    caveRun={}; blocked("cave"); caveRun=null;
+    boarding={}; blocked("boarding"); boarding=null;
+    over=true; blocked("game over"); over=false;
+    const a=state.docked;
+    for(const k in state.res)state.res[k]=1000;
+    build(a,"house");
+    for(let i=0;i<600;i++){updateCrew(.1);updateConstruction(.1)}
+    beginBuildingMove(a,a.buildings.at(-1));
+    check(buildingMove, "move setup");
+  });
+  await p.keyboard.press("m");
+  await run(() => check(buildingMove && !$("bigMap").open, "M leaves building move active"));
+  await p.keyboard.press("Escape");
+  await run(() => check(!buildingMove, "Esc still cancels move"));
 };

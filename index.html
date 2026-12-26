@@ -784,7 +784,7 @@ body.observing #stage > :not(#game){visibility:hidden!important}
       <span id="mapNorth">N ↑</span><span id="mapCaption">点岛前往</span>
       <span class="chip" id="navInfo"></span>
       <button id="mapMode" title="切换全图 / 跟随">跟随</button>
-      <button id="expandMap" type="button" aria-haspopup="dialog" aria-controls="bigMap">展开地图</button>
+      <button id="expandMap" type="button" title="展开地图 (M)" aria-keyshortcuts="M" aria-haspopup="dialog" aria-controls="bigMap">展开地图</button>
       <div id="mapLegend"><span>◆ 守卫洞穴</span><span>✓ 已封印</span><span>♛ 方舟之心</span><span>▲ 你</span><span>● 海盗</span><span>□ 宝箱</span></div>
     </div>
     <div id="prompt"></div>
@@ -844,7 +844,7 @@ body.observing #stage > :not(#game){visibility:hidden!important}
     <button id="chartOut" type="button" aria-label="缩小海图">−</button>
     <button id="chartReset" type="button" title="恢复全图">全图</button>
     <button id="chartIn" type="button" aria-label="放大海图">＋</button>
-    <button id="chartClose" type="button" autofocus>返回</button>
+    <button id="chartClose" type="button" title="收起地图 (M / Esc)" aria-keyshortcuts="M Escape" autofocus>返回</button>
   </div>
   <canvas id="chartCanvas" tabindex="0" aria-label="已开图岛屿，方向键选岛，回车确认"></canvas>
   <div id="chartLegend"><span>自动航行</span><span>货船航线</span><span id="chartScale" class="num"></span></div>
@@ -5125,10 +5125,14 @@ function resetInputState(){
   clearManualControls();
   boat.vx = 0; boat.vy = 0;
 }
+function isMapShortcut(e){
+  return e.code==='KeyM' && !e.isComposing && !e.ctrlKey && !e.altKey && !e.metaKey &&
+    !e.defaultPrevented && !isEditableInputTarget(e.target);
+}
 addEventListener('keydown', e => {
   if($('bigMap').open){
     e.stopImmediatePropagation();
-    if(e.code==='Escape'){e.preventDefault();if(!e.repeat)closeBigMap()}
+    if(e.code==='Escape'||isMapShortcut(e)){e.preventDefault();if(!e.repeat)closeBigMap()}
     else if(e.target===$('chartCanvas'))chartKey(e);
     else if(!['Tab','Enter'].includes(e.code))e.preventDefault();
     return;
@@ -5158,6 +5162,14 @@ addEventListener('keydown', e => {
     if(tag === 'SELECT' && ['KeyW','KeyA','KeyS','KeyD'].includes(e.code)){
       try{ e.target.blur(); }catch(_){} // 下拉框聚焦时按 WASD 字母：移焦并照常移动角色/船
     } else return;
+  }
+  if(e.code==='KeyM'){
+    if(isMapShortcut(e) && !e.repeat && !buildingMove && !tutorial.active && !ev.active &&
+       !upOpen && !gearOpen && !techOpen && !intelOpen && !loreOpen){
+      openBigMap();
+      if($('bigMap').open)e.preventDefault();
+    }
+    return;
   }
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault();
   keys[e.code] = true;

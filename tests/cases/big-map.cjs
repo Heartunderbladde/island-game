@@ -18,6 +18,18 @@ module.exports=async({p,run,width,shot})=>{
     check(setAutoNavToIsland(islands.indexOf(chartGoal)),'auto setup');
     window.chartTime=state.stats.time;
   });
+  await p.keyboard.down('m');
+  await p.keyboard.down('m');
+  await p.keyboard.up('m');
+  await run(()=>{
+    check($('bigMap').open && !state.docked && autoNav && !autoNavPaused(),'M opens once under repeat at sea');
+    check(chart.zoom===1 && chart.x===WORLD_W/2 && chart.y===WORLD_H/2 && !chart.selected,'M centers map');
+    chartCanvas.focus();
+  });
+  await p.keyboard.down('m');
+  await p.keyboard.down('m');
+  await p.keyboard.up('m');
+  await run(()=>check(!$('bigMap').open && !keys.KeyM && autoNav && !cannonT,'M closes once on canvas'));
   await click('#expandMap');
   await p.waitForTimeout(180);
   const hidden=await run(()=>{
@@ -68,8 +80,9 @@ module.exports=async({p,run,width,shot})=>{
   await run(()=>check(chart.zoom===2 && chartView().scale>chartCanvas.getBoundingClientRect().width/WORLD_W,'zoom'));
   await tap(await run(()=>testChartPoint(chartGoal)));
   await p.waitForFunction(()=>observation?.island===chartGoal && Math.abs(cam.x+viewW()/2-chartGoal.x)<2);
+  await p.keyboard.press('m');
   await run(()=>{
-    check(!$('bigMap').open && $('scopeView').open && $('scopeExit').textContent==='返回海图','scope');
+    check(!$('bigMap').open && observation && $('scopeView').open && $('scopeExit').textContent==='返回海图','M leaves scope alone');
     window.obsTime=state.stats.time;
   });
   await p.keyboard.press('w');await p.waitForTimeout(140);

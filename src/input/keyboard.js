@@ -19,10 +19,14 @@ function resetInputState(){
   clearManualControls();
   boat.vx = 0; boat.vy = 0;
 }
+function isMapShortcut(e){
+  return e.code==='KeyM' && !e.isComposing && !e.ctrlKey && !e.altKey && !e.metaKey &&
+    !e.defaultPrevented && !isEditableInputTarget(e.target);
+}
 addEventListener('keydown', e => {
   if($('bigMap').open){
     e.stopImmediatePropagation();
-    if(e.code==='Escape'){e.preventDefault();if(!e.repeat)closeBigMap()}
+    if(e.code==='Escape'||isMapShortcut(e)){e.preventDefault();if(!e.repeat)closeBigMap()}
     else if(e.target===$('chartCanvas'))chartKey(e);
     else if(!['Tab','Enter'].includes(e.code))e.preventDefault();
     return;
@@ -52,6 +56,14 @@ addEventListener('keydown', e => {
     if(tag === 'SELECT' && ['KeyW','KeyA','KeyS','KeyD'].includes(e.code)){
       try{ e.target.blur(); }catch(_){} // 下拉框聚焦时按 WASD 字母：移焦并照常移动角色/船
     } else return;
+  }
+  if(e.code==='KeyM'){
+    if(isMapShortcut(e) && !e.repeat && !buildingMove && !tutorial.active && !ev.active &&
+       !upOpen && !gearOpen && !techOpen && !intelOpen && !loreOpen){
+      openBigMap();
+      if($('bigMap').open)e.preventDefault();
+    }
+    return;
   }
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault();
   keys[e.code] = true;
