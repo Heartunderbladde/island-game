@@ -17102,6 +17102,12 @@ function renderGarrisonPanel(){
   });
 }
 
+function refreshShipGearPanel(){
+  const panel=$('gearPanel'),scroll=panel.scrollTop;
+  updateHUD();
+  renderGearPanel(true);
+  panel.scrollTop=scroll;
+}
 function renderGearPanel(force){
   const posts=crewAssignments();
   const sig = JSON.stringify(state.items) + itemSlots() + JSON.stringify(state.gear) + JSON.stringify(state.equip) +
@@ -17194,6 +17200,8 @@ function renderGearPanel(force){
     '<div class="sectionTitle">全员配装 · '+n+' 人</div><div class="tip">接舷自动选择随船战力最高的 5 人。驻守与货船岗位随调配更新。</div>' +
     '<div id="crewRoster" tabindex="0" aria-label="全员配装">'+crewRows+'</div>' +
     '<div class="sectionTitle">🚢 船体装备</div>' +
+    '<div class="tip" id="shipStats">耐久上限 '+maxHp()+' · 减伤 '+shipPlateDef()+
+      ' · 航速 '+maxSpeed().toFixed(1)+' · '+(state.up.cannon?'炮击 '+cannonDmg()+' · 冷却 '+cannonCd().toFixed(2)+' 秒':'未安装船炮')+'</div>'+
     slotRows +
     '<div class="sectionTitle">船用装备库（' + state.shipGear.length + '/' + SHIP_GEAR_CAP + '）</div>' +
     (sgCards || '<div class="tip">暂无船用装备。打开宝箱、探索洞穴、远洋商船购买可获得。</div>') +
@@ -17246,10 +17254,10 @@ function renderGearPanel(force){
   });
   $('gearPanel').querySelectorAll('button[data-sequip]').forEach(b => b.onclick = () => {
     const g = state.shipGear.find(x => x.id === b.dataset.sequip);
-    if(g) equipShipGear(g);
+    if(g){equipShipGear(g);refreshShipGearPanel()}
   });
   $('gearPanel').querySelectorAll('button[data-sunequip]').forEach(b => b.onclick = () => {
-    unequipShipGear(b.dataset.sunequip);
+    unequipShipGear(b.dataset.sunequip);refreshShipGearPanel();
   });
   $('gearPanel').querySelectorAll('button[data-unequip]').forEach(b => b.onclick = () => {
     const parts = b.dataset.unequip.split(':');
