@@ -26,7 +26,18 @@ function sceneDaylight(){
   const warm=dawn+dusk;
   const reflection=[129+126*warm,227-24*warm,241-122*warm].map(Math.round).join(',');
   const highlight='rgb('+[210+45*warm,252-24*warm,255-106*warm].map(Math.round).join(',')+')';
-  return {night,dawn,dusk,direct,clear,reflection,highlight,cloud:cloudCover,
+  // 午夜跨日时沿用日落那天的月相。月轨偏北，投影比正午长。
+  const age=dayTime<.05?dayTime+.28:dayTime-.72;
+  const phase=(day-(dayTime<.05?1:0))*Math.PI/4;
+  const moonPhase=.68+.32*Math.cos(phase);
+  const arc=Math.PI*age/.33;
+  const moon=isNight()&&!overcastWeather()?clear*moonPhase*Math.min(1,Math.sin(arc)*3):0;
+  if(moon>0){
+    const sunX=.78*Math.cos(arc+.35);
+    return {night,dawn,dusk,clear,cloud:cloudCover,moon,moonPhase,direct:moon,sunX,
+      shadowX:-sunX*1.65,shadowY:1+.4*Math.abs(sunX),reflection:'174,213,255',highlight:'#e0f5ff'};
+  }
+  return {night,dawn,dusk,direct,clear,reflection,highlight,moon:0,moonPhase,cloud:cloudCover,
     sunX:Math.cos(azimuth),shadowX:-Math.cos(azimuth)*length,shadowY:(.42+.45*altitude)*length};
 }
 function gainRes(k, n){

@@ -26,7 +26,7 @@ module.exports=async({run,shot})=>{
     check(rise.center<0 && set.center>0 && rise.span>noon.span+8 && set.span>noon.span+8,
       'ship shadows reverse and shorten '+JSON.stringify([rise,noon,set]));
     check(rise.bias>2 && set.bias<-2 && rise.red>noon.red+20 && set.red>noon.red+20,'warm directional water');
-    check(night.blue<noon.blue*.7 && night.blue>night.red && !night.count,'blue night');
+    check(night.blue<noon.blue*.7 && night.blue>night.red && night.count>0,'blue night');
     check([rise,noon,set].every(f=>f.hud.includes('☀')) && night.hud.includes('🌙') && !night.hud.includes('☀'),'phase HUD');
     for(const sky of ['rain','storm']){
       weather=sky;dayTime=.685;

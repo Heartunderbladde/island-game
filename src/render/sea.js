@@ -11,12 +11,12 @@ function drawDaylitSea(t,light){
     ctx.fillRect(0,0,w,h);
   }
   // 低角度时，迎光一侧的水面出现窄而断续的反光带，不画天空或日盘。
-  const warm=dawn+dusk,axis=w*(.5+.32*sunX),width=w*.23;
+  const warm=dawn+dusk,axis=w*(.5+.32*sunX),width=w*(light.moon?.16:.23);
   if(direct>0){
     const band=ctx.createLinearGradient(axis-width,0,axis+width,0);
     const color=light.reflection;
     band.addColorStop(0,'rgba('+color+',0)');
-    band.addColorStop(.5,'rgba('+color+','+direct*(.08+.2*warm)+')');
+    band.addColorStop(.5,'rgba('+color+','+direct*(light.moon?.29:.08+.2*warm)+')');
     band.addColorStop(1,'rgba('+color+',0)');
     ctx.fillStyle=band;ctx.fillRect(0,0,w,h);
   }
@@ -44,7 +44,7 @@ function drawWaves(t,light,axis,width){
       ctx.fillRect(x, y, 3, 1);
       if(light.direct){
         ctx.globalAlpha=light.direct;
-        ctx.fillStyle=h<.12?'#7fd4f5':h<.34?'#4ba9dc':'#2f88bc';
+        ctx.fillStyle=light.moon?'#a7d6ef':h<.12?'#7fd4f5':h<.34?'#4ba9dc':'#2f88bc';
         ctx.fillRect(x,y,3,1);
         ctx.globalAlpha=1;
       }

@@ -25,6 +25,24 @@ function drawRepairTools(w,t,x,y){
   }
   ctx.restore();
 }
+// 在人物局部坐标系绘制，作业工具留在前侧。只读火把开关，不参与计时。
+function drawHandTorch(c,t,x,y,side=-1,building=false){
+  if(!state.torchMode || state.res.wood<=0 || !isNight() || c.hidden || c.aboard ||
+     c.isCaptain || c.patrol || c.campSeat || sailorHurt(c) || c.st==='fight' || c.st==='flee')return;
+  if(!building && !['shore','boat','toPickup','explore','gather','rally','work'].includes(c.st) && !c.repair)return;
+  const flicker=Math.sin(t*11+(c.seed??c.phase??0)*6);
+  ctx.save();ctx.translate(x,y);ctx.scale(side,1);
+  ctx.fillStyle='rgba(255,153,51,.15)';ell(6,-11,9,8);
+  ctx.fillStyle='rgba(255,187,68,.22)';ell(6,-11,5,5);
+  ctx.fillStyle='#482918';ctx.fillRect(4,-10,2,7);
+  ctx.fillStyle='#c9843b';ctx.fillRect(5,-9,1,5);
+  ctx.fillStyle='#ffc490';ctx.fillRect(2,-7,4,2);
+  ctx.fillStyle='#ae4220';ctx.fillRect(4,-11,3,2);
+  ctx.fillStyle='#ff8729';ctx.fillRect(4,-13,3,3);ctx.fillRect(flicker>0?6:5,-14,1,2);
+  ctx.fillStyle='#fff4a6';ctx.fillRect(5,-12,1,3);
+  if(flicker>.4)ctx.fillRect(7,-15,1,1);
+  ctx.restore();
+}
 function drawGWorker(w, t){
   if(w.hidden || w.aboard || (w.buildJob && !sailorHurt(w)))return;
   const x = Math.round((w._visX ?? w.x) - cam.x), y = Math.round((w._visY ?? w.y) - cam.y);
@@ -76,6 +94,7 @@ function drawGWorker(w, t){
       if(w.repair) drawRepairTools(w,t,x,y);
     }
   }
+  drawHandTorch(w,t,x,y);
   if(w.battleWound)worldLabel('战伤',x,y-17,'#ffc857',6);
   else if(w.st==='fight'){
     ctx.fillStyle='#e8f0ff';ctx.fillRect(x+3,y-10,1,7);ctx.fillStyle='#d8b45a';ctx.fillRect(x+2,y-4,3,1);
@@ -249,14 +268,7 @@ function drawCrew(c, t){
       ctx.fillStyle = '#3a2a1a'; ctx.fillRect(x+3, y-12, 2, 1);
     }
   }
-  if(isNight() && c.st === 'gather'){ // 火把光
-    ctx.save();
-    ctx.globalAlpha = 0.16 + 0.06*Math.sin(t*5 + c.phase);
-    ctx.fillStyle = '#ffd94a'; ell(x-5, y-7, 8, 8);
-    ctx.restore();
-    ctx.fillStyle = '#ffd94a'; ctx.fillRect(x-5, y-8, 1, 2);
-    ctx.fillStyle = '#ff9a3a'; ctx.fillRect(x-5, y-9, 1, 1);
-  }
+  drawHandTorch(c,t,x,y,c.carry||c.st==='gather'||c.st==='explore'?-1:1);
   // 围坐时满血条会遮住后排的脸和琴，受伤仍立即显示。
   if(c.st==='wait' && c.campAge>0 && c.hp>=crewMaxHp(c)){ctx.restore();return}
   const maxHpCrew = crewMaxHp(c);

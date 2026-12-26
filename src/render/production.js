@@ -36,8 +36,10 @@ function drawBuilder(job){
   ctx.fillStyle='rgba(7,22,38,.36)';ell(0,1,4.5,1.5);
   if(paintSailor(ctx,job.worker??job,walking?'run':'hamering',
     walking?sailorFrame('run',age):builderFrame(age),0,0,1,1/PERSON_SCALE)){
+    if(job.worker)drawHandTorch(job.worker,age,0,0,-1,true);
     ctx.restore();return;
   }
+  ctx.save();
   const look=sailorLookFor(job.worker??job);
   ctx.fillStyle='#263349';
   ctx.fillRect(-3,-3,2,4+Math.round(stride));ctx.fillRect(1,-3,2,4-Math.round(stride));
@@ -56,6 +58,8 @@ function drawBuilder(job){
   ctx.fillStyle='#526681';ctx.fillRect(-3,-6,6,1);
   ctx.fillStyle='#fff6cf';ctx.fillRect(2,-8,1,3);
   ctx.fillStyle='#ffd6a4';ctx.fillRect(-1,-2,2,3);
+  ctx.restore();
+  if(job.worker)drawHandTorch(job.worker,age,0,0,-1,true);
   ctx.restore();
 }
 
@@ -221,5 +225,6 @@ function drawProductionWorker(w,t){
     const scale=1+((b.level||1)-1)*0.12;
     drawWorkBench(type,p,(b.pos.x+scale-w.x)*face/PERSON_SCALE,(b.pos.y-7*scale-w.y)/PERSON_SCALE);
   }
+  drawHandTorch(w,t,0,0);
   ctx.restore();
 }
