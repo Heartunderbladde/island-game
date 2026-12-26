@@ -10,12 +10,68 @@ for(const art of [...ISLAND_ART.shapes,...Object.values(ISLAND_ART.sprites)]){
   art.img=new Image();
   art.img.src=art.src;
 }
+// 每种模板只裁一次。外海、湾口、内湖和卫星礁都用同一张碰撞掩码。
+const naturalCoasts=new WeakMap();
+function naturalCoast(shape){
+  if(naturalCoasts.has(shape))return naturalCoasts.get(shape);
+  const {w,h,rows,img,land,depth,sea}=shape,pad=6;
+  const layer=()=>{
+    const c=document.createElement('canvas');
+    c.width=w+pad*2;c.height=h+pad*2;
+    return c.getContext('2d');
+  };
+  const ground=layer(),water=layer(),foam=[];
+  for(let y=0;y<h;y++)for(const [a,b] of rows[y])ground.fillRect(a+pad,y+pad,b-a,1);
+  ground.globalCompositeOperation='source-in';
+  ground.drawImage(img,pad,pad,w,h);
+  const stride=w+pad*2,distance=new Uint8Array(stride*(h+pad*2));
+  for(let k=0;k<land.length;k++){
+    if(depth[k]!==1)continue;
+    const x=k%w+pad,y=Math.floor(k/w)+pad;
+    for(let j=-pad;j<=pad;j++)for(let i=-pad;i<=pad;i++){
+      const d=Math.round(Math.sqrt(i*i+j*j)),idx=(y+j)*stride+x+i;
+      if(d&&d<=pad&&(!distance[idx]||distance[idx]>d))distance[idx]=d;
+    }
+  }
+  for(let k=0;k<distance.length;k++){
+    const d=distance[k];if(!d)continue;
+    const x=k%stride,y=Math.floor(k/stride),u=x-pad,v=y-pad;
+    const index=u>=0&&u<w&&v>=0&&v<h?v*w+u:-1;
+    if(land[index])continue;
+    water.globalAlpha=(pad+1-d)/(pad+1);
+    water.fillStyle=seaWaterColor(d<=2?1:2,{cloud:0,night:0});
+    water.fillRect(x,y,1,1);
+    if(d===1&&hash(u,v)<.42)foam.push({x,y,phase:u*.49+v*.38,open:index<0||sea[index]});
+  }
+  const result={ground:ground.canvas,water:water.canvas,pad,foam};
+  naturalCoasts.set(shape,result);
+  return result;
+}
+function drawNaturalCoast(o,t,light){
+  const {ground,water,foam}=naturalCoast(o.shape),s=o.islandScale;
+  const x=o.x-cam.x-ground.width*s/2,y=o.y-cam.y-ground.height*s/2;
+  ctx.save();ctx.imageSmoothingEnabled=false;
+  ctx.globalAlpha=1-.32*light.cloud-.23*light.night;
+  ctx.drawImage(water,x,y,water.width*s,water.height*s);
+  ctx.fillStyle=seaWaterColor(3,light);
+  for(const f of foam){
+    const px=x+f.x*s,py=y+f.y*s;
+    if(px<-s||py<-s||px>viewW()||py>viewH())continue;
+    const crest=Math.sin(t*1.8+f.phase);
+    if(crest<=0)continue;
+    ctx.globalAlpha=crest*(f.open?.88:.44);
+    ctx.fillRect(Math.round(px),Math.round(py+s*.5),Math.max(1,Math.round(s)),1);
+  }
+  ctx.globalAlpha=1;
+  ctx.drawImage(ground,x,y,ground.width*s,ground.height*s);
+  ctx.restore();
+}
 function drawNaturalIsland(o,x,y,t){
-  const {img,w,h}=o.shape,s=o.islandScale;
+  const {img}=o.shape;
   ensureBuildSites(o);
   ctx.save();
   ctx.imageSmoothingEnabled=false;
-  if(img.naturalWidth) ctx.drawImage(img,x-w*s/2,y-h*s/2,w*s,h*s);
+  if(img.naturalWidth)drawNaturalCoast(o,t,frameLight||sceneDaylight());
   const lair=guardianLandscape(o);
   if(lair)drawGuardianShore(o,lair,x,y,t);
   for(const q of o.scenery){
@@ -143,9 +199,7 @@ function guardianLandscape(o){
   const coast=document.createElement('canvas');
   coast.width=t.w;coast.height=t.h;
   const g=coast.getContext('2d');
-  // 泡沫在水下，岩地沿真实轮廓分层，留出原岛图的纹理。
-  g.fillStyle=snake?'#45cfad':'#ff975a';
-  for(const k of t.shore)g.fillRect(k%t.w-2,Math.floor(k/t.w)-2,5,5);
+  // 守卫地貌只着色陆地，海岸共用实时浅滩。
   for(let k=0;k<t.main.length;k++)if(t.main[k]){
     g.fillStyle=t.depth[k]<4?(snake?'#086155':'#ac3b21'):(snake?'#136453':'#b34d33');
     g.fillRect(k%t.w,Math.floor(k/t.w),1,1);
