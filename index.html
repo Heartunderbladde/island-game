@@ -13072,6 +13072,7 @@ function drawDaylitSea(t,light){
     ctx.fillStyle=band;ctx.fillRect(0,0,w,h);
   }
   drawWaves(t,light,axis,width);
+  updateRainImpacts(t);
   if(cloud)drawRainRipples(t,light);
 }
 function drawWaves(t,light,axis,width){
@@ -13257,22 +13258,72 @@ function drawWind(t){
     ctx.lineTo(Math.round(x-w.x*len),Math.round(y-w.y*len));ctx.stroke();
   }
 }
-// 涟漪先于岛屿与船只绘制。每一滴从水花扩成断开的椭圆，再渐隐。
+// 仅在落点产生时检查附近的外海掩膜，给整个水花和岸边泡沫留出余量。
+const rainImpacts=[],rainRandom=seededRandom(Date.now()>>>0);
+const RAIN_LIMIT=88;
+let rainLastTime=null,rainBudget=0;
+function rainOpenWater(x,y,nearby){
+  if(x<10||y<10||x>WORLD_W-10||y>WORLD_H-10)return false;
+  const near=(p,r)=>p&&Math.abs(x-p.x)<r&&Math.abs(y-p.y)<r;
+  for(const o of nearby){
+    if(near(o.jetty?.edge,36)||near(o.jetty?.raw,30)||near(o.dockPos,42))return false;
+    if(!near(o,o.R+32))continue;
+    if(!o.shape||o.buildings.some(b=>near(b.pos,40))||
+       near(o.smithyPos,36)||near(o.armoryPos,36))return false;
+    const s=o.islandScale,pad=10+6*s;
+    for(let j=y-pad;j<=y+pad;j+=s)for(let i=x-pad;i<=x+pad;i+=s){
+      const k=islandPixel(o,i,j);
+      if(k>=0&&!o.shape.sea[k])return false;
+    }
+  }
+  return true;
+}
+function updateRainImpacts(t,random=rainRandom){
+  if(!overcastWeather()){
+    rainImpacts.length=0;rainBudget=0;rainLastTime=null;
+    return;
+  }
+  const w=viewW(),h=viewH(),storm=weather==='storm'||bossStormT>0;
+  const limit=mobileMode?64:RAIN_LIMIT;
+  const first=rainLastTime===null||t<rainLastTime||t-rainLastTime>1;
+  const dt=first?0:t-rainLastTime;
+  rainLastTime=t;
+  if(first){rainImpacts.length=0;rainBudget=0}
+  let kept=0;
+  for(const d of rainImpacts){
+    d.age+=dt;
+    if(d.age<d.life&&d.x>=cam.x&&d.x<cam.x+w&&d.y>=cam.y&&d.y<cam.y+h&&kept<limit)
+      rainImpacts[kept++]=d;
+  }
+  rainImpacts.length=kept;
+  // 首帧错开相位，后续按时间分配尝试次数。陆地占比大时自然减少，绝不重试找海。
+  rainBudget+=(storm?1:.6)*limit*(first?1:dt/.48);
+  const attempts=Math.floor(rainBudget);
+  rainBudget-=attempts;
+  if(!attempts||kept===limit)return;
+  const nearby=islands.filter(o=>Math.abs(o.x-cam.x-w/2)<w/2+o.R+90&&
+    Math.abs(o.y-cam.y-h/2)<h/2+o.R+90);
+  for(let i=0;i<attempts&&rainImpacts.length<limit;i++){
+    const x=cam.x+random()*w,y=cam.y+random()*h;
+    if(!rainOpenWater(x,y,nearby))continue;
+    const life=.4+random()*.16;
+    rainImpacts.push({x,y,life,age:first?random()*life:0,size:(storm?6:4)+random()*2});
+  }
+  if(rainImpacts.length>kept)SFX.rainImpact?.(storm);
+}
+// 水珠短暂抛起、落回，断开的椭圆水纹继续向外扩散。
 function drawRainRipples(t,{cloud,flash=0}){
-  // 水花跟随世界坐标，视野外留出完整波纹的宽度再循环。
-  const w=Math.ceil(viewW())+20,h=Math.ceil(viewH())+20;
   ctx.save();ctx.fillStyle='#c4efff';
-  for(let i=0;i<48;i++){
-    const age=t*2.2+hash(i,7),k=Math.floor(age),p=age-k;
-    const x=((Math.round(hash(i*37,k+3)*w-cam.x)%w+w)%w)-10;
-    const y=((Math.round(hash(i*23,k+9)*h-cam.y)%h+h)%h)-10;
-    ctx.globalAlpha=cloud*(.73+.27*flash)*(1-p);
-    if(p<.25){
-      ctx.fillRect(x,y,3,1);ctx.fillRect(x-1,y-2,1,1);ctx.fillRect(x+3,y-1,1,1);
-    }else{
-      const r=Math.round(p*6);
-      ctx.fillRect(x-r,y,2,1);ctx.fillRect(x+r,y,2,1);
-      ctx.fillRect(x-(r>>1),y-1,r,1);ctx.fillRect(x-(r>>1)+1,y+1,r,1);
+  for(const d of rainImpacts){
+    const x=Math.round(d.x-cam.x),y=Math.round(d.y-cam.y),p=d.age/d.life;
+    const r=Math.round(1+d.size*p),h=Math.ceil(r*.36);
+    ctx.globalAlpha=cloud*(.78+.22*flash)*(1-p);
+    ctx.fillRect(x-r,y,2,1);ctx.fillRect(x+r-1,y,2,1);
+    ctx.fillRect(x-(r>>1),y-h,r,1);ctx.fillRect(x-(r>>1),y+h,r,1);
+    if(p<.4){
+      const u=p/.4,lift=Math.round(3*d.size*u*(1-u));
+      ctx.fillRect(x-r,y-lift,1,1);ctx.fillRect(x+r,y-Math.round(.65*lift),1,1);
+      if(p<.2)ctx.fillRect(x,y-lift,1,lift);
     }
   }
   ctx.restore();
