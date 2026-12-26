@@ -43,7 +43,10 @@ function updateQuests(){
     toast('✓ '+paid.join('、')+' · 奖励已入舱');
     if(loreOpen) renderLore();
   }else if(loreOpen && q){
-    const shown=$('questProgress'), progress=q.progress()+' / '+q.need;
-    if(shown && shown.textContent!==progress) shown.textContent=progress;
+    const shown=$('questProgress'),value=q.progress(),progress=value+' / '+q.need;
+    if(shown && shown.textContent!==progress){
+      shown.textContent=progress;
+      $('questMeter').value=value;
+    }
   }
 }

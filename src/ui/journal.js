@@ -23,14 +23,22 @@ $('prologueNext').onclick=()=>{if(prologuePage<2){prologuePage++;renderPrologue(
 $('prologueSkip').onclick=closePrologue;
 function renderPrologue(){if(story.seen){$('prologuePanel').style.display='none';document.body.classList.remove('prologue-open');return}$('prologuePanel').style.display='block';document.body.classList.add('prologue-open');$('prologueText').textContent=PROLOGUE[prologuePage];$('prologueNext').textContent=prologuePage===2?'起航':'继续'}
 function questPanelHtml(){
-  const n=state.questsDone, q=voyageQuests[n];
-  const current=q ? '<div class="loreEntry journalItem latest"><div class="journalDate">任务 '+(n+1)+'/9 · '+
-    (q.need>1?'人口':'进度')+' <span id="questProgress">'+q.progress()+' / '+q.need+'</span></div><b>'+q.name+
-    '</b><p>'+q.hint+'</p><div class="chips"><span class="chip ok">奖励 '+q.prize+'</span></div></div>' :
-    '<div class="tip">✓ 9/9 航海任务全部完成，奖励已入舱。</div>';
-  const route=voyageQuests.map((task,i)=>'<span style="color:'+(i<n?'#9fe08a':i===n?'#ffe5a0':'#bdd2e2')+'">'+
-    (i<n?'✓ ':i===n?'▶ ':i+1+'. ')+task.name+(i>=3&&i<=6?' '+ '★'.repeat(i-2):'')+'</span>').join(' · ');
-  return '<div class="secTitle">🧭 航海任务</div>'+current+'<div class="tip">'+route+'</div>';
+  const n=state.questsDone,q=voyageQuests[n],total=voyageQuests.length;
+  const number=i=>String(i+1).padStart(2,'0');
+  const current=q?'<article class="questCurrent"><div class="questHead"><strong>'+number(n)+'　'+q.name+
+    '</strong><span>'+(q.need>1?'人口':'进度')+' <b id="questProgress">'+q.progress()+' / '+q.need+'</b></span></div>'+
+    '<progress id="questMeter" aria-label="当前任务进度" max="'+q.need+'" value="'+q.progress()+'"></progress>'+
+    '<p>'+q.hint+'</p><div class="chips">奖励 '+Object.entries(q.reward).map(([k,count])=>
+      '<span class="chip ok">'+RES_CN[k]+' +'+count+'</span>').join('')+'</div></article>':
+    '<div class="questCurrent">✓ 航海任务全部完成，奖励已入舱。</div>';
+  const route=voyageQuests.map((task,i)=>{
+    const status=i<n?'✓ 已完成':i===n?'▶ 当前':'待解锁';
+    return '<li class="'+(i<n?'paid':i===n?'active':'future')+'"'+(i===n?' aria-current="step"':'')+'>'+
+      '<span>'+number(i)+'</span><b>'+task.name+(i>=3&&i<=6?' '+ '★'.repeat(i-2):'')+'</b><span>'+status+'</span></li>';
+  }).join('');
+  return '<section id="questBoard" aria-label="航海任务"><div class="questHead"><strong>航海任务</strong>'+
+    '<span>已完成 '+n+' / '+total+'</span></div><progress aria-label="航海任务总进度" max="'+total+'" value="'+n+'"></progress>'+
+    current+'<h4>任务路线</h4><ol>'+route+'</ol></section>';
 }
 function hasSeaCoordinates(){
   if(crewCount()>=30)state.journal.seaCoordinates=true;
@@ -47,13 +55,18 @@ function seaCoordinatesHtml(){
     }).join('')+'</section>';
 }
 function renderLore(){
+ const top=$('lorePanel').scrollTop,progress=$('questProgress');
  const entries=[['大融冰','21世纪后期，气候变暖越过临界点。格陵兰与南极冰盖崩解，海平面上升七十余米。'],['岛与船','城市、平原与海岸沉入海中，旧山脊成为岛。幸存者住在聚落、打捞船和漂流筏上。你的旧汽船叫「拾潮号」。'],['黑帆','失去港口的幸存者、旧海岸警卫和难民组成劫掠者。他们与你冲突，也在寻找同一条方舟航路。'],['潮汐守卫','深海巨章和利维坦在海上出没，人口达到 30 后可在航海日志查阅巢穴坐标。幽灵海蛇和远古巨蟹藏身岛上洞穴，开图后点蓝色菱形前往，停靠后选择队伍挑战。'],['潮汐密钥与方舟','巨章吸盘=涡潮之钥；利维坦之牙=冰潮之钥；海蛇毒牙=暗潮之钥；巨蟹巨螯=甲潮之钥。方舟保存种子、淡水、资料与潮汐灯塔网络。'],['深渊之主与方舟之心','集齐四枚密钥并完成「方舟解析」后，旧灯塔看门者深渊之主在方舟之心苏醒。击败它，才能点亮灯塔。'],['最后的干地','灯塔指向云顶高原托住的「新岸」。你的目标不只是活下去，还要把航路分享给仍在漂流的人。']];
  const sorted=state.journal.entries.slice().sort((a,b)=>b.day-a.day||b.seq-a.seq);
  const logs=sorted.map((e,i)=>'<div class="loreEntry journalItem'+(i===0?' latest':'')+'" data-journal-key="'+e.key+'"><div class="journalDate">第'+e.day+'天 · '+(JOURNAL_TYPES[e.type]||'航海记录')+'</div><b>'+e.title+'</b><p>'+e.text+'</p></div>').join('');
  $('lorePanel').innerHTML='<button class="closeX" id="loreClose">×</button><h3>航海日志 · 大融冰</h3><div class="tip">最新记录在最上方；同日按发生先后倒序。世界设定与序章附在末尾。</div>'+questPanelHtml()+seaCoordinatesHtml()+'<div class="secTitle">航海记录</div><div id="journalList">'+(logs||'<div class="tip dim">序章结束后开始记录。</div>')+'</div>'+
   '<div class="secTitle">世界与幕 · 资料附录</div><div id="worldAppendix">'+STORY_ACTS.map(a=>'<div class="loreEntry journalAppendix"><b>'+a[0]+'</b><p>'+a[1]+'</p></div>').join('')+entries.map(e=>'<div class="loreEntry journalAppendix"><b>'+e[0]+'</b><p>'+e[1]+'</p></div>').join('')+'<div class="loreEntry journalAppendix"><b>音乐授权与署名 · CC BY 4.0</b><p>日常曲：Pippin the Hunchback；战斗曲：Five Armies · Kevin MacLeod（incompetech.com）· Licensed under Creative Commons: By Attribution 4.0 License · https://creativecommons.org/licenses/by/4.0/ · 音频原样使用，未修改。</p></div></div>'+
   '<div id="prologueAppendix" class="loreEntry"><b>序章 · 大融冰</b>'+PROLOGUE.map(p=>'<p>'+p+'</p>').join('')+'</div>';
- $('loreClose').onclick=toggleLore;$('lorePanel').scrollTop=0;
+ if(progress&&$('questProgress')){
+   progress.textContent=$('questProgress').textContent;
+   $('questProgress').replaceWith(progress);
+ }
+ $('loreClose').onclick=toggleLore;$('lorePanel').scrollTop=top;
 }
 function toggleLore(){loreOpen=!loreOpen;$('lorePanel').style.display=loreOpen?'block':'none';if(loreOpen){upOpen=false;gearOpen=false;techOpen=false;intelOpen=false;$('upPanel').style.display='none';$('gearPanel').style.display='none';$('techPanel').style.display='none';$('intelPanel').style.display='none';renderLore()}refreshEventPanel(true)}
 $('btnLore').onclick=toggleLore;

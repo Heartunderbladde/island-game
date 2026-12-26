@@ -456,6 +456,23 @@ body:not(.mobile-ui) #expandMap{grid-row:1;justify-self:center;width:80px;margin
 /* 小地图高度占舞台的 24%，另留出标题、跟随按钮和图例。 */
 #eventPanel{top:calc(24% + 132px);max-height:min(60%,calc(76% - 146px))}
 #lorePanel{display:none;}
+#questBoard{margin:14px 0 18px;font-size:14px;line-height:1.5;font-variant-numeric:tabular-nums}
+#questBoard .questHead{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+#questBoard strong{font-size:17px;color:var(--ui-gold)}
+#questBoard progress{appearance:none;height:6px;width:100%;display:block;margin:6px 0 10px;border:0;background:#183952}
+#questBoard progress::-webkit-progress-bar{background:#183952}
+#questBoard progress::-webkit-progress-value{background:var(--ui-gold)}
+#questBoard #questMeter::-webkit-progress-value{background:var(--ui-info)}
+#questBoard .questCurrent{padding:10px 12px;background:#12304a;border-left:3px solid var(--ui-gold);overflow-wrap:anywhere}
+#questBoard .chips{align-items:center;gap:6px;color:var(--ui-dim)}
+#questBoard .chip{font-size:13px}
+#questBoard h4{color:var(--ui-gold);margin:14px 0 5px}
+#questBoard ol{padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,265px),1fr));gap:3px 10px}
+#questBoard li{display:grid;align-items:center;grid-template-columns:2em 1fr auto;padding:5px 7px;color:#a4bdd0;border-left:2px solid var(--ui-line);background:#0d243a}
+#questBoard li span{font-size:12px}
+#questBoard li.active{background:#393527;color:#ffe5a0;border-color:var(--ui-gold)}
+#questBoard li.paid{color:#9fe08a;border-color:currentColor}
+.mobile-ui #questBoard ol{grid-template-columns:1fr}
 #lorePanel,#prologuePanel{left:50%;top:50%;transform:translate(-50%,-50%);width:min(90%,680px);max-height:84%;overflow-y:auto;z-index:35;}
 #prologuePanel{width:min(88%,560px);z-index:40;border-top-color:var(--ui-gold);}
 #prologueText{font-size:1.05em;line-height:1.8;color:var(--ui-text);}
