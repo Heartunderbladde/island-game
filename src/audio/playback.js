@@ -13,11 +13,16 @@ const SFX = {
     }catch(e){}
   },
   savePref(){ try{ localStorage.setItem('island-boat-audio', JSON.stringify(this.pref)); }catch(e){} },
-  setSfx(on){ this.pref.sfx = !!on; this.savePref(); if(this.sfxGain) this.sfxGain.gain.value = on ? 1 : 0; },
+  setSfx(on){
+    this.pref.sfx = !!on; this.savePref();
+    if(this.sfxGain) this.sfxGain.gain.value = on ? 1 : 0;
+    this.media.update(0);
+  },
   setMusic(on){
     this.pref.music = !!on; this.savePref();
     if(this.musGain) this.musGain.gain.value = on ? 0.9 : 0;
     if(!on){ this.bossMusic(false); this.combatBgm(false, true); }
+    this.media.update(0);
     this.updateBgm(0);
   },
   devAudio: null, devBgmWanted: false, devBgmVol: 0.45, devBgmFallback: false,

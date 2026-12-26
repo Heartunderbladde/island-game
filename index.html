@@ -1088,11 +1088,16 @@ const SFX = {
     }catch(e){}
   },
   savePref(){ try{ localStorage.setItem('island-boat-audio', JSON.stringify(this.pref)); }catch(e){} },
-  setSfx(on){ this.pref.sfx = !!on; this.savePref(); if(this.sfxGain) this.sfxGain.gain.value = on ? 1 : 0; },
+  setSfx(on){
+    this.pref.sfx = !!on; this.savePref();
+    if(this.sfxGain) this.sfxGain.gain.value = on ? 1 : 0;
+    this.media.update(0);
+  },
   setMusic(on){
     this.pref.music = !!on; this.savePref();
     if(this.musGain) this.musGain.gain.value = on ? 0.9 : 0;
     if(!on){ this.bossMusic(false); this.combatBgm(false, true); }
+    this.media.update(0);
     this.updateBgm(0);
   },
   devAudio: null, devBgmWanted: false, devBgmVol: 0.45, devBgmFallback: false,
@@ -1636,6 +1641,121 @@ addEventListener('mousedown', () => SFX.init());
 addEventListener('touchstart', () => SFX.init(), {passive: true});
 document.addEventListener('visibilitychange', () => SFX.updateBgm());
 
+// 在 media.json 对应数组填入 "audio/..." 本地路径，然后重新构建。
+// 普通版按需播放，离线版由构建脚本注入 data URL。独立随机流不影响玩法。
+SFX.media=(()=>{
+  const slots={"rainAmbience":[],"rainImpact":[],"waves":[],"ukulele":[]};
+  const failed=new Set(),hits=new Set();
+  let unlocked=false,random,rain=null,waves=null,song=null,nextHit=0;
+  let playing=false,queue=[],previous=null,gap=1,wait=0,fadeRate=0;
+  function pick(key){
+    const list=slots[key].filter(src=>!failed.has(src));
+    return list[Math.floor(random()*list.length)];
+  }
+  function release(v){
+    if(!v)return;
+    v.audio.onended=v.audio.onerror=null;
+    v.audio.pause();
+    hits.delete(v);
+    if(v===rain)rain=null;
+    if(v===waves)waves=null;
+    if(v===song){song=null;wait=gap}
+  }
+  function start(src,loop,volume){
+    if(!src)return null;
+    try{
+      const audio=new Audio(),v={audio,src};
+      audio.loop=loop;audio.volume=volume;
+      audio.onended=()=>release(v);
+      const fail=err=>{
+        if(!audio.onerror)return;
+        if(err?.name==='NotAllowedError')unlocked=false;
+        else failed.add(src);
+        release(v);
+      };
+      audio.onerror=fail;
+      audio.src=src;
+      audio.play()?.catch(fail);
+      return v;
+    }catch{failed.add(src);return null}
+  }
+  function adjust(v,target,step){
+    if(!v)return;
+    const a=v.audio;
+    a.volume+=Math.max(-step,Math.min(step,target-a.volume));
+    if(!target&&!a.volume)release(v);
+  }
+  function rainImpact(storm){
+    if(!unlocked||!slots.rainImpact.length||!SFX.pref.sfx||document.hidden||over||
+       !overcastWeather()||hits.size>=2||performance.now()<nextHit)return;
+    nextHit=performance.now()+(storm?110:180);
+    const hit=start(pick('rainImpact'),false,.12);
+    if(hit)hits.add(hit);
+  }
+  function nextTrack(){
+    if(!queue.length){
+      queue=[...new Set(slots.ukulele.filter(src=>!failed.has(src)))];
+      for(let i=queue.length-1;i>0;i--){
+        const j=Math.floor(random()*(i+1));
+        [queue[i],queue[j]]=[queue[j],queue[i]];
+      }
+      const last=queue.length-1;
+      if(last>0&&queue[last]===previous)[queue[0],queue[last]]=[queue[last],queue[0]];
+    }
+    return queue.pop();
+  }
+  // 手势后调用 SFX.media.playUkulele({gap:1})，曲间间隔和停止淡出均以秒计。
+  function playUkulele(options={}){
+    if(!unlocked||!SFX.pref.music||over||document.hidden||!slots.ukulele.length)return false;
+    gap=Number.isFinite(options.gap)?Math.max(0,options.gap):1;
+    if(!playing){playing=true;wait=0;update(0)}
+    return playing;
+  }
+  function stopUkulele(fade=.5){
+    playing=false;queue=[];wait=0;
+    if(song&&fade>0&&song.audio.volume)fadeRate=song.audio.volume/fade;
+    else release(song);
+  }
+  function update(dt){
+    if(!unlocked&&!rain&&!waves&&!song&&!hits.size)return;
+    const active=unlocked&&!document.hidden&&!over;
+    const wet=active&&SFX.pref.sfx&&overcastWeather();
+    if(!wet)for(const hit of hits)release(hit);
+    if(wet&&!rain&&slots.rainAmbience.length)rain=start(pick('rainAmbience'),true,0);
+    if(!active||!SFX.pref.sfx)release(rain);
+    else{
+      const level=weather==='storm'||bossStormT>0 ? .21 : .15;
+      adjust(rain,wet?level:0,dt*.18);
+    }
+    if(!active||!SFX.pref.music){
+      release(waves);
+      if(playing||song)stopUkulele(0);
+      return;
+    }
+    if(!waves&&slots.waves.length)waves=start(pick('waves'),true,0);
+    adjust(waves,SFX.bossMode||SFX.cbOn||playing ? .016 : .075,dt*.08);
+    if(playing&&!song){
+      wait-=dt;
+      if(wait<=0){
+        const src=nextTrack();
+        if(!src){playing=false;return}
+        song=start(src,false,0);
+        if(song)previous=src;
+      }
+    }
+    adjust(song,playing ? .26 : 0,dt*(playing ? .5 : fadeRate));
+  }
+  function unlock(e){
+    if(!e.isTrusted||unlocked)return;
+    random??=seededRandom(Date.now()>>>0);
+    unlocked=true;update(0);
+  }
+  for(const type of ['keydown','mousedown','touchend'])
+    addEventListener(type,unlock,{capture:true,passive:true});
+  document.addEventListener('visibilitychange',()=>update(0));
+  return {slots,update,rainImpact,playUkulele,stopUkulele};
+})();
+SFX.rainImpact=SFX.media.rainImpact;
 // Generated by scripts/fortress-assets.mjs
 const FORT_LAYOUT = {
   "name": "Black Sail Sea Fortress (黑帆海上要塞)",
@@ -19861,6 +19981,7 @@ function loop(ts){
   const t = ts/1000;
   let dt = Math.min(0.05, t - (last || t));
   last = t;
+  SFX.media.update(dt);
   restoreGarrisonCamera();
   if($('bigMap').open && (over||boarding||caveRun||$('partyDialog').open))closeBigMap();
   if($('garrisonGuidePanel').style.display==='block' && !canShowGarrisonGuide()) hideGarrisonGuide();

@@ -4,6 +4,7 @@ function loop(ts){
   const t = ts/1000;
   let dt = Math.min(0.05, t - (last || t));
   last = t;
+  SFX.media.update(dt);
   restoreGarrisonCamera();
   if($('bigMap').open && (over||boarding||caveRun||$('partyDialog').open))closeBigMap();
   if($('garrisonGuidePanel').style.display==='block' && !canShowGarrisonGuide()) hideGarrisonGuide();

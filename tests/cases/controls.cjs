@@ -26,12 +26,11 @@ module.exports = async (ctx) => {
   await run(() => {
     ev.active = null;
     refreshEventPanel(true);
-    keys.Space = true;
     cannonT = 0;
   });
-  await p.waitForTimeout(140);
+  await p.keyboard.press("Space");
+  await p.waitForFunction(() => cannonballs.length > 0 || cannonT > 0);
   await run(() => {
-    keys.Space = false;
     check(cannonballs.length > 0 || cannonT > 0, "fire");
     toggleGearPanel();
     window.pauseTime = state.stats.time;

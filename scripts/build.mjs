@@ -1,5 +1,5 @@
 // No bundler or network access required. Preserve classic-script initialization order.
-import { readFileSync, writeFileSync, mkdirSync, readdirSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, readdirSync, statSync } from "node:fs";
 import { Script } from "node:vm";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
@@ -31,11 +31,34 @@ function checkFiles(dir = "") {
   }
 }
 checkFiles();
+// Optional slots use paths relative to the project, e.g. audio/rain/sea.ogg.
+// Resolve missing files before the browser can request them.
+function mediaSlots() {
+  const slots = JSON.parse(source("audio/media.json"));
+  const types = { mp3: "mpeg", ogg: "ogg", wav: "wav", m4a: "mp4", webm: "webm" };
+  for (const key of ["rainAmbience", "rainImpact", "waves", "ukulele"]) {
+    const urls = [];
+    for (const path of new Set(slots[key])) {
+      if (!/^audio\/(?:[^\\/:]+\/)*[^\\/:]+\.(mp3|ogg|wav|m4a|webm)$/i.test(path) ||
+          path.split("/").some(part => /^\.+$/.test(part))) continue;
+      const file = join(root, path);
+      const stat = statSync(file, { throwIfNoEntry: false });
+      if (!stat?.isFile() || !stat.size) continue;
+      const type = types[path.split(".").pop().toLowerCase()];
+      urls.push(offline
+        ? "data:audio/" + type + ";base64," + readFileSync(file).toString("base64")
+        : path.split("/").map(encodeURIComponent).join("/"));
+    }
+    slots[key] = urls;
+  }
+  return JSON.stringify(slots);
+}
 const js = files
   .map((file) => {
     if (!/^[\w-]+\/[\w-]+\.js$/.test(file))
       throw Error("Invalid module: " + file);
-    const code = source(file);
+    let code = source(file);
+    if (file === "audio/media.js") code = code.replace("/* @media */{}", mediaSlots);
     new Script(code, { filename: file });
     return code.endsWith("\n") ? code : code + "\n";
   })
