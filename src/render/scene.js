@@ -197,6 +197,7 @@ function render(t){
     ctx.strokeStyle = 'rgba(' + f.color + ',' + Math.min(1, f.life*2).toFixed(2) + ')';
     ctx.beginPath(); ctx.arc(Math.round(f.x-cam.x), Math.round(f.y-cam.y), f.r, 0, Math.PI*2); ctx.stroke();
   }
+  drawSeagulls();
   drawAmbientLight(frameLight,t);
   if(frameLight.cloud)drawRain(t,frameLight);
   if(frameLight.flash)drawStormFlash(frameLight.flash);

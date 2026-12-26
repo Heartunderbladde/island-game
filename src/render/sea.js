@@ -361,3 +361,58 @@ function drawLightning(){
   ctx.stroke();
   ctx.restore();
 }
+
+// 高空飞行使用屏幕逻辑坐标。独立时钟和随机流，不随海图缩放或镜头平移。
+const seagullRandom=seededRandom((Date.now()^0x37ab)>>>0);
+const seagulls=[];
+let seagullWait=9+seagullRandom()*14;
+function updateSeagulls(dt,random=seagullRandom){
+  if(overcastWeather()){
+    seagulls.length=0;
+    seagullWait=Math.max(5,seagullWait);
+    return;
+  }
+  for(let i=seagulls.length-1;i>=0;i--){
+    const bird=seagulls[i];
+    bird.age+=dt;
+    if(bird.age>=bird.duration)seagulls.splice(i,1);
+  }
+  seagullWait=Math.max(0,seagullWait-dt);
+  if(seagullWait||seagulls.length||!story.seen||observation||$('bigMap').open)return;
+  const dir=random()<.5?1:-1,count=1+Math.floor(random()*3);
+  const height=27+random()*22,duration=7+random()*3;
+  for(let i=0;i<count;i++){
+    seagulls.push({dir,age:-i*.55,duration:duration+i*.08,phase:random()*Math.PI*2,
+      height:height+[0,-10,10][i]});
+  }
+  seagullWait=32+random()*28;
+  SFX.media.seagull();
+}
+function seagullPose(b){
+  const u=b.age/b.duration,beat=b.age*10+b.phase;
+  const flap=Math.sin(beat*.39)>0?0:Math.round(Math.sin(beat));
+  return {x:Math.round(-10+500*(b.dir>0?u:1-u)),y:Math.round(b.height+4*Math.sin(6*u+b.phase)),flap};
+}
+function drawSeagulls(){
+  if(!seagulls.length||overcastWeather()||observation)return;
+  ctx.save();
+  ctx.scale(1/viewScale,1/viewScale);
+  for(const b of seagulls){
+    if(b.age<0)continue;
+    const {x,y,flap}=seagullPose(b);
+    // 镜头移到边缘时留出船体、桅杆和登岛队伍的轮廓。
+    const near=(p,r,h)=>Math.abs((p.x-cam.x)*viewScale-x)<r*viewScale+8&&
+      Math.abs((p.y-cam.y)*viewScale-y)<h*viewScale+5;
+    if(near(boat,42,54)||(state.docked&&crew.some(c=>near(c,9,15))))continue;
+    ctx.save();ctx.translate(x,y);ctx.scale(b.dir,1);
+    const bar=(x,y,w,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,1)};
+    const white='#f7faf4',gray='#bbcdd6',tip='#415267';
+    bar(0,-1,2,gray);bar(1,-2,2,gray);bar(2,-3,2,tip);
+    bar(-5,0,3,gray);bar(-3,1,6,gray);bar(-2,0,6,white);
+    bar(2,-1,2,white);bar(4,0,2,'#ffc857');
+    bar(-2,flap||-1,3,white);bar(-4,2*flap||-2,3,gray);
+    bar(-6,3*flap||-2,2,gray);bar(-7,4*flap||-1,2,tip);
+    ctx.restore();
+  }
+  ctx.restore();
+}

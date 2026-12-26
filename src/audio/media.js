@@ -4,6 +4,7 @@ SFX.media=(()=>{
   const slots=/* @media */{};
   const failed=new Set(),hits=new Set();
   let unlocked=false,random,rain=null,waves=null,song=null,nextHit=0;
+  let gull=null,nextGull=0;
   let playing=false,queue=[],previous=null,gap=1,wait=0,fadeRate=0;
   function pick(key){
     const list=slots[key].filter(src=>!failed.has(src));
@@ -14,6 +15,7 @@ SFX.media=(()=>{
     v.audio.onended=v.audio.onerror=null;
     v.audio.pause();
     hits.delete(v);
+    if(v===gull)gull=null;
     if(v===rain)rain=null;
     if(v===waves)waves=null;
     if(v===song){song=null;wait=gap}
@@ -49,6 +51,12 @@ SFX.media=(()=>{
     const hit=start(pick('rainImpact'),false,.12);
     if(hit)hits.add(hit);
   }
+  function seagull(){
+    if(!unlocked||!slots.seagull.length||!SFX.pref.sfx||document.hidden||over||
+       overcastWeather()||gull||performance.now()<nextGull)return;
+    gull=start(pick('seagull'),false,.14);
+    if(gull)nextGull=performance.now()+20000;
+  }
   function nextTrack(){
     if(!queue.length){
       queue=[...new Set(slots.ukulele.filter(src=>!failed.has(src)))];
@@ -74,9 +82,10 @@ SFX.media=(()=>{
     else release(song);
   }
   function update(dt){
-    if(!unlocked&&!rain&&!waves&&!song&&!hits.size)return;
+    if(!unlocked&&!gull&&!rain&&!waves&&!song&&!hits.size)return;
     const active=unlocked&&!document.hidden&&!over;
     const wet=active&&SFX.pref.sfx&&overcastWeather();
+    if(!active||!SFX.pref.sfx||wet)release(gull);
     if(!wet)for(const hit of hits)release(hit);
     if(wet&&!rain&&slots.rainAmbience.length)rain=start(pick('rainAmbience'),true,0);
     if(!active||!SFX.pref.sfx)release(rain);
@@ -110,6 +119,6 @@ SFX.media=(()=>{
   for(const type of ['keydown','mousedown','touchend'])
     addEventListener(type,unlock,{capture:true,passive:true});
   document.addEventListener('visibilitychange',()=>update(0));
-  return {slots,update,rainImpact,playUkulele,stopUkulele};
+  return {slots,update,rainImpact,seagull,playUkulele,stopUkulele};
 })();
 SFX.rainImpact=SFX.media.rainImpact;

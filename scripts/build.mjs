@@ -36,7 +36,7 @@ checkFiles();
 function mediaSlots() {
   const slots = JSON.parse(source("audio/media.json"));
   const types = { mp3: "mpeg", ogg: "ogg", wav: "wav", m4a: "mp4", webm: "webm" };
-  for (const key of ["rainAmbience", "rainImpact", "waves", "ukulele"]) {
+  for (const key of ["rainAmbience", "rainImpact", "seagull", "waves", "ukulele"]) {
     const urls = [];
     for (const path of new Set(slots[key])) {
       if (!/^audio\/(?:[^\\/:]+\/)*[^\\/:]+\.(mp3|ogg|wav|m4a|webm)$/i.test(path) ||
