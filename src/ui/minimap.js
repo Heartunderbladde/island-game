@@ -113,3 +113,222 @@ function drawMini(){
   }
 }
 
+// 只读海图只保留视窗与选择。岛屿、航线与观测权限每次从游戏中读取。
+const chartCanvas=$('chartCanvas'),chartCtx=chartCanvas.getContext('2d');
+const chart={zoom:1,x:WORLD_W/2,y:WORLD_H/2,selected:null,labels:[],drag:null,lastDraw:0};
+const chartMasks=new WeakMap();
+function openBigMap(restore=false){
+  if(!story.seen||over||boarding||caveRun||observation||captainNameModalOpen||
+     $('partyDialog').open||$('garrisonPanel').open||$('bigMap').open)return;
+  clearManualControls();clearMiniAim();closeMobileMenu();
+  if(!restore)Object.assign(chart,{zoom:1,x:WORLD_W/2,y:WORLD_H/2,selected:null});
+  chart.drag=null;
+  $('bigMap').showModal();
+  drawBigMap();
+}
+function closeBigMap(){
+  chart.drag=null;
+  $('bigMap').close();
+  clearManualControls();clearMiniAim();
+}
+$('expandMap').onclick=()=>openBigMap();
+$('chartClose').onclick=closeBigMap;
+$('bigMap').oncancel=e=>{e.preventDefault();closeBigMap()};
+
+function chartView(){
+  const {width:w,height:h}=chartCanvas.getBoundingClientRect();
+  const scale=w*chart.zoom/WORLD_W;
+  const clamp=(n,size)=>Math.max(size/(2*chart.zoom),Math.min(n,size-size/(2*chart.zoom)));
+  chart.x=clamp(chart.x,WORLD_W);chart.y=clamp(chart.y,WORLD_H);
+  return {w,h,scale,X:x=>w/2+(x-chart.x)*scale,Y:y=>h/2+(y-chart.y)*scale};
+}
+// 一次性从真实陆地行区间生成剪影。要塞只取地形格，隐藏设施和单位。
+function chartMask(o){
+  const t=o.shape||o.fort;
+  if(chartMasks.has(t))return chartMasks.get(t);
+  const path=new Path2D();
+  if(o.shape){
+    t.rows.forEach((row,y)=>{
+      for(const [a,b] of row)path.rect(a-t.w/2,y-t.h/2,b-a,1);
+    });
+  }else{
+    t.grid.forEach((row,y)=>row.forEach((land,x)=>{
+      if(land)path.rect(x*FORT_TILE-t.width_px/2,y*FORT_TILE-t.height_px/2,FORT_TILE,FORT_TILE);
+    }));
+  }
+  chartMasks.set(t,path);
+  return path;
+}
+function chartRoutes(){
+  const routes=[];
+  for(const s of ships){
+    if(s.state!=='sail'||!s.a?.known)continue;
+    const dest=s.captain?(state.docked||boat):s.b;
+    if(dest===boat||dest?.known)routes.push({cargo:true,points:[s.a,dest]});
+  }
+  if(autoNav && (autoNav.islIdx===-1 || islands[autoNav.islIdx]?.known)){
+    routes.push({cargo:false,points:[boat,...autoNav.wps.slice(autoNav.wpIdx),autoNav]});
+  }
+  return routes;
+}
+function chartGrid(c,{w,h,X,Y}){
+  c.fillStyle='#0d2a42';c.fillRect(0,0,Math.ceil(w),Math.ceil(h));
+  c.font=(w<520?'10':'12')+'px monospace';
+  c.textAlign='center';c.textBaseline='middle';
+  // 世界坐标刻度可与航海日志互查，不标出巢穴。
+  for(const vertical of [true,false]){
+    const size=vertical?WORLD_W:WORLD_H;
+    for(let i=0;i<=size;i+=500){
+      const a=Math.round(vertical?X(i):Y(i))+.5,major=i%2000===0;
+      if(a<0||a>(vertical?w:h))continue;
+      c.strokeStyle=major?'#214663':'#5482a5';c.lineWidth=1;c.beginPath();
+      for(const edge of [0,1]){
+        const end=vertical?h:w,len=major?end:4;
+        const p=end*edge,q=p+(edge?-len:len);
+        if(vertical){c.moveTo(a,p);c.lineTo(a,q)}else{c.moveTo(p,a);c.lineTo(q,a)}
+      }
+      c.stroke();
+      if(major&&a>30&&a<(vertical?w:h)-22){
+        c.fillStyle='#8eafc7';c.fillText(i,vertical?a:18,vertical?12:a);
+      }
+    }
+  }
+  c.save();c.translate(w-21,31);c.fillStyle='#ffe5a0';
+  c.font='bold 12px sans-serif';c.fillText('N',0,-17);
+  c.beginPath();c.moveTo(0,-9);c.lineTo(6,9);c.lineTo(0,5);c.lineTo(-6,9);c.fill();
+  c.restore();
+}
+function drawBigMap(t=performance.now()/1000){
+  if(!$('bigMap').open)return;
+  const v=chartView(),{w,h,X,Y,scale}=v,c=chartCtx;
+  const ratio=Math.max(2,devicePixelRatio);
+  if(chartCanvas.width!==Math.round(w*ratio)||chartCanvas.height!==Math.round(h*ratio)){
+    chartCanvas.width=Math.round(w*ratio);chartCanvas.height=Math.round(h*ratio);
+  }
+  c.setTransform(ratio,0,0,ratio,0,0);
+  chartGrid(c,v);
+  for(const {cargo,points} of chartRoutes()){
+    c.strokeStyle=cargo?'#5ee0c0':'#ffe5a0';c.lineWidth=2;
+    c.setLineDash(cargo?[]:[7,5]);c.beginPath();
+    for(const p of points)c.lineTo(X(p.x),Y(p.y));
+    c.stroke();
+  }
+  c.setLineDash([]);
+  const known=islands.filter(o=>o.known);
+  const visible=[];
+  for(const o of known){
+    const x=X(o.x),y=Y(o.y),r=o.R*scale;
+    if(x+r<0||x-r>w||y+r<0||y-r>h)continue;
+    const path=chartMask(o),k=scale*(o.islandScale||o.fortScale);
+    c.save();c.translate(x,y);c.scale(k,k);
+    c.lineWidth=2.5/k;c.strokeStyle=o===chart.selected?'#ffe5a0':'#a6dbc8';
+    c.lineJoin='round';c.stroke(path);
+    c.fillStyle=o===chart.selected?'#ae8245':'#327974';c.fill(path);
+    c.restore();
+    if(x>=0&&x<=w&&y>=0&&y<=h)visible.push({o,x,y,r});
+  }
+  chartNames(c,visible,w,h);
+  $('chartCount').textContent=known.length+' / '+islands.length+' 岛';
+  $('chartScale').textContent=chart.zoom+'×';
+  $('chartOut').disabled=chart.zoom===1;
+  $('chartIn').disabled=chart.zoom===4;
+  const hint=canObserveIsland()?'点岛实时观测':'二级望远镜可观测';
+  const o=chart.selected;
+  const text=o?.known?o.name+' · X '+Math.round(o.x)+'  Y '+Math.round(o.y)+' · '+hint:
+    '点岛查看坐标 · '+hint+' · 放大后可拖动';
+  if($('chartInfo').textContent!==text)$('chartInfo').textContent=text;
+  chart.lastDraw=t;
+}
+function chartNames(c,visible,w,h){
+  const font=w<520?12:w<850?13:15;
+  c.font=canvasFont(font,700);c.textAlign='center';c.textBaseline='middle';
+  c.lineWidth=3;c.lineJoin='round';c.strokeStyle='#071626';
+  const boxes=visible.map(({x,y,r})=>({x,y,a:r*.8,b:r*.8}));
+  chart.labels=[];
+  for(const {o,x,y,r} of visible){
+    const name=o.name.replace(/^👑 /,'');
+    const lines=w<520?name.split(' · '):[name];
+    const a=Math.max(...lines.map(s=>c.measureText(s).width))/2+3,b=(font+2)*lines.length/2+1;
+    const dx=r+a+3,dy=r+b+3;
+    let box;
+    for(const [u,v] of [[0,dy],[0,-dy],[dx,0],[-dx,0],[dx,dy],[-dx,dy],[dx,-dy],[-dx,-dy]]){
+      const cx=Math.max(a+2,Math.min(w-a-2,x+u)),cy=Math.max(b+2,Math.min(h-b-2,y+v));
+      const overlap=boxes.reduce((sum,q)=>sum+Math.max(0,a+q.a-Math.abs(q.x-cx))*Math.max(0,b+q.b-Math.abs(q.y-cy)),0);
+      if(!box||overlap<box.overlap)box={x:cx,y:cy,a,b,o,overlap};
+      if(!overlap)break;
+    }
+    chart.labels.push(box);boxes.push(box);
+    c.fillStyle=o===chart.selected?'#ffe5a0':'#edf6ff';
+    lines.forEach((line,i)=>{
+      const ly=box.y+(i-(lines.length-1)/2)*(font+2);
+      c.strokeText(line,box.x,ly);c.fillText(line,box.x,ly);
+    });
+  }
+}
+function chartZoom(n,clientX,clientY){
+  const before=chartView(),r=chartCanvas.getBoundingClientRect();
+  chart.zoom=Math.min(4,Math.max(1,n));
+  if(clientX!=null){
+    const diff=1/before.scale-WORLD_W/(r.width*chart.zoom);
+    chart.x+=(clientX-r.left-r.width/2)*diff;
+    chart.y+=(clientY-r.top-r.height/2)*diff;
+  }else if(chart.selected){
+    chart.x=chart.selected.x;chart.y=chart.selected.y;
+  }
+  drawBigMap();
+}
+$('chartIn').onclick=()=>chartZoom(chart.zoom+1);
+$('chartOut').onclick=()=>chartZoom(chart.zoom-1);
+$('chartReset').onclick=()=>chartZoom(1);
+chartCanvas.addEventListener('wheel',e=>{
+  e.preventDefault();e.stopPropagation();
+  chartZoom(chart.zoom-Math.sign(e.deltaY),e.clientX,e.clientY);
+},{passive:false});
+function chartChoose(o){
+  chart.selected=o?.known?o:null;
+  if(!chart.selected||!startObservation(islands.indexOf(o)))drawBigMap();
+}
+function chartKey(e){
+  const list=islands.filter(o=>o.known);
+  if(e.code.startsWith('Arrow')){
+    e.preventDefault();
+    const step=['ArrowRight','ArrowDown'].includes(e.code)?1:-1;
+    const idx=chart.selected?list.indexOf(chart.selected)+step:0;
+    chart.selected=list[(idx+list.length)%list.length];chartZoom(chart.zoom);
+  }else if(e.code==='Enter'||e.code==='Space'){
+    e.preventDefault();if(!e.repeat)chartChoose(chart.selected);
+  }
+}
+chartCanvas.onpointerdown=e=>{
+  if(e.button!==0||chart.drag)return;
+  chartCanvas.setPointerCapture(e.pointerId);
+  chart.drag={id:e.pointerId,x:e.clientX,y:e.clientY,cx:chart.x,cy:chart.y};
+};
+chartCanvas.onpointermove=e=>{
+  const d=chart.drag;
+  if(!d||e.pointerId!==d.id)return;
+  const dx=e.clientX-d.x,dy=e.clientY-d.y;
+  if(!d.moved&&Math.hypot(dx,dy)<5)return;
+  d.moved=true;
+  const {scale}=chartView();
+  chart.x=d.cx-dx/scale;chart.y=d.cy-dy/scale;
+  drawBigMap();
+};
+chartCanvas.onlostpointercapture=()=>{chart.drag=null};
+chartCanvas.onpointerup=e=>{
+  const d=chart.drag;
+  if(!d||d.id!==e.pointerId)return;
+  chart.drag=null;
+  if(d.moved)return;
+  const rect=chartCanvas.getBoundingClientRect(),{X,Y,scale}=chartView();
+  const x=e.clientX-rect.left,y=e.clientY-rect.top;
+  let hit=null,best=Infinity;
+  for(const o of islands){
+    if(!o.known)continue;
+    const distance=Math.hypot(X(o.x)-x,Y(o.y)-y);
+    if(distance<best&&distance<=Math.max(14,o.R*scale)){hit=o;best=distance}
+  }
+  chartChoose(hit||chart.labels.find(b=>Math.abs(x-b.x)<=b.a&&Math.abs(y-b.y)<=b.b)?.o);
+};
+window.addEventListener('resize',()=>drawBigMap());
+

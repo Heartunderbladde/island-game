@@ -384,10 +384,43 @@ select:disabled{color:#93a6b4;background:#263442;}
 #mapLegend{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:3px 7px;margin-top:4px;padding:5px 6px;background:rgba(7,22,38,.94);
   border-left:2px solid var(--ui-gold);font-size:clamp(12px,1.2vmin,14px);line-height:1.45;color:var(--ui-text);}
 #mapLegend span{white-space:nowrap;}
-#mapLegend span:nth-child(1){color:#ffd94a}
-#mapLegend span:nth-child(2){color:var(--ui-info)}
-#mapLegend span:nth-child(3){color:var(--ui-good)}
-#eventPanel{top:32%;}
+#mapLegend span:first-child{color:var(--ui-info)}
+#mapLegend span:nth-child(2){color:var(--ui-good)}
+#expandMap{grid-column:1/-1;pointer-events:auto;color:#ffe5a0;background:#0d243a;
+  border:1px solid var(--ui-gold);font-size:13px;min-height:30px;padding:2px;margin-top:4px;letter-spacing:.08em}
+body:not(.mobile-ui) #expandMap{grid-row:1;justify-self:center;width:80px;margin:0 0 2px}
+@media(max-width:1020px){#mapCaption{display:none}}
+#bigMap{margin:auto;width:min(96vw,calc(133.33dvh - 212px),1300px);max-width:98vw;max-height:98dvh;
+  padding:10px;background:#071626;border:1px solid var(--ui-line);border-top:3px solid var(--ui-gold);
+  color:var(--ui-text);box-shadow:4px 4px 0 #020a1266;font-size:14px;line-height:1.5;overscroll-behavior:contain}
+#bigMap::backdrop{background:rgba(2,10,18,.76)}
+.chartBar,#chartLegend{display:flex;align-items:center;gap:8px}
+.chartBar{margin-bottom:9px}
+.chartBar strong{font-size:18px;letter-spacing:.12em;color:#ffe5a0}
+#chartCount{margin-right:auto;color:var(--ui-dim)}
+.chartBar button{min-width:36px;min-height:36px;padding:3px 10px;font-size:14px}
+#chartClose{border-color:var(--ui-gold);margin-left:6px}
+#expandMap:hover,.chartBar button:hover:not(:disabled){background:#255776}
+#chartCanvas{display:block;width:100%;aspect-ratio:4/3;touch-action:none;cursor:crosshair;outline:1px solid var(--ui-line)}
+#chartCanvas:focus-visible{outline:2px solid #ffe5a0}
+#chartLegend{gap:20px;margin:9px 0 5px;color:var(--ui-dim)}
+#chartLegend span:not(:last-child)::before{content:"";display:inline-block;vertical-align:middle;
+  width:32px;margin-right:6px;border-top:2px dashed #ffe5a0}
+#chartLegend span:nth-child(2)::before{border-top:2px solid #5ee0c0}
+#chartScale{margin-left:auto;color:var(--ui-gold)}
+#chartInfo{border-top:1px solid var(--ui-line-soft);padding-top:6px;color:var(--ui-info)}
+@media(max-width:640px),(max-height:500px){
+  #bigMap{padding:8px;font-size:12px}
+  .chartBar{gap:4px}
+  .chartBar strong{font-size:15px;letter-spacing:.03em}
+  .chartBar button{min-width:32px;padding:2px 6px;font-size:13px}
+  #chartClose{margin-left:0}
+  #chartLegend{gap:10px}
+  #chartLegend span:not(:last-child)::before{width:22px}
+  #chartInfo{min-height:44px}
+}
+/* 小地图高度占舞台的 24%，另留出标题、跟随按钮和图例。 */
+#eventPanel{top:calc(24% + 132px);max-height:min(60%,calc(76% - 146px))}
 #lorePanel{display:none;}
 #lorePanel,#prologuePanel{left:50%;top:50%;transform:translate(-50%,-50%);width:min(90%,680px);max-height:84%;overflow-y:auto;z-index:35;}
 #prologuePanel{width:min(88%,560px);z-index:40;border-top-color:var(--ui-gold);}
@@ -449,6 +482,7 @@ body.mobile-ui .panel{touch-action:pan-y;user-select:text;-webkit-user-select:te
 .mobile-ui #mapNorth{grid-row:auto;font-size:10px;padding:1px 4px;}
 .mobile-ui #mapCaption,.mobile-ui #navInfo,.mobile-ui #mapLegend{display:none!important;}
 .mobile-ui #mapMode{min-height:24px;padding:1px 5px;font-size:10px;}
+.mobile-ui #expandMap{justify-self:end;width:66px;min-height:32px;margin-top:2px;font-size:12px}
 .mobile-ui #help,.mobile-ui #prompt{display:none!important;}
 
 .mobile-ui #banner{position:fixed;top:38%;max-width:84vw;padding:7px 12px;font-size:13px;line-height:1.4;z-index:46;}
@@ -529,10 +563,10 @@ body.mobile-ui .panel{touch-action:pan-y;user-select:text;-webkit-user-select:te
 .mobile-ui #mobileContext button{display:none;min-width:88px;min-height:46px;padding:8px 14px;font-size:15px;font-weight:700;border-radius:9px;
   background:rgba(23,61,92,.95);border:1.5px solid #8fc3ea;color:#fff;box-shadow:0 4px 14px rgba(0,0,0,.35);}
 .mobile-ui #mobileContext #mDock{border-color:var(--ui-gold);background:rgba(122,71,29,.96);color:#ffe9a8;}
-.mobile-ui #mMenuBtn{position:fixed;top:calc(max(4px,env(safe-area-inset-top)) + 96px);right:max(5px,env(safe-area-inset-right));
+.mobile-ui #mMenuBtn{position:fixed;top:calc(max(4px,env(safe-area-inset-top)) + 132px);right:max(5px,env(safe-area-inset-right));
   min-height:32px;padding:3px 10px;font-size:12px;font-weight:700;border-radius:7px;pointer-events:auto;touch-action:manipulation;
   background:rgba(7,22,38,.92);border:1px solid var(--ui-gold);color:var(--ui-gold);box-shadow:0 2px 8px rgba(0,0,0,.3);}
-.mobile-ui #mMenuPanel{display:none;position:fixed;top:calc(max(4px,env(safe-area-inset-top)) + 133px);right:max(5px,env(safe-area-inset-right));
+.mobile-ui #mMenuPanel{display:none;position:fixed;top:calc(max(4px,env(safe-area-inset-top)) + 169px);right:max(5px,env(safe-area-inset-right));
   width:min(76vw,252px);padding:8px;background:rgba(7,22,38,.97);border:1px solid var(--ui-gold);border-radius:10px;
   box-shadow:0 8px 24px rgba(0,0,0,.5);z-index:60;pointer-events:auto;touch-action:pan-y;}
 .mobile-ui #mMenuPanel.open{display:block;}
@@ -546,8 +580,8 @@ body.mobile-ui .panel{touch-action:pan-y;user-select:text;-webkit-user-select:te
 @media (max-height:500px) and (orientation:landscape){
   .mobile-ui #hud{max-height:78px;width:min(56vw,400px);padding:3px 4px;}
   .mobile-ui #mapWrap{width:80px;}
-  .mobile-ui #mMenuBtn{top:calc(max(4px,env(safe-area-inset-top)) + 92px);}
-  .mobile-ui #mMenuPanel{top:calc(max(4px,env(safe-area-inset-top)) + 128px);max-height:calc(100dvh - 136px);overflow-y:auto;}
+  .mobile-ui #mMenuBtn{top:calc(max(4px,env(safe-area-inset-top)) + 126px);}
+  .mobile-ui #mMenuPanel{top:calc(max(4px,env(safe-area-inset-top)) + 162px);max-height:calc(100dvh - 170px);overflow-y:auto;}
   .mobile-ui #tutorialPanel{top:calc(max(4px,env(safe-area-inset-top)) + 84px);width:min(38vw,270px);max-height:84px;font-size:11px;}
   .mobile-ui #touchStick{width:90px;height:90px;left:max(8px,env(safe-area-inset-left));bottom:max(6px,env(safe-area-inset-bottom));}
   .mobile-ui #stickKnob{width:40%;height:40%;margin-left:-20%;margin-top:-20%;}
@@ -750,7 +784,8 @@ body.observing #stage > :not(#game){visibility:hidden!important}
       <span id="mapNorth">N ↑</span><span id="mapCaption">点岛前往</span>
       <span class="chip" id="navInfo"></span>
       <button id="mapMode" title="切换全图 / 跟随">跟随</button>
-      <div id="mapLegend"><span>◆ 海域守卫</span><span>◆ 守卫洞穴</span><span>✓ 已封印</span><span>♛ 方舟之心</span><span>▲ 你</span><span>● 海盗</span><span>□ 宝箱</span></div>
+      <button id="expandMap" type="button" aria-haspopup="dialog" aria-controls="bigMap">展开地图</button>
+      <div id="mapLegend"><span>◆ 守卫洞穴</span><span>✓ 已封印</span><span>♛ 方舟之心</span><span>▲ 你</span><span>● 海盗</span><span>□ 宝箱</span></div>
     </div>
     <div id="prompt"></div>
     <div id="dockPanel" class="panel"></div>
@@ -803,6 +838,18 @@ body.observing #stage > :not(#game){visibility:hidden!important}
     <div id="mBackdrop" aria-hidden="true"></div>
   </div>
 </div>
+<dialog id="bigMap" aria-labelledby="chartTitle">
+  <div class="chartBar">
+    <strong id="chartTitle">航线海图</strong><span id="chartCount" class="num"></span>
+    <button id="chartOut" type="button" aria-label="缩小海图">−</button>
+    <button id="chartReset" type="button" title="恢复全图">全图</button>
+    <button id="chartIn" type="button" aria-label="放大海图">＋</button>
+    <button id="chartClose" type="button" autofocus>返回</button>
+  </div>
+  <canvas id="chartCanvas" tabindex="0" aria-label="已开图岛屿，方向键选岛，回车确认"></canvas>
+  <div id="chartLegend"><span>自动航行</span><span>货船航线</span><span id="chartScale" class="num"></span></div>
+  <div id="chartInfo" aria-live="polite"></div>
+</dialog>
 <dialog id="scopeView" aria-labelledby="scopeName">
   <div id="scopeBar">
     <strong id="scopeName"></strong><span id="scopeNote">实时观测 · 拖动查看</span>
@@ -5050,6 +5097,13 @@ function resetInputState(){
   boat.vx = 0; boat.vy = 0;
 }
 addEventListener('keydown', e => {
+  if($('bigMap').open){
+    e.stopImmediatePropagation();
+    if(e.code==='Escape'){e.preventDefault();if(!e.repeat)closeBigMap()}
+    else if(e.target===$('chartCanvas'))chartKey(e);
+    else if(!['Tab','Enter'].includes(e.code))e.preventDefault();
+    return;
+  }
   if(!observation)return;
   e.stopImmediatePropagation();
   if(e.code==='Escape'){e.preventDefault();if(!e.repeat)endObservation()}
@@ -16998,11 +17052,13 @@ function canObserveIsland(){
   return hasTech('telescope')&&hasTech('lowLight')&&hasTech('telescope2');
 }
 function startObservation(idx){
-  const island=islands[idx];
-  if(!canObserveIsland()||!island||!intelOpen||observation||boarding||over)return false;
-  observation={island,scroll:$('intelPanel').scrollTop,scale:viewScale,home:{...cam},
+  const island=islands[idx],fromMap=$('bigMap').open;
+  if(!canObserveIsland()||!island||(fromMap?!island.known:!intelOpen)||observation||boarding||over||caveRun)return false;
+  observation={island,fromMap,scroll:$('intelPanel').scrollTop,scale:viewScale,home:{...cam},
     detail:false,dx:0,dy:0,drag:null};
-  closeIntelPanel();
+  if(fromMap)$('bigMap').close();
+  else closeIntelPanel();
+  $('scopeExit').textContent=fromMap?'返回海图':'返回情报';
   clearManualControls();
   pan.dragging=false;mouse.inside=false;
   $('scopeName').textContent='🔭 '+island.name;
@@ -17025,14 +17081,16 @@ function focusObservation(){
 }
 function endObservation(reopen=true){
   if(!observation)return;
-  const {scroll,island}=observation;
+  const {scroll,island,fromMap}=observation;
   restoreObservationCamera();
   observation=null;
   canvas.style.filter='';
   $('scopeView').close();
   document.body.classList.remove('observing');
   clearManualControls();
-  if(reopen&&toggleIntelPanel()){
+  if(!reopen)return;
+  if(fromMap)openBigMap(true);
+  else if(toggleIntelPanel()){
     $('intelPanel').scrollTop=scroll;
     $('intelPanel').querySelector('[data-observe="'+islands.indexOf(island)+'"]')?.focus({preventScroll:true});
   }
@@ -17813,6 +17871,225 @@ function drawMini(){
     mctx.restore();
   }
 }
+
+// 只读海图只保留视窗与选择。岛屿、航线与观测权限每次从游戏中读取。
+const chartCanvas=$('chartCanvas'),chartCtx=chartCanvas.getContext('2d');
+const chart={zoom:1,x:WORLD_W/2,y:WORLD_H/2,selected:null,labels:[],drag:null,lastDraw:0};
+const chartMasks=new WeakMap();
+function openBigMap(restore=false){
+  if(!story.seen||over||boarding||caveRun||observation||captainNameModalOpen||
+     $('partyDialog').open||$('garrisonPanel').open||$('bigMap').open)return;
+  clearManualControls();clearMiniAim();closeMobileMenu();
+  if(!restore)Object.assign(chart,{zoom:1,x:WORLD_W/2,y:WORLD_H/2,selected:null});
+  chart.drag=null;
+  $('bigMap').showModal();
+  drawBigMap();
+}
+function closeBigMap(){
+  chart.drag=null;
+  $('bigMap').close();
+  clearManualControls();clearMiniAim();
+}
+$('expandMap').onclick=()=>openBigMap();
+$('chartClose').onclick=closeBigMap;
+$('bigMap').oncancel=e=>{e.preventDefault();closeBigMap()};
+
+function chartView(){
+  const {width:w,height:h}=chartCanvas.getBoundingClientRect();
+  const scale=w*chart.zoom/WORLD_W;
+  const clamp=(n,size)=>Math.max(size/(2*chart.zoom),Math.min(n,size-size/(2*chart.zoom)));
+  chart.x=clamp(chart.x,WORLD_W);chart.y=clamp(chart.y,WORLD_H);
+  return {w,h,scale,X:x=>w/2+(x-chart.x)*scale,Y:y=>h/2+(y-chart.y)*scale};
+}
+// 一次性从真实陆地行区间生成剪影。要塞只取地形格，隐藏设施和单位。
+function chartMask(o){
+  const t=o.shape||o.fort;
+  if(chartMasks.has(t))return chartMasks.get(t);
+  const path=new Path2D();
+  if(o.shape){
+    t.rows.forEach((row,y)=>{
+      for(const [a,b] of row)path.rect(a-t.w/2,y-t.h/2,b-a,1);
+    });
+  }else{
+    t.grid.forEach((row,y)=>row.forEach((land,x)=>{
+      if(land)path.rect(x*FORT_TILE-t.width_px/2,y*FORT_TILE-t.height_px/2,FORT_TILE,FORT_TILE);
+    }));
+  }
+  chartMasks.set(t,path);
+  return path;
+}
+function chartRoutes(){
+  const routes=[];
+  for(const s of ships){
+    if(s.state!=='sail'||!s.a?.known)continue;
+    const dest=s.captain?(state.docked||boat):s.b;
+    if(dest===boat||dest?.known)routes.push({cargo:true,points:[s.a,dest]});
+  }
+  if(autoNav && (autoNav.islIdx===-1 || islands[autoNav.islIdx]?.known)){
+    routes.push({cargo:false,points:[boat,...autoNav.wps.slice(autoNav.wpIdx),autoNav]});
+  }
+  return routes;
+}
+function chartGrid(c,{w,h,X,Y}){
+  c.fillStyle='#0d2a42';c.fillRect(0,0,Math.ceil(w),Math.ceil(h));
+  c.font=(w<520?'10':'12')+'px monospace';
+  c.textAlign='center';c.textBaseline='middle';
+  // 世界坐标刻度可与航海日志互查，不标出巢穴。
+  for(const vertical of [true,false]){
+    const size=vertical?WORLD_W:WORLD_H;
+    for(let i=0;i<=size;i+=500){
+      const a=Math.round(vertical?X(i):Y(i))+.5,major=i%2000===0;
+      if(a<0||a>(vertical?w:h))continue;
+      c.strokeStyle=major?'#214663':'#5482a5';c.lineWidth=1;c.beginPath();
+      for(const edge of [0,1]){
+        const end=vertical?h:w,len=major?end:4;
+        const p=end*edge,q=p+(edge?-len:len);
+        if(vertical){c.moveTo(a,p);c.lineTo(a,q)}else{c.moveTo(p,a);c.lineTo(q,a)}
+      }
+      c.stroke();
+      if(major&&a>30&&a<(vertical?w:h)-22){
+        c.fillStyle='#8eafc7';c.fillText(i,vertical?a:18,vertical?12:a);
+      }
+    }
+  }
+  c.save();c.translate(w-21,31);c.fillStyle='#ffe5a0';
+  c.font='bold 12px sans-serif';c.fillText('N',0,-17);
+  c.beginPath();c.moveTo(0,-9);c.lineTo(6,9);c.lineTo(0,5);c.lineTo(-6,9);c.fill();
+  c.restore();
+}
+function drawBigMap(t=performance.now()/1000){
+  if(!$('bigMap').open)return;
+  const v=chartView(),{w,h,X,Y,scale}=v,c=chartCtx;
+  const ratio=Math.max(2,devicePixelRatio);
+  if(chartCanvas.width!==Math.round(w*ratio)||chartCanvas.height!==Math.round(h*ratio)){
+    chartCanvas.width=Math.round(w*ratio);chartCanvas.height=Math.round(h*ratio);
+  }
+  c.setTransform(ratio,0,0,ratio,0,0);
+  chartGrid(c,v);
+  for(const {cargo,points} of chartRoutes()){
+    c.strokeStyle=cargo?'#5ee0c0':'#ffe5a0';c.lineWidth=2;
+    c.setLineDash(cargo?[]:[7,5]);c.beginPath();
+    for(const p of points)c.lineTo(X(p.x),Y(p.y));
+    c.stroke();
+  }
+  c.setLineDash([]);
+  const known=islands.filter(o=>o.known);
+  const visible=[];
+  for(const o of known){
+    const x=X(o.x),y=Y(o.y),r=o.R*scale;
+    if(x+r<0||x-r>w||y+r<0||y-r>h)continue;
+    const path=chartMask(o),k=scale*(o.islandScale||o.fortScale);
+    c.save();c.translate(x,y);c.scale(k,k);
+    c.lineWidth=2.5/k;c.strokeStyle=o===chart.selected?'#ffe5a0':'#a6dbc8';
+    c.lineJoin='round';c.stroke(path);
+    c.fillStyle=o===chart.selected?'#ae8245':'#327974';c.fill(path);
+    c.restore();
+    if(x>=0&&x<=w&&y>=0&&y<=h)visible.push({o,x,y,r});
+  }
+  chartNames(c,visible,w,h);
+  $('chartCount').textContent=known.length+' / '+islands.length+' 岛';
+  $('chartScale').textContent=chart.zoom+'×';
+  $('chartOut').disabled=chart.zoom===1;
+  $('chartIn').disabled=chart.zoom===4;
+  const hint=canObserveIsland()?'点岛实时观测':'二级望远镜可观测';
+  const o=chart.selected;
+  const text=o?.known?o.name+' · X '+Math.round(o.x)+'  Y '+Math.round(o.y)+' · '+hint:
+    '点岛查看坐标 · '+hint+' · 放大后可拖动';
+  if($('chartInfo').textContent!==text)$('chartInfo').textContent=text;
+  chart.lastDraw=t;
+}
+function chartNames(c,visible,w,h){
+  const font=w<520?12:w<850?13:15;
+  c.font=canvasFont(font,700);c.textAlign='center';c.textBaseline='middle';
+  c.lineWidth=3;c.lineJoin='round';c.strokeStyle='#071626';
+  const boxes=visible.map(({x,y,r})=>({x,y,a:r*.8,b:r*.8}));
+  chart.labels=[];
+  for(const {o,x,y,r} of visible){
+    const name=o.name.replace(/^👑 /,'');
+    const lines=w<520?name.split(' · '):[name];
+    const a=Math.max(...lines.map(s=>c.measureText(s).width))/2+3,b=(font+2)*lines.length/2+1;
+    const dx=r+a+3,dy=r+b+3;
+    let box;
+    for(const [u,v] of [[0,dy],[0,-dy],[dx,0],[-dx,0],[dx,dy],[-dx,dy],[dx,-dy],[-dx,-dy]]){
+      const cx=Math.max(a+2,Math.min(w-a-2,x+u)),cy=Math.max(b+2,Math.min(h-b-2,y+v));
+      const overlap=boxes.reduce((sum,q)=>sum+Math.max(0,a+q.a-Math.abs(q.x-cx))*Math.max(0,b+q.b-Math.abs(q.y-cy)),0);
+      if(!box||overlap<box.overlap)box={x:cx,y:cy,a,b,o,overlap};
+      if(!overlap)break;
+    }
+    chart.labels.push(box);boxes.push(box);
+    c.fillStyle=o===chart.selected?'#ffe5a0':'#edf6ff';
+    lines.forEach((line,i)=>{
+      const ly=box.y+(i-(lines.length-1)/2)*(font+2);
+      c.strokeText(line,box.x,ly);c.fillText(line,box.x,ly);
+    });
+  }
+}
+function chartZoom(n,clientX,clientY){
+  const before=chartView(),r=chartCanvas.getBoundingClientRect();
+  chart.zoom=Math.min(4,Math.max(1,n));
+  if(clientX!=null){
+    const diff=1/before.scale-WORLD_W/(r.width*chart.zoom);
+    chart.x+=(clientX-r.left-r.width/2)*diff;
+    chart.y+=(clientY-r.top-r.height/2)*diff;
+  }else if(chart.selected){
+    chart.x=chart.selected.x;chart.y=chart.selected.y;
+  }
+  drawBigMap();
+}
+$('chartIn').onclick=()=>chartZoom(chart.zoom+1);
+$('chartOut').onclick=()=>chartZoom(chart.zoom-1);
+$('chartReset').onclick=()=>chartZoom(1);
+chartCanvas.addEventListener('wheel',e=>{
+  e.preventDefault();e.stopPropagation();
+  chartZoom(chart.zoom-Math.sign(e.deltaY),e.clientX,e.clientY);
+},{passive:false});
+function chartChoose(o){
+  chart.selected=o?.known?o:null;
+  if(!chart.selected||!startObservation(islands.indexOf(o)))drawBigMap();
+}
+function chartKey(e){
+  const list=islands.filter(o=>o.known);
+  if(e.code.startsWith('Arrow')){
+    e.preventDefault();
+    const step=['ArrowRight','ArrowDown'].includes(e.code)?1:-1;
+    const idx=chart.selected?list.indexOf(chart.selected)+step:0;
+    chart.selected=list[(idx+list.length)%list.length];chartZoom(chart.zoom);
+  }else if(e.code==='Enter'||e.code==='Space'){
+    e.preventDefault();if(!e.repeat)chartChoose(chart.selected);
+  }
+}
+chartCanvas.onpointerdown=e=>{
+  if(e.button!==0||chart.drag)return;
+  chartCanvas.setPointerCapture(e.pointerId);
+  chart.drag={id:e.pointerId,x:e.clientX,y:e.clientY,cx:chart.x,cy:chart.y};
+};
+chartCanvas.onpointermove=e=>{
+  const d=chart.drag;
+  if(!d||e.pointerId!==d.id)return;
+  const dx=e.clientX-d.x,dy=e.clientY-d.y;
+  if(!d.moved&&Math.hypot(dx,dy)<5)return;
+  d.moved=true;
+  const {scale}=chartView();
+  chart.x=d.cx-dx/scale;chart.y=d.cy-dy/scale;
+  drawBigMap();
+};
+chartCanvas.onlostpointercapture=()=>{chart.drag=null};
+chartCanvas.onpointerup=e=>{
+  const d=chart.drag;
+  if(!d||d.id!==e.pointerId)return;
+  chart.drag=null;
+  if(d.moved)return;
+  const rect=chartCanvas.getBoundingClientRect(),{X,Y,scale}=chartView();
+  const x=e.clientX-rect.left,y=e.clientY-rect.top;
+  let hit=null,best=Infinity;
+  for(const o of islands){
+    if(!o.known)continue;
+    const distance=Math.hypot(X(o.x)-x,Y(o.y)-y);
+    if(distance<best&&distance<=Math.max(14,o.R*scale)){hit=o;best=distance}
+  }
+  chartChoose(hit||chart.labels.find(b=>Math.abs(x-b.x)<=b.a&&Math.abs(y-b.y)<=b.b)?.o);
+};
+window.addEventListener('resize',()=>drawBigMap());
 
 // The closest suitable island can be outside the target quadrant. Read it after map setup.
 function guardianCaveHint(id){
@@ -18686,6 +18963,7 @@ function loop(ts){
   let dt = Math.min(0.05, t - (last || t));
   last = t;
   restoreGarrisonCamera();
+  if($('bigMap').open && (over||boarding||caveRun||$('partyDialog').open))closeBigMap();
   if($('garrisonGuidePanel').style.display==='block' && !canShowGarrisonGuide()) hideGarrisonGuide();
   if(observation){
     restoreObservationCamera();
@@ -18831,6 +19109,7 @@ function loop(ts){
   focusGarrisonCamera();
   render(t);
   drawMini();
+  if($('bigMap').open && t-chart.lastDraw>=.2)drawBigMap(t);
   syncRepairPrompts(t);
   updateHUD();
   updatePrompt();

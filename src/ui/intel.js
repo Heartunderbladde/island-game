@@ -129,11 +129,13 @@ function canObserveIsland(){
   return hasTech('telescope')&&hasTech('lowLight')&&hasTech('telescope2');
 }
 function startObservation(idx){
-  const island=islands[idx];
-  if(!canObserveIsland()||!island||!intelOpen||observation||boarding||over)return false;
-  observation={island,scroll:$('intelPanel').scrollTop,scale:viewScale,home:{...cam},
+  const island=islands[idx],fromMap=$('bigMap').open;
+  if(!canObserveIsland()||!island||(fromMap?!island.known:!intelOpen)||observation||boarding||over||caveRun)return false;
+  observation={island,fromMap,scroll:$('intelPanel').scrollTop,scale:viewScale,home:{...cam},
     detail:false,dx:0,dy:0,drag:null};
-  closeIntelPanel();
+  if(fromMap)$('bigMap').close();
+  else closeIntelPanel();
+  $('scopeExit').textContent=fromMap?'返回海图':'返回情报';
   clearManualControls();
   pan.dragging=false;mouse.inside=false;
   $('scopeName').textContent='🔭 '+island.name;
@@ -156,14 +158,16 @@ function focusObservation(){
 }
 function endObservation(reopen=true){
   if(!observation)return;
-  const {scroll,island}=observation;
+  const {scroll,island,fromMap}=observation;
   restoreObservationCamera();
   observation=null;
   canvas.style.filter='';
   $('scopeView').close();
   document.body.classList.remove('observing');
   clearManualControls();
-  if(reopen&&toggleIntelPanel()){
+  if(!reopen)return;
+  if(fromMap)openBigMap(true);
+  else if(toggleIntelPanel()){
     $('intelPanel').scrollTop=scroll;
     $('intelPanel').querySelector('[data-observe="'+islands.indexOf(island)+'"]')?.focus({preventScroll:true});
   }

@@ -20,6 +20,13 @@ function resetInputState(){
   boat.vx = 0; boat.vy = 0;
 }
 addEventListener('keydown', e => {
+  if($('bigMap').open){
+    e.stopImmediatePropagation();
+    if(e.code==='Escape'){e.preventDefault();if(!e.repeat)closeBigMap()}
+    else if(e.target===$('chartCanvas'))chartKey(e);
+    else if(!['Tab','Enter'].includes(e.code))e.preventDefault();
+    return;
+  }
   if(!observation)return;
   e.stopImmediatePropagation();
   if(e.code==='Escape'){e.preventDefault();if(!e.repeat)endObservation()}

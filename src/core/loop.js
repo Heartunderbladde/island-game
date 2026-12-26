@@ -5,6 +5,7 @@ function loop(ts){
   let dt = Math.min(0.05, t - (last || t));
   last = t;
   restoreGarrisonCamera();
+  if($('bigMap').open && (over||boarding||caveRun||$('partyDialog').open))closeBigMap();
   if($('garrisonGuidePanel').style.display==='block' && !canShowGarrisonGuide()) hideGarrisonGuide();
   if(observation){
     restoreObservationCamera();
@@ -150,6 +151,7 @@ function loop(ts){
   focusGarrisonCamera();
   render(t);
   drawMini();
+  if($('bigMap').open && t-chart.lastDraw>=.2)drawBigMap(t);
   syncRepairPrompts(t);
   updateHUD();
   updatePrompt();
