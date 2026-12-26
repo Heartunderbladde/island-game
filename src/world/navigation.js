@@ -107,9 +107,9 @@ function computeNavWaypoints(sx, sy, tx, ty){
   return wps;
 }
 function autoNavPaused(){
-  return !!(state.docked || boarding || over || !story.seen || tutorial.active ||
+  return !!(state.docked || boarding || over || !story.seen ||
     upOpen || gearOpen || loreOpen || techOpen || intelOpen ||
-    (state.labGuide && state.labGuide.active));
+    (!autoNav?.depart && (tutorial.active || state.labGuide?.active)));
 }
 function resolveAutoNavTarget(wx, wy, snapWorldPx, fixedIsland){
   let targetIsl = fixedIsland || null;
@@ -155,16 +155,30 @@ function resolveAutoNavTarget(wx, wy, snapWorldPx, fixedIsland){
   }
   return {x: tx, y: ty, name: '目标海域', isIsland: false, arriveR: 20, islIdx: -1};
 }
-function setAutoNavDestination(wx, wy, snapWorldPx, fixedIsland){
+function setAutoNavDestination(wx, wy, snapWorldPx, fixedIsland, depart=false){
   if(!story.seen) return false;
-  if(tutorial.active){ banner('🎓 新手教程期间请先用方向键/摇杆航行，完成教程后可点小地图自动航行'); return false; }
+  if(depart){
+    if(!canUseMap())return false;
+    if($('cardInfo').open)$('cardInfo').close();
+    if(buildingMove)endBuildingMove(false);
+    closeMobileMenu();
+    if(mobileModalOpen())mobileCloseModals();
+    clearManualControls();
+    if(fixedIsland && fixedIsland===state.docked){banner('已停靠在目的地');return false;}
+  }else if(tutorial.active){ banner('🎓 新手教程期间请先用方向键/摇杆航行，完成教程后可点小地图自动航行'); return false; }
   const t = resolveAutoNavTarget(wx, wy, snapWorldPx, fixedIsland);
   if(Math.hypot(t.x - boat.x, t.y - boat.y) <= t.arriveR){ cancelAutoNav(true); banner('已在目的地附近'); return false; }
+  if(depart && state.docked && !rally.active){
+    toggleDock();
+    // 起航被拒绝时保留停靠流程给出的原因，不再创建暂停航线。
+    if(state.docked && !rally.active)return false;
+  }
   const wps = computeNavWaypoints(boat.x, boat.y, t.x, t.y);
-  autoNav = Object.assign({}, t, {wps, wpIdx: 0, stuckT: 0, bestD: Math.hypot(t.x - boat.x, t.y - boat.y), repaths: 0});
+  autoNav = Object.assign({}, t, {depart, wps, wpIdx: 0, stuckT: 0, bestD: Math.hypot(t.x - boat.x, t.y - boat.y), repaths: 0});
   updateAutoNavHud();
   SFX.play('open');
-  if(state.docked) banner('⚓ 已设定航线 → 「' + t.name + '」：按 E 正常起航后自动前往（点提示条可取消）');
+  if(rally.active) banner('⚓ 船员集结中，登船后自动前往「'+t.name+'」');
+  else if(state.docked) banner('⚓ 已设定航线 → 「' + t.name + '」：按 E 正常起航后自动前往（点提示条可取消）');
   else if(autoNavPaused()) banner('🧭 已设定航线 → 「' + t.name + '」，关闭当前界面后自动继续（点提示条可取消）');
   else banner('🧭 自动航行 → 「' + t.name + '」（WASD/方向键/摇杆立即接管，点提示条可取消）');
   return true;
@@ -219,7 +233,8 @@ function updateAutoNavHud(){
   chip.style.display = 'block';
   const dist = Math.hypot(autoNav.x - boat.x, autoNav.y - boat.y);
   let txt;
-  if(state.docked) txt = '⏸ 航线已设 → ' + autoNav.name + ' · 按 E 起航后自动前往（点此取消）';
+  if(rally.active) txt = '⚓ 集结登船中 → '+autoNav.name+'（点此取消航线）';
+  else if(state.docked) txt = '⏸ 航线已设 → ' + autoNav.name + ' · 按 E 起航后自动前往（点此取消）';
   else if(autoNavPaused()) txt = '⏸ 自动航行暂停 → ' + autoNav.name + '（点此取消）';
   else txt = '🧭 自动航行 → ' + autoNav.name + ' · 距离 ' + Math.round(dist) + '（点此取消）';
   if(chip.textContent !== txt) chip.textContent = txt;

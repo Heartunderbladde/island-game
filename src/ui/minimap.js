@@ -80,20 +80,29 @@ mini.addEventListener('pointermove', e => {
   mini.title = miniHover && miniHover.isl ? ('点击自动前往「' + miniHover.isl.name + '」') : MINI_DEFAULT_TITLE;
 });
 mini.addEventListener('pointerleave', () => { miniHover = null; mini.title = MINI_DEFAULT_TITLE; });
-mini.addEventListener('pointerdown', e => {
+function canUseMap(){
+  return story.seen&&!over&&!boarding&&!caveRun&&!observation&&!captainNameModalOpen&&
+    !$('partyDialog').open&&!$('garrisonPanel').open&&!$('bigMap').open;
+}
+function navigateFromMini(e){
   if(e.pointerType === 'mouse' && e.button !== 0) return;
-  e.preventDefault(); e.stopPropagation(); clearMiniAim(); SFX.init();
-  if(!story.seen) return;
-  if(tutorial.active){
-    banner('🎓 新手教程期间请先用方向键/摇杆航行，完成教程后可点小地图一键前往');
-    return;
+  if(!canUseMap())return;
+  // 详情对话框和触屏遮罩会接收地图区域的指针。只转交遮罩上的点击，保留卡片本身的操作。
+  if(e.target!==mini){
+    const inside=el=>{
+      const r=el.getBoundingClientRect();
+      return e.clientX>=r.left&&e.clientX<r.right&&e.clientY>=r.top&&e.clientY<r.bottom;
+    };
+    if(e.target!==e.currentTarget||!inside(mini)||e.target===$('cardInfo')&&inside(e.target))return;
   }
+  e.preventDefault(); e.stopPropagation(); clearMiniAim(); SFX.init();
   const p = miniWorldFromEvent(e);
   miniHover = { x: p.wx, y: p.wy, isl: findMiniIslandAt(p.wx, p.wy, 18, p.rectW, p.spanW) };
   // 海面点击不再交给导航二次吸附，否则会选中未开图的岛。
   if(islands.some(o=>!o.known && Math.hypot(o.x-p.wx,o.y-p.wy)<=o.R))return;
-  setAutoNavDestination(p.wx,p.wy,0,miniHover.isl || false);
-});
+  setAutoNavDestination(p.wx,p.wy,0,miniHover.isl || false,true);
+}
+for(const el of [mini,$('cardInfo'),$('mBackdrop')])el.addEventListener('pointerdown',navigateFromMini);
 $('autoNavChip').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); });
 $('autoNavChip').onclick = e => { e.stopPropagation(); cancelAutoNav(false); };
 function drawMini(){
@@ -162,8 +171,7 @@ const chartCanvas=$('chartCanvas'),chartCtx=chartCanvas.getContext('2d');
 const chart={zoom:1,x:WORLD_W/2,y:WORLD_H/2,selected:null,labels:[],drag:null,lastDraw:0};
 const chartMasks=new WeakMap();
 function openBigMap(restore=false){
-  if(!story.seen||over||boarding||caveRun||observation||captainNameModalOpen||
-     $('partyDialog').open||$('garrisonPanel').open||$('bigMap').open)return;
+  if(!canUseMap())return;
   if($('cardInfo').open)$('cardInfoClose').click();
   if(buildingMove)endBuildingMove(true);
   clearManualControls();clearMiniAim();closeMobileMenu();

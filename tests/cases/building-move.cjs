@@ -52,7 +52,12 @@ module.exports=async({dock,p,width,run})=>{
       pan.x=q.x-f.x;pan.y=q.y-f.y;
       window.beforeMove={...buildingMove.pos};
     },kind);
-    await p.waitForTimeout(110);
+    // 大视口慢帧时固定等待可能仍在用上一个地块的镜头。
+    await p.waitForFunction(()=>{
+      const q=moveTestPoint;
+      return Math.abs(cam.x-Math.max(0,Math.min(WORLD_W-viewW(),q.x-viewW()/2)))<=1 &&
+        Math.abs(cam.y-Math.max(0,Math.min(WORLD_H-viewH(),q.y-viewH()/2)))<=1;
+    });
     const {x,y}=await run(()=>{
       const r=canvas.getBoundingClientRect(),q=moveTestPoint;
       const x=r.left+(q.x-cam.x)*r.width/viewW(),y=r.top+(q.y-cam.y)*r.height/viewH();
