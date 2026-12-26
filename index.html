@@ -122,7 +122,32 @@ button:not(:disabled):hover{background:#3a86c8;border-color:var(--ui-gold);}
 .portIcon{height:1.25em;width:auto;vertical-align:-.23em;image-rendering:pixelated;pointer-events:none;}
 .portIcon.leaf{margin-right:.15em;}
 .portIcon.crown{height:1em;vertical-align:-.1em;}
-.resName{width:3em;flex:none;color:var(--ui-text);}
+#hud .resourceBox,#dockPanel .resourceBox{
+  --res-light:color-mix(in srgb,var(--res-color) 48%,white);
+  background:color-mix(in srgb,var(--res-color) 10%,#071626);
+  border:1px solid color-mix(in srgb,var(--res-color) 58%,#15304a);
+  border-left:3px solid var(--res-color);font-variant-numeric:tabular-nums;
+}
+#hud .resourceBox,.resourceBox .resName{display:inline-flex;align-items:center;gap:.25em;white-space:nowrap;}
+.resourceBox .resName{color:var(--res-light);}
+.resourceBox .portIcon{margin:0;width:1.25em;height:1.25em;object-fit:contain;}
+#hud .resourceBox b:not(.warn),.resourceBox .num{color:var(--ui-text);}
+#dockPanel .resourceBox{display:grid;grid-template-columns:3.8em 1.3em 1.1em minmax(16px,1fr) minmax(6em,max-content);
+  gap:4px;margin:3px 0;padding:3px 6px;min-height:32px;}
+#dockPanel .resourceBox:is(:hover,:focus-visible){background:#18364c;border-color:var(--res-light);}
+#dockPanel .resourceBox.goalRow{border-color:var(--ui-gold);box-shadow:none;}
+.resourceBox .num{text-align:right;white-space:nowrap;}
+.resourceBox .num span{color:var(--ui-dim);font-weight:400;}
+.resourceBox .bar{background:#061321;border-color:#385470;height:9px;}
+.resourceBox .bar i{background:var(--res-color);border-top:1px solid var(--res-light);}
+.mobile-ui #hud .chip.resourceBox{padding:0 2px;border-left-width:2px;}
+@media(max-width:540px){
+  .mobile-ui #hud .resourceRow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));}
+  .mobile-ui #hud .resourceBox{flex-direction:column;gap:0;}
+  .mobile-ui #hud #hungerWarn{grid-column:1/-1;}
+  .mobile-ui #hud #hungerWarn:empty{display:none;}
+}
+.mobile-ui #dockPanel .resourceBox{min-height:34px;font-size:12px;}
 .mark{width:1.1em;text-align:center;flex:none;}
 .mark.normal{color:#6a8aa8;}
 .mark.top{color:var(--ui-gold);}
@@ -795,11 +820,11 @@ body.observing #stage > :not(#game){visibility:hidden!important}
     <div id="hud" class="panel">
       <div class="hudRow resourceRow">
         <span class="hudLabel">物资</span>
-        <span class="chip">🪵 木材 <b id="rWood">0</b></span>
-        <span class="chip">🪨 石料 <b id="rStone">0</b></span>
-        <span class="chip">🌿 纤维 <b id="rFiber">0</b></span>
-        <span class="chip">🍖 食物 <b id="rFood">0</b></span>
-        <span class="chip">💧 水 <b id="rWater">0</b></span>
+        <span class="chip resourceBox" data-resource="wood"><b id="rWood">0</b></span>
+        <span class="chip resourceBox" data-resource="stone"><b id="rStone">0</b></span>
+        <span class="chip resourceBox" data-resource="fiber"><b id="rFiber">0</b></span>
+        <span class="chip resourceBox" data-resource="food"><b id="rFood">0</b></span>
+        <span class="chip resourceBox" data-resource="water"><b id="rWater">0</b></span>
         <span id="hungerWarn"></span>
       </div>
       <div class="hudRow statusRow">
@@ -13635,6 +13660,71 @@ const portArt = (()=>{
   const steel=['#071626','#edf6ff','#91bccf','#486c86','#351f29','#b45736','#ffa653'];
   const greens=['#092938','#469763','#217161','#b6e479'];
   return {
+    // 船队物资。圆木切面、岩块、带骨肉和水滴均按 14 像素网格手绘。
+    wood:icon('wood',['#351f19','#934d29','#d98946','#ffe29c','#ffb45f'],[
+      '........AAAA..',
+      '......AACCBEA.',
+      '....AACCBCCBEA',
+      '..AACCBCCBBBEA',
+      '.ACCBCCBBBCCBA',
+      'AAAACBBBCCBBBA',
+      'AEDEABCCBBBAA.',
+      'ADDEEAABBAA...',
+      'AEBDEABAA.....',
+      'AEBDEAAA......',
+      '.AEDEA........',
+      '..AAA.........',
+      '..............',
+      '..............'
+    ]),
+    stone:icon('stone',['#203040','#506479','#8293a5','#bac9d2','#f3f5ed'],[
+      '..............',
+      '......AAAA....',
+      '....AAEDDEA...',
+      '...AEEEDDDCA..',
+      '..AEDDDDCCCA..',
+      '..ADDDCCCCCBA.',
+      '.ADDDCCCCBBBA.',
+      '.ADCCCCCBBBBA.',
+      'ADCCCCBBBBBBAA',
+      'ACCCBBBBAACCCA',
+      '.ABBBBAADDCCBA',
+      '..AAAAACCCBBA.',
+      '.......AAAAA..',
+      '..............'
+    ]),
+    food:icon('food',['#452228','#a63529','#ed5938','#ffa158','#fff1d3'],[
+      '..............',
+      '.....AAAAA....',
+      '....ADDDCCA...',
+      '...ADDDCCCBA..',
+      '..ADDDCCCBBA..',
+      '..ADCCCCCBBA..',
+      '..ACCCCCBBA...',
+      '..ABCCBBBA....',
+      '...ABBBBA.....',
+      '..AEEAAA......',
+      '.AEEA.........',
+      'AEEEA.........',
+      '.AAEA.........',
+      '...A..........'
+    ]),
+    water:icon('water',['#102e55','#2165af','#389fe9','#70dbff','#eaffff'],[
+      '......A.......',
+      '.....ADA......',
+      '.....ADA......',
+      '....ADDCA.....',
+      '...ADDCCCA....',
+      '...AEDCCCA....',
+      '..AEEDCCCBA...',
+      '.ADEDDCCCBBA..',
+      '.ADDDCCCCBBA..',
+      '.ADCCCCCCBBA..',
+      '.ACCCCCBBBBA..',
+      '..ABBCCCBBA...',
+      '...ABBBBBA....',
+      '....AAAAA.....'
+    ]),
     // 01
     wrench:icon('wrench',steel,[
       '.........AAA...',
@@ -17379,10 +17469,14 @@ window.addEventListener('keydown',e=>{
   }
 },true);
 // ================= UI =================
-// 只替换 HUD 的图案，保留数字节点和原有事件绑定。
-const fiberLabel=$('rFiber').parentElement;
-fiberLabel.firstChild.textContent='纤维 ';
-fiberLabel.insertAdjacentHTML('afterbegin',portArt.leaf);
+function resourceLabel(k){
+  return '<span class="resName">'+portArt[k==='fiber'?'leaf':k]+RES_CN[k]+'</span>';
+}
+for(const box of $('hud').querySelectorAll('[data-resource]')){
+  const k=box.dataset.resource;
+  box.style.setProperty('--res-color',RES_COLOR[k]);
+  box.insertAdjacentHTML('afterbegin',resourceLabel(k));
+}
 $('itFix').innerHTML=portArt.wrench+'<span></span>';
 
 function materialChips(cost){
@@ -17636,7 +17730,7 @@ function updateDockPanel(force){
   const o = state.docked;
   const duties=garrisonSummary(o);
   // 签名：内容没变就不重建 DOM（下拉选择/按钮操作不再被周期性重绘打断）
-  const sigNow = JSON.stringify([o.name,o.guardian && state.trophies[o.guardian.id],o.res,prio,o.garrison,o.campBuildings?.map(b=>b.hp),o.campChestDone,o.capturedForge && state.gear.length,o.beasts.filter(b=>b.hp>0).length,aliveRaiders(o).length,caveStatus(o),
+  const sigNow = JSON.stringify([o.name,o.guardian && state.trophies[o.guardian.id],o.res,o.max,prio,o.garrison,o.campBuildings?.map(b=>b.hp),o.campChestDone,o.capturedForge && state.gear.length,o.beasts.filter(b=>b.hp>0).length,aliveRaiders(o).length,caveStatus(o),
     duties.text,duties.job?.phase,o.buildings.indexOf(duties.job?.building),o.stock,
     o.buildings.map(b => [b.type,b.level||1,Math.ceil(b.hp||0),!!b.ruined,!!b.construction,b.pos]), o.dock, o.smithy, o.armory,
     cargoSignature(),
@@ -17674,12 +17768,14 @@ function updateDockPanel(force){
     html += Object.keys(RES_CN).map(k => {
       const pct = o.max[k] ? o.res[k]/o.max[k]*100 : 0;
       const needed = target && target.cost[k]>state.res[k];
-      return '<div class="row pick'+(needed?' goalRow':'')+'" data-k="' + k + '" role="button" tabindex="0" aria-label="调整' + RES_CN[k] + '采集优先级">' +
-        '<span class="resName">' + (k==='fiber'?portArt.leaf:'') + RES_CN[k] + '</span>' +
-        (target?'<span class="mark" title="目标所需材料">'+(needed?'🎯':'')+'</span>':'')+
-        '<span class="mark ' + prio[k] + '">' + MARK[prio[k]] + '</span>' +
-        '<div class="bar"><i style="width:' + pct.toFixed(0) + '%"></i></div>' +
-        '<span class="num">' + o.res[k] + '</span></div>';
+      const priority={normal:'普通',top:'优先',ban:'禁采'}[prio[k]];
+      const label='调整'+RES_CN[k]+'采集优先级，当前'+priority+'，剩余 '+o.res[k]+' / '+o.max[k]+(needed?'，目标所需材料':'');
+      return '<div class="row pick resourceBox'+(needed?' goalRow':'')+'" data-k="'+k+'" style="--res-color:'+RES_COLOR[k]+
+        '" role="button" tabindex="0" aria-label="'+label+'">'+resourceLabel(k)+
+        '<span class="mark" title="目标所需材料">'+(needed?'🎯':'')+'</span>'+
+        '<span class="mark '+prio[k]+'">'+MARK[prio[k]]+'</span>'+
+        '<div class="bar"><i style="width:'+Math.min(100,pct).toFixed(0)+'%"></i></div>'+
+        '<span class="num">'+o.res[k]+' <span>/ '+o.max[k]+'</span></span></div>';
     }).join('');
   }
   const hurt = crew.filter(c => c.st === 'injured' || c.st === 'down');
@@ -17731,7 +17827,9 @@ function updateDockPanel(force){
   html += workshopHtml(o);
   html += shipDockHtml(o);
   const prevDockScroll = $('dockPanel').scrollTop;
+  const focusedResource=document.activeElement.closest('#dockPanel .pick')?.dataset.k;
   $('dockPanel').innerHTML = html;
+  if(focusedResource)$('dockPanel').querySelector('.pick[data-k="'+focusedResource+'"]')?.focus({preventScroll:true});
   $('btnGarrison').onclick = openGarrisonPanel;
   if($('captureForge')) $('captureForge').onclick=()=>captureCampForge(o);
   for(const button of $('dockPanel').querySelectorAll('[data-pirate-forge]')){

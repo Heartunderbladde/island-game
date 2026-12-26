@@ -42,7 +42,7 @@ function updateDockPanel(force){
   const o = state.docked;
   const duties=garrisonSummary(o);
   // 签名：内容没变就不重建 DOM（下拉选择/按钮操作不再被周期性重绘打断）
-  const sigNow = JSON.stringify([o.name,o.guardian && state.trophies[o.guardian.id],o.res,prio,o.garrison,o.campBuildings?.map(b=>b.hp),o.campChestDone,o.capturedForge && state.gear.length,o.beasts.filter(b=>b.hp>0).length,aliveRaiders(o).length,caveStatus(o),
+  const sigNow = JSON.stringify([o.name,o.guardian && state.trophies[o.guardian.id],o.res,o.max,prio,o.garrison,o.campBuildings?.map(b=>b.hp),o.campChestDone,o.capturedForge && state.gear.length,o.beasts.filter(b=>b.hp>0).length,aliveRaiders(o).length,caveStatus(o),
     duties.text,duties.job?.phase,o.buildings.indexOf(duties.job?.building),o.stock,
     o.buildings.map(b => [b.type,b.level||1,Math.ceil(b.hp||0),!!b.ruined,!!b.construction,b.pos]), o.dock, o.smithy, o.armory,
     cargoSignature(),
@@ -80,12 +80,14 @@ function updateDockPanel(force){
     html += Object.keys(RES_CN).map(k => {
       const pct = o.max[k] ? o.res[k]/o.max[k]*100 : 0;
       const needed = target && target.cost[k]>state.res[k];
-      return '<div class="row pick'+(needed?' goalRow':'')+'" data-k="' + k + '" role="button" tabindex="0" aria-label="调整' + RES_CN[k] + '采集优先级">' +
-        '<span class="resName">' + (k==='fiber'?portArt.leaf:'') + RES_CN[k] + '</span>' +
-        (target?'<span class="mark" title="目标所需材料">'+(needed?'🎯':'')+'</span>':'')+
-        '<span class="mark ' + prio[k] + '">' + MARK[prio[k]] + '</span>' +
-        '<div class="bar"><i style="width:' + pct.toFixed(0) + '%"></i></div>' +
-        '<span class="num">' + o.res[k] + '</span></div>';
+      const priority={normal:'普通',top:'优先',ban:'禁采'}[prio[k]];
+      const label='调整'+RES_CN[k]+'采集优先级，当前'+priority+'，剩余 '+o.res[k]+' / '+o.max[k]+(needed?'，目标所需材料':'');
+      return '<div class="row pick resourceBox'+(needed?' goalRow':'')+'" data-k="'+k+'" style="--res-color:'+RES_COLOR[k]+
+        '" role="button" tabindex="0" aria-label="'+label+'">'+resourceLabel(k)+
+        '<span class="mark" title="目标所需材料">'+(needed?'🎯':'')+'</span>'+
+        '<span class="mark '+prio[k]+'">'+MARK[prio[k]]+'</span>'+
+        '<div class="bar"><i style="width:'+Math.min(100,pct).toFixed(0)+'%"></i></div>'+
+        '<span class="num">'+o.res[k]+' <span>/ '+o.max[k]+'</span></span></div>';
     }).join('');
   }
   const hurt = crew.filter(c => c.st === 'injured' || c.st === 'down');
@@ -137,7 +139,9 @@ function updateDockPanel(force){
   html += workshopHtml(o);
   html += shipDockHtml(o);
   const prevDockScroll = $('dockPanel').scrollTop;
+  const focusedResource=document.activeElement.closest('#dockPanel .pick')?.dataset.k;
   $('dockPanel').innerHTML = html;
+  if(focusedResource)$('dockPanel').querySelector('.pick[data-k="'+focusedResource+'"]')?.focus({preventScroll:true});
   $('btnGarrison').onclick = openGarrisonPanel;
   if($('captureForge')) $('captureForge').onclick=()=>captureCampForge(o);
   for(const button of $('dockPanel').querySelectorAll('[data-pirate-forge]')){

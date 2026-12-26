@@ -1,8 +1,12 @@
 // ================= UI =================
-// 只替换 HUD 的图案，保留数字节点和原有事件绑定。
-const fiberLabel=$('rFiber').parentElement;
-fiberLabel.firstChild.textContent='纤维 ';
-fiberLabel.insertAdjacentHTML('afterbegin',portArt.leaf);
+function resourceLabel(k){
+  return '<span class="resName">'+portArt[k==='fiber'?'leaf':k]+RES_CN[k]+'</span>';
+}
+for(const box of $('hud').querySelectorAll('[data-resource]')){
+  const k=box.dataset.resource;
+  box.style.setProperty('--res-color',RES_COLOR[k]);
+  box.insertAdjacentHTML('afterbegin',resourceLabel(k));
+}
 $('itFix').innerHTML=portArt.wrench+'<span></span>';
 
 function materialChips(cost){

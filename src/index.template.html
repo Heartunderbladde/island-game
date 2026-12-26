@@ -29,11 +29,11 @@ body.observing #stage > :not(#game){visibility:hidden!important}
     <div id="hud" class="panel">
       <div class="hudRow resourceRow">
         <span class="hudLabel">物资</span>
-        <span class="chip">🪵 木材 <b id="rWood">0</b></span>
-        <span class="chip">🪨 石料 <b id="rStone">0</b></span>
-        <span class="chip">🌿 纤维 <b id="rFiber">0</b></span>
-        <span class="chip">🍖 食物 <b id="rFood">0</b></span>
-        <span class="chip">💧 水 <b id="rWater">0</b></span>
+        <span class="chip resourceBox" data-resource="wood"><b id="rWood">0</b></span>
+        <span class="chip resourceBox" data-resource="stone"><b id="rStone">0</b></span>
+        <span class="chip resourceBox" data-resource="fiber"><b id="rFiber">0</b></span>
+        <span class="chip resourceBox" data-resource="food"><b id="rFood">0</b></span>
+        <span class="chip resourceBox" data-resource="water"><b id="rWater">0</b></span>
         <span id="hungerWarn"></span>
       </div>
       <div class="hudRow statusRow">

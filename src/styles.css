@@ -114,7 +114,32 @@ button:not(:disabled):hover{background:#3a86c8;border-color:var(--ui-gold);}
 .portIcon{height:1.25em;width:auto;vertical-align:-.23em;image-rendering:pixelated;pointer-events:none;}
 .portIcon.leaf{margin-right:.15em;}
 .portIcon.crown{height:1em;vertical-align:-.1em;}
-.resName{width:3em;flex:none;color:var(--ui-text);}
+#hud .resourceBox,#dockPanel .resourceBox{
+  --res-light:color-mix(in srgb,var(--res-color) 48%,white);
+  background:color-mix(in srgb,var(--res-color) 10%,#071626);
+  border:1px solid color-mix(in srgb,var(--res-color) 58%,#15304a);
+  border-left:3px solid var(--res-color);font-variant-numeric:tabular-nums;
+}
+#hud .resourceBox,.resourceBox .resName{display:inline-flex;align-items:center;gap:.25em;white-space:nowrap;}
+.resourceBox .resName{color:var(--res-light);}
+.resourceBox .portIcon{margin:0;width:1.25em;height:1.25em;object-fit:contain;}
+#hud .resourceBox b:not(.warn),.resourceBox .num{color:var(--ui-text);}
+#dockPanel .resourceBox{display:grid;grid-template-columns:3.8em 1.3em 1.1em minmax(16px,1fr) minmax(6em,max-content);
+  gap:4px;margin:3px 0;padding:3px 6px;min-height:32px;}
+#dockPanel .resourceBox:is(:hover,:focus-visible){background:#18364c;border-color:var(--res-light);}
+#dockPanel .resourceBox.goalRow{border-color:var(--ui-gold);box-shadow:none;}
+.resourceBox .num{text-align:right;white-space:nowrap;}
+.resourceBox .num span{color:var(--ui-dim);font-weight:400;}
+.resourceBox .bar{background:#061321;border-color:#385470;height:9px;}
+.resourceBox .bar i{background:var(--res-color);border-top:1px solid var(--res-light);}
+.mobile-ui #hud .chip.resourceBox{padding:0 2px;border-left-width:2px;}
+@media(max-width:540px){
+  .mobile-ui #hud .resourceRow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));}
+  .mobile-ui #hud .resourceBox{flex-direction:column;gap:0;}
+  .mobile-ui #hud #hungerWarn{grid-column:1/-1;}
+  .mobile-ui #hud #hungerWarn:empty{display:none;}
+}
+.mobile-ui #dockPanel .resourceBox{min-height:34px;font-size:12px;}
 .mark{width:1.1em;text-align:center;flex:none;}
 .mark.normal{color:#6a8aa8;}
 .mark.top{color:var(--ui-gold);}
