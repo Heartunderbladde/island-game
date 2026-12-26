@@ -44,7 +44,7 @@ function updateDockPanel(force){
   // 签名：内容没变就不重建 DOM（下拉选择/按钮操作不再被周期性重绘打断）
   const sigNow = JSON.stringify([o.name,o.guardian && state.trophies[o.guardian.id],o.res,prio,o.garrison,o.campBuildings?.map(b=>b.hp),o.campChestDone,o.capturedForge && state.gear.length,o.beasts.filter(b=>b.hp>0).length,aliveRaiders(o).length,caveStatus(o),
     duties.text,duties.job?.phase,o.buildings.indexOf(duties.job?.building),o.stock,
-    o.buildings.map(b => [b.type,b.level||1,Math.ceil(b.hp||0),!!b.ruined,b.pos]), o.dock, o.smithy, o.armory,
+    o.buildings.map(b => [b.type,b.level||1,Math.ceil(b.hp||0),!!b.ruined,!!b.construction,b.pos]), o.dock, o.smithy, o.armory,
     cargoSignature(),
     state.res, state.tech.researched, state.up.cannon, state.up.crew, Math.floor(state.housing.growthT), goal, Math.ceil(cannonT*2)]);
   if(!force && sigNow === dockSig) return;
@@ -163,6 +163,7 @@ function updateDockPanel(force){
       '<span class="cardTitle">'+def.name+(b.type==='house'?' · '+houseStageName(lv):'')+' <span class="lvTag">Lv.'+(maxed?'MAX':lv)+'</span></span>'+
       '<span class="cardActions">'+(maxed?'<span class="tag gold">已满级</span>':
         goalButton(key)+'<button data-up="'+bi+'" '+(locked||!canAfford(uc)?'disabled':'')+'>'+(locked?'需研究':'升级')+'</button>')+
+      (isSlotBuildType(b.type)?'':moveBuildingButton(bi,b.construction))+
       '<button class="btnMini" data-dem="'+bi+'" title="拆除只返还基础造价的一半（升级投入不返还）">拆除</button>'+
       '</span></div>'+hpHtml+maintenance+converterStatusHtml(b)+
       '<div class="cardSub">'+buildingDesc(b.type,lv)+(b.type==='house'?' · 当前容量+'+houseCapacity(b):'')+'</div>'+
@@ -198,6 +199,57 @@ function updateDockPanel(force){
   $('dockPanel').scrollTop = prevDockScroll;
 }
 
+function moveBuildingButton(id,busy=false){
+  return '<button class="btnMini" data-move="'+id+'" '+(busy?'disabled title="施工完成后可移动"':'title="同岛免费移动"')+'>移动</button>';
+}
+function beginBuildingMove(o,b){
+  if(buildingMove){
+    const same=buildingMove.b===b;
+    endBuildingMove(same);
+    if(same)return;
+  }
+  if(!movableBuilding(o,b))return;
+  const workshop=typeof b==='string',pos=workshop?o[b+'Pos']:b.pos;
+  const cancel=document.createElement('button');
+  cancel.id='cancelBuildingMove';
+  cancel.textContent='取消移动 · '+(workshop?(b==='smithy'?'铁匠铺':'武器铺'):BUILDINGS[b.type].name);
+  cancel.style.cssText='position:fixed;left:50%;bottom:12%;transform:translateX(-50%);z-index:30;min-height:42px';
+  cancel.onclick=()=>endBuildingMove(true);
+  document.body.append(cancel);
+  const hints=[];
+  if(o.shape){
+    for(const k of o.shape.cells){
+      const p=islandCellPoint(o,k);
+      if(!relocationProblem(o,b,p))hints.push(p);
+    }
+  }
+  buildingMove={o,b,pos,cancel,hints,point:{...pos},scale:viewScale,px:pan.x,py:pan.y};
+  $('dockPanel').style.display='none';
+  const focus=camFocus();
+  viewScale=Math.max(.5,Math.min(viewScale,115/o.R));
+  pan.x=o.x-focus.x;pan.y=o.y-focus.y;pan.zoomHoldT=4;
+  banner(hints.length?'点选绿色空地放置，可缩放查看':'点选本岛空地放置，可缩放查看');
+  buildingMove.frame=requestAnimationFrame(watchBuildingMove);
+}
+function watchBuildingMove(){
+  if(!buildingMove)return;
+  const {o,b}=buildingMove;
+  if(!movableBuilding(o,b) || boarding || caveRun || observation || $('bigMap').open ||
+     upOpen || gearOpen || techOpen || loreOpen || intelOpen || $('garrisonPanel').open){
+    endBuildingMove(false);return;
+  }
+  pan.zoomHoldT=4;
+  buildingMove.frame=requestAnimationFrame(watchBuildingMove);
+}
+function endBuildingMove(reopen){
+  const {cancel,scale,px,py,o}=buildingMove;
+  cancelAnimationFrame(buildingMove.frame);
+  buildingMove=null;cancel.remove();
+  viewScale=scale;pan.x=px;pan.y=py;pan.zoomHoldT=0;
+  if(reopen && state.docked===o){
+    $('dockPanel').style.display='block';updateDockPanel(true);
+  }
+}
 let techOpen=false,techSig='';
 function blueprintList(){
   const rows=Object.keys(BUILDINGS).map(id=>({id,kind:'building',pop:BUILDINGS[id].unlock,icon:buildingIcon(id),name:BUILDINGS[id].name,cost:BUILDINGS[id].cost,desc:buildingDesc(id)}));

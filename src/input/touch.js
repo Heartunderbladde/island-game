@@ -154,7 +154,21 @@ function endCanvasTouches(e, cancelled=false){
     if(touchPts.size === 0) multiGesture = false;
   }
 }
+function moveBuildingPointer(x,y,confirm){
+  updateMouseFromClient(x,y,false);
+  const point=buildingMove.point={x:Math.round(mouse.wx),y:Math.round(mouse.wy)};
+  if(confirm)placeMovedBuilding(point);
+}
+canvas.addEventListener('pointermove',e=>{
+  if(buildingMove && e.isPrimary)moveBuildingPointer(e.clientX,e.clientY,false);
+});
+canvas.addEventListener('pointerdown',e=>{
+  if(!buildingMove || e.pointerType==='touch' || e.button!==0)return;
+  e.preventDefault();e.stopImmediatePropagation();
+  moveBuildingPointer(e.clientX,e.clientY,true);
+},true);
 function handleTouchTap(x, y){
+  if(buildingMove)return moveBuildingPointer(x,y,true);
   if(boarding || captainNameModalOpen || upOpen || gearOpen || techOpen || loreOpen || intelOpen) return;
   updateMouseFromClient(x, y, false);
   if(!mobileModalOpen() && castLasso(true)) return;

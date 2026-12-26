@@ -165,6 +165,7 @@ function drawIslandOccupants(o,t){
     if(insideIsland(o,w._visX??w.x,w._visY??w.y)) drawGWorker(w,t);
   }
   for(const job of constructionJobs) if(job.o===o) drawBuilder(job);
+  if(buildingMove?.o===o)drawBuildingMovePreview(buildingMove,t);
   for(const pk of pickups){
     if(pk.isl !== o) continue;
     const px = Math.round(pk.x - cam.x), py = Math.round(pk.y - cam.y);
@@ -193,6 +194,23 @@ function drawIslandOccupants(o,t){
   }
 }
 
+function drawBuildingMovePreview({o,b,point,hints},t){
+  const problem=relocationProblem(o,b,point),{rx,ry}=buildingFootprint(b);
+  const x=Math.round(point.x-cam.x),y=Math.round(point.y-cam.y);
+  ctx.save();
+  ctx.fillStyle='#9fe08a';ctx.globalAlpha=.65;
+  const step=2*o.islandScale;
+  for(const p of hints)ctx.fillRect(p.x-cam.x-step/2,p.y-cam.y-step/2,step,step);
+  ctx.globalAlpha=.6;
+  drawBuilding(x,y,b.type||b,t,b.level||1,false);
+  ctx.globalAlpha=1;
+  ctx.fillStyle=problem?'rgba(213,55,55,.35)':'rgba(91,209,116,.35)';
+  ctx.fillRect(x-rx,y-ry,rx*2,ry*2);
+  ctx.lineWidth=2;ctx.strokeStyle=problem?'#ff8f8f':'#9fe08a';
+  ctx.strokeRect(x-rx,y-ry,rx*2,ry*2);
+  worldLabel(problem||'✓ 可放置',x,y+ry+13,ctx.strokeStyle,8);
+  ctx.restore();
+}
 // 岛图不参与摆位。缓存随布局数组失效，避开全部可交互位置，保留原地图随机流。
 const guardianLandscapes=new WeakMap();
 function guardianLandscape(o){

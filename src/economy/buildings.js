@@ -355,6 +355,51 @@ const SHIP_NAMES = ['海燕号','信天翁号','飞鱼号','青鲨号','海雀�
   '星辰号','破浪号','赤帆号','远望号','珊瑚号','雾航号','金鳞号','长鲸号'];
 function shipCannonDmg(){ return 3 + Math.floor(Math.min(5,state.up.cannon) / 2); }
 function shipMaxHp(){ return 65 + 5*state.up.hull + 5*Math.min(5,state.up.cannon); }
+// 移动只持有本次停靠期间的对象引用，存档仍只写原来的 pos / 工坊坐标。
+let buildingMove=null;
+function movableBuilding(o,b){
+  if(!o || state.docked!==o || rally.active)return false;
+  if(typeof b==='string')return ['smithy','armory'].includes(b) && o[b] && !!o[b+'Pos'];
+  return o.buildings.includes(b) && !isSlotBuildType(b.type) && !b.construction && buildingIsActive(b);
+}
+function buildingFootprint(b){
+  const lv=typeof b==='string'?1:b.level||1;
+  // 以地基为中心，包含屋檐投影、工位和四周缓冲。
+  return {rx:23+3*(lv-1),ry:14+2*(lv-1)};
+}
+function relocationProblem(o,b,p){
+  if(!movableBuilding(o,b))return '当前不能移动';
+  const {rx,ry}=buildingFootprint(b),{x,y}=p;
+  if(!Number.isFinite(x+y) || !islandCoversPlot(o,x,y,rx,ry))return '请选择本岛完整陆地';
+  function overlaps(q,w,h=w){
+    return q && Math.abs(x-q.x)<=rx+w && Math.abs(y-q.y)<=ry+h;
+  }
+  function occupied(other,pos){
+    const size=buildingFootprint(other);
+    return other!==b && (overlaps(pos,size.rx,size.ry) || Math.hypot(pos.x-x,pos.y-y)<38);
+  }
+  if(o.buildings.some(other=>occupied(other,other.pos)) ||
+    ['smithy','armory'].some(k=>o[k] && occupied(k,o[k+'Pos'])))return '与其它建筑重叠';
+  if(o.buildSites.some(s=>overlaps(s,22,24)) || o.nodes.some(n=>overlaps(n,9)))return '请避开资源点';
+  if([o.dockPos,o.portSite,o.jetty?.landing,o.jetty?.edge,o.cavePos,o.guardianGate,o.campPos,o.campCenter]
+      .some(q=>overlaps(q,25,26)) || overlaps(o.firePos,44) ||
+      o.campBuildings?.some(q=>overlaps(q,23)) || o.treasure?.some(q=>overlaps(q,10)) ||
+      o.campGuardSpots?.some(q=>overlaps(q,8)))return '请避开码头、洞穴和营地';
+  if(o.scenery?.some(q=>overlaps(q,q.r)))return '请避开树木和地物';
+  return '';
+}
+function placeMovedBuilding(p){
+  const {o,b,pos}=buildingMove,problem=relocationProblem(o,b,p);
+  if(problem){banner(problem);return}
+  // 保留原建筑与岗位，清除指向旧址的陆路。
+  for(const w of o.garrisonCrew||[]){
+    if(w.post!==b)continue;
+    w.tx+=p.x-pos.x;w.ty+=p.y-pos.y;
+    w.route=null;w.working=false;
+  }
+  Object.assign(pos,p);
+  save();endBuildingMove(true);
+}
 function buildingPlot(o){
   const occupied = o.buildings.filter(b => b.pos).map(b => b.pos);
   occupied.push(...(o.buildSites || []), ...(o.campBuildings || []));

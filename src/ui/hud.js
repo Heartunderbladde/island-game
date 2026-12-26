@@ -161,7 +161,7 @@ function workshopHtml(o){
     }
     h += '<div class="card">' +
       '<div class="cardHead"><span class="cardTitle">' + label + '</span>' +
-      '<span class="cardActions"><span class="tag ok">已建成</span>' +
+      '<span class="cardActions"><span class="tag ok">已建成</span>' + moveBuildingButton(kind) +
       '<button class="btnMini" data-ws-dem="' + kind + '" title="拆除只返还基础造价的一半">拆除</button></span></div>' +
       '<div class="cardSub">' + desc + '</div>';
     for(const type of types){

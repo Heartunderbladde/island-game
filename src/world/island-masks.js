@@ -57,6 +57,23 @@ function islandPixel(o,x,y){
   const u=Math.floor((x-o.x)/o.islandScale+w/2),v=Math.floor((y-o.y)/o.islandScale+h/2);
   return u>=0 && u<w && v>=0 && v<h ? v*w+u : -1;
 }
+function islandCoversPlot(o,x,y,rx,ry){
+  if(o.shape){
+    const {w,main}=o.shape;
+    const a=islandPixel(o,x-rx,y-ry),b=islandPixel(o,x+rx,y+ry);
+    if(a<0 || b<0)return false;
+    // 包含内部每一个掩码格，避免跨越狭湾、湖或卫星礁。
+    for(let row=a;row<=b;row+=w){
+      for(let i=row;i<=row+b%w-a%w;i++)if(!main[i])return false;
+    }
+    return true;
+  }
+  // 要塞使用独立的地块碰撞，逐世界像素覆盖边界和内部。
+  for(let j=-ry;j<=ry;j++)for(let i=-rx;i<=rx;i++){
+    if(!insideIsland(o,x+i,y+j))return false;
+  }
+  return !!workLandRoute(o,o.campPos||o.campCenter,{x,y});
+}
 function islandWorld(o,u,v){
   return {x:o.x+(u-o.shape.w/2)*o.islandScale,y:o.y+(v-o.shape.h/2)*o.islandScale};
 }

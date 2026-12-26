@@ -3795,6 +3795,23 @@ function islandPixel(o,x,y){
   const u=Math.floor((x-o.x)/o.islandScale+w/2),v=Math.floor((y-o.y)/o.islandScale+h/2);
   return u>=0 && u<w && v>=0 && v<h ? v*w+u : -1;
 }
+function islandCoversPlot(o,x,y,rx,ry){
+  if(o.shape){
+    const {w,main}=o.shape;
+    const a=islandPixel(o,x-rx,y-ry),b=islandPixel(o,x+rx,y+ry);
+    if(a<0 || b<0)return false;
+    // 包含内部每一个掩码格，避免跨越狭湾、湖或卫星礁。
+    for(let row=a;row<=b;row+=w){
+      for(let i=row;i<=row+b%w-a%w;i++)if(!main[i])return false;
+    }
+    return true;
+  }
+  // 要塞使用独立的地块碰撞，逐世界像素覆盖边界和内部。
+  for(let j=-ry;j<=ry;j++)for(let i=-rx;i<=rx;i++){
+    if(!insideIsland(o,x+i,y+j))return false;
+  }
+  return !!workLandRoute(o,o.campPos||o.campCenter,{x,y});
+}
 function islandWorld(o,u,v){
   return {x:o.x+(u-o.shape.w/2)*o.islandScale,y:o.y+(v-o.shape.h/2)*o.islandScale};
 }
@@ -5122,6 +5139,10 @@ addEventListener('keydown', e => {
 },true);
 addEventListener('keydown', e => {
   if($('partyDialog').open) return;
+  if(buildingMove && e.code==='Escape'){
+    e.preventDefault();if(!e.repeat)endBuildingMove(true);
+    return;
+  }
   if(caveRun || boarding?.cave){
     if(e.code==='Digit1'){e.preventDefault();if(!e.repeat)useMedkit()}
     if(e.code==='Escape') e.preventDefault();
@@ -5209,6 +5230,7 @@ $('dockPanel').addEventListener('click', e => {
   const o = state.docked;
   if(!o) return;
   const d = btn.dataset;
+  if(d.move!==undefined)return beginBuildingMove(o,o.buildings[+d.move]||d.move);
   if(d.g) return toggleGoal(d.g);
   if(d.repair !== undefined) return repairBuilding(o,o.buildings[+d.repair]);
   if(d.b) return build(o, d.b);
@@ -5903,6 +5925,51 @@ const SHIP_NAMES = ['海燕号','信天翁号','飞鱼号','青鲨号','海雀�
   '星辰号','破浪号','赤帆号','远望号','珊瑚号','雾航号','金鳞号','长鲸号'];
 function shipCannonDmg(){ return 3 + Math.floor(Math.min(5,state.up.cannon) / 2); }
 function shipMaxHp(){ return 65 + 5*state.up.hull + 5*Math.min(5,state.up.cannon); }
+// 移动只持有本次停靠期间的对象引用，存档仍只写原来的 pos / 工坊坐标。
+let buildingMove=null;
+function movableBuilding(o,b){
+  if(!o || state.docked!==o || rally.active)return false;
+  if(typeof b==='string')return ['smithy','armory'].includes(b) && o[b] && !!o[b+'Pos'];
+  return o.buildings.includes(b) && !isSlotBuildType(b.type) && !b.construction && buildingIsActive(b);
+}
+function buildingFootprint(b){
+  const lv=typeof b==='string'?1:b.level||1;
+  // 以地基为中心，包含屋檐投影、工位和四周缓冲。
+  return {rx:23+3*(lv-1),ry:14+2*(lv-1)};
+}
+function relocationProblem(o,b,p){
+  if(!movableBuilding(o,b))return '当前不能移动';
+  const {rx,ry}=buildingFootprint(b),{x,y}=p;
+  if(!Number.isFinite(x+y) || !islandCoversPlot(o,x,y,rx,ry))return '请选择本岛完整陆地';
+  function overlaps(q,w,h=w){
+    return q && Math.abs(x-q.x)<=rx+w && Math.abs(y-q.y)<=ry+h;
+  }
+  function occupied(other,pos){
+    const size=buildingFootprint(other);
+    return other!==b && (overlaps(pos,size.rx,size.ry) || Math.hypot(pos.x-x,pos.y-y)<38);
+  }
+  if(o.buildings.some(other=>occupied(other,other.pos)) ||
+    ['smithy','armory'].some(k=>o[k] && occupied(k,o[k+'Pos'])))return '与其它建筑重叠';
+  if(o.buildSites.some(s=>overlaps(s,22,24)) || o.nodes.some(n=>overlaps(n,9)))return '请避开资源点';
+  if([o.dockPos,o.portSite,o.jetty?.landing,o.jetty?.edge,o.cavePos,o.guardianGate,o.campPos,o.campCenter]
+      .some(q=>overlaps(q,25,26)) || overlaps(o.firePos,44) ||
+      o.campBuildings?.some(q=>overlaps(q,23)) || o.treasure?.some(q=>overlaps(q,10)) ||
+      o.campGuardSpots?.some(q=>overlaps(q,8)))return '请避开码头、洞穴和营地';
+  if(o.scenery?.some(q=>overlaps(q,q.r)))return '请避开树木和地物';
+  return '';
+}
+function placeMovedBuilding(p){
+  const {o,b,pos}=buildingMove,problem=relocationProblem(o,b,p);
+  if(problem){banner(problem);return}
+  // 保留原建筑与岗位，清除指向旧址的陆路。
+  for(const w of o.garrisonCrew||[]){
+    if(w.post!==b)continue;
+    w.tx+=p.x-pos.x;w.ty+=p.y-pos.y;
+    w.route=null;w.working=false;
+  }
+  Object.assign(pos,p);
+  save();endBuildingMove(true);
+}
 function buildingPlot(o){
   const occupied = o.buildings.filter(b => b.pos).map(b => b.pos);
   occupied.push(...(o.buildSites || []), ...(o.campBuildings || []));
@@ -8731,7 +8798,21 @@ function endCanvasTouches(e, cancelled=false){
     if(touchPts.size === 0) multiGesture = false;
   }
 }
+function moveBuildingPointer(x,y,confirm){
+  updateMouseFromClient(x,y,false);
+  const point=buildingMove.point={x:Math.round(mouse.wx),y:Math.round(mouse.wy)};
+  if(confirm)placeMovedBuilding(point);
+}
+canvas.addEventListener('pointermove',e=>{
+  if(buildingMove && e.isPrimary)moveBuildingPointer(e.clientX,e.clientY,false);
+});
+canvas.addEventListener('pointerdown',e=>{
+  if(!buildingMove || e.pointerType==='touch' || e.button!==0)return;
+  e.preventDefault();e.stopImmediatePropagation();
+  moveBuildingPointer(e.clientX,e.clientY,true);
+},true);
 function handleTouchTap(x, y){
+  if(buildingMove)return moveBuildingPointer(x,y,true);
   if(boarding || captainNameModalOpen || upOpen || gearOpen || techOpen || loreOpen || intelOpen) return;
   updateMouseFromClient(x, y, false);
   if(!mobileModalOpen() && castLasso(true)) return;
@@ -14520,6 +14601,7 @@ function drawIslandOccupants(o,t){
     if(insideIsland(o,w._visX??w.x,w._visY??w.y)) drawGWorker(w,t);
   }
   for(const job of constructionJobs) if(job.o===o) drawBuilder(job);
+  if(buildingMove?.o===o)drawBuildingMovePreview(buildingMove,t);
   for(const pk of pickups){
     if(pk.isl !== o) continue;
     const px = Math.round(pk.x - cam.x), py = Math.round(pk.y - cam.y);
@@ -14548,6 +14630,23 @@ function drawIslandOccupants(o,t){
   }
 }
 
+function drawBuildingMovePreview({o,b,point,hints},t){
+  const problem=relocationProblem(o,b,point),{rx,ry}=buildingFootprint(b);
+  const x=Math.round(point.x-cam.x),y=Math.round(point.y-cam.y);
+  ctx.save();
+  ctx.fillStyle='#9fe08a';ctx.globalAlpha=.65;
+  const step=2*o.islandScale;
+  for(const p of hints)ctx.fillRect(p.x-cam.x-step/2,p.y-cam.y-step/2,step,step);
+  ctx.globalAlpha=.6;
+  drawBuilding(x,y,b.type||b,t,b.level||1,false);
+  ctx.globalAlpha=1;
+  ctx.fillStyle=problem?'rgba(213,55,55,.35)':'rgba(91,209,116,.35)';
+  ctx.fillRect(x-rx,y-ry,rx*2,ry*2);
+  ctx.lineWidth=2;ctx.strokeStyle=problem?'#ff8f8f':'#9fe08a';
+  ctx.strokeRect(x-rx,y-ry,rx*2,ry*2);
+  worldLabel(problem||'✓ 可放置',x,y+ry+13,ctx.strokeStyle,8);
+  ctx.restore();
+}
 // 岛图不参与摆位。缓存随布局数组失效，避开全部可交互位置，保留原地图随机流。
 const guardianLandscapes=new WeakMap();
 function guardianLandscape(o){
@@ -16984,7 +17083,7 @@ function workshopHtml(o){
     }
     h += '<div class="card">' +
       '<div class="cardHead"><span class="cardTitle">' + label + '</span>' +
-      '<span class="cardActions"><span class="tag ok">已建成</span>' +
+      '<span class="cardActions"><span class="tag ok">已建成</span>' + moveBuildingButton(kind) +
       '<button class="btnMini" data-ws-dem="' + kind + '" title="拆除只返还基础造价的一半">拆除</button></span></div>' +
       '<div class="cardSub">' + desc + '</div>';
     for(const type of types){
@@ -17082,7 +17181,7 @@ function updateDockPanel(force){
   // 签名：内容没变就不重建 DOM（下拉选择/按钮操作不再被周期性重绘打断）
   const sigNow = JSON.stringify([o.name,o.guardian && state.trophies[o.guardian.id],o.res,prio,o.garrison,o.campBuildings?.map(b=>b.hp),o.campChestDone,o.capturedForge && state.gear.length,o.beasts.filter(b=>b.hp>0).length,aliveRaiders(o).length,caveStatus(o),
     duties.text,duties.job?.phase,o.buildings.indexOf(duties.job?.building),o.stock,
-    o.buildings.map(b => [b.type,b.level||1,Math.ceil(b.hp||0),!!b.ruined,b.pos]), o.dock, o.smithy, o.armory,
+    o.buildings.map(b => [b.type,b.level||1,Math.ceil(b.hp||0),!!b.ruined,!!b.construction,b.pos]), o.dock, o.smithy, o.armory,
     cargoSignature(),
     state.res, state.tech.researched, state.up.cannon, state.up.crew, Math.floor(state.housing.growthT), goal, Math.ceil(cannonT*2)]);
   if(!force && sigNow === dockSig) return;
@@ -17201,6 +17300,7 @@ function updateDockPanel(force){
       '<span class="cardTitle">'+def.name+(b.type==='house'?' · '+houseStageName(lv):'')+' <span class="lvTag">Lv.'+(maxed?'MAX':lv)+'</span></span>'+
       '<span class="cardActions">'+(maxed?'<span class="tag gold">已满级</span>':
         goalButton(key)+'<button data-up="'+bi+'" '+(locked||!canAfford(uc)?'disabled':'')+'>'+(locked?'需研究':'升级')+'</button>')+
+      (isSlotBuildType(b.type)?'':moveBuildingButton(bi,b.construction))+
       '<button class="btnMini" data-dem="'+bi+'" title="拆除只返还基础造价的一半（升级投入不返还）">拆除</button>'+
       '</span></div>'+hpHtml+maintenance+converterStatusHtml(b)+
       '<div class="cardSub">'+buildingDesc(b.type,lv)+(b.type==='house'?' · 当前容量+'+houseCapacity(b):'')+'</div>'+
@@ -17236,6 +17336,57 @@ function updateDockPanel(force){
   $('dockPanel').scrollTop = prevDockScroll;
 }
 
+function moveBuildingButton(id,busy=false){
+  return '<button class="btnMini" data-move="'+id+'" '+(busy?'disabled title="施工完成后可移动"':'title="同岛免费移动"')+'>移动</button>';
+}
+function beginBuildingMove(o,b){
+  if(buildingMove){
+    const same=buildingMove.b===b;
+    endBuildingMove(same);
+    if(same)return;
+  }
+  if(!movableBuilding(o,b))return;
+  const workshop=typeof b==='string',pos=workshop?o[b+'Pos']:b.pos;
+  const cancel=document.createElement('button');
+  cancel.id='cancelBuildingMove';
+  cancel.textContent='取消移动 · '+(workshop?(b==='smithy'?'铁匠铺':'武器铺'):BUILDINGS[b.type].name);
+  cancel.style.cssText='position:fixed;left:50%;bottom:12%;transform:translateX(-50%);z-index:30;min-height:42px';
+  cancel.onclick=()=>endBuildingMove(true);
+  document.body.append(cancel);
+  const hints=[];
+  if(o.shape){
+    for(const k of o.shape.cells){
+      const p=islandCellPoint(o,k);
+      if(!relocationProblem(o,b,p))hints.push(p);
+    }
+  }
+  buildingMove={o,b,pos,cancel,hints,point:{...pos},scale:viewScale,px:pan.x,py:pan.y};
+  $('dockPanel').style.display='none';
+  const focus=camFocus();
+  viewScale=Math.max(.5,Math.min(viewScale,115/o.R));
+  pan.x=o.x-focus.x;pan.y=o.y-focus.y;pan.zoomHoldT=4;
+  banner(hints.length?'点选绿色空地放置，可缩放查看':'点选本岛空地放置，可缩放查看');
+  buildingMove.frame=requestAnimationFrame(watchBuildingMove);
+}
+function watchBuildingMove(){
+  if(!buildingMove)return;
+  const {o,b}=buildingMove;
+  if(!movableBuilding(o,b) || boarding || caveRun || observation || $('bigMap').open ||
+     upOpen || gearOpen || techOpen || loreOpen || intelOpen || $('garrisonPanel').open){
+    endBuildingMove(false);return;
+  }
+  pan.zoomHoldT=4;
+  buildingMove.frame=requestAnimationFrame(watchBuildingMove);
+}
+function endBuildingMove(reopen){
+  const {cancel,scale,px,py,o}=buildingMove;
+  cancelAnimationFrame(buildingMove.frame);
+  buildingMove=null;cancel.remove();
+  viewScale=scale;pan.x=px;pan.y=py;pan.zoomHoldT=0;
+  if(reopen && state.docked===o){
+    $('dockPanel').style.display='block';updateDockPanel(true);
+  }
+}
 let techOpen=false,techSig='';
 function blueprintList(){
   const rows=Object.keys(BUILDINGS).map(id=>({id,kind:'building',pop:BUILDINGS[id].unlock,icon:buildingIcon(id),name:BUILDINGS[id].name,cost:BUILDINGS[id].cost,desc:buildingDesc(id)}));

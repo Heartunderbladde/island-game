@@ -34,6 +34,10 @@ addEventListener('keydown', e => {
 },true);
 addEventListener('keydown', e => {
   if($('partyDialog').open) return;
+  if(buildingMove && e.code==='Escape'){
+    e.preventDefault();if(!e.repeat)endBuildingMove(true);
+    return;
+  }
   if(caveRun || boarding?.cave){
     if(e.code==='Digit1'){e.preventDefault();if(!e.repeat)useMedkit()}
     if(e.code==='Escape') e.preventDefault();
@@ -121,6 +125,7 @@ $('dockPanel').addEventListener('click', e => {
   const o = state.docked;
   if(!o) return;
   const d = btn.dataset;
+  if(d.move!==undefined)return beginBuildingMove(o,o.buildings[+d.move]||d.move);
   if(d.g) return toggleGoal(d.g);
   if(d.repair !== undefined) return repairBuilding(o,o.buildings[+d.repair]);
   if(d.b) return build(o, d.b);
