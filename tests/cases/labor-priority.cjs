@@ -1,0 +1,51 @@
+module.exports=async({run,dock})=>{
+  await run(()=>{state.up.crew=7});
+  await dock();
+  await run(()=>{
+    tutorial.active=false;
+    const o=state.docked;
+    o.beasts=[];o.deferredBeasts=[];o.garrison=1;updateGarrison(.05);
+    const guard=o.garrisonCrew[0], [victim,worker,carrier,picker]=crew.filter(c=>!c.isCaptain);
+    const spot=o.firePos,far=o.buildSites.find(s=>Math.hypot(s.x-spot.x,s.y-spot.y)>55);
+    const drop={x:far.x,y:far.y,isl:o};
+    pickups.push(drop);
+    const gather=c=>Object.assign(c,{x:spot.x,y:spot.y,hp:crewMaxHp(c),delay:0,st:'gather',t:2,
+      pick:'wood',carry:null,target:null,atkT:0,hidden:false,aboard:false,route:null,crossing:false});
+    for(const c of [victim,worker,carrier,picker])gather(c);
+    const load=carrier.carry={k:'wood',n:3};
+    carrier.st='boat';carrier.reachedLanding=false;
+    Object.assign(picker,{st:'toPickup',pk:drop});
+    const b={x:spot.x,y:spot.y,hp:100,cool:0,wt:0,aggro:true,target:guard,atkT:1,seed:1};
+    o.beasts=[b];
+    updateGarrison(.05);
+    check(guard.patrol&&guard.target===b&&guard.st==='fight','patrol engages');
+    updateCrew(.05);
+    check(victim.t<2&&worker.t<2&&worker.st==='gather','others under attack');
+    check(carrier.st==='boat'&&carrier.carry===load&&Math.hypot(carrier.x-spot.x,carrier.y-spot.y)>0,'hauling');
+    check(picker.st==='toPickup'&&picker.pk===drop&&Math.hypot(picker.x-spot.x,picker.y-spot.y)>0,'fetching');
+    worker.x+=5;
+    b.target=victim;updateBeasts(.01);updateCrew(.05);
+    check(b.target===victim&&victim.st==='gather'&&victim.t<1.95,'lock alone is not a hit');
+    const hp=victim.hp,stock=o.res.wood;
+    b.atkT=0;updateBeasts(.01);worker.t=.01;updateCrew(.05);
+    check(victim.hp<hp&&victim.st==='fight'&&victim.target===b&&b.hp<100,'only victim counters');
+    check(worker.st==='boat'&&worker.carry?.k==='wood'&&o.res.wood<stock,'neighbor finishes gathering');
+    b.target=guard;updateCrew(.05);
+    check(victim.st!=='fight'&&!victim.target,'no pursuit after retarget');
+    // A bite interrupts hauling without dropping the cargo.
+    Object.assign(b,{x:carrier.x,y:carrier.y,target:carrier,atkT:0});
+    fractureCd=1;updateBeasts(.01);
+    check(carrier.st==='fight'&&carrier.target===b&&carrier.carry===load,'carrier defends');
+    b.target=guard;updateCrew(.05);
+    check(carrier.st==='boat'&&carrier.carry===load,'resume haul');
+    pickups.splice(pickups.indexOf(drop),1);
+    gather(worker);
+    const pirate={x:spot.x,y:spot.y,isRaider:true,hp:100,aggro:true};
+    o.beasts.push(pirate);updateCrew(.05);
+    check([worker,carrier].every(c=>c.st==='fight'&&c.target===pirate),'raid interrupts work');
+    pirate.hp=0;updateCrew(.05);
+    check(carrier.st==='boat'&&carrier.carry===load&&worker.st!=='fight','raid over');
+    for(let i=0;i<600&&worker.st!=='gather';i++)updateCrew(.05);
+    check(worker.st==='gather'&&worker.pick,'actual work resumes');
+  });
+};

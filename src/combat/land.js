@@ -190,7 +190,9 @@ function updateBeasts(dt){
       const reach=approachLandTarget(o,b,target,chaseSp,dt);
       if(b.crossing && !b.isRaider){ b.crossing = false; b.route = null; b.cool = 2; b.wt = 0; continue; }
       if(target.hp <= 0) continue;
-      if(!b.isRaider && target.st !== 'fight' && d <= Math.max(16, reach) && !target.carry){ target.target = b; target.st = 'fight'; }
+      const worker=!boss && !b.isRaider && isDocked && !target.isCaptain && crew.includes(target) &&
+        ['shore','gather','wait','toPickup','boat','work'].includes(target.st);
+      if(!worker && !b.isRaider && target.st !== 'fight' && d <= Math.max(16, reach) && !target.carry){ target.target = b; target.st = 'fight'; }
       else if(b.isRaider && (target.st === 'work' || target.st === 'shore' || target.st === 'gather' || target.st === 'toPickup' || target.st === 'boat' || target.st === 'rest')){ target.target = b; target.st = 'fight'; }
       b.atkT -= dt;
       if(d <= reach && b.atkT <= 0){
@@ -201,7 +203,7 @@ function updateBeasts(dt){
         if(target.hp <= 0){ killCrewInCombat(target,b); }
         else {
           // 骨折只保留给非战斗伤员；fight 状态不会自动 injured/rest
-          const fracCh = target.st === 'fight' || finalBoss || b.isRaider ? 0 : boss ? 0.22 : 0.13;
+          const fracCh = target.st === 'fight' || (worker && !target.carry) || finalBoss || b.isRaider ? 0 : boss ? 0.22 : 0.13;
           if(fracCh > 0 && fractureCd <= 0 && Math.random() < fracCh){
             fractureCd = 7;
             target.st = 'injured'; target.t = 30;
@@ -209,6 +211,9 @@ function updateBeasts(dt){
             floatText(target.x, target.y - 14, '🦴 骨折！30s', '#ffc857');
             banner('🦴 一名船员被野兽咬成骨折，30 秒内不能移动和工作！');
             SFX.play('eventBad');
+          }else if(worker){
+            workerDefense.set(target,b);
+            target.target=b;target.st='fight';target.route=null;target.crossing=false;
           }
         }
       }

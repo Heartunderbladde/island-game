@@ -222,6 +222,7 @@ function moveCrewHome(c,o,dt,speed){
   return moveTo(c,boat.x,boat.y,speed,dt);
 }
 function finishCombat(c){
+  workerDefense.delete(c);
   if(c && c.isCaptain){ c.target = null; c.pk = null; c.pick = null; c.carry = null; if(c.st !== 'fight') c.st = 'shore'; return; }
   c.target = null;
   if(c.carry){c.st='boat';c.reachedLanding=false;c.route=null;return}
@@ -332,6 +333,8 @@ function syncCampfire(o,threats){
 }
 // 临时记住被自卫打断的警报，不改变其他船员的协助与掩护目标。
 const interruptedRaid=new WeakMap();
+// 仅挨咬中断劳作的船员在野兽转移目标后收手，保留其它来源的战斗与掩护。
+const workerDefense=new WeakMap();
 function crewRaidResponse(o,c,threats){
   const saved=interruptedRaid.get(c);
   const alert=saved&&threats.includes(saved.alert)&&saved.alert.hp>0&&insideIsland(o,saved.alert.x,saved.alert.y)
@@ -384,23 +387,20 @@ function updateCrew(dt){
         (!c.target.aggro||c.target.target!==c||c.target.hp<=0))finishCombat(c);
     }
     if(canRespond && threats.some(b=>b.hp>0)){
+      workerDefense.delete(c);
       const target=crewRaidResponse(o,c,threats);
       if(c.st!=='fight'||c.target!==target){
         c.target=target; c.st='fight'; c.route=null; c.crossing=false;
         c.pk=null; c.pick=null; c.atkT=Math.min(c.atkT||0,.25);
       }
       if(!target) continue; // 海盗尚未上岸，保持警戒，不向水面寻路。
-    }else if(c.hp > 0 && !c.hidden && !c.carry &&
+    }else if(o.boss?.hp>0 && o.boss.aggro && c.hp > 0 && !c.hidden && !c.carry &&
        (c.st === 'shore' || c.st === 'gather' || c.st === 'wait' || c.st === 'toPickup')){
-      const foes = o.boss && o.boss.hp > 0 ? o.beasts.concat([o.boss]) : o.beasts;
-      let assist = null, bd = Infinity;
-      for(const b of foes){
-        if(b.hp <= 0 || !b.aggro) continue;
-        const rad = b.isFinal ? 220 : b.isBoss ? 150 : 60;
-        const d = Math.hypot(b.x-c.x, b.y-c.y);
-        if(d < rad && d < bd){ bd = d; assist = b; }
+      // 只主动支援岛主战。普通野兽由巡逻处理，实际挨咬时才还手。
+      const b=o.boss;
+      if(Math.hypot(b.x-c.x,b.y-c.y)<(b.isFinal?220:150)){
+        c.target=b;c.st='fight';c.atkT=0;
       }
-      if(assist){ c.target = assist; c.st = 'fight'; c.atkT = 0; }
     }
     if(o.pirateBase && !c.hidden && c.hp>0 && (c.st==='shore' || c.st==='gather')){
       searchFortTreasure(o,c,dt);
@@ -453,7 +453,8 @@ function updateCrew(dt){
       if(c.t <= 0){ c.st = 'shore'; newShoreTarget(c); }
     } else if(c.st === 'fight'){
       const b = c.target;
-      if(!b || b.hp <= 0 || ((b.isCampPirate || b.isRaider) && !threats.includes(b))){ finishCombat(c); }
+      if(!b || b.hp <= 0 || ((b.isCampPirate || b.isRaider) && !threats.includes(b)) ||
+         (workerDefense.get(c)===b && (!b.aggro || b.target!==c))){ finishCombat(c); }
       else if(c.hp <= crewMaxHp(c)*0.45 && tryCoveredRetreat(c,b)){ /* 仅实际接手同敌人时允许撤退 */ }
       else {
         const w = crewWeapon(c);
