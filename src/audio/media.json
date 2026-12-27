@@ -3,5 +3,6 @@
   "rainImpact": [],
   "seagull": [],
   "waves": ["audio/waves-BV1hi4y187jn.ogg"],
-  "ukulele": []
+  "ukulele": ["audio/B-Chasing-Waves-Full.mp3", "audio/D-Wave-Call-Full.mp3"],
+  "campfire": ["audio/A-Sea-Breeze.mp3", "audio/C-Afterglow.mp3"]
 }

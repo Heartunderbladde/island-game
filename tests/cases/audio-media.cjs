@@ -18,7 +18,7 @@ module.exports=async({run,p,width})=>{
     SFX.setSfx(true);SFX.setMusic(true);
     weather='rain';weatherT=90;bossStormT=0;
     m.update(1);SFX.rainImpact(false);
-    check(!mediaLog.length&&!m.playUkulele(),'empty slots');
+    check(!mediaLog.length&&!m.playUkulele(),'cold start');
     Object.assign(m.slots,{waves:['surf'],rainAmbience:['rain'],ukulele:['A','B','C']});
     m.update(1);
     check(!mediaLog.length&&!m.playUkulele(),'wait for gesture');
@@ -29,11 +29,11 @@ module.exports=async({run,p,width})=>{
     const m=SFX.media;
     const find=src=>mediaLog.find(a=>a.src===src);
     const rain=find('rain');
-    check(rain?.loop&&mediaLog.length===1,'rain only');
+    check(rain?.loop&&mediaLog.length===2&&m.slots.ukulele.includes(mediaLog[0].src),'rain and music');
     const start=rain.volume;m.update(.25);
     check(rain.volume>start,'fade in');
     for(let i=0;i<100;i++)m.update(.05);
-    check(rain.volume===.15&&mediaLog.length===1,'quiet single loop');
+    check(rain.volume===.15&&mediaLog.length===2,'quiet single loop');
     const wet=rain.volume;
     SFX.bossMode='normal';weather='storm';m.update(1);
     check(!find('surf')&&rain.volume>wet,'boss and storm');
@@ -55,8 +55,11 @@ module.exports=async({run,p,width})=>{
     weather='sunny';m.update(.3);
     check(rain.volume>0&&rain.volume<.21&&drops().every(a=>a.paused),'rain tail');
     m.update(2);
-    const wave=mediaLog.find(a=>a.src==='surf'),normal=wave.volume;
-    check(rain.paused&&wave.loop&&!wave.paused&&normal<=.075,'rain stops');
+    const wave=mediaLog.find(a=>a.src==='surf');
+    check(rain.paused&&wave.loop&&!wave.paused&&wave.volume===.016,'rain stops, music ducks waves');
+    SFX.setMusic(false);m.update(1);
+    const normal=wave.volume;
+    check(normal===.075&&mediaLog[0].paused,'waves recover without music');
     SFX.cbOn=true;m.update(1);
     check(wave.volume<normal,'combat');SFX.cbOn=false;
     weather='rain';m.update(1);SFX.setMusic(false);
@@ -67,11 +70,11 @@ module.exports=async({run,p,width})=>{
     check(JSON.parse(localStorage.getItem('island-boat-audio')).music,'preferences');
     const daily=SFX.devAudio;
     check(m.playUkulele({gap:.3}),'explicit play');
-    const tracks=[];
+    const tracks=[mediaLog[0].src];
     for(let i=0;i<9;i++){
       const a=mediaLog.at(-1);tracks.push(a.src);
-      check(!a.loop&&a.src!==tracks[i-1],'no consecutive repeat');
-      if(i%3===2)check(new Set(tracks.slice(-3)).size===3,'shuffle bag');
+      check(!a.loop&&a.src!==tracks.at(-2),'no consecutive repeat');
+      if(tracks.length%3===0)check(new Set(tracks.slice(-3)).size===3,'shuffle bag');
       a.onended();m.update(.1);
       check(mediaLog.at(-1)===a,'gap');
       m.update(.25);

@@ -10,7 +10,16 @@
 - 素材取自 [8小时整晚伴着海浪入睡，在圣朱利亚海滩上沉睡的海洋之声](https://www.bilibili.com/video/BV1hi4y187jn/)（Bilibili BV1hi4y187jn，音轨 30280）。此录音的授权独立于下方背景音乐，公开分发前需确认授权。
 - 文件 `audio/waves-BV1hi4y187jn.ogg` 只选取 07:00–10:08。用 45 Hz 高通减轻低频风噪，首尾等功率交叉淡化 8 秒，增益 +5 dB。成品为 180 秒立体声 Ogg Opus，48 kHz，目标码率 80 kb/s，实测综合响度 −22.6 LUFS，真峰值 −3.4 dBTP。
 
-## 背景音乐署名与授权（Music Credits & Licenses）
+## 当前背景音乐
+
+以下四首 MP3 由用户提供，按原文件收录，未剪辑或转码。
+
+- 日常航行（`ukulele`）使用 `B-Chasing-Waves-Full.mp3` 和 `D-Wave-Call-Full.mp3`。
+- 船员围坐营火（`campfire`）使用 `A-Sea-Breeze.mp3` 和 `C-Afterglow.mp3`。
+
+加歌时将文件放入 `audio/`，把路径追加到 `src/audio/media.json` 对应列表。运行 `node scripts/build.mjs` 重建发布页，运行 `node scripts/build.mjs --offline` 将列表中的本地音频内嵌到离线版。
+
+## 旧背景音乐署名与授权（已停用）
 
 本目录中用于日常与战斗背景音乐的以下两个 MP3 文件，均来自作曲者 **Kevin MacLeod（incompetech.com）** 官方曲库，采用 **Creative Commons Attribution 4.0 International（CC BY 4.0）** 授权。
 
@@ -52,4 +61,4 @@ https://creativecommons.org/licenses/by/4.0/
 
 ## 兼容说明
 
-- `audio/dev-bgm.mp3` 是此前版本使用的本地开发 BGM 文件，目前仅作为日常曲目加载失败时的自动兜底，默认不再播放；完整音乐授权信息也会显示在游戏内「航海日志 → 世界与幕 · 资料附录 → 音乐授权与署名」中。
+- 旧版日常和战斗音乐、`audio/dev-bgm.mp3` 及合成背景音乐均保持关闭。离线版只内嵌当前媒体清单中的文件。

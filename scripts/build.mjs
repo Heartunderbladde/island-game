@@ -36,7 +36,7 @@ checkFiles();
 function mediaSlots() {
   const slots = JSON.parse(source("audio/media.json"));
   const types = { mp3: "mpeg", ogg: "ogg", wav: "wav", m4a: "mp4", webm: "webm" };
-  for (const key of ["rainAmbience", "rainImpact", "seagull", "waves", "ukulele"]) {
+  for (const key of Object.keys(slots)) {
     const urls = [];
     for (const path of new Set(slots[key])) {
       if (!/^audio\/(?:[^\\/:]+\/)*[^\\/:]+\.(mp3|ogg|wav|m4a|webm)$/i.test(path) ||
@@ -75,23 +75,6 @@ for (const [marker, contents] of [
   if (html.split(marker).length !== 2)
     throw Error("Missing or duplicate slot: " + marker);
   html = html.replace(marker, () => contents);
-}
-if (offline) {
-  // Use only the two credited, local tracks. The daily track is its own offline fallback.
-  for (const name of ["daily", "combat"]) {
-    const track = "audio/mondstadt-" + name + ".mp3";
-    if (!html.includes("'" + track + "'"))
-      throw Error("Missing local track reference: " + track);
-    const bytes = readFileSync(join(root, track));
-    html = html.replaceAll(
-      "'" + track + "'",
-      () => "'data:audio/mpeg;base64," + bytes.toString("base64") + "'",
-    );
-  }
-  html = html.replace(
-    "this.devAudio.src = 'audio/dev-bgm.mp3'; this.devAudio.load();",
-    "this.devAudio.load();",
-  );
 }
 if (preview)
   html = html

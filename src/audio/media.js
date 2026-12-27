@@ -5,7 +5,8 @@ SFX.media=(()=>{
   const failed=new Set(),hits=new Set();
   let unlocked=false,random,rain=null,waves=null,song=null,nextHit=0;
   let gull=null,nextGull=0;
-  let playing=false,queue=[],previous=null,gap=1,wait=0,fadeRate=0;
+  const bags=new Map();
+  let stopped=false,block=null,gap=1,wait=0,fadeRate=0;
   function pick(key){
     const list=slots[key].filter(src=>!failed.has(src));
     return list[Math.floor(random()*list.length)];
@@ -18,14 +19,14 @@ SFX.media=(()=>{
     if(v===gull)gull=null;
     if(v===rain)rain=null;
     if(v===waves)waves=null;
-    if(v===song){song=null;wait=gap}
+    if(v===song)song=null;
   }
   function start(src,loop,volume){
     if(!src)return null;
     try{
       const audio=new Audio(),v={audio,src};
       audio.loop=loop;audio.volume=volume;
-      audio.onended=()=>release(v);
+      audio.onended=()=>{if(v===song)wait=gap;release(v)};
       const fail=err=>{
         if(!audio.onerror)return;
         if(err?.name==='NotAllowedError')unlocked=false;
@@ -57,33 +58,61 @@ SFX.media=(()=>{
     gull=start(pick('seagull'),false,.14);
     if(gull)nextGull=performance.now()+20000;
   }
-  function nextTrack(){
+  function nextTrack(key){
+    if(!bags.has(key))bags.set(key,{queue:[],previous:null});
+    const bag=bags.get(key),queue=bag.queue;
+    while(queue.length&&failed.has(queue.at(-1)))queue.pop();
     if(!queue.length){
-      queue=[...new Set(slots.ukulele.filter(src=>!failed.has(src)))];
+      queue.push(...new Set(slots[key].filter(src=>!failed.has(src))));
       for(let i=queue.length-1;i>0;i--){
         const j=Math.floor(random()*(i+1));
         [queue[i],queue[j]]=[queue[j],queue[i]];
       }
       const last=queue.length-1;
-      if(last>0&&queue[last]===previous)[queue[0],queue[last]]=[queue[last],queue[0]];
+      if(last>0&&queue[last]===bag.previous)[queue[0],queue[last]]=[queue[last],queue[0]];
     }
-    return queue.pop();
+    return bag.previous=queue.pop();
   }
-  // 手势后调用 SFX.media.playUkulele({gap:1})，曲间间隔和停止淡出均以秒计。
+  function musicBlock(){
+    const available=src=>!failed.has(src);
+    if(state.docked&&!rally.active&&crew.some(c=>c.st==='wait'&&c.campSeat&&c.campAge>0)&&
+       slots.campfire.some(available))return 'campfire';
+    return slots.ukulele.some(available)?'ukulele':null;
+  }
+  // 两套曲序共用一个播放器。切换时先释放旧曲，再按当下场景选新曲。
+  function updateMusic(dt,active){
+    if(!active||!SFX.pref.music){
+      release(song);block=null;wait=0;
+      return;
+    }
+    const next=stopped?null:musicBlock();
+    if(next!==block){
+      adjust(song,0,dt*(stopped?fadeRate:.36));
+      if(song)return;
+      block=next;wait=0;
+    }
+    if(!block)return;
+    if(!song){
+      wait-=dt;
+      if(wait<=0)song=start(nextTrack(block),false,0);
+    }
+    adjust(song,.18,dt*.3);
+  }
   function playUkulele(options={}){
     if(!unlocked||!SFX.pref.music||over||document.hidden||!slots.ukulele.length)return false;
     gap=Number.isFinite(options.gap)?Math.max(0,options.gap):1;
-    if(!playing){playing=true;wait=0;update(0)}
-    return playing;
+    stopped=false;update(0);
+    return !!block;
   }
   function stopUkulele(fade=.5){
-    playing=false;queue=[];wait=0;
+    stopped=true;wait=0;
     if(song&&fade>0&&song.audio.volume)fadeRate=song.audio.volume/fade;
     else release(song);
   }
   function update(dt){
     if(!unlocked&&!gull&&!rain&&!waves&&!song&&!hits.size)return;
     const active=unlocked&&!document.hidden&&!over;
+    updateMusic(dt,active);
     const effects=active&&SFX.pref.sfx;
     const wet=effects&&overcastWeather();
     if(!effects||wet)release(gull);
@@ -100,23 +129,9 @@ SFX.media=(()=>{
       adjust(rain,0,dt*.18);
       if(!rain){
         if(!waves&&slots.waves.length)waves=start(pick('waves'),true,0);
-        adjust(waves,SFX.bossMode||SFX.cbOn||playing ? .016 : .075,dt*.08);
+        adjust(waves,SFX.bossMode||SFX.cbOn||song ? .016 : .075,dt*.08);
       }
     }
-    if(!active||!SFX.pref.music){
-      if(playing||song)stopUkulele(0);
-      return;
-    }
-    if(playing&&!song){
-      wait-=dt;
-      if(wait<=0){
-        const src=nextTrack();
-        if(!src){playing=false;return}
-        song=start(src,false,0);
-        if(song)previous=src;
-      }
-    }
-    adjust(song,playing ? .26 : 0,dt*(playing ? .5 : fadeRate));
   }
   function unlock(e){
     if(!e.isTrusted||unlocked)return;

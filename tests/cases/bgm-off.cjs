@@ -6,7 +6,12 @@ module.exports=async({p,run,dock,width,errors})=>{
   await p.addInitScript(()=>{
     window.legacyRequests=[];
     window.mediaPlays=[];
-    const oldTrack=src=>/mondstadt-|dev-bgm|^data:audio\/mpeg/.test(src);
+    const oldTrack=src=>{
+      if(/mondstadt-|dev-bgm/.test(src))return true;
+      if(!/\.mp3$|^data:audio\/mpeg/.test(src))return false;
+      const slots=SFX.media.slots;
+      return !slots.ukulele.includes(src)&&!slots.campfire.includes(src);
+    };
     const AudioElement=window.Audio,play=HTMLMediaElement.prototype.play;
     window.Audio=function(...args){
       if(oldTrack(args[0]))legacyRequests.push('preload');
@@ -25,7 +30,9 @@ module.exports=async({p,run,dock,width,errors})=>{
   await gesture();
   await run(()=>check(SFX.ctx&&SFX.sfxGain,'gesture initialized effects'));
   await run(()=>{
-    check(!legacyRequests.length&&!SFX.devAudio,'daily after gesture');
+    check(!LEGACY_BGM_ENABLED&&!legacyRequests.length&&!SFX.devAudio,'legacy daily disabled');
+    check(mediaPlays.filter(a=>SFX.media.slots.ukulele.includes(a.getAttribute('src'))&&!a.paused).length===1,
+      'one authorized daily track after gesture');
     weather='sunny';weatherT=90;bossStormT=0;SFX.media.update(2);
     check(mediaPlays.some(a=>a.getAttribute('src')===SFX.media.slots.waves[0]&&!a.paused),'surf');
   });
