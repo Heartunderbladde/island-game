@@ -64,6 +64,7 @@ function loop(ts){
   const newSea=markSeaTrail(boat);
   updateConstruction(dt);
   updateCrew(dt);
+  updateTorch(dt);
   updateRally(dt);
   updateBeasts(dt);
   updateCampBases(dt);

@@ -5,6 +5,20 @@ const DAY_LEN = 120; // 秒/天
 let dayGained = {wood:0, stone:0, fiber:0, food:0, water:0};
 let dayUpgrades = 0;
 function isNight(){ return dayTime > 0.72 || dayTime < 0.05; } // 白天约为夜晚2倍
+function canWorkAshore(){ return !isNight() || state.res.wood>0; }
+// 一支火把全队共用。船长在岸上待命也是 shore，不算出工。
+let torchT=0;
+function updateTorch(dt){
+  if(!isNight() || state.res.wood<=0 || !state.docked){torchT=0;return}
+  const working=crew.some(c=>!c.isCaptain && !c.aboard && !(c.delay>0) && !c.battleWound &&
+    ['shore','gather','boat','toPickup','fight','explore'].includes(c.st));
+  if(!working){torchT=0;return}
+  torchT+=dt;
+  if(torchT>=15){
+    state.res.wood--;
+    torchT-=15;
+  }
+}
 // 昼夜明暗渐变：黄昏渐暗、清晨渐亮，不再硬切
 function nightAlpha(){
   const MAX_A = 0.34;

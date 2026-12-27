@@ -12,7 +12,7 @@ function save(){
       equip: state.equip, gearSeq: gearSeq, relics: state.relics,
       shipGear: state.shipGear, shipEquip: state.shipEquip,
       trophies: state.trophies, pos: [boat.x, boat.y], hp: boat.hp, leak: boat.leak,
-      day: day, dayTime: dayTime, stats: state.stats, torchMode: state.torchMode,
+      day: day, dayTime: dayTime, stats: state.stats,
       isl: islands.map(i => ({known:!!i.known, sites: i.buildSites, res: i.res, garrison: i.garrison, stock: i.stock, caveCd: i.caveCd, caveExplored: !!i.caveExplored,
         garrisonPosts: i.garrison ? i.garrisonCrew?.map(g =>
           g.assignment==='patrol' ? 'patrol' : g.assignment ? i.buildings.indexOf(g.assignment) : null) : undefined,
@@ -235,7 +235,6 @@ function load(){
     if(typeof d.day === 'number') day = d.day;
     if(typeof d.dayTime === 'number') dayTime = d.dayTime;
     if(d.stats) Object.assign(state.stats, d.stats);
-    state.torchMode = false; // 旧档夜间出工设置作废
     state.won = !!d.won;
     if(d.ev){ const de = defaultEv(); Object.keys(de).forEach(k => { if(d.ev[k] !== undefined) de[k] = d.ev[k]; }); ev = de; }
     ev.nextT = rnd(30, 55); // 读档后首次事件延后

@@ -12,7 +12,7 @@ module.exports=async({run,dock,shot})=>{
     check(atProductionPost(w),'posted');
     const c=crew.find(c=>!c.isCaptain);
     Object.assign(c,{...o.jetty.landing,aboard:false,hidden:false,delay:0,pick:'stone',_visX:null,_visY:null});
-    dayTime=.71;updateTime(.1*DAY_LEN);state.torchMode=true;
+    dayTime=.71;updateTime(.1*DAY_LEN);
     // 逐像素对比有无手持图层，涵盖人物实际绘制路径。
     const compare=(person,expect)=>{
       cam.x=person.x-80;cam.y=person.y-80;
@@ -34,9 +34,8 @@ module.exports=async({run,dock,shot})=>{
     }
     c.st='shore';c.aboard=true;compare(c,false);c.aboard=false;
     for(const person of [c,w]){
-      dayTime=.81;state.res.wood=2;state.torchMode=true;compare(person,true);
-      state.torchMode=false;compare(person,false);
-      state.torchMode=true;state.res.wood=0;compare(person,false);
+      dayTime=.81;state.res.wood=2;compare(person,true);
+      state.res.wood=0;compare(person,false);
       dayTime=.4;state.res.wood=2;compare(person,false);
     }
     const sample=(time,sky)=>{

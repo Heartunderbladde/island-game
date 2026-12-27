@@ -4722,7 +4722,6 @@ const state = {
   docked: null,
   won: false,
   finalWon: false,
-  torchMode: false, // 兼容旧档与绘制路径，夜间固定停工
   stats: {time: 0, gathered: 0, shipsLost: 0, crewLost: 0}
 };
 const prio = {wood: 'normal', stone: 'normal', fiber: 'normal', food: 'normal', water: 'normal'};
@@ -4755,7 +4754,7 @@ function save(){
       equip: state.equip, gearSeq: gearSeq, relics: state.relics,
       shipGear: state.shipGear, shipEquip: state.shipEquip,
       trophies: state.trophies, pos: [boat.x, boat.y], hp: boat.hp, leak: boat.leak,
-      day: day, dayTime: dayTime, stats: state.stats, torchMode: state.torchMode,
+      day: day, dayTime: dayTime, stats: state.stats,
       isl: islands.map(i => ({known:!!i.known, sites: i.buildSites, res: i.res, garrison: i.garrison, stock: i.stock, caveCd: i.caveCd, caveExplored: !!i.caveExplored,
         garrisonPosts: i.garrison ? i.garrisonCrew?.map(g =>
           g.assignment==='patrol' ? 'patrol' : g.assignment ? i.buildings.indexOf(g.assignment) : null) : undefined,
@@ -4978,7 +4977,6 @@ function load(){
     if(typeof d.day === 'number') day = d.day;
     if(typeof d.dayTime === 'number') dayTime = d.dayTime;
     if(d.stats) Object.assign(state.stats, d.stats);
-    state.torchMode = false; // 旧档夜间出工设置作废
     state.won = !!d.won;
     if(d.ev){ const de = defaultEv(); Object.keys(de).forEach(k => { if(d.ev[k] !== undefined) de[k] = d.ev[k]; }); ev = de; }
     ev.nextT = rnd(30, 55); // 读档后首次事件延后
@@ -7572,7 +7570,7 @@ function newShoreTarget(c,fromCamp=false){
   if(c && c.isCaptain){ c.target = null; c.pk = null; c.pick = null; c.carry = null; if(c.st !== 'fight') c.st = 'shore'; return; }
   c.reachedLanding=false;c.afterBoat=null;c.crossing=false;c.route=null;
   const o = state.docked;
-  if(isNight()){c.pick=null;c.pk=null;c.st='wait';c.t=3;return}
+  if(!canWorkAshore()){c.pick=null;c.pk=null;c.st='wait';c.t=3;return}
   if(o?.pirateBase){seekFortTreasure(o,c);return}
   const pk = nearestPickup(c, 220);
   if(pk){
@@ -7798,8 +7796,8 @@ function syncCampfire(o,threats){
     }
   }
   if(!waiting.length) return;
-  // 返船交货也占名额，途中再生的资源等下一趟。夜间停工时留在原座。
-  if(refill && !isNight() &&
+  // 返船交货也占名额，途中再生的资源等下一趟。夜间缺木时留在原座。
+  if(refill && canWorkAshore() &&
      !crew.some(c=>!c.isCaptain && !c.aboard && !c.hidden && !c.battleWound && !c.buildJob &&
        ((c.st==='boat' && c.carry) || (c.pick && (c.st==='shore' || c.st==='gather'))))){
     const worker=waiting.find(c=>!c.ukulele) || waiting[0];
@@ -7892,7 +7890,7 @@ function updateCrew(dt){
         c.target=b;c.st='fight';c.atkT=0;
       }
     }
-    if(isNight() && ['shore','gather','toPickup'].includes(c.st)){
+    if(!canWorkAshore() && ['shore','gather','toPickup'].includes(c.st)){
       newShoreTarget(c);
     } else if(o.pirateBase && !c.hidden && c.hp>0 && (c.st==='shore' || c.st==='gather')){
       searchFortTreasure(o,c,dt);
@@ -12901,6 +12899,20 @@ const DAY_LEN = 120; // 秒/天
 let dayGained = {wood:0, stone:0, fiber:0, food:0, water:0};
 let dayUpgrades = 0;
 function isNight(){ return dayTime > 0.72 || dayTime < 0.05; } // 白天约为夜晚2倍
+function canWorkAshore(){ return !isNight() || state.res.wood>0; }
+// 一支火把全队共用。船长在岸上待命也是 shore，不算出工。
+let torchT=0;
+function updateTorch(dt){
+  if(!isNight() || state.res.wood<=0 || !state.docked){torchT=0;return}
+  const working=crew.some(c=>!c.isCaptain && !c.aboard && !(c.delay>0) && !c.battleWound &&
+    ['shore','gather','boat','toPickup','fight','explore'].includes(c.st));
+  if(!working){torchT=0;return}
+  torchT+=dt;
+  if(torchT>=15){
+    state.res.wood--;
+    torchT-=15;
+  }
+}
 // 昼夜明暗渐变：黄昏渐暗、清晨渐亮，不再硬切
 function nightAlpha(){
   const MAX_A = 0.34;
@@ -17053,9 +17065,9 @@ function drawRepairTools(w,t,x,y){
   }
   ctx.restore();
 }
-// 在人物局部坐标系绘制，作业工具留在前侧。只读火把开关，不参与计时。
+// 在人物局部坐标系绘制，作业工具留在前侧。绘制不参与火把计时。
 function drawHandTorch(c,t,x,y,side=-1,building=false){
-  if(!state.torchMode || state.res.wood<=0 || !isNight() || c.hidden || c.aboard ||
+  if(state.res.wood<=0 || !isNight() || c.hidden || c.aboard ||
      c.isCaptain || c.patrol || c.campSeat || sailorHurt(c) || c.st==='fight' || c.st==='flee')return;
   if(!building && !['shore','boat','toPickup','explore','gather','rally','work'].includes(c.st) && !c.repair)return;
   const flicker=Math.sin(t*11+(c.seed??c.phase??0)*6);
@@ -21101,6 +21113,7 @@ function loop(ts){
   const newSea=markSeaTrail(boat);
   updateConstruction(dt);
   updateCrew(dt);
+  updateTorch(dt);
   updateRally(dt);
   updateBeasts(dt);
   updateCampBases(dt);

@@ -30,7 +30,6 @@ const state = {
   docked: null,
   won: false,
   finalWon: false,
-  torchMode: false, // 兼容旧档与绘制路径，夜间固定停工
   stats: {time: 0, gathered: 0, shipsLost: 0, crewLost: 0}
 };
 const prio = {wood: 'normal', stone: 'normal', fiber: 'normal', food: 'normal', water: 'normal'};
