@@ -14,7 +14,7 @@ function loop(ts){
     if(over||boarding||caveRun||!canObserveIsland())endObservation(false);
   }
 
-  if(over){ // 沉船后冻结画面等待重开
+  if(over){
     SFX.bossMusic(false);
     SFX.updateBgm(0.05);
     render(t);

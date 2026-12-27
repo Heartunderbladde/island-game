@@ -213,7 +213,7 @@ function fireMonsterSkill(m, id){
     floatText(m.x, m.y - monsterBody(m).h/2 - 20, '海床暗流', '#8fd3ff');
   }
 }
-let coilDpsT = 0;
+let coilDpsT = 0, coilAcc = 0;
 function monsterSkills(m, dt){
   if(m.state !== 'active' || !m.boss) return;
   // 通用蓄势冲撞：预警只画路线，生效后才移动与判定；每艘船每次冲撞最多命中一次
@@ -226,6 +226,7 @@ function monsterSkills(m, dt){
     if(!c.hitBoat && !state.docked && Math.hypot(boat.x-m.x, boat.y-m.y) < monsterBody(m).r+10){
       c.hitBoat = true;
       damageBoat(m.type.dmg + 7, m.type.name + '冲撞', 0.3);
+      if(state.docked)return;
       boat.x += c.dx * 18; boat.y += c.dy * 18;
     }
     for(const s of ships.slice()){
@@ -242,7 +243,7 @@ function monsterSkills(m, dt){
   if(coilDpsT > 0){
     coilDpsT -= dt;
     coilAcc = (coilAcc || 0) + dt;
-    if(coilAcc >= 1){ coilAcc = 0; damageBoat(3, '死亡缠绕', 0); }
+    if(coilAcc >= 1){ coilAcc = 0; damageBoat(3, '死亡缠绕', 0); if(!monster)return; }
   }
   // 蛇行突进移动
   if(m.dash){
@@ -255,6 +256,7 @@ function monsterSkills(m, dt){
     if(!m.dash.hit && Math.hypot(boat.x - m.x, boat.y - m.y) < monsterBody(m).r+4){
       m.dash.hit = true;
       damageBoat(5, '蛇行突进', 0.1);
+      if(!monster)return;
     }
     if(m.dash.t <= 0) m.dash = null;
   }
@@ -400,6 +402,7 @@ function updateMonster(dt){
   }
   collideIslands(m, monsterBody(m).r); // 海怪也不能上岸
   monsterSkills(m, dt);
+  if(!monster)return;
   m.atkT -= dt;
   if(!m.charge && d < 36 && m.atkT <= 0){
     m.atkT = m.boss && m.hp <= m.maxHp/2 ? 1.7 : 2.2;

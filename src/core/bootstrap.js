@@ -4,5 +4,6 @@ load();
 setupTutorialBeastDelay();
 initAllBuildSites();
 initializeJournal();
+if(boat.hp<=0)breach();
 if(HAS_SAVE_AT_BOOT) backfillMilestones();
 renderPrologue();

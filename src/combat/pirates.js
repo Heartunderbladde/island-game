@@ -91,7 +91,7 @@ function updatePirates(dt){
             banner(hullLeakHint());
             SFX.play('leak');
           }
-          if(boat.hp <= 0) breach();
+          if(boat.hp <= 0){breach();return}
         } else {
           damageShip(t, b.dmg || 4, '海盗船');
         }
@@ -108,14 +108,35 @@ function updatePirates(dt){
 let over = false;
 function breach(){
   if(state._dev && state._dev.god){ boat.hp = Math.max(boat.hp, Math.floor(maxHp()*0.5)); return; }
-  // 沉船 = 直接死亡，重开
-  boat.hp = 0;
-  boat.leak = false;
-  over = true;
-  suppressSave = true; // 重开时别让 beforeunload 又把旧存档写回去
-  banner('💀 船体被击破！你的船沉没了……3 秒后重新开始');
+  if(boat.hp>0)return;
+  const {o,sp}=revivalBerth();
+  endObservation(false);
+  if($('bigMap').open)closeBigMap();
+  if($('cardInfo').open)$('cardInfoClose').click();
+  if(buildingMove)endBuildingMove(true);
+  if(activeLasso)releaseLasso();
+  closePanels();clearManualControls();clearMiniAim();cancelAutoNav(true);
+  Object.assign(pan,{x:0,y:0,dragging:false,zoomHoldT:0});
+  // 终止主船遭遇，保留货船的在途炮弹和岛上驻军。
+  for(const p of pirates){
+    if(p.target===boat || p===boarding?.p || p===boatStatus.tether?.pirate){
+      p.hook=null;p.boarding=false;p.retreat=true;p.target=null;p.targetIsBoat=false;
+    }
+  }
+  boarding=null;
+  $('battleView').hidden=true;
+  for(let i=pballs.length-1;i>=0;i--)if(!ships.includes(pballs[i].target))pballs.splice(i,1);
+  cannonballs.length=0;
+  cannonT=lastFireT=aimActiveT=aimFireT=hitMarkerT=0;
+  clearBossFx();
+  boatStatus.tether=null;
+  coilDpsT=coilAcc=crewSlowT=0;
+  Object.assign(state.up,{hull:1,sail:1,cannon:1});
+  Object.assign(boat,{hp:20,leak:false});
+  dockMainBoat(o,sp,true);
+  updateHUD();updatePrompt();updateMobileHud();
+  banner('⚓ 沉船后在'+(o.garrison?'驻守岛':'')+'「'+o.name+'」复活 · 船体、帆、船炮均为 1 级 · 耐久 20',3,true);
   SFX.play('breach');
-  try{ localStorage.removeItem(SAVE_KEY); }catch(e){}
-  setTimeout(() => location.reload(), 3000);
+  save();
 }
 

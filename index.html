@@ -628,6 +628,7 @@ body:not(.mobile-ui) #stage:has(:is(#tutorialPanel,#labGuidePanel,#garrisonGuide
 .mobile-ui #help,.mobile-ui #prompt{display:none!important;}
 
 .mobile-ui #banner{position:fixed;top:38%;max-width:84vw;padding:7px 12px;font-size:13px;line-height:1.4;z-index:46;}
+.mobile-ui #banner.revival{top:calc(var(--panel-center,50%) - min(34dvh,285px));width:84vw;z-index:55}
 .mobile-ui #tutorialPanel{position:fixed;top:calc(max(4px,env(safe-area-inset-top)) + 96px);left:max(6px,env(safe-area-inset-left));
   width:min(57vw,280px);max-height:96px;overflow-y:auto;padding:6px 8px;font-size:11.5px;line-height:1.35;z-index:21;border-radius:8px;}
 .mobile-ui #tutorialSkip{min-height:26px;min-width:40px;font-size:11px;padding:1px 6px;}
@@ -5768,10 +5769,15 @@ function toggleDock(allowCaptainLanding=true){
     startRally(); return;
   }
   if(!nearIsl) return;
-  resetRallyFx();
   const o = nearIsl;
   const sp=playerDockPoint(o);
   if(!sp) return;
+  dockMainBoat(o,sp);
+}
+function dockMainBoat(o,sp,reviving=false){
+  resetRallyFx();
+  dockRepairT=0;
+  nearIsl=o;
   const lp=sp.landing || islandShorePoint(o,boat.x,boat.y,-8);
   o.landingPos={x:lp.x,y:lp.y};
   boat.x = sp.x; boat.y = sp.y; // 贴住真实沙滩边停泊
@@ -5785,10 +5791,23 @@ function toggleDock(allowCaptainLanding=true){
     banner('⚠ 海怪还在袭击货船！随时可能传来失事消息');
   }
   SFX.play('dock');
-  reclaimStock(o);
+  if(!reviving)reclaimStock(o);
   spawnCrew();
   $('dockPanel').style.display = 'block';
-  updateDockPanel();
+  updateDockPanel(true);
+}
+function revivalBerth(){
+  // 旧档的驻守和建筑会在读档时恢复开图状态。
+  const distance=o=>Math.hypot(o.x-boat.x,o.y-boat.y);
+  const known=islands.filter(o=>o.known).sort((a,b)=>distance(a)-distance(b));
+  const garrison=known.filter(o=>o.garrison>0);
+  const built=known.filter(o=>o.buildings.length || o.dock || o.smithy || o.armory || o.capturedForge);
+  for(const o of [...garrison,...built,startingIsland]){
+    const jetty=islandShorePoint(o,boat.x,boat.y,10);
+    const sp=o.shape?maskPlayerBerth(o,jetty.x,jetty.y):jetty;
+    if(sp && !insideIsland(o,sp.x,sp.y))return {o,sp};
+  }
+  return {o:startingIsland,sp:islandShorePoint(startingIsland,boat.x,boat.y,14)};
 }
 function undock(){
   dockRepairT=0;
@@ -8901,7 +8920,7 @@ function fireZone(z){
   const tgt = zoneDamageTargets(z);
   if(tgt.boat){
     damageBoat(z.dmg || 0, z.src || 'Boss技能', z.leak || 0);
-    if(z.slowMul) boatSlow(z.slowMul, z.slowT || 2);
+    if(z.slowMul && !state.docked) boatSlow(z.slowMul, z.slowT || 2);
   }
   for(const s of ships){
     const sd = Math.hypot(s.x - z.x, s.y - z.y);
@@ -8920,6 +8939,7 @@ function updateZones(dt){
       z.fired = true;
       if(z.onFire) z.onFire(z);
       else fireZone(z);
+      if(!bossZones.length)return; // 致命一击已清场，不再生成后续冲击环。
       if(z.type === 'ring'){
         // 冲击环转成扩张对象
         bossRings.push({x: z.x, y: z.y, r: 10, speed: z.speed || 150, maxR: z.maxR || 480,
@@ -8951,6 +8971,7 @@ function updateRings(dt){
         if(s.hp <= 0) sinkShip(s, '冲击环');
       }
     }
+    if(!bossRings.length)return;
     if(r.r >= r.maxR) bossRings.splice(i, 1);
   }
 }
@@ -8969,6 +8990,7 @@ function updateVortexes(dt){
       v.acc = (v.acc || 0) + dt;
       if(v.acc >= 1){ v.acc = 0; damageBoat(v.dps || 2, '漩涡', 0); }
     }
+    if(!bossVortexes.length)return;
     if(v.life <= 0) bossVortexes.splice(i, 1);
   }
 }
@@ -8981,6 +9003,7 @@ function updateShots(dt){
     p.y += p.dy * p.speed * dt;
     if(Math.hypot(p.x - boat.x, p.y - boat.y) < (p.r || 7)){
       damageBoat(p.dmg, p.src || '弹幕', p.leak || 0);
+      if(!bossShots.length)return;
       if(p.slowMul) boatSlow(p.slowMul, p.slowT || 2);
       bossShots.splice(i, 1);
       continue;
@@ -10015,12 +10038,13 @@ function endBoarding(win){
     spawnCrate(p.x, p.y, 1);
   } else {
     const hullRatio = p.event ? 0.45 : (p.kind.id === 'galleon' ? 0.40 : 0.30);
-    const hullDamage = damageBoat(Math.ceil(maxHp()*hullRatio), '海盗接舷破坏', 0.35);
     const stealTxt = [];
     for(const k of ['wood', 'food', 'water']){
       const amt = Math.min(30, Math.floor(state.res[k]*0.1));
       if(amt > 0){ state.res[k] -= amt; stealTxt.push(RES_CN[k] + '-' + amt); }
     }
+    const hullDamage = damageBoat(Math.ceil(maxHp()*hullRatio), '海盗接舷破坏', 0.35);
+    if(!boarding)return; // 沉船已结束接舷并停靠，不能再挂上战败减速。
     banner('⚔ 接舷战败！船体耐久-' + hullDamage + '，幸存船员撤回舱内。' + (stealTxt.length ? '海盗抢走 ' + stealTxt.join(' ') : '海盗离开了') +
       casualtyTxt);
     crewSlowT = Math.max(crewSlowT, 10);
@@ -10281,7 +10305,7 @@ function updatePirates(dt){
             banner(hullLeakHint());
             SFX.play('leak');
           }
-          if(boat.hp <= 0) breach();
+          if(boat.hp <= 0){breach();return}
         } else {
           damageShip(t, b.dmg || 4, '海盗船');
         }
@@ -10298,15 +10322,36 @@ function updatePirates(dt){
 let over = false;
 function breach(){
   if(state._dev && state._dev.god){ boat.hp = Math.max(boat.hp, Math.floor(maxHp()*0.5)); return; }
-  // 沉船 = 直接死亡，重开
-  boat.hp = 0;
-  boat.leak = false;
-  over = true;
-  suppressSave = true; // 重开时别让 beforeunload 又把旧存档写回去
-  banner('💀 船体被击破！你的船沉没了……3 秒后重新开始');
+  if(boat.hp>0)return;
+  const {o,sp}=revivalBerth();
+  endObservation(false);
+  if($('bigMap').open)closeBigMap();
+  if($('cardInfo').open)$('cardInfoClose').click();
+  if(buildingMove)endBuildingMove(true);
+  if(activeLasso)releaseLasso();
+  closePanels();clearManualControls();clearMiniAim();cancelAutoNav(true);
+  Object.assign(pan,{x:0,y:0,dragging:false,zoomHoldT:0});
+  // 终止主船遭遇，保留货船的在途炮弹和岛上驻军。
+  for(const p of pirates){
+    if(p.target===boat || p===boarding?.p || p===boatStatus.tether?.pirate){
+      p.hook=null;p.boarding=false;p.retreat=true;p.target=null;p.targetIsBoat=false;
+    }
+  }
+  boarding=null;
+  $('battleView').hidden=true;
+  for(let i=pballs.length-1;i>=0;i--)if(!ships.includes(pballs[i].target))pballs.splice(i,1);
+  cannonballs.length=0;
+  cannonT=lastFireT=aimActiveT=aimFireT=hitMarkerT=0;
+  clearBossFx();
+  boatStatus.tether=null;
+  coilDpsT=coilAcc=crewSlowT=0;
+  Object.assign(state.up,{hull:1,sail:1,cannon:1});
+  Object.assign(boat,{hp:20,leak:false});
+  dockMainBoat(o,sp,true);
+  updateHUD();updatePrompt();updateMobileHud();
+  banner('⚓ 沉船后在'+(o.garrison?'驻守岛':'')+'「'+o.name+'」复活 · 船体、帆、船炮均为 1 级 · 耐久 20',3,true);
   SFX.play('breach');
-  try{ localStorage.removeItem(SAVE_KEY); }catch(e){}
-  setTimeout(() => location.reload(), 3000);
+  save();
 }
 
 const NORMAL_MONSTERS = [
@@ -10524,7 +10569,7 @@ function fireMonsterSkill(m, id){
     floatText(m.x, m.y - monsterBody(m).h/2 - 20, '海床暗流', '#8fd3ff');
   }
 }
-let coilDpsT = 0;
+let coilDpsT = 0, coilAcc = 0;
 function monsterSkills(m, dt){
   if(m.state !== 'active' || !m.boss) return;
   // 通用蓄势冲撞：预警只画路线，生效后才移动与判定；每艘船每次冲撞最多命中一次
@@ -10537,6 +10582,7 @@ function monsterSkills(m, dt){
     if(!c.hitBoat && !state.docked && Math.hypot(boat.x-m.x, boat.y-m.y) < monsterBody(m).r+10){
       c.hitBoat = true;
       damageBoat(m.type.dmg + 7, m.type.name + '冲撞', 0.3);
+      if(state.docked)return;
       boat.x += c.dx * 18; boat.y += c.dy * 18;
     }
     for(const s of ships.slice()){
@@ -10553,7 +10599,7 @@ function monsterSkills(m, dt){
   if(coilDpsT > 0){
     coilDpsT -= dt;
     coilAcc = (coilAcc || 0) + dt;
-    if(coilAcc >= 1){ coilAcc = 0; damageBoat(3, '死亡缠绕', 0); }
+    if(coilAcc >= 1){ coilAcc = 0; damageBoat(3, '死亡缠绕', 0); if(!monster)return; }
   }
   // 蛇行突进移动
   if(m.dash){
@@ -10566,6 +10612,7 @@ function monsterSkills(m, dt){
     if(!m.dash.hit && Math.hypot(boat.x - m.x, boat.y - m.y) < monsterBody(m).r+4){
       m.dash.hit = true;
       damageBoat(5, '蛇行突进', 0.1);
+      if(!monster)return;
     }
     if(m.dash.t <= 0) m.dash = null;
   }
@@ -10711,6 +10758,7 @@ function updateMonster(dt){
   }
   collideIslands(m, monsterBody(m).r); // 海怪也不能上岸
   monsterSkills(m, dt);
+  if(!monster)return;
   m.atkT -= dt;
   if(!m.charge && d < 36 && m.atkT <= 0){
     m.atkT = m.boss && m.hp <= m.maxHp/2 ? 1.7 : 2.2;
@@ -19420,7 +19468,7 @@ function hideBanner(){
     bannerFadeTimer = 0;
   }, 260);
 }
-function banner(msg, priority){
+function banner(msg, priority, revival=false){
   const now = performance.now();
   priority = priority || 1;
   if(priority < 3 && now < bannerLockUntil) return;
@@ -19430,6 +19478,7 @@ function banner(msg, priority){
   clearTimeout(bannerHideTimer);
   clearTimeout(bannerFadeTimer);
   b.classList.remove('fading');
+  b.classList.toggle('revival',revival);
   b.textContent = msg;
   b.style.display = 'block';
   bannerHideTimer = setTimeout(hideBanner, priority >= 3 ? 12000 : 5000);
@@ -20697,6 +20746,7 @@ load();
 setupTutorialBeastDelay();
 initAllBuildSites();
 initializeJournal();
+if(boat.hp<=0)breach();
 if(HAS_SAVE_AT_BOOT) backfillMilestones();
 renderPrologue();
 // ================= dev-only 测试外挂（?dev=1 开启，不进 UI、不存档） =================
@@ -20877,7 +20927,7 @@ function loop(ts){
     if(over||boarding||caveRun||!canObserveIsland())endObservation(false);
   }
 
-  if(over){ // 沉船后冻结画面等待重开
+  if(over){
     SFX.bossMusic(false);
     SFX.updateBgm(0.05);
     render(t);

@@ -43,10 +43,15 @@ function toggleDock(allowCaptainLanding=true){
     startRally(); return;
   }
   if(!nearIsl) return;
-  resetRallyFx();
   const o = nearIsl;
   const sp=playerDockPoint(o);
   if(!sp) return;
+  dockMainBoat(o,sp);
+}
+function dockMainBoat(o,sp,reviving=false){
+  resetRallyFx();
+  dockRepairT=0;
+  nearIsl=o;
   const lp=sp.landing || islandShorePoint(o,boat.x,boat.y,-8);
   o.landingPos={x:lp.x,y:lp.y};
   boat.x = sp.x; boat.y = sp.y; // 贴住真实沙滩边停泊
@@ -60,10 +65,23 @@ function toggleDock(allowCaptainLanding=true){
     banner('⚠ 海怪还在袭击货船！随时可能传来失事消息');
   }
   SFX.play('dock');
-  reclaimStock(o);
+  if(!reviving)reclaimStock(o);
   spawnCrew();
   $('dockPanel').style.display = 'block';
-  updateDockPanel();
+  updateDockPanel(true);
+}
+function revivalBerth(){
+  // 旧档的驻守和建筑会在读档时恢复开图状态。
+  const distance=o=>Math.hypot(o.x-boat.x,o.y-boat.y);
+  const known=islands.filter(o=>o.known).sort((a,b)=>distance(a)-distance(b));
+  const garrison=known.filter(o=>o.garrison>0);
+  const built=known.filter(o=>o.buildings.length || o.dock || o.smithy || o.armory || o.capturedForge);
+  for(const o of [...garrison,...built,startingIsland]){
+    const jetty=islandShorePoint(o,boat.x,boat.y,10);
+    const sp=o.shape?maskPlayerBerth(o,jetty.x,jetty.y):jetty;
+    if(sp && !insideIsland(o,sp.x,sp.y))return {o,sp};
+  }
+  return {o:startingIsland,sp:islandShorePoint(startingIsland,boat.x,boat.y,14)};
 }
 function undock(){
   dockRepairT=0;

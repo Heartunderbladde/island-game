@@ -92,7 +92,7 @@ function fireZone(z){
   const tgt = zoneDamageTargets(z);
   if(tgt.boat){
     damageBoat(z.dmg || 0, z.src || 'Boss技能', z.leak || 0);
-    if(z.slowMul) boatSlow(z.slowMul, z.slowT || 2);
+    if(z.slowMul && !state.docked) boatSlow(z.slowMul, z.slowT || 2);
   }
   for(const s of ships){
     const sd = Math.hypot(s.x - z.x, s.y - z.y);
@@ -111,6 +111,7 @@ function updateZones(dt){
       z.fired = true;
       if(z.onFire) z.onFire(z);
       else fireZone(z);
+      if(!bossZones.length)return; // 致命一击已清场，不再生成后续冲击环。
       if(z.type === 'ring'){
         // 冲击环转成扩张对象
         bossRings.push({x: z.x, y: z.y, r: 10, speed: z.speed || 150, maxR: z.maxR || 480,
@@ -142,6 +143,7 @@ function updateRings(dt){
         if(s.hp <= 0) sinkShip(s, '冲击环');
       }
     }
+    if(!bossRings.length)return;
     if(r.r >= r.maxR) bossRings.splice(i, 1);
   }
 }
@@ -160,6 +162,7 @@ function updateVortexes(dt){
       v.acc = (v.acc || 0) + dt;
       if(v.acc >= 1){ v.acc = 0; damageBoat(v.dps || 2, '漩涡', 0); }
     }
+    if(!bossVortexes.length)return;
     if(v.life <= 0) bossVortexes.splice(i, 1);
   }
 }
@@ -172,6 +175,7 @@ function updateShots(dt){
     p.y += p.dy * p.speed * dt;
     if(Math.hypot(p.x - boat.x, p.y - boat.y) < (p.r || 7)){
       damageBoat(p.dmg, p.src || '弹幕', p.leak || 0);
+      if(!bossShots.length)return;
       if(p.slowMul) boatSlow(p.slowMul, p.slowT || 2);
       bossShots.splice(i, 1);
       continue;

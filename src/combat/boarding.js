@@ -180,12 +180,13 @@ function endBoarding(win){
     spawnCrate(p.x, p.y, 1);
   } else {
     const hullRatio = p.event ? 0.45 : (p.kind.id === 'galleon' ? 0.40 : 0.30);
-    const hullDamage = damageBoat(Math.ceil(maxHp()*hullRatio), '海盗接舷破坏', 0.35);
     const stealTxt = [];
     for(const k of ['wood', 'food', 'water']){
       const amt = Math.min(30, Math.floor(state.res[k]*0.1));
       if(amt > 0){ state.res[k] -= amt; stealTxt.push(RES_CN[k] + '-' + amt); }
     }
+    const hullDamage = damageBoat(Math.ceil(maxHp()*hullRatio), '海盗接舷破坏', 0.35);
+    if(!boarding)return; // 沉船已结束接舷并停靠，不能再挂上战败减速。
     banner('⚔ 接舷战败！船体耐久-' + hullDamage + '，幸存船员撤回舱内。' + (stealTxt.length ? '海盗抢走 ' + stealTxt.join(' ') : '海盗离开了') +
       casualtyTxt);
     crewSlowT = Math.max(crewSlowT, 10);

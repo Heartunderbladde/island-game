@@ -196,7 +196,7 @@ function hideBanner(){
     bannerFadeTimer = 0;
   }, 260);
 }
-function banner(msg, priority){
+function banner(msg, priority, revival=false){
   const now = performance.now();
   priority = priority || 1;
   if(priority < 3 && now < bannerLockUntil) return;
@@ -206,6 +206,7 @@ function banner(msg, priority){
   clearTimeout(bannerHideTimer);
   clearTimeout(bannerFadeTimer);
   b.classList.remove('fading');
+  b.classList.toggle('revival',revival);
   b.textContent = msg;
   b.style.display = 'block';
   bannerHideTimer = setTimeout(hideBanner, priority >= 3 ? 12000 : 5000);
