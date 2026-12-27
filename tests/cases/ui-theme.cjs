@@ -22,7 +22,8 @@ module.exports=async({p,dock,run,width,shot})=>{
       const close=el.querySelector('.closeX');
       if(close){
         const r=close.getBoundingClientRect();
-        check(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===close,'close reachable '+id);
+        const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+        check(hit===close,'close reachable '+id+' hit '+hit?.tagName+'#'+hit?.id+' at '+r.y);
       }
     };
     checkFrame('hud');checkFrame('dockPanel');
@@ -43,13 +44,18 @@ module.exports=async({p,dock,run,width,shot})=>{
   await tap('#dockPanel [data-card-info="housing"]');
   await p.waitForFunction(()=>$('cardInfo').dataset.face==='back');
   await run(()=>checkFrame('cardInfo'));
-  if(process.env.CAPTURE)await p.waitForFunction(()=>!$('cardInfoSides').getAnimations().length);
+  await p.waitForFunction(()=>!$('cardInfoSides').getAnimations().length);
   await shot('theme-detail');
   await tap('#cardInfoClose');
   await p.locator('#dockPanel [data-b="house"]').evaluate(el=>el.scrollIntoView({block:'center'}));
-  await run(()=>checkFrame('dockPanel'));
+  await p.locator('#dockClose').click({trial:true});
+  await run(()=>{
+    check($('dockPanel').scrollTop>0,'scrolled to construction cards');
+    checkFrame('dockPanel');
+  });
   await shot('theme-build');
   await tap('#dockClose');
+  await run(()=>check(!$('dockPanel').offsetHeight,'close dock after scrolling'));
   for(const [btn,panel] of [['Up','up'],['Tech','tech'],['Gear','gear'],['Lore','lore']]){
     await tap('#btn'+btn);
     await p.evaluate(id=>checkFrame(id),panel+'Panel');
