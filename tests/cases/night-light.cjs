@@ -35,7 +35,8 @@ module.exports=async({run,dock,shot})=>{
     c.st='shore';c.aboard=true;compare(c,false);c.aboard=false;
     for(const person of [c,w]){
       dayTime=.81;state.res.wood=2;compare(person,true);
-      state.res.wood=0;compare(person,false);
+      state.torchMode=false;compare(person,false);
+      state.torchMode=true;state.res.wood=0;compare(person,false);
       dayTime=.4;state.res.wood=2;compare(person,false);
     }
     const sample=(time,sky)=>{

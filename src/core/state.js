@@ -30,6 +30,7 @@ const state = {
   docked: null,
   won: false,
   finalWon: false,
+  torchMode: true, // 内部火把状态，始终自动启用，不作为玩家偏好存档
   stats: {time: 0, gathered: 0, shipsLost: 0, crewLost: 0}
 };
 const prio = {wood: 'normal', stone: 'normal', fiber: 'normal', food: 'normal', water: 'normal'};

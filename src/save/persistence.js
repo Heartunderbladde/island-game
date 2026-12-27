@@ -235,6 +235,7 @@ function load(){
     if(typeof d.day === 'number') day = d.day;
     if(typeof d.dayTime === 'number') dayTime = d.dayTime;
     if(d.stats) Object.assign(state.stats, d.stats);
+    state.torchMode = true; // 不沿用旧档中的夜间停工选项
     state.won = !!d.won;
     if(d.ev){ const de = defaultEv(); Object.keys(de).forEach(k => { if(d.ev[k] !== undefined) de[k] = d.ev[k]; }); ev = de; }
     ev.nextT = rnd(30, 55); // 读档后首次事件延后

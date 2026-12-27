@@ -27,7 +27,7 @@ function drawRepairTools(w,t,x,y){
 }
 // 在人物局部坐标系绘制，作业工具留在前侧。绘制不参与火把计时。
 function drawHandTorch(c,t,x,y,side=-1,building=false){
-  if(state.res.wood<=0 || !isNight() || c.hidden || c.aboard ||
+  if(!torchAvailable() || !isNight() || c.hidden || c.aboard ||
      c.isCaptain || c.patrol || c.campSeat || sailorHurt(c) || c.st==='fight' || c.st==='flee')return;
   if(!building && !['shore','boat','toPickup','explore','gather','rally','work'].includes(c.st) && !c.repair)return;
   const flicker=Math.sin(t*11+(c.seed??c.phase??0)*6);

@@ -65,5 +65,5 @@ module.exports=async({p,width,run,dock,shot})=>{
     save();suppressSave=true;
   });
   await p.reload();
-  await run(()=>check(!state.torchMode && SAVE_KEY==='island-boat-save-v5','legacy torch ignored'));
+  await run(()=>check(state.torchMode && SAVE_KEY==='island-boat-save-v5','automatic torch after reload'));
 };

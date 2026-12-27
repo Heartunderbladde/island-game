@@ -4732,6 +4732,7 @@ const state = {
   docked: null,
   won: false,
   finalWon: false,
+  torchMode: true, // 内部火把状态，始终自动启用，不作为玩家偏好存档
   stats: {time: 0, gathered: 0, shipsLost: 0, crewLost: 0}
 };
 const prio = {wood: 'normal', stone: 'normal', fiber: 'normal', food: 'normal', water: 'normal'};
@@ -4987,6 +4988,7 @@ function load(){
     if(typeof d.day === 'number') day = d.day;
     if(typeof d.dayTime === 'number') dayTime = d.dayTime;
     if(d.stats) Object.assign(state.stats, d.stats);
+    state.torchMode = true; // 不沿用旧档中的夜间停工选项
     state.won = !!d.won;
     if(d.ev){ const de = defaultEv(); Object.keys(de).forEach(k => { if(d.ev[k] !== undefined) de[k] = d.ev[k]; }); ev = de; }
     ev.nextT = rnd(30, 55); // 读档后首次事件延后
@@ -12909,11 +12911,12 @@ const DAY_LEN = 120; // 秒/天
 let dayGained = {wood:0, stone:0, fiber:0, food:0, water:0};
 let dayUpgrades = 0;
 function isNight(){ return dayTime > 0.72 || dayTime < 0.05; } // 白天约为夜晚2倍
-function canWorkAshore(){ return !isNight() || state.res.wood>0; }
+function torchAvailable(){ return state.torchMode && state.res.wood>0; }
+function canWorkAshore(){ return !isNight() || torchAvailable(); }
 // 一支火把全队共用。船长在岸上待命也是 shore，不算出工。
 let torchT=0;
 function updateTorch(dt){
-  if(!isNight() || state.res.wood<=0 || !state.docked){torchT=0;return}
+  if(!isNight() || !torchAvailable() || !state.docked){torchT=0;return}
   const working=crew.some(c=>!c.isCaptain && !c.aboard && !(c.delay>0) && !c.battleWound &&
     ['shore','gather','boat','toPickup','fight','explore'].includes(c.st));
   if(!working){torchT=0;return}
@@ -17077,7 +17080,7 @@ function drawRepairTools(w,t,x,y){
 }
 // 在人物局部坐标系绘制，作业工具留在前侧。绘制不参与火把计时。
 function drawHandTorch(c,t,x,y,side=-1,building=false){
-  if(state.res.wood<=0 || !isNight() || c.hidden || c.aboard ||
+  if(!torchAvailable() || !isNight() || c.hidden || c.aboard ||
      c.isCaptain || c.patrol || c.campSeat || sailorHurt(c) || c.st==='fight' || c.st==='flee')return;
   if(!building && !['shore','boat','toPickup','explore','gather','rally','work'].includes(c.st) && !c.repair)return;
   const flicker=Math.sin(t*11+(c.seed??c.phase??0)*6);
