@@ -3,6 +3,7 @@
 module.exports = async (ctx) => {
   const { run, dock } = ctx;
   await dock();
+  await ctx.p.keyboard.press('h');
   await run(()=>{
     const o=state.docked;
     o.beasts=[];o.boss=null;o.deferredBeasts=[];
