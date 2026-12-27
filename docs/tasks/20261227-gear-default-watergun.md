@@ -2,7 +2,7 @@
 
 - 日期：2026-12-27
 - 实现：Codex
-- 读取范围：`src/ui/gear.js`、`src/crew/equipment.js`、`src/crew/captain.js`、`src/crew/work.js`、`src/combat/boarding.js`、`src/combat/loot.js`、`src/economy/equipment.js`、`src/economy/crates.js`、`src/economy/workshops.js`、`src/render/crew.js`、`src/render/sailors.js`；测试 `roster.cjs`、`boarding.cjs`、`captain-swing.cjs`、`cave.cjs`、`loot.cjs`；新增 `watergun.cjs`。不要读旧任务单、生成页面或历史。
+- 读取范围：`src/ui/gear.js`、`src/crew/equipment.js`、`src/crew/captain.js`、`src/crew/work.js`、`src/combat/boarding.js`、`src/combat/loot.js`、`src/economy/equipment.js`、`src/economy/crates.js`、`src/economy/workshops.js`、`src/render/crew.js`、`src/render/sailors.js`；测试 `roster.cjs`、`captain-swing.cjs`、`captain-miss.cjs`、`crew-land.cjs`、`crew-pirate-behavior.cjs`、`cave.cjs`、`gear-discard.cjs`；新增 `watergun.cjs`。不要读旧任务单、生成页面或历史。
 
 ## 现状
 
@@ -26,7 +26,7 @@
 
 ```powershell
 node scripts/build.mjs
-node tests/game.cjs watergun roster boarding captain-swing cave loot controls
+node tests/game.cjs watergun roster captain-swing captain-miss crew-land crew-pirate-behavior cave gear-discard controls
 node scripts/build.mjs --check
 ```
 

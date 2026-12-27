@@ -2,7 +2,7 @@
 
 - 日期：2026-12-27
 - 实现：Codex
-- 读取范围：`src/combat/pirates.js`（`breach`）、`src/world/docking.js`、`src/world/navigation.js`、`src/core/loop.js`、`src/core/state.js`、`src/save/persistence.js`、`src/ui/hud.js`、`src/ui/dock.js`、`src/crew/work.js`、`src/combat/boarding.js`、`src/combat/skills.js`、`src/combat/monsters.js`；测试 `sinking.cjs`（若存在）、`hull-repair-dock.cjs`、`controls.cjs`、`migration.cjs`、`tutorial-gather.cjs`；新增 `ship-sink-revive.cjs`。不要读旧任务单、生成页面或历史。
+- 读取范围：`src/combat/pirates.js`（`breach`）、`src/world/docking.js`、`src/world/navigation.js`、`src/core/loop.js`、`src/core/state.js`、`src/save/persistence.js`、`src/ui/hud.js`、`src/ui/dock.js`、`src/crew/work.js`、`src/combat/boarding.js`、`src/combat/skills.js`、`src/combat/monsters.js`；测试 `hull-repair-dock.cjs`、`controls.cjs`、`migration.cjs`、`tutorial-gather.cjs`；新增 `ship-sink-revive.cjs`。不要读旧任务单、生成页面或历史。
 
 ## 现状
 
