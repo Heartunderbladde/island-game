@@ -26,27 +26,30 @@ module.exports=async({p,dock,run,width,shot})=>{
         check(hit===close,'close reachable '+id+' hit '+hit?.tagName+'#'+hit?.id+' at '+r.y);
       }
     };
-    checkFrame('hud');checkFrame('dockPanel');
-    const hud=$('hud'),panel=$('dockPanel'),summary=panel.querySelector('.housingSummary');
-    check(hud.getBoundingClientRect().bottom<panel.getBoundingClientRect().top,'HUD above dock');
-    check(hud.querySelectorAll('.hudRow').length===3&&$('btnUp').offsetHeight>=30,'management shortcuts');
+    checkFrame('dockPanel');
+    const hud=$('hud'),panel=$('dockPanel'),summary=$('housingHud');
+    check(getComputedStyle(hud).backgroundImage==='none' && hud.scrollWidth<=hud.clientWidth,'transparent HUD');
+    if(!mobileMode)check(hud.getBoundingClientRect().bottom<panel.getBoundingClientRect().top,'HUD above dock');
+    check(hud.querySelectorAll('.hudRow').length===1 && !$('btnUp').offsetHeight,'shortcuts collapsed');
     const {cost,reason,progress}=populationStatus();
-    check(summary.querySelector('.tag').textContent===reason&&reason==='增长中','housing status');
+    check($('housingState').textContent===reason&&reason==='增长中','housing status');
     check([...summary.querySelectorAll('.birthCost b')].map(x=>x.textContent).join()===cost.food+','+cost.water,'birth costs');
     check(summary.querySelector('.bar i').style.width===(progress*100).toFixed(0)+'%','birth progress');
-    const art=summary.querySelector('img'),info=summary.querySelector('[data-card-info="housing"]');
-    check(art.offsetWidth<=44&&info.offsetWidth>=(mobileMode?34:32)&&summary.offsetHeight<=115,'compact housing');
-    for(const bar of panel.querySelectorAll('.resourceBox .bar i,.housingSummary .bar i')){
+    const info=summary.querySelector('[data-card-info="housing"]');
+    check(info.offsetWidth>=(mobileMode?32:30)&&summary.scrollWidth<=summary.clientWidth,'compact housing');
+    for(const bar of document.querySelectorAll('#dockPanel .resourceBox .bar i,#housingHud .bar i')){
       check(getComputedStyle(bar).backgroundImage==='none','continuous fill');
     }
   });
   await shot('theme-island');
-  await tap('#dockPanel [data-card-info="housing"]');
+  await tap('#dockClose');
+  await tap('#housingHud [data-card-info="housing"]');
   await p.waitForFunction(()=>$('cardInfo').dataset.face==='back');
   await run(()=>checkFrame('cardInfo'));
   await p.waitForFunction(()=>!$('cardInfoSides').getAnimations().length);
   await shot('theme-detail');
   await tap('#cardInfoClose');
+  await p.keyboard.press('b');
   await p.locator('#dockPanel [data-b="house"]').evaluate(el=>el.scrollIntoView({block:'center'}));
   await p.locator('#dockClose').click({trial:true});
   await run(()=>{
@@ -57,21 +60,24 @@ module.exports=async({p,dock,run,width,shot})=>{
   await tap('#dockClose');
   await run(()=>check(!$('dockPanel').offsetHeight,'close dock after scrolling'));
   for(const [btn,panel] of [['Up','up'],['Tech','tech'],['Gear','gear'],['Lore','lore']]){
+    await tap('#mMenuBtn');
+    await run(()=>{checkFrame('mMenuPanel');check($('btnUp').offsetHeight>=30,'management shortcuts')});
     await tap('#btn'+btn);
     await p.evaluate(id=>checkFrame(id),panel+'Panel');
     await shot('theme-'+panel);
     await p.keyboard.press('Escape');
   }
+  await tap('#mMenuBtn');
   await run(()=>{
     state.tech.researched.telescope=true;
     updateHUD();
     check($('btnIntel').offsetWidth>0,'intel available');
-    checkFrame('hud');
+    checkFrame('mMenuPanel');
   });
   await tap('#btnIntel');
   await run(()=>{
     checkFrame('intelPanel');
-    if(mobileMode)check($('hud').getBoundingClientRect().bottom<$('intelPanel').getBoundingClientRect().top,'HUD above intel');
+    check(!$('mMenuPanel').offsetHeight,'intel replaces shortcuts');
   });
   await shot('theme-intel');
 };

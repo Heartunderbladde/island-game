@@ -21,7 +21,7 @@ module.exports=async({p,run,shot,width})=>{
       check(!panel.querySelector('[data-'+key+'="'+value+'"]'),'button removed');
       if(on)check(shipEquipOf(slot)===g&&panel.innerText.includes('已装备')&&
         panel.querySelector('[data-sunequip="'+slot+'"]').parentElement.textContent.includes(g.name),'equipped');
-      check($('hullHp').textContent===Math.ceil(boat.hp)+'/'+maxHp()&&boat.hp<=maxHp(),'HUD');
+      check($('shipStats').innerText.includes('耐久上限 '+maxHp()) && boat.hp<=maxHp(),'equipment durability');
       const [hp,speed,dmg,cd]=baseStats;
       const plate=shipEquipOf('plate'),sail=shipEquipOf('sails'),cannon=shipEquipOf('shipcannon');
       check(maxHp()===hp+(plate?.hp||0)&&shipPlateDef()===(plate?.def||0)&&
@@ -36,4 +36,6 @@ module.exports=async({p,run,shot,width})=>{
   }
   await shot('ship-gear-ui');
   for(const slot of ['plate','sails','shipcannon'])await click('sunequip',slot);
+  await p.keyboard.press('u');
+  await run(()=>check($('upPanel').innerText.includes('耐久 '+Math.ceil(boat.hp)+' / '+maxHp()),'current hull durability'));
 };

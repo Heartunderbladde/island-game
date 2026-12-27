@@ -14,8 +14,12 @@ module.exports=async({p,run,dock,width,shot})=>{
   });
   if(width===390){
     await p.locator('#mMenuBtn').tap();
-    await p.locator('#mFix').tap();
-  }else await p.locator('#itFix').click();
+    await p.locator('#itFix').tap();
+  }else{
+    await p.keyboard.press('Tab');
+    await p.locator('#itFix').click();
+  }
+  await p.keyboard.press('Escape');
   await run(()=>{
     check(!boat.leak && boat.hp===beforePatch && !state.items.fixkit,'HUD patch');
     nearIsl=startingIsland;

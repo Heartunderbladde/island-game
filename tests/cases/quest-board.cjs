@@ -3,7 +3,10 @@ module.exports=async({p,width,run,shot})=>{
     if(width===390){
       await p.locator('#mMenuBtn').tap();
       await p.locator('[data-mmenu="lore"]').tap();
-    }else await p.locator('#btnLore').click();
+    }else{
+      await p.keyboard.press('Tab');
+      await p.locator('#btnLore').click();
+    }
   };
   await open();
   await run(()=>{

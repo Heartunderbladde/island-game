@@ -60,13 +60,16 @@ function tutorialCost(cost){
 let guideFocus=null;
 function clearGuideFocus(owner){
   if(!guideFocus || (owner && owner!==guideFocus.owner))return;
-  guideFocus.el.classList.remove(guideFocus.cls);
-  guideFocus=null;
+  guideFocus.el?.classList.remove(guideFocus.cls);
+  // 详情只临时遮住原面板，返回列表时保留玩家滚动到的位置。
+  if($('cardInfo').open)guideFocus.el=null;
+  else guideFocus=null;
 }
 function focusGuide(owner,el){
   if(!el)return clearGuideFocus(owner);
   if(guideFocus?.el===el && guideFocus.owner===owner)return;
-  const key=el.id || el.dataset.b || el.dataset.g || el.dataset.k || el.dataset.up || el.dataset.research;
+  const key=el.id || el.dataset.b || el.dataset.g || el.dataset.k || el.dataset.up || el.dataset.research ||
+    el.querySelector('[data-card-info]')?.dataset.cardInfo;
   const same=guideFocus?.owner===owner && key && guideFocus.key===key;
   const start=same?guideFocus.start:performance.now();
   clearGuideFocus();
@@ -79,9 +82,9 @@ function focusGuide(owner,el){
     if(rim)rim.currentTime=performance.now()-start;
     return;
   }
-  const scroller=el.closest('.panel');
+  const card=el.closest('.compactCard,.row.pick');
+  const scroller=card?.closest('.panel');
   if(scroller){
-    const card=el.closest('.compactCard') || el;
     const r=card.getBoundingClientRect(), p=scroller.getBoundingClientRect();
     scroller.scrollTop+=r.top-p.top-(scroller.clientHeight-r.height)/2;
   }

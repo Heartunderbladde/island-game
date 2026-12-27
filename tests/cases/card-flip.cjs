@@ -74,6 +74,8 @@ module.exports=async({dock,p,width,run,shot})=>{
     if(panel!=='dockPanel')await p.keyboard.press('Escape');
   }
   await p.emulateMedia({reducedMotion:'reduce'});
+  // 关闭蓝图后回到游戏，重新打开建筑页查看铁匠铺。
+  if(width===390)await tap('#mIsland');else await p.keyboard.press('b');
   await run(()=>{
     buildWorkshop(state.docked,'smithy');updateDockPanel(true);
   });
