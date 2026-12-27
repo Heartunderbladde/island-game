@@ -31,7 +31,7 @@ module.exports = async ({p,run,shot})=>{
           fortTransform({fortScale:.75,fort:base.fort},240/zoom-(x-512)*.75-n,135/zoom-(y-384)*.75-n);
           const {e,f}=ctx.getTransform();
           check(Number.isInteger(e)&&Number.isInteger(f),'pixel aligned');
-          ctx.drawImage(fortBackground(base,n/12),0,0);
+          drawFortBackground(base,n/12);
           ctx.restore();
           const pixels=ctx.getImageData(e+Math.round((x-10)*s),f+Math.round((y-5)*s),Math.round(20*s),Math.round(10*s)).data;
           if(prev) check(pixels.every((x,j)=>x===prev[j]),'moving deck '+zoom);

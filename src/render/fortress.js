@@ -69,6 +69,12 @@ function fortBackground(o,t){
   for(const {id,tx,ty} of o.fort.walls) fortSprite(c,id,(tx+.5)*FORT_TILE,(ty+1)*FORT_TILE,t);
   return fortBackgrounds[key]=canvas;
 }
+function drawFortBackground(o,t){
+  // 1.5 倍等缩放下，像素中心恰落在相邻纹素边界时，平移会让舍入误差改变采样侧。
+  // 仅将缓存底图偏移 1/1024 个源像素，保持整数画布原点和最近邻采样。
+  const bias=1/1024;
+  ctx.drawImage(fortBackground(o,t),bias,bias);
+}
 const fortLights={black_sail_armory:22,watchtower_beacon:79,prop_brazier:20,prop_campfire:12,skull_sea_gate:42};
 // 缩放级别可为小数。先合成相机和要塞变换，再把整层原点对齐到画布像素。
 function fortTransform(o,x,y){
@@ -81,7 +87,7 @@ function drawFortress(o,x,y,t){
   ctx.save();
   ctx.imageSmoothingEnabled=false;
   fortTransform(o,x,y);
-  ctx.drawImage(fortBackground(o,t),0,0);
+  drawFortBackground(o,t);
   const fortLayers=o.fort.layers;
   const lights=[],structures=campStructures(o);
   for(const q of o.treasure) fortSprite(ctx,q.left?'prop_treasure_chest_closed':'prop_treasure_chest_open',q.u,q.v,t);
