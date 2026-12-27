@@ -51,7 +51,8 @@ module.exports=async({p,width,run})=>{
     check(!live().length,'hidden');
     delete document.hidden;document.dispatchEvent(new Event('visibilitychange'));
   });
-  await p.waitForFunction(()=>only('rain')&&live()[0].a.currentTime>0);
+  // 恢复可见后播放进度可能已非零，但音量仍在淡入。先等雷暴雨声恢复，再验证转晴时的尾音。
+  await p.waitForFunction(()=>only('rain')&&live()[0].a.currentTime>0&&live()[0].a.volume===.21);
   await run(()=>{
     bossStormT=0;SFX.media.update(.1);
     check(only('rain'),'rain tail before surf');
