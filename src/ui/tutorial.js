@@ -204,7 +204,7 @@ function garrisonGuidePending(){
     (tutorial.done || tutorial.skipped) && !tutorial.active;
 }
 function canShowGarrisonGuide(){
-  return garrisonGuidePending() && story.seen && !tutorialFadeT && !captainNameModalOpen &&
+  return !nextIslandTarget() && garrisonGuidePending() && story.seen && !tutorialFadeT && !captainNameModalOpen &&
     !over && !boarding && !caveRun && !observation && !$('partyDialog').open &&
     !$('garrisonPanel').open && !gearOpen && !intelOpen && !loreOpen && !upOpen && !techOpen;
 }
@@ -400,7 +400,9 @@ function updateNextIslandGuide(){
     save();
   }
   if(!here && g.target===null){if(!nextIslandPanel.hidden)nextIslandPanel.hidden=true;return}
-  const ready=canUseMap()&&!tutorial.active&&!tutorialFadeT&&!state.labGuide.active&&!garrisonGuidePending();
+  // 已领到的航程先走完。途中解锁的教程不能在接舷结束后抢走面板。
+  const ready=canUseMap()&&!tutorial.active&&!tutorialFadeT&&
+    (g.target!==null||(!state.labGuide.active&&!garrisonGuidePending()));
   if(ready && here && !rally.active && g.target===null && !g.seen.includes(islands.indexOf(here)) &&
     ['wood','stone','fiber','food','water'].every(k=>(here.res[k]??0)===0)){
     const o=nearestExplorableIsland(here);

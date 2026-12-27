@@ -509,6 +509,11 @@ body:not(.mobile-ui) #expandMap{grid-row:1;justify-self:center;width:80px;margin
 #expandMap:hover,.chartBar button:hover:not(:disabled){background:#255776}
 #chartCanvas{display:block;width:100%;aspect-ratio:4/3;touch-action:none;cursor:crosshair;outline:1px solid var(--ui-line)}
 #chartCanvas:focus-visible{outline:2px solid #ffe5a0}
+#chartBuildings{position:absolute;pointer-events:none;background:#0d243af5;border:1px solid var(--ui-line);
+  border-left:3px solid var(--ui-gold);padding:6px 10px;color:var(--ui-text);white-space:pre-line;
+  font-size:13px;line-height:1.5;max-width:min(78vw,310px);overflow-wrap:anywhere}
+#chartBuildings::first-line{font-weight:700;color:#ffe5a0}
+#chartBuildings.dense{column-count:2;column-gap:12px;width:310px;font-size:12px}
 #chartLegend{gap:20px;margin:9px 0 5px;color:var(--ui-dim)}
 #chartLegend span:not(:last-child)::before{content:"";display:inline-block;vertical-align:middle;
   width:32px;margin-right:6px;border-top:2px dashed #ffe5a0}
@@ -1082,6 +1087,7 @@ body.observing #stage > :not(#game){visibility:hidden!important}
     <button id="chartClose" type="button" title="收起地图 (M / Esc)" aria-keyshortcuts="M Escape" autofocus>返回</button>
   </div>
   <canvas id="chartCanvas" tabindex="0" aria-label="已开图岛屿，方向键选岛，回车确认"></canvas>
+  <div id="chartBuildings" role="tooltip" hidden></div>
   <div id="chartLegend"><span>自动航行</span><span>货船航线</span><span id="chartScale" class="num"></span></div>
   <div id="chartInfo" aria-live="polite"></div>
 </dialog>
@@ -13144,7 +13150,19 @@ function cancelAutoNav(silent){
 }
 function updateAutoNav(dt){
   if(!autoNav) return;
+  // 钩索会把主船拉离原航线。保留玩家尚未取消的目的地，脱离后从当前位置重新规划。
+  if(boatStatus.tether || (boarding && !boarding.cave && !boarding.caveRun)){
+    if(Math.hypot(joyX,joyY)>.12){cancelAutoNav(true);return}
+    autoNav.replanAfterCombat=true;
+    updateAutoNavHud();
+    return;
+  }
   if(autoNavPaused()){ updateAutoNavHud(); return; }
+  if(autoNav.replanAfterCombat){
+    const {x,y}=autoNav;
+    Object.assign(autoNav,{replanAfterCombat:false,wps:computeNavWaypoints(boat.x,boat.y,x,y),
+      wpIdx:0,stuckT:0,repaths:0,bestD:Math.hypot(x-boat.x,y-boat.y)});
+  }
   if(autoNav.wpIdx < autoNav.wps.length - 1){
     const wp = autoNav.wps[autoNav.wpIdx];
     if(Math.hypot(wp.x - boat.x, wp.y - boat.y) < 38) autoNav.wpIdx++;
@@ -19560,6 +19578,7 @@ function openBigMap(restore=false){
   drawBigMap();
 }
 function closeBigMap(){
+  hideChartBuildings();
   chart.drag=null;
   $('bigMap').close();
   clearManualControls();clearMiniAim();
@@ -19674,6 +19693,7 @@ function drawBigMap(t=performance.now()/1000){
     (next?'下一岛 · '+next.name+' · '+hint:'点岛查看坐标 · '+hint+' · 放大后可拖动');
   if($('chartInfo').textContent!==text)$('chartInfo').textContent=text;
   chart.lastDraw=t;
+  if(chart.hover)showChartBuildings(chart.hover);
 }
 function chartNames(c,visible,w,h){
   const font=w<520?12:w<850?13:15;
@@ -19702,6 +19722,7 @@ function chartNames(c,visible,w,h){
   }
 }
 function chartZoom(n,clientX,clientY){
+  hideChartBuildings();
   const before=chartView(),r=chartCanvas.getBoundingClientRect();
   chart.zoom=Math.min(4,Math.max(1,n));
   if(clientX!=null){
@@ -19736,13 +19757,18 @@ function chartKey(e){
   }
 }
 chartCanvas.onpointerdown=e=>{
+  hideChartBuildings();
   if(e.button!==0||chart.drag)return;
   chartCanvas.setPointerCapture(e.pointerId);
   chart.drag={id:e.pointerId,x:e.clientX,y:e.clientY,cx:chart.x,cy:chart.y};
 };
 chartCanvas.onpointermove=e=>{
   const d=chart.drag;
-  if(!d||e.pointerId!==d.id)return;
+  if(!d){
+    if(e.pointerType==='mouse'&&!e.buttons)showChartBuildings({x:e.clientX,y:e.clientY});
+    return;
+  }
+  if(e.pointerId!==d.id)return;
   const dx=e.clientX-d.x,dy=e.clientY-d.y;
   if(!d.moved&&Math.hypot(dx,dy)<5)return;
   d.moved=true;
@@ -19756,17 +19782,52 @@ chartCanvas.onpointerup=e=>{
   if(!d||d.id!==e.pointerId)return;
   chart.drag=null;
   if(d.moved)return;
+  chartChoose(chartIslandAt(e.clientX,e.clientY));
+};
+function chartIslandAt(clientX,clientY){
   const rect=chartCanvas.getBoundingClientRect(),{X,Y,scale}=chartView();
-  const x=e.clientX-rect.left,y=e.clientY-rect.top;
+  const x=clientX-rect.left,y=clientY-rect.top;
   let hit=null,best=Infinity;
   for(const o of islands){
     if(!o.known)continue;
     const distance=Math.hypot(X(o.x)-x,Y(o.y)-y);
     if(distance<best&&distance<=Math.max(14,o.R*scale)){hit=o;best=distance}
   }
-  chartChoose(hit||chart.labels.find(b=>Math.abs(x-b.x)<=b.a&&Math.abs(y-b.y)<=b.b)?.o);
-};
-window.addEventListener('resize',()=>drawBigMap());
+  return hit||chart.labels.find(b=>Math.abs(x-b.x)<=b.a&&Math.abs(y-b.y)<=b.b)?.o;
+}
+function hideChartBuildings(){
+  chart.hover=null;
+  $('chartBuildings').hidden=true;
+}
+function showChartBuildings(point){
+  const o=chartIslandAt(point.x,point.y);
+  if(!o?.known)return hideChartBuildings();
+  const counts=new Map();
+  for(const b of o.buildings){
+    const def=BUILDINGS[b.type];
+    if(!def)continue;
+    const name=def.name+' Lv'+(b.level||1)+(b.ruined?'（损毁）':'');
+    counts.set(name,(counts.get(name)||0)+1);
+  }
+  const rows=Array.from(counts,([name,n])=>name+(n>1?' ×'+n:''));
+  if(o.dock)rows.push('船坞');
+  if(o.smithy)rows.push('铁匠铺');
+  if(o.armory)rows.push('武器铺');
+  if(o.capturedForge)rows.push('已占领军械坊');
+  if(!rows.length)return hideChartBuildings();
+  if(o.garrison)rows.push('驻守 '+o.garrison+' 人');
+  chart.hover=point;
+  const tip=$('chartBuildings'),rect=chartCanvas.getBoundingClientRect();
+  const text=[o.name,...rows].join('\n');
+  if(tip.textContent!==text)tip.textContent=text;
+  tip.classList.toggle('dense',(rows.length+1)*20+16>rect.height);
+  tip.hidden=false;
+  const x=point.x-rect.left,y=point.y-rect.top,w=tip.offsetWidth,h=tip.offsetHeight;
+  tip.style.left=chartCanvas.offsetLeft+Math.max(0,x+w+14<=rect.width?x+14:x-w-14)+'px';
+  tip.style.top=chartCanvas.offsetTop+Math.max(0,Math.min(y+12,rect.height-h))+'px';
+}
+chartCanvas.onpointerleave=hideChartBuildings;
+window.addEventListener('resize',()=>{hideChartBuildings();drawBigMap()});
 
 // The closest suitable island can be outside the target quadrant. Read it after map setup.
 function guardianCaveHint(id){
@@ -20101,7 +20162,7 @@ function garrisonGuidePending(){
     (tutorial.done || tutorial.skipped) && !tutorial.active;
 }
 function canShowGarrisonGuide(){
-  return garrisonGuidePending() && story.seen && !tutorialFadeT && !captainNameModalOpen &&
+  return !nextIslandTarget() && garrisonGuidePending() && story.seen && !tutorialFadeT && !captainNameModalOpen &&
     !over && !boarding && !caveRun && !observation && !$('partyDialog').open &&
     !$('garrisonPanel').open && !gearOpen && !intelOpen && !loreOpen && !upOpen && !techOpen;
 }
@@ -20297,7 +20358,9 @@ function updateNextIslandGuide(){
     save();
   }
   if(!here && g.target===null){if(!nextIslandPanel.hidden)nextIslandPanel.hidden=true;return}
-  const ready=canUseMap()&&!tutorial.active&&!tutorialFadeT&&!state.labGuide.active&&!garrisonGuidePending();
+  // 已领到的航程先走完。途中解锁的教程不能在接舷结束后抢走面板。
+  const ready=canUseMap()&&!tutorial.active&&!tutorialFadeT&&
+    (g.target!==null||(!state.labGuide.active&&!garrisonGuidePending()));
   if(ready && here && !rally.active && g.target===null && !g.seen.includes(islands.indexOf(here)) &&
     ['wood','stone','fiber','food','water'].every(k=>(here.res[k]??0)===0)){
     const o=nearestExplorableIsland(here);
@@ -20364,7 +20427,7 @@ function clearLabGuideFocus(resetKey=true){
 }
 function labGuideVisible(){
   const g = state.labGuide;
-  return !!(g && g.unlocked && g.active && story.seen && !tutorial.active && !intelOpen && !garrisonGuidePending());
+  return !!(g && g.unlocked && g.active && story.seen && !tutorial.active && !intelOpen && !nextIslandTarget() && !garrisonGuidePending());
 }
 function finishLabGuide(skipped){
   const g = state.labGuide;

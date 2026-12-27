@@ -196,7 +196,19 @@ function cancelAutoNav(silent){
 }
 function updateAutoNav(dt){
   if(!autoNav) return;
+  // 钩索会把主船拉离原航线。保留玩家尚未取消的目的地，脱离后从当前位置重新规划。
+  if(boatStatus.tether || (boarding && !boarding.cave && !boarding.caveRun)){
+    if(Math.hypot(joyX,joyY)>.12){cancelAutoNav(true);return}
+    autoNav.replanAfterCombat=true;
+    updateAutoNavHud();
+    return;
+  }
   if(autoNavPaused()){ updateAutoNavHud(); return; }
+  if(autoNav.replanAfterCombat){
+    const {x,y}=autoNav;
+    Object.assign(autoNav,{replanAfterCombat:false,wps:computeNavWaypoints(boat.x,boat.y,x,y),
+      wpIdx:0,stuckT:0,repaths:0,bestD:Math.hypot(x-boat.x,y-boat.y)});
+  }
   if(autoNav.wpIdx < autoNav.wps.length - 1){
     const wp = autoNav.wps[autoNav.wpIdx];
     if(Math.hypot(wp.x - boat.x, wp.y - boat.y) < 38) autoNav.wpIdx++;

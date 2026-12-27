@@ -199,6 +199,7 @@ function openBigMap(restore=false){
   drawBigMap();
 }
 function closeBigMap(){
+  hideChartBuildings();
   chart.drag=null;
   $('bigMap').close();
   clearManualControls();clearMiniAim();
@@ -313,6 +314,7 @@ function drawBigMap(t=performance.now()/1000){
     (next?'下一岛 · '+next.name+' · '+hint:'点岛查看坐标 · '+hint+' · 放大后可拖动');
   if($('chartInfo').textContent!==text)$('chartInfo').textContent=text;
   chart.lastDraw=t;
+  if(chart.hover)showChartBuildings(chart.hover);
 }
 function chartNames(c,visible,w,h){
   const font=w<520?12:w<850?13:15;
@@ -341,6 +343,7 @@ function chartNames(c,visible,w,h){
   }
 }
 function chartZoom(n,clientX,clientY){
+  hideChartBuildings();
   const before=chartView(),r=chartCanvas.getBoundingClientRect();
   chart.zoom=Math.min(4,Math.max(1,n));
   if(clientX!=null){
@@ -375,13 +378,18 @@ function chartKey(e){
   }
 }
 chartCanvas.onpointerdown=e=>{
+  hideChartBuildings();
   if(e.button!==0||chart.drag)return;
   chartCanvas.setPointerCapture(e.pointerId);
   chart.drag={id:e.pointerId,x:e.clientX,y:e.clientY,cx:chart.x,cy:chart.y};
 };
 chartCanvas.onpointermove=e=>{
   const d=chart.drag;
-  if(!d||e.pointerId!==d.id)return;
+  if(!d){
+    if(e.pointerType==='mouse'&&!e.buttons)showChartBuildings({x:e.clientX,y:e.clientY});
+    return;
+  }
+  if(e.pointerId!==d.id)return;
   const dx=e.clientX-d.x,dy=e.clientY-d.y;
   if(!d.moved&&Math.hypot(dx,dy)<5)return;
   d.moved=true;
@@ -395,15 +403,50 @@ chartCanvas.onpointerup=e=>{
   if(!d||d.id!==e.pointerId)return;
   chart.drag=null;
   if(d.moved)return;
+  chartChoose(chartIslandAt(e.clientX,e.clientY));
+};
+function chartIslandAt(clientX,clientY){
   const rect=chartCanvas.getBoundingClientRect(),{X,Y,scale}=chartView();
-  const x=e.clientX-rect.left,y=e.clientY-rect.top;
+  const x=clientX-rect.left,y=clientY-rect.top;
   let hit=null,best=Infinity;
   for(const o of islands){
     if(!o.known)continue;
     const distance=Math.hypot(X(o.x)-x,Y(o.y)-y);
     if(distance<best&&distance<=Math.max(14,o.R*scale)){hit=o;best=distance}
   }
-  chartChoose(hit||chart.labels.find(b=>Math.abs(x-b.x)<=b.a&&Math.abs(y-b.y)<=b.b)?.o);
-};
-window.addEventListener('resize',()=>drawBigMap());
+  return hit||chart.labels.find(b=>Math.abs(x-b.x)<=b.a&&Math.abs(y-b.y)<=b.b)?.o;
+}
+function hideChartBuildings(){
+  chart.hover=null;
+  $('chartBuildings').hidden=true;
+}
+function showChartBuildings(point){
+  const o=chartIslandAt(point.x,point.y);
+  if(!o?.known)return hideChartBuildings();
+  const counts=new Map();
+  for(const b of o.buildings){
+    const def=BUILDINGS[b.type];
+    if(!def)continue;
+    const name=def.name+' Lv'+(b.level||1)+(b.ruined?'（损毁）':'');
+    counts.set(name,(counts.get(name)||0)+1);
+  }
+  const rows=Array.from(counts,([name,n])=>name+(n>1?' ×'+n:''));
+  if(o.dock)rows.push('船坞');
+  if(o.smithy)rows.push('铁匠铺');
+  if(o.armory)rows.push('武器铺');
+  if(o.capturedForge)rows.push('已占领军械坊');
+  if(!rows.length)return hideChartBuildings();
+  if(o.garrison)rows.push('驻守 '+o.garrison+' 人');
+  chart.hover=point;
+  const tip=$('chartBuildings'),rect=chartCanvas.getBoundingClientRect();
+  const text=[o.name,...rows].join('\n');
+  if(tip.textContent!==text)tip.textContent=text;
+  tip.classList.toggle('dense',(rows.length+1)*20+16>rect.height);
+  tip.hidden=false;
+  const x=point.x-rect.left,y=point.y-rect.top,w=tip.offsetWidth,h=tip.offsetHeight;
+  tip.style.left=chartCanvas.offsetLeft+Math.max(0,x+w+14<=rect.width?x+14:x-w-14)+'px';
+  tip.style.top=chartCanvas.offsetTop+Math.max(0,Math.min(y+12,rect.height-h))+'px';
+}
+chartCanvas.onpointerleave=hideChartBuildings;
+window.addEventListener('resize',()=>{hideChartBuildings();drawBigMap()});
 
