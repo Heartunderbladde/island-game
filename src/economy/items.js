@@ -21,6 +21,7 @@ function useMedkit(){
   if(state.items.medkit <= 0) return;
   state.items.medkit--;
   for(const c of crew){
+    if(c.isCaptain && captainRestLeft!==null)continue;
     c.hp = crewMaxHp(c);
     if(!c.battleWound && (c.st === 'injured' || c.st === 'down')){ c.st = 'rest'; c.t = 1; }
   }

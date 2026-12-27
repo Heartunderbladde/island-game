@@ -169,7 +169,7 @@ function setAutoNavDestination(wx, wy, snapWorldPx, fixedIsland, depart=false){
   const t = resolveAutoNavTarget(wx, wy, snapWorldPx, fixedIsland);
   if(Math.hypot(t.x - boat.x, t.y - boat.y) <= t.arriveR){ cancelAutoNav(true); banner('已在目的地附近'); return false; }
   if(depart && state.docked && !rally.active){
-    toggleDock();
+    toggleDock(false);
     // 起航被拒绝时保留停靠流程给出的原因，不再创建暂停航线。
     if(state.docked && !rally.active)return false;
   }

@@ -22,6 +22,7 @@ function spawnCrew(){
     if(!isCap && !applyBattleWound(c)) newShoreTarget(c);
     crew.push(c);
   }
+  updateCaptainRest(0);
 }
 function appendAboardCrew(look){
   if(!state.docked||crew.length>=activeCrew())return;
@@ -353,6 +354,7 @@ function crewRaidResponse(o,c,threats){
 }
 function updateCrew(dt){
   updateBattleWounds(dt);
+  updateCaptainRest(dt);
   if(!state.docked) return;
   const o = state.docked;
   const threats=o.beasts.filter(b=>b.hp>0 && (b.isRaider || (b.isCampPirate && (b.aggro || b.provokeT>0))));

@@ -1,5 +1,23 @@
 // ================= 船员 =================
 const crew = [];
+// 离岸时 crew 会清空，计时独立于岛上的人物。null 为正常，0 为已恢复待下船。
+const CAPTAIN_REST_SECONDS=10;
+let captainRestLeft=null;
+function captainReadyToLand(){
+  return captainRestLeft===0 && !rally.active && !!captainUnit()?.aboard;
+}
+function updateCaptainRest(dt){
+  if(captainRestLeft===null)return;
+  captainRestLeft=Math.max(0,captainRestLeft-dt);
+  if(captainRestLeft<1e-8)captainRestLeft=0;
+  const c=captainUnit();
+  if(!c){
+    if(!captainRestLeft)captainRestLeft=null;
+    return;
+  }
+  c.hp=crewMaxHp(c)*(1-captainRestLeft/CAPTAIN_REST_SECONDS);
+  c.x=boat.x;c.y=boat.y;c.aboard=true;c.hidden=true;c.st='aboard';
+}
 // ================= 船长上岸：玩家 WASD/摇杆控制移动、左键/触摸武器攻击、不采集、E 集结回船 =================
 function captainUnit(){
   if(!state.docked) return null;

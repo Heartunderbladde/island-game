@@ -27,7 +27,7 @@ function combatPower(idx){
 }
 function availableFighters(){
   return Array.from({length:activeCrew()},(_,idx)=>({idx,power:combatPower(idx)}))
-    .filter(f=>!state.battleWounds[f.idx])
+    .filter(f=>!state.battleWounds[f.idx] && (f.idx!==0 || captainRestLeft===null))
     .sort((a,b)=>b.power-a.power || a.idx-b.idx);
 }
 function crewAssignments(){
@@ -59,6 +59,7 @@ function equipGear(gear, crewIdx){
         c.hp = Math.max(1, Math.min(crewMaxHp(c), c.hp + delta));
     }
   }
+  updateCaptainRest(0);
   save(); updateHUD(); renderGearPanel(true);
   return true;
 }
@@ -74,6 +75,7 @@ function unequipGear(crewIdx, slot){
       if(c.idx === crewIdx) c.hp = Math.min(c.hp, crewMaxHp(c));
     }
   }
+  updateCaptainRest(0);
   save(); updateHUD(); renderGearPanel(true);
 }
 

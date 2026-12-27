@@ -41,6 +41,9 @@ body.captain-control #game{cursor:crosshair;}
   font-size:.97em;line-height:1.45;}
 #hud .statusRow b{color:var(--ui-text);}
 #hud .hullLabel{color:#ffaea4;}
+#captainRest{color:var(--ui-text);font-size:13px;margin:4px 0}
+#captainRest .bar{height:5px;margin:2px 0 0}
+#captainRest .bar i{background:#9fe08a}
 #crewDetail{font-weight:400;color:var(--ui-dim);}
 #omenInfo:empty,#hungerWarn:empty{display:none;}
 #hud #btnIsland{margin-left:auto;}

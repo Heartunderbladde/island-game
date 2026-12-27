@@ -126,13 +126,16 @@ function islandBossSkills(b, o, dt){
 let fractureCd = 0; // 骨折全局冷却：避免多只野兽瞬间把全队咬残
 function killCrewInCombat(c, source){
   if(c && c.isCaptain){
-    const mh = crewMaxHp(c);
+    if(captainRestLeft!==null)return;
+    if(activeLasso?.c===c)releaseLasso();
     c.carry = null; c.pk = null; c.target = null; c.hidden = false; c.crossing = false; c.route = null;
-    c.hp = Math.max(1, Math.round(mh*0.4));
+    c.swing=c.punch=null;
     if(rally.active) boardRallyCrew(c);
     else { c.aboard = true; c.rallyBoarded = false; c.st = 'aboard'; }
     floatText(c.x, c.y - 12, '船长负伤撤回船上', '#8fd3ff');
-    banner('⚓ 船长在岛上负伤，已撤回主船休整');
+    captainRestLeft=CAPTAIN_REST_SECONDS;
+    updateCaptainRest(0);
+    banner('⚓ 船长负伤，回船休整 10 秒');
     SFX.play('breach');
     updateHUD();
     if(state.docked) updateDockPanel();

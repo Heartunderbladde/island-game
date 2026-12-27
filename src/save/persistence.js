@@ -8,6 +8,7 @@ function save(){
       seaTrail:btoa(String.fromCharCode(...seaTrail)),
       res: state.res, up: state.up, items: state.items, gear: state.gear,
       battleWounds: Object.keys(state.battleWounds).length?state.battleWounds:undefined,
+      captainRestLeft: captainRestLeft || undefined,
       equip: state.equip, gearSeq: gearSeq, relics: state.relics,
       shipGear: state.shipGear, shipEquip: state.shipEquip,
       trophies: state.trophies, pos: [boat.x, boat.y], hp: boat.hp, leak: boat.leak,
@@ -118,6 +119,8 @@ function load(){
     boat.x = d.pos[0]; boat.y = d.pos[1];
     if(typeof d.hp === 'number') boat.hp = Math.min(d.hp,maxHp());
     boat.leak = !!d.leak;
+    captainRestLeft=Number.isFinite(d.captainRestLeft)&&d.captainRestLeft>0
+      ? Math.min(CAPTAIN_REST_SECONDS,d.captainRestLeft) : null;
     if(d.isl)
       d.isl.slice(0, islands.length).forEach((r,i) => {
         const o=islands[i];

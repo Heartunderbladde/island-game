@@ -272,7 +272,7 @@ function updateMobileHud(){
   const showContext = story.seen && !modal && (state.docked || !!nearIsl);
   $('mDock').style.display = showContext ? 'block' : 'none';
   $('mIsland').style.display = showContext && !!state.docked && !rally.active ? 'block' : 'none';
-  setTxt($('mDock'), state.docked ? (rally.active ? '登船中' : '起航') : '停靠');
+  setTxt($('mDock'), captainReadyToLand()?'下船':state.docked ? (rally.active ? '登船中' : '起航') : '停靠');
   const islandOpen = !!state.docked && $('dockPanel').style.display === 'block';
   $('mIsland').setAttribute('aria-pressed', islandOpen ? 'true' : 'false');
   setTxt($('mMed'), '药包×'+state.items.medkit); $('mMed').disabled = state.items.medkit <= 0;

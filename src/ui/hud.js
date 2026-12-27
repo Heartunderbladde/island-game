@@ -14,6 +14,15 @@ function materialChips(cost){
 }
 
 function updateHUD(){
+  const rest=$('captainRest');
+  rest.hidden=captainRestLeft===null || rally.active;
+  if(!rest.hidden){
+    const fraction=1-captainRestLeft/CAPTAIN_REST_SECONDS;
+    const hp=crewMaxHp({idx:0});
+    setTxt($('captainRestText'),'船长 '+Math.floor(fraction*hp)+'/'+hp+' · '+
+      (captainReadyToLand()?(mobileMode?'点「下船」':'按 E 下船'):'船内休整 '+Math.ceil(captainRestLeft)+' 秒'));
+    rest.querySelector('i').style.width=fraction*100+'%';
+  }
   $('rWood').textContent  = state.res.wood;
   $('rStone').textContent = state.res.stone;
   $('rFiber').textContent = state.res.fiber;
@@ -112,6 +121,7 @@ function hidePromptNow(){
   p.style.display = 'none';
 }
 function updatePrompt(){
+  if(captainReadyToLand()){hidePromptNow();return}
   if(rally.active){
     showPrompt('集结登船 ' + rally.boarded + '/' + Math.max(rally.boarded, rally.total) + ' · 船员小跑回船后自动起航');
     return;

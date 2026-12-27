@@ -29,8 +29,16 @@ function toggleDockPanel(){
 function playerDockPoint(o){
   return o.shape ? maskPlayerBerth(o,boat.x,boat.y) : islandShorePoint(o,boat.x,boat.y,10);
 }
-function toggleDock(){
+function toggleDock(allowCaptainLanding=true){
   if(state.docked){
+    if(allowCaptainLanding && captainReadyToLand()){
+      const c=captainUnit();
+      captainRestLeft=null;
+      initCaptainAshore(c,state.docked);
+      c.hp=crewMaxHp(c);
+      updateHUD();updatePrompt();updateMobileHud();
+      return;
+    }
     if(crew.some(c => c.st === 'explore')){ banner('🕳 有船员还在洞穴里，等他们回来才能起航！'); return; }
     startRally(); return;
   }
@@ -60,6 +68,7 @@ function toggleDock(){
 function undock(){
   rally.active = false;
   state.docked = null;
+  if(captainRestLeft===0)captainRestLeft=null;
   crew.length = 0;
   cannonballs.length = 0;
   SFX.play('dock');
