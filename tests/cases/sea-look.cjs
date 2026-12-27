@@ -1,5 +1,9 @@
 module.exports=async({run,shot,p})=>{
   await run(()=>{
+    // 测量正常航行时的海面。开场报幕期间，中央点击由报幕接收。
+    updateEvents(0);updateStory();
+    for(let i=0;i<200;i++)scheduleGuides(.05);
+    check(titleLayer.hidden && !state.announcements.pending.length,'open water after titles');
     const hud=$('weather').textContent,boatXY=[boat.x,boat.y].join();
     cam.x=-1013;cam.y=-977;
     const sample=(t,time=.38,sky='sunny',dx=0)=>{
