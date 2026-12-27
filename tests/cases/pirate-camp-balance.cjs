@@ -13,7 +13,7 @@ module.exports=async ({run,p})=>{
       check(towers.every(w=>w.maxHp===towerHp && w.hp===towerHp && w.raiderDmg===shot &&
         w.range===range && Math.abs(w.shotInterval-cd)<1e-6),'towers '+g);
       const ship=pirateGrowthStats({tier:1,hp:20,dmg:4,speed:40,size:10},g);
-      check(ship.hp===20+34*g && ship.dmg===4*(1+.85*g) && ship.armor===12*g,'normal ship '+g);
+      check(ship.hp===Math.round((20+34*g)*1.18) && ship.dmg===4*(1+.85*g) && ship.armor===12*g,'normal ship '+g);
     }
     base.campEngaged=true;
     base.beasts[0].hp=7;

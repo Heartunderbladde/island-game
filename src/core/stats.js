@@ -22,7 +22,7 @@ function beastGrowthStats(){
 }
 function pirateGrowthStats(kind, growth){
   const g=growth===undefined?threatGrowth():growth;
-  return {g,hp:Math.round(kind.hp*(1+1.7*g)),dmg:kind.dmg*(1+0.85*g),
+  return {g,hp:Math.round(kind.hp*(1+1.7*g)*1.18),dmg:kind.dmg*(1+0.85*g),
     speed:kind.speed*(1+0.30*g),size:kind.size*(1+0.12*g),armor:Math.round((kind.tier+1)*6*g)};
 }
 function pirateCannonDamage(p,raw){
@@ -52,6 +52,12 @@ function windHudStatus(){
 function weatherWorkMul(){ return (weather === 'rain' || weather === 'storm') ? 1.4 : 1; }
 function shipCruiseSpeed(){ const sl = shipEquipOf('sails'); return 40 * (1 + 0.20*(state.up.sail-1)) * (1 + 0.04*(state.up.hull-1)) * (1 + 0.05*(state.relics.chart||0)) * (sl ? sl.spdMul : 1); }
 function maxSpeed(){ return shipCruiseSpeed() * (state._dev ? state._dev.speed : 1) * boatSpeedStatusMul(); }
+function ordinaryCannonSpeed(base, target=boat){
+  // 按当前顺风上限定速，短暂减速或定身不降低弹速。
+  const wind=windVector();
+  const cruise=target===boat ? Math.max(shipCruiseSpeed(),maxSpeed()) : cargoCruiseSpeed();
+  return Math.max(base, 1.5*cruise*windSpeedMul(wind.x,wind.y));
+}
 function maxHp(){ const p = shipEquipOf('plate'); return 30 + 10*state.up.hull + 8*(state.relics.charm||0) + (p ? p.hp : 0); }
 function itemSlots(){ return 2 + 2*state.up.hull; }
 function itemCount(){ return state.items.medkit + state.items.keg + state.items.fixkit; }

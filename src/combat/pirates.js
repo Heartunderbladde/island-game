@@ -74,7 +74,8 @@ function updatePirates(dt){
   for(let i=pballs.length-1; i>=0; i--){
     const b = pballs[i];
     const d = Math.hypot(b.tx-b.x, b.ty-b.y);
-    const s = 85*dt;
+    b.speed ??= ordinaryCannonSpeed(85,b.target);
+    const s = b.speed*dt;
     if(d <= Math.max(3, s)){
       pballs.splice(i, 1);
       const t = b.target;

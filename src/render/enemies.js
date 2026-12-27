@@ -283,7 +283,7 @@ function monsterHealth(m,x,y,color,label){
   worldLabel(label,x,top-3,color,m.boss||m.isBoss?7:6);
   ctx.fillStyle='#121426';ctx.fillRect(x-w/2-1,top-1,w+2,4);
   ctx.fillStyle='#562339';ctx.fillRect(x-w/2,top,w,2);
-  ctx.fillStyle=m.isBoss?color:'#8bdf74';
+  ctx.fillStyle='#ff514d';
   ctx.fillRect(x-w/2,top,Math.max(1,Math.round(w*m.hp/(m.maxHp||m.type?.hp||m.hp))),2);
 }
 function seaMonsterFacing(m){

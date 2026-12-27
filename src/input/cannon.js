@@ -89,7 +89,7 @@ function fireCannon(){
   cannonT = cannonCd();
   lastFireT = 0.12;
   cannonballs.push({x: boat.x, y: boat.y, dx: Math.cos(a), dy: Math.sin(a),
-                    speed: 110, traveled: 0, range: 150});
+                    speed: ordinaryCannonSpeed(110), traveled: 0, range: 150});
   cannonMuzzle(a);
   SFX.play('cannon');
 }

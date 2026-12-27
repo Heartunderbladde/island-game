@@ -277,11 +277,12 @@ function spawnEventFleet(comp){
   comp = comp || (act >= 5 ? ['galleon','sloop'] : act >= 4 ? ['galleon'] : act >= 3 ? ['brig','sloop'] : ['brig']);
   comp.forEach(k => {
     const kind = PIRATE_KINDS.find(p => p.id === k);
+    const {hp}=pirateGrowthStats(kind,0);
     const a = rnd(0, Math.PI*2), d = rnd(120, 200);
     pirates.push({
       x: Math.max(40, Math.min(WORLD_W-40, boat.x + Math.cos(a)*d)),
       y: Math.max(40, Math.min(WORLD_H-40, boat.y + Math.sin(a)*d)),
-      hp: kind.hp, maxHp: kind.hp, angle: 0, fireT: rnd(1, 2),
+      hp, maxHp: hp, angle: 0, fireT: rnd(1, 2),
       seed: Math.random()*10, isPirate: true, kind: kind, size: kind.size, dmg: kind.dmg,
       speed: kind.speed, target: boat, targetIsBoat: true,
       life: 70, retreat: false, event: true, flagship: k === 'galleon'

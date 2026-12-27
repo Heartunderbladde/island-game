@@ -5383,7 +5383,7 @@ function beastGrowthStats(){
 }
 function pirateGrowthStats(kind, growth){
   const g=growth===undefined?threatGrowth():growth;
-  return {g,hp:Math.round(kind.hp*(1+1.7*g)),dmg:kind.dmg*(1+0.85*g),
+  return {g,hp:Math.round(kind.hp*(1+1.7*g)*1.18),dmg:kind.dmg*(1+0.85*g),
     speed:kind.speed*(1+0.30*g),size:kind.size*(1+0.12*g),armor:Math.round((kind.tier+1)*6*g)};
 }
 function pirateCannonDamage(p,raw){
@@ -5413,6 +5413,12 @@ function windHudStatus(){
 function weatherWorkMul(){ return (weather === 'rain' || weather === 'storm') ? 1.4 : 1; }
 function shipCruiseSpeed(){ const sl = shipEquipOf('sails'); return 40 * (1 + 0.20*(state.up.sail-1)) * (1 + 0.04*(state.up.hull-1)) * (1 + 0.05*(state.relics.chart||0)) * (sl ? sl.spdMul : 1); }
 function maxSpeed(){ return shipCruiseSpeed() * (state._dev ? state._dev.speed : 1) * boatSpeedStatusMul(); }
+function ordinaryCannonSpeed(base, target=boat){
+  // 按当前顺风上限定速，短暂减速或定身不降低弹速。
+  const wind=windVector();
+  const cruise=target===boat ? Math.max(shipCruiseSpeed(),maxSpeed()) : cargoCruiseSpeed();
+  return Math.max(base, 1.5*cruise*windSpeedMul(wind.x,wind.y));
+}
 function maxHp(){ const p = shipEquipOf('plate'); return 30 + 10*state.up.hull + 8*(state.relics.charm||0) + (p ? p.hp : 0); }
 function itemSlots(){ return 2 + 2*state.up.hull; }
 function itemCount(){ return state.items.medkit + state.items.keg + state.items.fixkit; }
@@ -9067,7 +9073,7 @@ function fireCannon(){
   cannonT = cannonCd();
   lastFireT = 0.12;
   cannonballs.push({x: boat.x, y: boat.y, dx: Math.cos(a), dy: Math.sin(a),
-                    speed: 110, traveled: 0, range: 150});
+                    speed: ordinaryCannonSpeed(110), traveled: 0, range: 150});
   cannonMuzzle(a);
   SFX.play('cannon');
 }
@@ -10176,7 +10182,8 @@ function updatePirates(dt){
   for(let i=pballs.length-1; i>=0; i--){
     const b = pballs[i];
     const d = Math.hypot(b.tx-b.x, b.ty-b.y);
-    const s = 85*dt;
+    b.speed ??= ordinaryCannonSpeed(85,b.target);
+    const s = b.speed*dt;
     if(d <= Math.max(3, s)){
       pballs.splice(i, 1);
       const t = b.target;
@@ -11050,11 +11057,12 @@ function spawnEventFleet(comp){
   comp = comp || (act >= 5 ? ['galleon','sloop'] : act >= 4 ? ['galleon'] : act >= 3 ? ['brig','sloop'] : ['brig']);
   comp.forEach(k => {
     const kind = PIRATE_KINDS.find(p => p.id === k);
+    const {hp}=pirateGrowthStats(kind,0);
     const a = rnd(0, Math.PI*2), d = rnd(120, 200);
     pirates.push({
       x: Math.max(40, Math.min(WORLD_W-40, boat.x + Math.cos(a)*d)),
       y: Math.max(40, Math.min(WORLD_H-40, boat.y + Math.sin(a)*d)),
-      hp: kind.hp, maxHp: kind.hp, angle: 0, fireT: rnd(1, 2),
+      hp, maxHp: hp, angle: 0, fireT: rnd(1, 2),
       seed: Math.random()*10, isPirate: true, kind: kind, size: kind.size, dmg: kind.dmg,
       speed: kind.speed, target: boat, targetIsBoat: true,
       life: 70, retreat: false, event: true, flagship: k === 'galleon'
@@ -16384,7 +16392,7 @@ function monsterHealth(m,x,y,color,label){
   worldLabel(label,x,top-3,color,m.boss||m.isBoss?7:6);
   ctx.fillStyle='#121426';ctx.fillRect(x-w/2-1,top-1,w+2,4);
   ctx.fillStyle='#562339';ctx.fillRect(x-w/2,top,w,2);
-  ctx.fillStyle=m.isBoss?color:'#8bdf74';
+  ctx.fillStyle='#ff514d';
   ctx.fillRect(x-w/2,top,Math.max(1,Math.round(w*m.hp/(m.maxHp||m.type?.hp||m.hp))),2);
 }
 function seaMonsterFacing(m){
