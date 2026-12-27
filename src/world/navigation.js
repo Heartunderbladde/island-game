@@ -167,7 +167,9 @@ function setAutoNavDestination(wx, wy, snapWorldPx, fixedIsland, depart=false){
     if(fixedIsland && fixedIsland===state.docked){banner('已停靠在目的地');return false;}
   }else if(tutorial.active){ banner('🎓 新手教程期间请先用方向键/摇杆航行，完成教程后可点小地图自动航行'); return false; }
   const t = resolveAutoNavTarget(wx, wy, snapWorldPx, fixedIsland);
-  if(Math.hypot(t.x - boat.x, t.y - boat.y) <= t.arriveR){ cancelAutoNav(true); banner('已在目的地附近'); return false; }
+  if(autoNavArrived(t,Math.hypot(t.x-boat.x,t.y-boat.y))){
+    cancelAutoNav(true); banner('已在目的地附近'); return false;
+  }
   if(depart && state.docked && !rally.active){
     toggleDock(false);
     // 起航被拒绝时保留停靠流程给出的原因，不再创建暂停航线。
@@ -194,6 +196,13 @@ function cancelAutoNav(silent){
   updateAutoNavHud();
   if(!silent) banner('已取消自动航行');
 }
+function autoNavArrived(target,distance){
+  const o=islands[target.islIdx];
+  // 天然岛的固定栈桥可能在背面。沿用 findNear 的真实海岸判定，停船后即可按 E。
+  const arrived=o?.shape ? nearIsl===o : distance<=target.arriveR;
+  if(arrived && o)Object.assign(pan,{x:0,y:0,dragging:false,zoomHoldT:0});
+  return arrived;
+}
 function updateAutoNav(dt){
   if(!autoNav) return;
   // 钩索会把主船拉离原航线。保留玩家尚未取消的目的地，脱离后从当前位置重新规划。
@@ -214,9 +223,11 @@ function updateAutoNav(dt){
     if(Math.hypot(wp.x - boat.x, wp.y - boat.y) < 38) autoNav.wpIdx++;
   }
   const d = Math.hypot(autoNav.x - boat.x, autoNav.y - boat.y);
-  if(d <= autoNav.arriveR){
+  if(autoNavArrived(autoNav,d)){
     const nm = autoNav.name, isI = autoNav.isIsland;
-    autoNav = null; boat.vx *= 0.25; boat.vy *= 0.25;
+    autoNav = null;
+    if(isI)boat.vx=boat.vy=0;
+    else {boat.vx *= 0.25; boat.vy *= 0.25;}
     updateAutoNavHud();
     banner(isI ? '⚓ 已到达「' + nm + '」附近 · 可靠近后按 E 停靠' : '🧭 已到达目的地海域，自动航行结束');
     SFX.play('dock');
