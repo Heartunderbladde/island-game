@@ -61,7 +61,7 @@ module.exports=async({p,width,run,dock,shot})=>{
     const c=crew.find(c=>!c.isCaptain);
     Object.assign(c,{st:'gather',pick:'wood',t:.01,delay:0,hidden:false,aboard:false});
     const wood=state.res.wood,trees=o.res.wood;
-    for(let i=0;i<400;i++){updateTorch(.05);updateCrew(.05)}
+    for(let i=0;i<400;i++){updateTime(.05);updateCrew(.05)}
     check(c.st==='wait' && wood===state.res.wood && trees===o.res.wood,'night rest');
     dayTime=.35;refreshGatherers();
     check(c.st==='shore','resume at dawn');

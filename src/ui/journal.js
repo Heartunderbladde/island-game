@@ -70,6 +70,88 @@ function renderLore(){
 }
 function toggleLore(){loreOpen=!loreOpen;$('lorePanel').style.display=loreOpen?'block':'none';if(loreOpen){upOpen=false;gearOpen=false;techOpen=false;intelOpen=false;$('upPanel').style.display='none';$('gearPanel').style.display='none';$('techPanel').style.display='none';$('intelPanel').style.display='none';renderLore()}refreshEventPanel(true)}
 
-function updateStory(){const a=evAct();$('actInfo').textContent=STORY_ACTS[a-1][0];if(a!==lastStoryAct){lastStoryAct=a;toast(STORY_ACTS[a-1][0]+'｜'+STORY_ACTS[a-1][1])}}
 
 
+
+// 队列只存幕序号和潮讯日期/类型，文案始终取自原有定义。
+let showingTitle=null;
+function restoreAnnouncements(saved){
+  showingTitle=null;
+  $('announcementLayer').hidden=true;
+  const validAct=n=>Number.isInteger(n)&&n>=1&&n<=STORY_ACTS.length;
+  const acts=Array.isArray(saved?.acts)?saved.acts.filter(validAct):
+    Array.from({length:evAct()},(_,i)=>i+1);
+  const omenDay=Number.isInteger(saved?.omenDay)?Math.max(0,Math.min(day,saved.omenDay)):day;
+  const pending=[];
+  if(Array.isArray(saved?.pending))for(const item of saved.pending){
+    if(validAct(item?.act)){
+      if(!acts.includes(item.act)&&!pending.some(p=>p.act===item.act))pending.push({act:item.act});
+    }else if(Number.isInteger(item?.day)&&item.day>omenDay&&item.day<=day&&Object.hasOwn(OMENS,item.id)&&
+      !pending.some(p=>p.day===item.day))pending.push({day:item.day,id:item.id});
+  }
+  state.announcements={acts,omenDay,pending};
+}
+function updateStory(){
+  if(!story.seen)return;
+  const act=evAct(),{acts,pending}=state.announcements;
+  if(!acts.includes(act)&&!pending.some(p=>p.act===act)){
+    pending.push({act});
+    save();
+  }
+}
+function queueOmenTitle(){
+  updateStory();
+  const {pending,omenDay}=state.announcements;
+  if(ev.omenId && day>omenDay && !pending.some(p=>p.day===day))pending.push({day,id:ev.omenId});
+}
+function canShowCenterTitle(){
+  return story.seen && !tutorial.active && !captainNameModalOpen && !evPaused() && !boarding &&
+    !observation && !caveRun && !buildingMove && !ev.active && !mobileModalOpen() &&
+    !$('mMenuPanel').classList.contains('open') && !document.querySelector('dialog[open]') &&
+    !$('tutorialPanel').offsetHeight && !$('labGuidePanel').offsetHeight &&
+    !$('garrisonGuidePanel').offsetHeight && nextIslandPanel.hidden &&
+    !crew.some(c=>c.st==='fight') && !mouseLeftHeld && !pan.dragging && !touchPts.size;
+}
+const titleLayer=$('announcementLayer');
+titleLayer.addEventListener('pointerdown',e=>{
+  if(e.button!==0)return;
+  e.preventDefault();
+  e.stopPropagation();
+  if(showingTitle?.phase==='hold')startTitleFade();
+});
+function startTitleFade(){
+  showingTitle.phase='out';
+  showingTitle.elapsed=0;
+  titleLayer.dataset.phase='out';
+}
+function updateCenterTitle(dt){
+  const q=state.announcements;
+  if(!showingTitle&&!q.pending.length)return;
+  if(!canShowCenterTitle()){
+    titleLayer.hidden=true;
+    return;
+  }
+  if(!showingTitle){
+    const item=q.pending[0],title=$('centerTitle');
+    const [headline,sub]=item.act?STORY_ACTS[item.act-1]:
+      [OMENS[item.id].icon+' '+OMENS[item.id].name,'第'+item.day+'天 · 潮讯'];
+    title.firstElementChild.textContent=headline;
+    title.lastElementChild.textContent=sub;
+    showingTitle={phase:'in',elapsed:0};
+  }
+  titleLayer.hidden=false;
+  const current=showingTitle;
+  current.elapsed+=dt;
+  if(current.phase==='in' && current.elapsed>=.45){
+    current.phase='hold';current.elapsed=0;
+    const item=q.pending.shift();
+    if(item.act)q.acts.push(item.act);
+    else q.omenDay=item.day;
+    save();
+  }else if(current.phase==='hold' && current.elapsed>=3.2)startTitleFade();
+  else if(current.phase==='out' && current.elapsed>=.5){
+    showingTitle=null;titleLayer.hidden=true;return;
+  }
+  titleLayer.dataset.phase=current.phase;
+  titleLayer.style.opacity=current.phase==='in'?current.elapsed/.45:current.phase==='out'?1-current.elapsed/.5:1;
+}

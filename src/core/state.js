@@ -16,6 +16,7 @@ const state = {
   up:  {hull: 1, sail: 1, crew: 2, tools: 1, cannon: 0},
   housing: {legacy: 0, growthT: 0},
   tech: {researched: {}, active: null, progress: 0},
+  announcements: {acts:[], omenDay:0, pending:[]},
   garrisonGuide: {started:false, productionSeen:false, done:false, skipped:false},
   nextIslandGuide: {target:null, seen:[]},
   labGuide: {unlocked: false, active: false, done: false, skipped: false, step: 0, houseUpgraded: false},
@@ -42,7 +43,7 @@ const TUTORIAL_GATHER = 3;
 const tutorial = {active: !HAS_SAVE_AT_BOOT, step: 0, done: HAS_SAVE_AT_BOOT, skipped: false,
   target: null, panTried: false, gathered: {wood:0, stone:0}};
 const story = {seen: HAS_SAVE_AT_BOOT};
-let loreOpen = false, prologuePage = 0, lastStoryAct = 0;
+let loreOpen = false, prologuePage = 0;
 let tutorialBuoy = null, tutorialFadeT = 0, tutorialUiSig = '';
 let suppressSave = false; // 重新开局/沉船重开时禁止自动保存，避免 beforeunload 把旧存档又写回去
 let autoNav = null, navGrid = null;

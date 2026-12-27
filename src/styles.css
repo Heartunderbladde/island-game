@@ -901,3 +901,12 @@ body.inCave #wrap{visibility:hidden}
   .mobile-ui #stage :is(#tutorialPanel,#labGuidePanel,#garrisonGuidePanel){
     left:calc(var(--supplies) + 14px);top:max(5px,env(safe-area-inset-top));right:auto;width:calc(100vw - var(--supplies) - 110px)}
 }
+
+/* 报幕层只接住场景点按。摇杆、地图和功能栏保持独立。 */
+#announcementLayer{position:fixed;inset:0;z-index:9;touch-action:none}
+#announcementLayer:not([hidden]){display:grid;place-items:center}
+#centerTitle{width:min(90vw,800px);padding:clamp(18px,3vh,40px) 12px;text-align:center;
+  background:#000e;border-block:2px solid #bba362;line-height:1.5}
+#centerTitle strong{display:block;color:var(--ui-brass);font-size:clamp(27px,4.2vw,64px);letter-spacing:.08em}
+#centerTitle span{font-size:clamp(16px,1.85vw,28px);color:#edf6ff}
+.mobile-ui #announcementLayer:not([hidden])~#banner{top:32%}

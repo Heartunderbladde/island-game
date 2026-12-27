@@ -36,6 +36,7 @@ function save(){
       prio: prio, goal: goal, won: state.won, ev: ev, finalWon: state.finalWon,
       tutorial: {version: 4, step: tutorial.step, done: tutorial.done, skipped: tutorial.skipped,
         target: tutorial.target, gathered: tutorial.gathered}, storySeen: story.seen,
+      announcements: state.announcements,
       garrisonGuide: state.garrisonGuide,
       nextIslandGuide: state.nextIslandGuide,
       labGuide: {unlocked: state.labGuide.unlocked, active: state.labGuide.active, done: state.labGuide.done,
@@ -292,6 +293,7 @@ function load(){
       seen:Array.isArray(next?.seen)?[...new Set(next.seen.filter(validIndex))]:[]
     };
     if(state.nextIslandGuide.target!==null)islands[next.target].known=true;
+    restoreAnnouncements(d.announcements);
     restoreSeaTrail(d.seaTrail);
   }catch(e){console.error('存档恢复中断',e)}
 }

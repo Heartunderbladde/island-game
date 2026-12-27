@@ -14,6 +14,7 @@ function loop(ts){
     if(over||boarding||caveRun||!canObserveIsland())endObservation(false);
   }
 
+  updateCenterTitle(dt);
   if(over){
     SFX.bossMusic(false);
     SFX.updateBgm(0.05);
@@ -102,7 +103,6 @@ function loop(ts){
   updatePopulation(dt);
   updateQuests();
   updateResearch(dt);
-  updateTorch(dt);
   checkGoal();
   updateCaveCooldowns(dt);
   for(let i=wake.length-1; i>=0; i--){

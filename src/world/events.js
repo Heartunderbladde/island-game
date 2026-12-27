@@ -72,6 +72,7 @@ function rollOmen(){
   ev.lastOmenId = ev.omenId;
   ev.omenId = weightedPick(w);
   ev.omenDay = day;
+  queueOmenTitle();
   save();
 }
 

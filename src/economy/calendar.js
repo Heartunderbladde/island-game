@@ -58,7 +58,6 @@ function dayRollover(){
     msg += ' · 昨日升级×' + dayUpgrades + ' 奖励 木/石/纤维 各+' + bonus;
   }
   rollOmen();
-  if(ev.omenId) msg += ' · 🧭今日潮讯：' + OMENS[ev.omenId].icon + OMENS[ev.omenId].name;
   banner(msg);
   dayGained = {wood:0, stone:0, fiber:0, food:0, water:0};
   dayUpgrades = 0;
@@ -97,5 +96,3 @@ function consume(dt){
   while(eatAcc >= 1){ eatAcc--; if(state.res.food > 0) state.res.food--; }
   while(drinkAcc >= 1){ drinkAcc--; if(state.res.water > 0) state.res.water--; }
 }
-// 保留主循环接口，夜间停工不再消耗木材。
-function updateTorch(){}
