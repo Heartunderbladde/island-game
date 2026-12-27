@@ -42,7 +42,7 @@ module.exports=async({run,shot})=>{
       }
     }
     for(const [clock,dark] of [[.049,true],[.05,false],[.72,false],[.721,true]]){
-      dayTime=clock;check(isNight()===dark && DAY_LEN===120,'unchanged game clock');
+      dayTime=clock;check(isNight()===dark && DAY_LEN===180,'three-minute day, same light thresholds');
     }
     const o=startingIsland,p=o.jetty.landing;
     Object.assign(boat,islandShorePoint(o,o.x,o.y,12));

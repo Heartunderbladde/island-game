@@ -1,7 +1,7 @@
 // ================= 岛屿再生 / 消耗 =================
 // ---- 日历 / 昼夜 ----
 // day / dayTime 已在上方提前声明（load() 会引用）
-const DAY_LEN = 120; // 秒/天
+const DAY_LEN = 180; // 秒/天
 let dayGained = {wood:0, stone:0, fiber:0, food:0, water:0};
 let dayUpgrades = 0;
 function isNight(){ return dayTime > 0.72 || dayTime < 0.05; } // 白天约为夜晚2倍
@@ -81,8 +81,9 @@ function dayRollover(){
 function updateTime(dt){
   state.stats.time += dt;
   dayTime += dt / DAY_LEN;
-  if(dayTime >= 1){
-    dayTime -= 1;
+  // 分帧累加可能使整天略小于 1（例如连续 180 次推进 1 秒）。
+  if(dayTime >= 1-1e-12){
+    dayTime = Math.max(0,dayTime-1);
     day++;
     dayRollover();
   }
