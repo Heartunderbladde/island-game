@@ -30,22 +30,20 @@ body.captain-control #game{cursor:crosshair;}
 .dim{color:var(--ui-muted);}
 
 /* ---------- HUD ---------- */
-#hud{top:9px;left:10px;pointer-events:none;width:min(67%,1080px);padding:6px 8px;anchor-name:--hud;}
-#hud .hudRow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;pointer-events:auto;}
-#hud .hudRow+.hudRow{border-top:1px solid var(--ui-rule);margin-top:4px;padding-top:4px;}
-.hudLabel{width:46px;padding-left:5px;border-left:2px solid var(--ui-gold);color:var(--ui-gold);
-  font-size:.9em;font-weight:700;letter-spacing:.08em;}
-#hud .resourceBox{flex:1;justify-content:space-between;min-height:32px;font-weight:600;font-size:1em;}
-#hud .resourceBox b{font-size:1.26em;line-height:1.35;}
-#hud .statusRow .chip{background:none;border:0;border-right:1px solid var(--ui-rule);padding:0 7px 0 4px;
-  font-size:.97em;line-height:1.45;}
-#hud .statusRow b{color:var(--ui-text);}
-#hud .hullLabel{color:#ffaea4;}
+#stage{--supplies:clamp(160px,13vw,205px)}
+#hud{position:absolute;top:9px;left:10px;z-index:10;pointer-events:none;width:var(--supplies);
+  font-size:clamp(14px,1.18vw,18px);font-variant-numeric:tabular-nums;anchor-name:--hud}
+#hud,#weather{text-shadow:-1px -1px #071626,1px -1px #071626,-1px 1px #071626,1px 1px #071626,0 2px #071626}
+#hud button{pointer-events:auto}
+#hud .resourceRow{display:grid;gap:2px}
+#hud .resourceBox{justify-content:space-between;font-weight:600;font-size:1.06em;line-height:1.45;
+  --res-light:color-mix(in srgb,var(--res-color) 48%,white);border-left-color:var(--res-color)}
+#hud .resourceBox b{font-size:1.18em;line-height:1.35;}
+#hungerWarn{color:var(--ui-warn);font-weight:700;font-size:.9em}
+#hungerWarn:empty{display:none}
 #captainRest{color:var(--ui-text);font-size:13px;margin:4px 0}
 #captainRest .bar{height:5px;margin:2px 0 0}
 #captainRest .bar i{background:#9fe08a}
-#crewDetail{font-weight:400;color:var(--ui-dim);}
-#omenInfo:empty,#hungerWarn:empty{display:none;}
 #hud .warn{color:var(--ui-bad);font-weight:700;}
 /* 船体漏水：屏幕边缘红光脉冲，提醒玩家按3/点修；打开面板时仍不遮挡可读性 */
 #leakOverlay{position:fixed;inset:0;z-index:9;pointer-events:none;opacity:0;
@@ -54,11 +52,8 @@ body.captain-control #game{cursor:crosshair;}
   transition:opacity .25s ease;will-change:opacity;}
 #leakOverlay.on{opacity:1;animation:leakScreenPulse 1.1s ease-in-out infinite;}
 @keyframes leakScreenPulse{0%,100%{opacity:.42;}50%{opacity:1;}}
-#hud #leakWarn.warn{display:inline-block;animation:leakTextPulse 1.1s ease-in-out infinite;text-shadow:0 0 8px rgba(255,80,70,.9);}
-@keyframes leakTextPulse{0%,100%{opacity:.55;}50%{opacity:1;}}
 @media (prefers-reduced-motion: reduce){
   #leakOverlay.on{animation:none;opacity:1;}
-  #hud #leakWarn.warn{animation:none;}
   #banner{transition:none;}
   #prompt{transition:none;}
 }
@@ -70,7 +65,7 @@ body.captain-control #game{cursor:crosshair;}
 .item{cursor:pointer;pointer-events:auto;}
 .item:hover{border-color:var(--ui-gold);}
 .item.zero{color:#5a6a7a;border-color:#2a3a4a;cursor:default;}
-#weather{color:var(--ui-info);}
+#weather{grid-column:1/-1;text-align:right;margin-top:4px;font-weight:600;line-height:1.5;font-size:clamp(14px,1.1vw,18px)}
 #navInfo{color:var(--ui-info);}
 #omenInfo{color:var(--ui-warn);}
 #hungerWarn{color:var(--ui-bad);font-weight:600;}
@@ -123,7 +118,7 @@ button:not(:disabled):hover{background:#3a86c8;border-color:var(--ui-gold);}
 .portIcon{height:1.25em;width:auto;vertical-align:-.23em;image-rendering:pixelated;pointer-events:none;}
 .portIcon.leaf{margin-right:.15em;}
 .portIcon.crown{height:1em;vertical-align:-.1em;}
-#hud .resourceBox,#dockPanel .resourceBox,.birthCost{
+#dockPanel .resourceBox{
   --res-light:color-mix(in srgb,var(--res-color) 48%,white);
   background:color-mix(in srgb,var(--res-color) 10%,#071626);
   border:1px solid color-mix(in srgb,var(--res-color) 58%,#15304a);
@@ -142,13 +137,6 @@ button:not(:disabled):hover{background:#3a86c8;border-color:var(--ui-gold);}
 .resourceBox .num span{color:var(--ui-dim);font-weight:400;}
 .resourceBox .bar,.housingSummary .bar{background:#061321;border-color:#42647e;height:10px;}
 .resourceBox .bar i{background:var(--res-color);border-top:1px solid var(--res-light);}
-.mobile-ui #hud .chip.resourceBox{padding:0 2px;border-left-width:2px;}
-@media(max-width:540px){
-  .mobile-ui #hud .resourceRow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));}
-  .mobile-ui #hud .resourceBox{flex-direction:column;gap:0;font-size:clamp(10px,3vw,12px);line-height:1.5;}
-  .mobile-ui #hud #hungerWarn{grid-column:1/-1;}
-  .mobile-ui #hud #hungerWarn:empty{display:none;}
-}
 .mobile-ui #dockPanel .resourceBox{min-height:38px;font-size:13px;padding-inline:6px;}
 .mark{width:1.1em;text-align:center;flex:none;}
 .mark.normal{color:#6a8aa8;}
@@ -259,25 +247,17 @@ button:not(:disabled):hover{background:#3a86c8;border-color:var(--ui-gold);}
 .guardControls select{min-width:0;width:100%}
 .guardControls label select{grid-column:2/-1}
 #dockPanel .garrisonActions .cardInfoBtn{position:static;flex:none;scroll-margin-block:54px}
-#dockPanel .housingSummary,#upPanel .housingSummary{
-  background:var(--ui-card-2);border:1px solid #8b825d;border-left:3px solid var(--ui-gold);
-  padding:6px 10px 9px;border-radius:0;color:var(--ui-text);font-weight:400;font-variant-numeric:tabular-nums;
-}
-.housingSummary .compactHead{gap:4px 9px;justify-content:space-between;padding-right:42px;}
-.housingSummary .buildingThumb{width:42px;height:30px;}
-.housingSummary strong{font-size:1.15em;color:var(--ui-brass);}
-.housingCount{flex:auto;text-align:center;font-size:1.12em;font-weight:700;white-space:nowrap;}
-.housingCount b{font-size:1.45em;line-height:1.3;}
-.housingSummary .compactHead .tag{font-size:clamp(12px,.92em,16px);padding:1px 6px;}
-.housingSummary .tag.ok{background:#122f2e;border-left:2px solid var(--ui-good);}
-.housingSummary .tag.ok::before{content:"▲ ";}
-.housingSummary .tag.lock{color:var(--ui-warn);border-color:#9a815a;background:#352d25;}
-.birthLine{display:flex;align-items:center;flex-wrap:wrap;gap:4px 7px;margin:5px 0;font-size:clamp(12px,.95em,16px);}
-.birthCost{border-left-width:2px;padding:0 5px;white-space:nowrap;}
-.birthCost b{font-size:1.1em;}
-.birthTime{margin-left:auto;white-space:nowrap;}
-.housingSummary .bar i{background:var(--ui-good);border-top:1px solid #d5f4b2;}
-.panel .housingSummary [data-house-plan]{margin-top:6px;border-color:var(--ui-gold);color:var(--ui-brass);font-size:13px;padding:3px 6px}
+#housingHud{margin-top:6px;font-size:.92em;line-height:1.5;font-weight:600}
+.housingHead,.birthLine,.birthTime{display:flex;align-items:center;justify-content:space-between;gap:2px}
+.housingHead{color:var(--ui-brass);font-size:1.14em}
+.housingHead button{color:var(--ui-info);width:30px;min-height:28px;padding:0;font-size:16px}
+#housingState{color:var(--ui-warn)}
+#housingState.growing{color:var(--ui-good)}
+.birthCost{--res-light:color-mix(in srgb,var(--res-color) 48%,white);white-space:nowrap}
+.birthCost .resName{display:inline-flex;align-items:center;vertical-align:middle}
+.housingSummary .bar{height:7px;margin:4px 0}
+.housingSummary .bar i{background:var(--ui-good)}
+.housingSummary [data-house-plan]{width:100%;min-height:30px;border-color:var(--ui-gold);color:var(--ui-brass);font-size:inherit;padding:2px}
 #dockPanel .compactCard:has([data-b="house"]):focus-within{border-left-color:var(--ui-gold);background:#203952}
 .gearCard{display:flex;align-items:center;gap:10px;background:var(--ui-card);
   border:1px solid var(--rar,#365f85);border-radius:6px;padding:7px 10px;margin:5px 0;}
@@ -446,7 +426,6 @@ select:disabled{color:#93a6b4;background:#263442;}
 ::-webkit-scrollbar-thumb:hover{background:var(--ui-gold);}
 ::-webkit-scrollbar-track{background:#0d243a;}
 @media(max-width:700px){
-  .hudLabel{display:none;}
   .gearAssign{width:100%;margin-left:0;}
 }
 
@@ -582,18 +561,12 @@ body.mobile-ui #game{touch-action:none;cursor:crosshair;}
 body.mobile-ui .panel{touch-action:pan-y;user-select:text;-webkit-user-select:text;}
 .mobile-ui #wrap{height:100dvh;}
 body.mobile-ui :is(.panel,#cardInfo,#captainNamePanel,#partyDialog,#mMenuPanel){--rim:6px;}
-.mobile-ui #hud{position:fixed;top:max(5px,env(safe-area-inset-top));left:max(5px,env(safe-area-inset-left));
-  width:calc(100vw - 101px);padding:4px;font-size:12px;line-height:1.3;z-index:20;}
-.mobile-ui #hud .hudRow{gap:2px;}
-.mobile-ui #hud .chip{padding:0 4px;font-size:10.5px;line-height:1.4;}
-.mobile-ui #hud .statusRow{justify-content:space-between;}
-.mobile-ui #hud .statusRow .chip{font-size:clamp(10px,3.1vw,13px);padding:0 3px;}
-.mobile-ui #hud #weather{border:0;}
-.mobile-ui #hud .hudLabel,.mobile-ui #popGrowth,.mobile-ui #actInfo,.mobile-ui #omenInfo,.mobile-ui #crewDetail{display:none!important;}
-.mobile-ui #hud .resourceBox{min-width:0;}
-.mobile-ui #hungerWarn{font-size:10px;display:block;width:100%;}
-/* 给教程留出原有位置，触屏菜单仍提供所有快捷操作。 */
-body:not(.mobile-ui) #stage:has(:is(#tutorialPanel,#labGuidePanel,#garrisonGuidePanel)[style*="display: block"]) #hud{max-width:50%;}
+.mobile-ui #stage{--supplies:125px}
+.mobile-ui #hud{position:fixed;top:max(5px,env(safe-area-inset-top));left:max(6px,env(safe-area-inset-left));font-size:13px;z-index:20}
+.mobile-ui #hud .resourceRow{gap:0}
+.mobile-ui #housingHud{font-size:12px;line-height:1.42;margin-top:3px}
+.mobile-ui .housingHead button{min-height:32px;width:32px}
+.mobile-ui #weather{font-size:12px;line-height:1.45}
 .mobile-ui #mapWrap{position:fixed;top:max(4px,env(safe-area-inset-top));right:max(4px,env(safe-area-inset-right));width:86px;}
 .mobile-ui #mapNorth{grid-row:auto;font-size:10px;padding:1px 4px;}
 .mobile-ui #mapCaption,.mobile-ui #navInfo,.mobile-ui #mapLegend{display:none!important;}
@@ -629,10 +602,6 @@ body:not(.mobile-ui) #stage:has(:is(#tutorialPanel,#labGuidePanel,#garrisonGuide
 .mobile-ui .panel>h3{top:-8px;margin:-8px -6px 8px;padding:10px 44px 9px 8px;min-height:48px;font-size:18px;}
 .mobile-ui #eventPanel .evHead{margin:-9px -10px 8px;font-size:16px;flex-wrap:wrap;}
 .mobile-ui .panel>.closeX:first-child{top:-1px;margin:-1px 1px -40px 0;}
-.mobile-ui .housingSummary .buildingThumb{width:32px;height:25px;}
-.mobile-ui .housingSummary .compactHead{gap:5px;padding-right:39px;}
-.mobile-ui .housingSummary .housingCount{font-size:15px;}
-.mobile-ui .birthLine{gap:5px;}
 .mobile-ui #dockPanel .garrisonActions button{min-height:39px;}
 .mobile-ui .panelHint{display:none;}
 .mobile-ui .closeX{width:34px;min-width:34px;height:32px;min-height:32px;top:8px;right:8px;font-size:20px;line-height:1;border-radius:6px;background:rgba(7,22,38,.96);border-color:var(--ui-line);z-index:8;}
@@ -697,7 +666,6 @@ body:not(.mobile-ui) #stage:has(:is(#tutorialPanel,#labGuidePanel,#garrisonGuide
 .mobile-ui #mBackdrop.show{display:block;}
 
 @media (max-height:500px) and (orientation:landscape){
-  .mobile-ui #hud{width:min(56vw,480px);padding:3px 4px;}
   .mobile-ui #mapWrap{width:80px;}
   .mobile-ui #tutorialPanel{top:calc(max(4px,env(safe-area-inset-top)) + 84px);width:min(38vw,270px);max-height:84px;font-size:11px;}
   .mobile-ui #touchStick{width:90px;height:90px;left:max(8px,env(safe-area-inset-left));bottom:max(6px,env(safe-area-inset-bottom));}
@@ -927,4 +895,9 @@ body.inCave #wrap{visibility:hidden}
 @media(max-height:500px) and (orientation:landscape){
   .mobile-ui #mMenuPanel{width:calc(100vw - 225px);bottom:10px;max-height:calc(100dvh - 20px)}
   .mobile-ui #mMenuBtn{left:135px;bottom:12px}
+}
+
+@media(orientation:portrait){
+  .mobile-ui #stage :is(#tutorialPanel,#labGuidePanel,#garrisonGuidePanel){
+    left:calc(var(--supplies) + 14px);top:max(5px,env(safe-area-inset-top));right:auto;width:calc(100vw - var(--supplies) - 110px)}
 }

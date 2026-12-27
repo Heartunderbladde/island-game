@@ -49,7 +49,7 @@ function updateDockPanel(force){
     duties.text,duties.job?.phase,o.buildings.indexOf(duties.job?.building),o.stock,
     o.buildings.map(b => [b.type,b.level||1,Math.ceil(b.hp||0),!!b.ruined,!!b.construction,b.pos]), o.dock, o.smithy, o.armory,
     cargoSignature(),
-    state.res, state.tech.researched, state.up.cannon, state.up.crew, forgeReqOk(1), forgeReqOk(2), Math.floor(state.housing.growthT), goal]);
+    state.res, state.tech.researched, state.up.cannon, state.up.crew, forgeReqOk(1), forgeReqOk(2), goal]);
   if(!force && sigNow === dockSig) return;
   dockSig = sigNow;
   let html = '<button class="closeX" id="dockClose" title="关闭面板 (Esc)">×</button>' +
@@ -103,7 +103,6 @@ function updateDockPanel(force){
     const hint = goalBlockHint(target.cost);
     if(hint) html += '<div class="cardSub">'+hint+'</div>';
   }
-  html+=housingSummary('card');
   if(!o.guardian)html+=caveButton;
   html += '<div class="secTitle">已建建筑　' + o.buildings.length + ' 座</div>' +
     (o.buildings.length && o.garrison <= 0 ? '<div class="tip">生产建筑需驻守；房屋除外</div>' : '');
@@ -159,7 +158,8 @@ function focusHousePlan(){
   target?.focus({preventScroll:true});
   return target?.closest('.compactCard');
 }
-for(const panel of [$('dockPanel'),$('upPanel')])panel.addEventListener('click',e=>{
+bindCardInfo($('housingHud'),housingInfoCard);
+$('housingHud').addEventListener('click',e=>{
   if(!e.target.closest('[data-house-plan]'))return;
   e.stopPropagation();
   if(!state.docked){banner('停靠岛屿后建造');return}
@@ -170,18 +170,25 @@ for(const panel of [$('dockPanel'),$('upPanel')])panel.addEventListener('click',
   updateDockPanel(true);
   focusHousePlan()?.scrollIntoView({block:'center'});
 });
-function housingSummary(classes){
-  const {cap,reason,cost,progress}=populationStatus();
-  const shortcut=reason==='住房已满'&&crewCount()<POPULATION_CAP?
-    '<button type="button" data-house-plan aria-controls="dockPanel">去建造居民房屋</button>':'';
-  const birthCost=k=>'<span class="birthCost" style="--res-color:'+RES_COLOR[k]+'">'+resourceLabel(k)+' <b>'+cost[k]+'</b></span>';
-  return '<div class="'+classes+' housingSummary"><div class="compactHead">'+
-    buildingThumbnail('house')+'<strong>人口与住房</strong>'+
-    '<span class="housingCount"><b>'+crewCount()+'</b> / '+cap+'</span>'+
-    '<span class="tag '+(reason==='增长中'?'ok':'lock')+'">'+reason+'</span>'+cardInfoButton('housing','人口与住房')+'</div>'+
-    '<div class="birthLine">下次出生 '+birthCost('food')+' + '+birthCost('water')+
-    '<span class="birthTime">'+Math.floor(state.housing.growthT)+' / '+GROWTH_PERIOD+' 秒</span></div>'+
-    '<div class="bar"><i style="width:'+Math.min(100,progress*100).toFixed(0)+'%"></i></div>'+shortcut+'</div>';
+function updateHousingHud(){
+  const hud=$('housingHud'),{cap,reason,cost,progress}=populationStatus();
+  if(!hud.childElementCount){
+    const birthCost=k=>'<span class="birthCost" style="--res-color:'+RES_COLOR[k]+'">'+
+      resourceLabel(k)+' <b id="birth-'+k+'"></b></span>';
+    hud.innerHTML='<div class="housingHead"><strong id="housingCount"></strong>'+
+      cardInfoButton('housing','人口与住房')+'</div><b id="housingState"></b>'+
+      '<div class="birthTime">下次出生 <span id="birthTime"></span></div>'+
+      '<div class="birthLine">'+birthCost('food')+birthCost('water')+'</div>'+
+      '<div class="bar"><i></i></div>'+
+      '<button type="button" data-house-plan aria-controls="dockPanel">去建造居民房屋</button>';
+  }
+  setTxt($('housingCount'),'人口 '+crewCount()+'/'+cap);
+  setTxt($('housingState'),reason);
+  $('housingState').classList.toggle('growing',reason==='增长中');
+  for(const k of ['food','water'])setTxt($('birth-'+k),String(cost[k]));
+  setTxt($('birthTime'),Math.floor(state.housing.growthT)+'/'+GROWTH_PERIOD+' 秒');
+  hud.querySelector('.bar i').style.width=Math.min(100,progress*100).toFixed(1)+'%';
+  hud.querySelector('[data-house-plan]').hidden=reason!=='住房已满'||crewCount()>=POPULATION_CAP;
 }
 function housingRules(){
   const n=crewCount(),{cap,reason,cost}=populationStatus();
@@ -278,7 +285,6 @@ bindCardInfo($('dockPanel'),key=>{
   const o=state.docked;
   if(!o)return;
   const [type,id]=key.split(':');
-  if(type==='housing')return housingInfoCard();
   if(type==='garrison')return garrisonInfoCard(o);
   if(type==='built')return o.buildings[id]&&builtCard(o,id);
   if(type==='workshop')return workshopCard(o,id);

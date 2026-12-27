@@ -31,11 +31,10 @@ function updateHUD(){
   $('rFood').className  = hungry()  ? 'warn' : '';
   $('rWater').className = thirsty() ? 'warn' : '';
   $('hungerWarn').textContent = hungry() || thirsty() ? ' ⚠ 缺' + (hungry()?'食物':'') + (hungry()&&thirsty()?'和':'') + (thirsty()?'水':'') + '，采集变慢' : '';
-  $('omenInfo').textContent = ev.omenId ? '🧭 ' + OMENS[ev.omenId].icon + OMENS[ev.omenId].name : '';
   const cloudy=overcastWeather();
   const phase=cloudy?(isNight()?'夜间 ':'白昼 '):(isNight()?'🌙':'☀');
   const forecast=weather==='sunny'?(cloudy?'阴天':'晴朗'):WEATHER_CN[weather];
-  $('weather').textContent = forecast + windHudStatus() + ' · ' + phase + '第' + day + '天' +
+  $('weather').textContent = phase + '第' + day + '天 · ' + forecast + windHudStatus() +
     (bossStormT > 0 ? ' ⛈风暴' + Math.ceil(bossStormT) + 's' : '') +
     (boatStatus.slowT > 0 ? ' 🌊减速' + Math.ceil(boatStatus.slowT) + 's' : '') +
     (boatStatus.rootT > 0 ? ' 🪝缠绕' + Math.ceil(boatStatus.rootT) + 's' : '') +
@@ -64,24 +63,9 @@ function updateHUD(){
   keg.className = 'chip item' + (state.items.keg ? '' : ' zero');
   fix.className = 'chip item' + (repair.canPatch ? '' : ' zero');
   fix.title = repair.label+' · 按 3 堵漏，优先消耗修理包。停靠后每秒用 1 木材恢复 2 耐久。';
-  const hpEl = $('hullHp');
-  hpEl.textContent = Math.ceil(boat.hp) + '/' + maxHp();
-  hpEl.className = boat.hp < maxHp()*0.3 ? 'warn' : '';
-  $('leakWarn').textContent = boat.leak ? (mobileMode ? ' ⚠漏水(菜单堵漏)' : ' ⚠漏水(按3堵漏)') : '';
-  $('leakWarn').className = boat.leak ? 'warn' : '';
   const leakOverlayEl = $('leakOverlay');
   if(leakOverlayEl) leakOverlayEl.classList.toggle('on', !!boat.leak && !over);
-  setTxt($('crewTotal'),crewCount() + '/' + housingCap());
-  let crewTxt = '　船上 ' + activeCrew();
-  if(totalGarrison()) crewTxt += ' · 驻守' + totalGarrison();
-  if(ships.length) crewTxt += ' · 货船' + ships.length;
-  setTxt($('crewDetail'),crewTxt);
-  const ps=populationStatus(),pg=$('popGrowth');
-  const upkeep=`每人每50秒吃1食物、每36秒喝1水（全部${crewCount()}人口核算）`;
-  $('crewN').title=upkeep;
-  pg.textContent=ps.reason==='增长中'?'新居民 '+Math.floor(state.housing.growthT)+'/'+GROWTH_PERIOD+'s':ps.reason;
-  pg.className='chip'+(ps.reason==='增长中'?' ok':' bad');
-  pg.title=`下次出生：食物${ps.cost.food} + 水${ps.cost.water}，每增加1人两项各+1；`+upkeep;
+  updateHousingHud();
   const intelReady = hasTech('telescope') || ships.length>0;
   const cargoLabel=ships.length?(hasTech('telescope')?'⛵ 货运/岛情':'⛵ 货运'):'';
   setTxt($('btnIntel'),cargoLabel||'🔭 情报');

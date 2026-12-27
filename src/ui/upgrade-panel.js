@@ -108,7 +108,6 @@ function voyageInfoCard(){
     relicHtml+trophyHtml};
 }
 bindCardInfo($('upPanel'),key=>{
-  if(key==='housing')return housingInfoCard();
   if(key==='voyage')return voyageInfoCard();
   const [type,k]=key.split(':');
   if(type==='ship'&&UP_INFO[k])return upgradeCard(k);
@@ -122,7 +121,7 @@ function hullRepairRow(){
 }
 function renderUpPanel(force){
   const cannonHint = tutorial.active && tutorial.step===5 && !state.up.cannon ? tutorialCannonHint(true) : '';
-  const sig = JSON.stringify(state.res) + JSON.stringify(state.up) + JSON.stringify(state.items) + JSON.stringify(state.relics) + JSON.stringify(state.tech.researched) + goal + housingCap() + Math.floor(state.housing.growthT) + cannonHint + '|' + Math.floor(boat.hp) + '/' + maxHp() + boat.leak;
+  const sig = JSON.stringify(state.res) + JSON.stringify(state.up) + JSON.stringify(state.items) + JSON.stringify(state.relics) + JSON.stringify(state.tech.researched) + goal + cannonHint + '|' + Math.floor(boat.hp) + '/' + maxHp() + boat.leak;
   if(!force && $('upPanel')._uiPointerDown) return;
   if(!force && sig === upSig) return;
   upSig = sig;
@@ -130,13 +129,12 @@ function renderUpPanel(force){
   const relics=Object.values(state.relics).reduce((sum,n)=>sum+n,0);
   const mileBar='<div class="compactHead voyageSummary"><span>'+(nm?'下一里程碑 · 人口 '+nm.crew:'人口里程碑已完成')+'</span>'+
     '<span>遗物 '+relics+'</span><span>潮汐密钥 '+trophyCount()+'/4</span>'+cardInfoButton('voyage','航行进度、遗物与潮汐密钥')+'</div>';
-  const housingHtml=housingSummary(mobileMode?'upMetaCompact':'milestoneBar');
   const upCardsHtml='<div class="upCardsWrap">'+Object.keys(UP_INFO).map(k=>compactCard(upgradeCard(k))).join('')+'</div>';
   $('upPanel').innerHTML =
     '<button class="closeX" id="upClose">×</button>' +
     '<h3>⚓ 船只升级<span class="panelHint">U / Esc</span></h3>' +
-    (mobileMode ? upCardsHtml + housingHtml + mileBar
-      : mileBar + housingHtml + upCardsHtml) +
+    (mobileMode ? upCardsHtml + mileBar
+      : mileBar + upCardsHtml) +
     '<div class="tip dim">📅 第' + day + '天 · 道具栏 ' + itemCount() + '/' + itemSlots() + '</div>' +
     '<div class="btnRow"><button id="btnTechUp">方舟蓝图</button><button id="btnReset" style="border-color:#ff8f8f;color:#ff8f8f">重新开局</button></div>';
   $('upPanel').querySelectorAll('button[data-k]').forEach(b =>

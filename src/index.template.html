@@ -26,26 +26,17 @@ body.observing #stage > :not(#game){visibility:hidden!important}
   <div id="stage">
     <canvas id="game" width="960" height="540"></canvas>
     <div id="leakOverlay" aria-hidden="true"></div>
-    <div id="hud" class="panel">
+    <div id="hud">
       <div class="hudRow resourceRow">
-        <span class="hudLabel">物资</span>
-        <span class="chip resourceBox" data-resource="wood"><b id="rWood">0</b></span>
-        <span class="chip resourceBox" data-resource="stone"><b id="rStone">0</b></span>
-        <span class="chip resourceBox" data-resource="fiber"><b id="rFiber">0</b></span>
-        <span class="chip resourceBox" data-resource="food"><b id="rFood">0</b></span>
-        <span class="chip resourceBox" data-resource="water"><b id="rWater">0</b></span>
+        <span class="resourceBox" data-resource="wood"><b id="rWood">0</b></span>
+        <span class="resourceBox" data-resource="stone"><b id="rStone">0</b></span>
+        <span class="resourceBox" data-resource="fiber"><b id="rFiber">0</b></span>
+        <span class="resourceBox" data-resource="food"><b id="rFood">0</b></span>
+        <span class="resourceBox" data-resource="water"><b id="rWater">0</b></span>
         <span id="hungerWarn"></span>
       </div>
+      <div id="housingHud" class="housingSummary"></div>
       <div id="captainRest" hidden><span id="captainRestText"></span><div class="bar"><i></i></div></div>
-      <div class="hudRow statusRow">
-        <span class="hudLabel">航行</span>
-        <span class="chip"><span class="hullLabel">♥ 耐久</span> <b id="hullHp">40/40</b><span id="leakWarn"></span></span>
-        <span class="chip">人口 <b id="crewN"><span id="crewTotal">2/2</span><span id="crewDetail"></span></b></span>
-        <span class="chip" id="popGrowth">住房已满</span>
-        <span class="chip" id="weather">☀ 晴朗</span>
-        <span class="chip gold" id="actInfo">第一幕·余潮</span>
-        <span class="chip" id="omenInfo"></span>
-      </div>
     </div>
     <button id="mMenuBtn" aria-expanded="false" aria-controls="mMenuPanel">功能栏 <kbd>Tab</kbd></button>
     <nav id="mMenuPanel" aria-label="功能栏">
@@ -94,6 +85,7 @@ body.observing #stage > :not(#game){visibility:hidden!important}
       <span class="chip" id="navInfo"></span>
       <button id="mapMode" title="切换全图 / 跟随">跟随</button>
       <button id="expandMap" type="button" title="展开地图 (M)" aria-keyshortcuts="M" aria-haspopup="dialog" aria-controls="bigMap">展开地图</button>
+      <div id="weather"></div>
       <div id="mapLegend"><span>◆ 守卫洞穴</span><span>✓ 已封印</span><span>♛ 方舟之心</span><span>▲ 你</span><span>● 海盗</span><span>□ 宝箱</span></div>
     </div>
     <div id="prompt"></div>
@@ -112,6 +104,7 @@ body.observing #stage > :not(#game){visibility:hidden!important}
     <div id="prologuePanel" class="panel" style="display:none"><h3>大融冰 · 序章</h3><div id="prologueText"></div><div class="btnRow"><button id="prologueNext">继续</button><button id="prologueSkip" class="btnMini">跳过</button></div></div>
     <button id="btnInputMode" title="切换触屏手游界面 / 键鼠界面">📱 触屏</button>
     <div id="help">WASD / 方向键 移动 · E 停靠/起航 · Esc 关闭面板 · 滚轮 指针缩放 · Tab 功能栏 · 左键/空格 攻击 · F 或点近海漂浮箱抛套索 · 1/2/3 使用道具</div>
+    <span id="actInfo" hidden></span>
     <div id="banner"></div>
     <div id="floatLayer"></div>
     <div id="worldPromptLayer" aria-label="场景交互提示"></div>

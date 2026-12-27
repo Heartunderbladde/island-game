@@ -28,9 +28,9 @@ module.exports = async (ctx) => {
     state.res.wood=1;key(false);
     check(boat.hp===max-25 && !state.res.wood && !useFixkit(),"use remaining wood");
     setMobileMode(true);
-    boat.hp=max-3;boat.leak=true;state.res.wood=10;updateMobileHud();
-    check(!$("mFix").disabled && $("mFix").textContent.includes("2木"),"mobile wood shortcut");
-    $("mFix").click();
+    boat.hp=max-3;boat.leak=true;state.res.wood=10;updateHUD();toggleFunctionBar();
+    check(!$("itFix").disabled && $("itFix").textContent.includes("2木"),"mobile wood shortcut");
+    $("itFix").click();
     check(boat.hp===max-3 && !boat.leak && state.res.wood===8,"mobile repair");
     state.relics.charm=2;
     state.shipGear.push({id:"test-plate",slot:"plate",hp:15,def:1});state.shipEquip.plate="test-plate";

@@ -38,22 +38,20 @@ body.captain-control #game{cursor:crosshair;}
 .dim{color:var(--ui-muted);}
 
 /* ---------- HUD ---------- */
-#hud{top:9px;left:10px;pointer-events:none;width:min(67%,1080px);padding:6px 8px;anchor-name:--hud;}
-#hud .hudRow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;pointer-events:auto;}
-#hud .hudRow+.hudRow{border-top:1px solid var(--ui-rule);margin-top:4px;padding-top:4px;}
-.hudLabel{width:46px;padding-left:5px;border-left:2px solid var(--ui-gold);color:var(--ui-gold);
-  font-size:.9em;font-weight:700;letter-spacing:.08em;}
-#hud .resourceBox{flex:1;justify-content:space-between;min-height:32px;font-weight:600;font-size:1em;}
-#hud .resourceBox b{font-size:1.26em;line-height:1.35;}
-#hud .statusRow .chip{background:none;border:0;border-right:1px solid var(--ui-rule);padding:0 7px 0 4px;
-  font-size:.97em;line-height:1.45;}
-#hud .statusRow b{color:var(--ui-text);}
-#hud .hullLabel{color:#ffaea4;}
+#stage{--supplies:clamp(160px,13vw,205px)}
+#hud{position:absolute;top:9px;left:10px;z-index:10;pointer-events:none;width:var(--supplies);
+  font-size:clamp(14px,1.18vw,18px);font-variant-numeric:tabular-nums;anchor-name:--hud}
+#hud,#weather{text-shadow:-1px -1px #071626,1px -1px #071626,-1px 1px #071626,1px 1px #071626,0 2px #071626}
+#hud button{pointer-events:auto}
+#hud .resourceRow{display:grid;gap:2px}
+#hud .resourceBox{justify-content:space-between;font-weight:600;font-size:1.06em;line-height:1.45;
+  --res-light:color-mix(in srgb,var(--res-color) 48%,white);border-left-color:var(--res-color)}
+#hud .resourceBox b{font-size:1.18em;line-height:1.35;}
+#hungerWarn{color:var(--ui-warn);font-weight:700;font-size:.9em}
+#hungerWarn:empty{display:none}
 #captainRest{color:var(--ui-text);font-size:13px;margin:4px 0}
 #captainRest .bar{height:5px;margin:2px 0 0}
 #captainRest .bar i{background:#9fe08a}
-#crewDetail{font-weight:400;color:var(--ui-dim);}
-#omenInfo:empty,#hungerWarn:empty{display:none;}
 #hud .warn{color:var(--ui-bad);font-weight:700;}
 /* 船体漏水：屏幕边缘红光脉冲，提醒玩家按3/点修；打开面板时仍不遮挡可读性 */
 #leakOverlay{position:fixed;inset:0;z-index:9;pointer-events:none;opacity:0;
@@ -62,11 +60,8 @@ body.captain-control #game{cursor:crosshair;}
   transition:opacity .25s ease;will-change:opacity;}
 #leakOverlay.on{opacity:1;animation:leakScreenPulse 1.1s ease-in-out infinite;}
 @keyframes leakScreenPulse{0%,100%{opacity:.42;}50%{opacity:1;}}
-#hud #leakWarn.warn{display:inline-block;animation:leakTextPulse 1.1s ease-in-out infinite;text-shadow:0 0 8px rgba(255,80,70,.9);}
-@keyframes leakTextPulse{0%,100%{opacity:.55;}50%{opacity:1;}}
 @media (prefers-reduced-motion: reduce){
   #leakOverlay.on{animation:none;opacity:1;}
-  #hud #leakWarn.warn{animation:none;}
   #banner{transition:none;}
   #prompt{transition:none;}
 }
@@ -78,7 +73,7 @@ body.captain-control #game{cursor:crosshair;}
 .item{cursor:pointer;pointer-events:auto;}
 .item:hover{border-color:var(--ui-gold);}
 .item.zero{color:#5a6a7a;border-color:#2a3a4a;cursor:default;}
-#weather{color:var(--ui-info);}
+#weather{grid-column:1/-1;text-align:right;margin-top:4px;font-weight:600;line-height:1.5;font-size:clamp(14px,1.1vw,18px)}
 #navInfo{color:var(--ui-info);}
 #omenInfo{color:var(--ui-warn);}
 #hungerWarn{color:var(--ui-bad);font-weight:600;}
@@ -131,7 +126,7 @@ button:not(:disabled):hover{background:#3a86c8;border-color:var(--ui-gold);}
 .portIcon{height:1.25em;width:auto;vertical-align:-.23em;image-rendering:pixelated;pointer-events:none;}
 .portIcon.leaf{margin-right:.15em;}
 .portIcon.crown{height:1em;vertical-align:-.1em;}
-#hud .resourceBox,#dockPanel .resourceBox,.birthCost{
+#dockPanel .resourceBox{
   --res-light:color-mix(in srgb,var(--res-color) 48%,white);
   background:color-mix(in srgb,var(--res-color) 10%,#071626);
   border:1px solid color-mix(in srgb,var(--res-color) 58%,#15304a);
@@ -150,13 +145,6 @@ button:not(:disabled):hover{background:#3a86c8;border-color:var(--ui-gold);}
 .resourceBox .num span{color:var(--ui-dim);font-weight:400;}
 .resourceBox .bar,.housingSummary .bar{background:#061321;border-color:#42647e;height:10px;}
 .resourceBox .bar i{background:var(--res-color);border-top:1px solid var(--res-light);}
-.mobile-ui #hud .chip.resourceBox{padding:0 2px;border-left-width:2px;}
-@media(max-width:540px){
-  .mobile-ui #hud .resourceRow{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));}
-  .mobile-ui #hud .resourceBox{flex-direction:column;gap:0;font-size:clamp(10px,3vw,12px);line-height:1.5;}
-  .mobile-ui #hud #hungerWarn{grid-column:1/-1;}
-  .mobile-ui #hud #hungerWarn:empty{display:none;}
-}
 .mobile-ui #dockPanel .resourceBox{min-height:38px;font-size:13px;padding-inline:6px;}
 .mark{width:1.1em;text-align:center;flex:none;}
 .mark.normal{color:#6a8aa8;}
@@ -267,25 +255,17 @@ button:not(:disabled):hover{background:#3a86c8;border-color:var(--ui-gold);}
 .guardControls select{min-width:0;width:100%}
 .guardControls label select{grid-column:2/-1}
 #dockPanel .garrisonActions .cardInfoBtn{position:static;flex:none;scroll-margin-block:54px}
-#dockPanel .housingSummary,#upPanel .housingSummary{
-  background:var(--ui-card-2);border:1px solid #8b825d;border-left:3px solid var(--ui-gold);
-  padding:6px 10px 9px;border-radius:0;color:var(--ui-text);font-weight:400;font-variant-numeric:tabular-nums;
-}
-.housingSummary .compactHead{gap:4px 9px;justify-content:space-between;padding-right:42px;}
-.housingSummary .buildingThumb{width:42px;height:30px;}
-.housingSummary strong{font-size:1.15em;color:var(--ui-brass);}
-.housingCount{flex:auto;text-align:center;font-size:1.12em;font-weight:700;white-space:nowrap;}
-.housingCount b{font-size:1.45em;line-height:1.3;}
-.housingSummary .compactHead .tag{font-size:clamp(12px,.92em,16px);padding:1px 6px;}
-.housingSummary .tag.ok{background:#122f2e;border-left:2px solid var(--ui-good);}
-.housingSummary .tag.ok::before{content:"▲ ";}
-.housingSummary .tag.lock{color:var(--ui-warn);border-color:#9a815a;background:#352d25;}
-.birthLine{display:flex;align-items:center;flex-wrap:wrap;gap:4px 7px;margin:5px 0;font-size:clamp(12px,.95em,16px);}
-.birthCost{border-left-width:2px;padding:0 5px;white-space:nowrap;}
-.birthCost b{font-size:1.1em;}
-.birthTime{margin-left:auto;white-space:nowrap;}
-.housingSummary .bar i{background:var(--ui-good);border-top:1px solid #d5f4b2;}
-.panel .housingSummary [data-house-plan]{margin-top:6px;border-color:var(--ui-gold);color:var(--ui-brass);font-size:13px;padding:3px 6px}
+#housingHud{margin-top:6px;font-size:.92em;line-height:1.5;font-weight:600}
+.housingHead,.birthLine,.birthTime{display:flex;align-items:center;justify-content:space-between;gap:2px}
+.housingHead{color:var(--ui-brass);font-size:1.14em}
+.housingHead button{color:var(--ui-info);width:30px;min-height:28px;padding:0;font-size:16px}
+#housingState{color:var(--ui-warn)}
+#housingState.growing{color:var(--ui-good)}
+.birthCost{--res-light:color-mix(in srgb,var(--res-color) 48%,white);white-space:nowrap}
+.birthCost .resName{display:inline-flex;align-items:center;vertical-align:middle}
+.housingSummary .bar{height:7px;margin:4px 0}
+.housingSummary .bar i{background:var(--ui-good)}
+.housingSummary [data-house-plan]{width:100%;min-height:30px;border-color:var(--ui-gold);color:var(--ui-brass);font-size:inherit;padding:2px}
 #dockPanel .compactCard:has([data-b="house"]):focus-within{border-left-color:var(--ui-gold);background:#203952}
 .gearCard{display:flex;align-items:center;gap:10px;background:var(--ui-card);
   border:1px solid var(--rar,#365f85);border-radius:6px;padding:7px 10px;margin:5px 0;}
@@ -454,7 +434,6 @@ select:disabled{color:#93a6b4;background:#263442;}
 ::-webkit-scrollbar-thumb:hover{background:var(--ui-gold);}
 ::-webkit-scrollbar-track{background:#0d243a;}
 @media(max-width:700px){
-  .hudLabel{display:none;}
   .gearAssign{width:100%;margin-left:0;}
 }
 
@@ -590,18 +569,12 @@ body.mobile-ui #game{touch-action:none;cursor:crosshair;}
 body.mobile-ui .panel{touch-action:pan-y;user-select:text;-webkit-user-select:text;}
 .mobile-ui #wrap{height:100dvh;}
 body.mobile-ui :is(.panel,#cardInfo,#captainNamePanel,#partyDialog,#mMenuPanel){--rim:6px;}
-.mobile-ui #hud{position:fixed;top:max(5px,env(safe-area-inset-top));left:max(5px,env(safe-area-inset-left));
-  width:calc(100vw - 101px);padding:4px;font-size:12px;line-height:1.3;z-index:20;}
-.mobile-ui #hud .hudRow{gap:2px;}
-.mobile-ui #hud .chip{padding:0 4px;font-size:10.5px;line-height:1.4;}
-.mobile-ui #hud .statusRow{justify-content:space-between;}
-.mobile-ui #hud .statusRow .chip{font-size:clamp(10px,3.1vw,13px);padding:0 3px;}
-.mobile-ui #hud #weather{border:0;}
-.mobile-ui #hud .hudLabel,.mobile-ui #popGrowth,.mobile-ui #actInfo,.mobile-ui #omenInfo,.mobile-ui #crewDetail{display:none!important;}
-.mobile-ui #hud .resourceBox{min-width:0;}
-.mobile-ui #hungerWarn{font-size:10px;display:block;width:100%;}
-/* 给教程留出原有位置，触屏菜单仍提供所有快捷操作。 */
-body:not(.mobile-ui) #stage:has(:is(#tutorialPanel,#labGuidePanel,#garrisonGuidePanel)[style*="display: block"]) #hud{max-width:50%;}
+.mobile-ui #stage{--supplies:125px}
+.mobile-ui #hud{position:fixed;top:max(5px,env(safe-area-inset-top));left:max(6px,env(safe-area-inset-left));font-size:13px;z-index:20}
+.mobile-ui #hud .resourceRow{gap:0}
+.mobile-ui #housingHud{font-size:12px;line-height:1.42;margin-top:3px}
+.mobile-ui .housingHead button{min-height:32px;width:32px}
+.mobile-ui #weather{font-size:12px;line-height:1.45}
 .mobile-ui #mapWrap{position:fixed;top:max(4px,env(safe-area-inset-top));right:max(4px,env(safe-area-inset-right));width:86px;}
 .mobile-ui #mapNorth{grid-row:auto;font-size:10px;padding:1px 4px;}
 .mobile-ui #mapCaption,.mobile-ui #navInfo,.mobile-ui #mapLegend{display:none!important;}
@@ -637,10 +610,6 @@ body:not(.mobile-ui) #stage:has(:is(#tutorialPanel,#labGuidePanel,#garrisonGuide
 .mobile-ui .panel>h3{top:-8px;margin:-8px -6px 8px;padding:10px 44px 9px 8px;min-height:48px;font-size:18px;}
 .mobile-ui #eventPanel .evHead{margin:-9px -10px 8px;font-size:16px;flex-wrap:wrap;}
 .mobile-ui .panel>.closeX:first-child{top:-1px;margin:-1px 1px -40px 0;}
-.mobile-ui .housingSummary .buildingThumb{width:32px;height:25px;}
-.mobile-ui .housingSummary .compactHead{gap:5px;padding-right:39px;}
-.mobile-ui .housingSummary .housingCount{font-size:15px;}
-.mobile-ui .birthLine{gap:5px;}
 .mobile-ui #dockPanel .garrisonActions button{min-height:39px;}
 .mobile-ui .panelHint{display:none;}
 .mobile-ui .closeX{width:34px;min-width:34px;height:32px;min-height:32px;top:8px;right:8px;font-size:20px;line-height:1;border-radius:6px;background:rgba(7,22,38,.96);border-color:var(--ui-line);z-index:8;}
@@ -705,7 +674,6 @@ body:not(.mobile-ui) #stage:has(:is(#tutorialPanel,#labGuidePanel,#garrisonGuide
 .mobile-ui #mBackdrop.show{display:block;}
 
 @media (max-height:500px) and (orientation:landscape){
-  .mobile-ui #hud{width:min(56vw,480px);padding:3px 4px;}
   .mobile-ui #mapWrap{width:80px;}
   .mobile-ui #tutorialPanel{top:calc(max(4px,env(safe-area-inset-top)) + 84px);width:min(38vw,270px);max-height:84px;font-size:11px;}
   .mobile-ui #touchStick{width:90px;height:90px;left:max(8px,env(safe-area-inset-left));bottom:max(6px,env(safe-area-inset-bottom));}
@@ -936,6 +904,11 @@ body.inCave #wrap{visibility:hidden}
   .mobile-ui #mMenuPanel{width:calc(100vw - 225px);bottom:10px;max-height:calc(100dvh - 20px)}
   .mobile-ui #mMenuBtn{left:135px;bottom:12px}
 }
+
+@media(orientation:portrait){
+  .mobile-ui #stage :is(#tutorialPanel,#labGuidePanel,#garrisonGuidePanel){
+    left:calc(var(--supplies) + 14px);top:max(5px,env(safe-area-inset-top));right:auto;width:calc(100vw - var(--supplies) - 110px)}
+}
 body.observing #stage > :not(#game){visibility:hidden!important}
 #scopeView{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;
   margin:0;padding:0;border:none;background:transparent;color:#edf6ff;touch-action:none}
@@ -955,26 +928,17 @@ body.observing #stage > :not(#game){visibility:hidden!important}
   <div id="stage">
     <canvas id="game" width="960" height="540"></canvas>
     <div id="leakOverlay" aria-hidden="true"></div>
-    <div id="hud" class="panel">
+    <div id="hud">
       <div class="hudRow resourceRow">
-        <span class="hudLabel">物资</span>
-        <span class="chip resourceBox" data-resource="wood"><b id="rWood">0</b></span>
-        <span class="chip resourceBox" data-resource="stone"><b id="rStone">0</b></span>
-        <span class="chip resourceBox" data-resource="fiber"><b id="rFiber">0</b></span>
-        <span class="chip resourceBox" data-resource="food"><b id="rFood">0</b></span>
-        <span class="chip resourceBox" data-resource="water"><b id="rWater">0</b></span>
+        <span class="resourceBox" data-resource="wood"><b id="rWood">0</b></span>
+        <span class="resourceBox" data-resource="stone"><b id="rStone">0</b></span>
+        <span class="resourceBox" data-resource="fiber"><b id="rFiber">0</b></span>
+        <span class="resourceBox" data-resource="food"><b id="rFood">0</b></span>
+        <span class="resourceBox" data-resource="water"><b id="rWater">0</b></span>
         <span id="hungerWarn"></span>
       </div>
+      <div id="housingHud" class="housingSummary"></div>
       <div id="captainRest" hidden><span id="captainRestText"></span><div class="bar"><i></i></div></div>
-      <div class="hudRow statusRow">
-        <span class="hudLabel">航行</span>
-        <span class="chip"><span class="hullLabel">♥ 耐久</span> <b id="hullHp">40/40</b><span id="leakWarn"></span></span>
-        <span class="chip">人口 <b id="crewN"><span id="crewTotal">2/2</span><span id="crewDetail"></span></b></span>
-        <span class="chip" id="popGrowth">住房已满</span>
-        <span class="chip" id="weather">☀ 晴朗</span>
-        <span class="chip gold" id="actInfo">第一幕·余潮</span>
-        <span class="chip" id="omenInfo"></span>
-      </div>
     </div>
     <button id="mMenuBtn" aria-expanded="false" aria-controls="mMenuPanel">功能栏 <kbd>Tab</kbd></button>
     <nav id="mMenuPanel" aria-label="功能栏">
@@ -1023,6 +987,7 @@ body.observing #stage > :not(#game){visibility:hidden!important}
       <span class="chip" id="navInfo"></span>
       <button id="mapMode" title="切换全图 / 跟随">跟随</button>
       <button id="expandMap" type="button" title="展开地图 (M)" aria-keyshortcuts="M" aria-haspopup="dialog" aria-controls="bigMap">展开地图</button>
+      <div id="weather"></div>
       <div id="mapLegend"><span>◆ 守卫洞穴</span><span>✓ 已封印</span><span>♛ 方舟之心</span><span>▲ 你</span><span>● 海盗</span><span>□ 宝箱</span></div>
     </div>
     <div id="prompt"></div>
@@ -1041,6 +1006,7 @@ body.observing #stage > :not(#game){visibility:hidden!important}
     <div id="prologuePanel" class="panel" style="display:none"><h3>大融冰 · 序章</h3><div id="prologueText"></div><div class="btnRow"><button id="prologueNext">继续</button><button id="prologueSkip" class="btnMini">跳过</button></div></div>
     <button id="btnInputMode" title="切换触屏手游界面 / 键鼠界面">📱 触屏</button>
     <div id="help">WASD / 方向键 移动 · E 停靠/起航 · Esc 关闭面板 · 滚轮 指针缩放 · Tab 功能栏 · 左键/空格 攻击 · F 或点近海漂浮箱抛套索 · 1/2/3 使用道具</div>
+    <span id="actInfo" hidden></span>
     <div id="banner"></div>
     <div id="floatLayer"></div>
     <div id="worldPromptLayer" aria-label="场景交互提示"></div>
@@ -17863,11 +17829,10 @@ function updateHUD(){
   $('rFood').className  = hungry()  ? 'warn' : '';
   $('rWater').className = thirsty() ? 'warn' : '';
   $('hungerWarn').textContent = hungry() || thirsty() ? ' ⚠ 缺' + (hungry()?'食物':'') + (hungry()&&thirsty()?'和':'') + (thirsty()?'水':'') + '，采集变慢' : '';
-  $('omenInfo').textContent = ev.omenId ? '🧭 ' + OMENS[ev.omenId].icon + OMENS[ev.omenId].name : '';
   const cloudy=overcastWeather();
   const phase=cloudy?(isNight()?'夜间 ':'白昼 '):(isNight()?'🌙':'☀');
   const forecast=weather==='sunny'?(cloudy?'阴天':'晴朗'):WEATHER_CN[weather];
-  $('weather').textContent = forecast + windHudStatus() + ' · ' + phase + '第' + day + '天' +
+  $('weather').textContent = phase + '第' + day + '天 · ' + forecast + windHudStatus() +
     (bossStormT > 0 ? ' ⛈风暴' + Math.ceil(bossStormT) + 's' : '') +
     (boatStatus.slowT > 0 ? ' 🌊减速' + Math.ceil(boatStatus.slowT) + 's' : '') +
     (boatStatus.rootT > 0 ? ' 🪝缠绕' + Math.ceil(boatStatus.rootT) + 's' : '') +
@@ -17896,24 +17861,9 @@ function updateHUD(){
   keg.className = 'chip item' + (state.items.keg ? '' : ' zero');
   fix.className = 'chip item' + (repair.canPatch ? '' : ' zero');
   fix.title = repair.label+' · 按 3 堵漏，优先消耗修理包。停靠后每秒用 1 木材恢复 2 耐久。';
-  const hpEl = $('hullHp');
-  hpEl.textContent = Math.ceil(boat.hp) + '/' + maxHp();
-  hpEl.className = boat.hp < maxHp()*0.3 ? 'warn' : '';
-  $('leakWarn').textContent = boat.leak ? (mobileMode ? ' ⚠漏水(菜单堵漏)' : ' ⚠漏水(按3堵漏)') : '';
-  $('leakWarn').className = boat.leak ? 'warn' : '';
   const leakOverlayEl = $('leakOverlay');
   if(leakOverlayEl) leakOverlayEl.classList.toggle('on', !!boat.leak && !over);
-  setTxt($('crewTotal'),crewCount() + '/' + housingCap());
-  let crewTxt = '　船上 ' + activeCrew();
-  if(totalGarrison()) crewTxt += ' · 驻守' + totalGarrison();
-  if(ships.length) crewTxt += ' · 货船' + ships.length;
-  setTxt($('crewDetail'),crewTxt);
-  const ps=populationStatus(),pg=$('popGrowth');
-  const upkeep=`每人每50秒吃1食物、每36秒喝1水（全部${crewCount()}人口核算）`;
-  $('crewN').title=upkeep;
-  pg.textContent=ps.reason==='增长中'?'新居民 '+Math.floor(state.housing.growthT)+'/'+GROWTH_PERIOD+'s':ps.reason;
-  pg.className='chip'+(ps.reason==='增长中'?' ok':' bad');
-  pg.title=`下次出生：食物${ps.cost.food} + 水${ps.cost.water}，每增加1人两项各+1；`+upkeep;
+  updateHousingHud();
   const intelReady = hasTech('telescope') || ships.length>0;
   const cargoLabel=ships.length?(hasTech('telescope')?'⛵ 货运/岛情':'⛵ 货运'):'';
   setTxt($('btnIntel'),cargoLabel||'🔭 情报');
@@ -18182,7 +18132,7 @@ function updateDockPanel(force){
     duties.text,duties.job?.phase,o.buildings.indexOf(duties.job?.building),o.stock,
     o.buildings.map(b => [b.type,b.level||1,Math.ceil(b.hp||0),!!b.ruined,!!b.construction,b.pos]), o.dock, o.smithy, o.armory,
     cargoSignature(),
-    state.res, state.tech.researched, state.up.cannon, state.up.crew, forgeReqOk(1), forgeReqOk(2), Math.floor(state.housing.growthT), goal]);
+    state.res, state.tech.researched, state.up.cannon, state.up.crew, forgeReqOk(1), forgeReqOk(2), goal]);
   if(!force && sigNow === dockSig) return;
   dockSig = sigNow;
   let html = '<button class="closeX" id="dockClose" title="关闭面板 (Esc)">×</button>' +
@@ -18236,7 +18186,6 @@ function updateDockPanel(force){
     const hint = goalBlockHint(target.cost);
     if(hint) html += '<div class="cardSub">'+hint+'</div>';
   }
-  html+=housingSummary('card');
   if(!o.guardian)html+=caveButton;
   html += '<div class="secTitle">已建建筑　' + o.buildings.length + ' 座</div>' +
     (o.buildings.length && o.garrison <= 0 ? '<div class="tip">生产建筑需驻守；房屋除外</div>' : '');
@@ -18292,7 +18241,8 @@ function focusHousePlan(){
   target?.focus({preventScroll:true});
   return target?.closest('.compactCard');
 }
-for(const panel of [$('dockPanel'),$('upPanel')])panel.addEventListener('click',e=>{
+bindCardInfo($('housingHud'),housingInfoCard);
+$('housingHud').addEventListener('click',e=>{
   if(!e.target.closest('[data-house-plan]'))return;
   e.stopPropagation();
   if(!state.docked){banner('停靠岛屿后建造');return}
@@ -18303,18 +18253,25 @@ for(const panel of [$('dockPanel'),$('upPanel')])panel.addEventListener('click',
   updateDockPanel(true);
   focusHousePlan()?.scrollIntoView({block:'center'});
 });
-function housingSummary(classes){
-  const {cap,reason,cost,progress}=populationStatus();
-  const shortcut=reason==='住房已满'&&crewCount()<POPULATION_CAP?
-    '<button type="button" data-house-plan aria-controls="dockPanel">去建造居民房屋</button>':'';
-  const birthCost=k=>'<span class="birthCost" style="--res-color:'+RES_COLOR[k]+'">'+resourceLabel(k)+' <b>'+cost[k]+'</b></span>';
-  return '<div class="'+classes+' housingSummary"><div class="compactHead">'+
-    buildingThumbnail('house')+'<strong>人口与住房</strong>'+
-    '<span class="housingCount"><b>'+crewCount()+'</b> / '+cap+'</span>'+
-    '<span class="tag '+(reason==='增长中'?'ok':'lock')+'">'+reason+'</span>'+cardInfoButton('housing','人口与住房')+'</div>'+
-    '<div class="birthLine">下次出生 '+birthCost('food')+' + '+birthCost('water')+
-    '<span class="birthTime">'+Math.floor(state.housing.growthT)+' / '+GROWTH_PERIOD+' 秒</span></div>'+
-    '<div class="bar"><i style="width:'+Math.min(100,progress*100).toFixed(0)+'%"></i></div>'+shortcut+'</div>';
+function updateHousingHud(){
+  const hud=$('housingHud'),{cap,reason,cost,progress}=populationStatus();
+  if(!hud.childElementCount){
+    const birthCost=k=>'<span class="birthCost" style="--res-color:'+RES_COLOR[k]+'">'+
+      resourceLabel(k)+' <b id="birth-'+k+'"></b></span>';
+    hud.innerHTML='<div class="housingHead"><strong id="housingCount"></strong>'+
+      cardInfoButton('housing','人口与住房')+'</div><b id="housingState"></b>'+
+      '<div class="birthTime">下次出生 <span id="birthTime"></span></div>'+
+      '<div class="birthLine">'+birthCost('food')+birthCost('water')+'</div>'+
+      '<div class="bar"><i></i></div>'+
+      '<button type="button" data-house-plan aria-controls="dockPanel">去建造居民房屋</button>';
+  }
+  setTxt($('housingCount'),'人口 '+crewCount()+'/'+cap);
+  setTxt($('housingState'),reason);
+  $('housingState').classList.toggle('growing',reason==='增长中');
+  for(const k of ['food','water'])setTxt($('birth-'+k),String(cost[k]));
+  setTxt($('birthTime'),Math.floor(state.housing.growthT)+'/'+GROWTH_PERIOD+' 秒');
+  hud.querySelector('.bar i').style.width=Math.min(100,progress*100).toFixed(1)+'%';
+  hud.querySelector('[data-house-plan]').hidden=reason!=='住房已满'||crewCount()>=POPULATION_CAP;
 }
 function housingRules(){
   const n=crewCount(),{cap,reason,cost}=populationStatus();
@@ -18411,7 +18368,6 @@ bindCardInfo($('dockPanel'),key=>{
   const o=state.docked;
   if(!o)return;
   const [type,id]=key.split(':');
-  if(type==='housing')return housingInfoCard();
   if(type==='garrison')return garrisonInfoCard(o);
   if(type==='built')return o.buildings[id]&&builtCard(o,id);
   if(type==='workshop')return workshopCard(o,id);
@@ -19411,7 +19367,6 @@ function voyageInfoCard(){
     relicHtml+trophyHtml};
 }
 bindCardInfo($('upPanel'),key=>{
-  if(key==='housing')return housingInfoCard();
   if(key==='voyage')return voyageInfoCard();
   const [type,k]=key.split(':');
   if(type==='ship'&&UP_INFO[k])return upgradeCard(k);
@@ -19425,7 +19380,7 @@ function hullRepairRow(){
 }
 function renderUpPanel(force){
   const cannonHint = tutorial.active && tutorial.step===5 && !state.up.cannon ? tutorialCannonHint(true) : '';
-  const sig = JSON.stringify(state.res) + JSON.stringify(state.up) + JSON.stringify(state.items) + JSON.stringify(state.relics) + JSON.stringify(state.tech.researched) + goal + housingCap() + Math.floor(state.housing.growthT) + cannonHint + '|' + Math.floor(boat.hp) + '/' + maxHp() + boat.leak;
+  const sig = JSON.stringify(state.res) + JSON.stringify(state.up) + JSON.stringify(state.items) + JSON.stringify(state.relics) + JSON.stringify(state.tech.researched) + goal + cannonHint + '|' + Math.floor(boat.hp) + '/' + maxHp() + boat.leak;
   if(!force && $('upPanel')._uiPointerDown) return;
   if(!force && sig === upSig) return;
   upSig = sig;
@@ -19433,13 +19388,12 @@ function renderUpPanel(force){
   const relics=Object.values(state.relics).reduce((sum,n)=>sum+n,0);
   const mileBar='<div class="compactHead voyageSummary"><span>'+(nm?'下一里程碑 · 人口 '+nm.crew:'人口里程碑已完成')+'</span>'+
     '<span>遗物 '+relics+'</span><span>潮汐密钥 '+trophyCount()+'/4</span>'+cardInfoButton('voyage','航行进度、遗物与潮汐密钥')+'</div>';
-  const housingHtml=housingSummary(mobileMode?'upMetaCompact':'milestoneBar');
   const upCardsHtml='<div class="upCardsWrap">'+Object.keys(UP_INFO).map(k=>compactCard(upgradeCard(k))).join('')+'</div>';
   $('upPanel').innerHTML =
     '<button class="closeX" id="upClose">×</button>' +
     '<h3>⚓ 船只升级<span class="panelHint">U / Esc</span></h3>' +
-    (mobileMode ? upCardsHtml + housingHtml + mileBar
-      : mileBar + housingHtml + upCardsHtml) +
+    (mobileMode ? upCardsHtml + mileBar
+      : mileBar + upCardsHtml) +
     '<div class="tip dim">📅 第' + day + '天 · 道具栏 ' + itemCount() + '/' + itemSlots() + '</div>' +
     '<div class="btnRow"><button id="btnTechUp">方舟蓝图</button><button id="btnReset" style="border-color:#ff8f8f;color:#ff8f8f">重新开局</button></div>';
   $('upPanel').querySelectorAll('button[data-k]').forEach(b =>

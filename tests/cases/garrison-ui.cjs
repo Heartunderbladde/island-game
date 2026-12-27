@@ -1,19 +1,18 @@
 module.exports=async({dock,p,width,run})=>{
   const tap=s=>width===390?p.locator(s).tap():p.locator(s).click();
-  const cta='#upPanel [data-house-plan]';
+  const cta='#housingHud [data-house-plan]';
   await run(()=>{
-    state.up.crew=2;toggleUpPanel();
+    state.up.crew=2;updateHUD();
     check(crewCount()===2&&populationStatus().reason==='住房已满','full housing');
   });
   await tap(cta);
   await run(()=>{
-    check($('banner').textContent.includes('停靠岛屿后建造')&&upOpen,'at sea');
-    toggleUpPanel();
+    check($('banner').textContent.includes('停靠岛屿后建造')&&!mobileModalOpen(),'at sea');
   });
   await dock();
   await run(()=>{
     state.res.wood=0;
-    toggleUpPanel();
+    mobileCloseModals();
   });
   await tap(cta);
   await run(()=>{
@@ -23,13 +22,15 @@ module.exports=async({dock,p,width,run})=>{
     for(const k of Object.keys(state.res))state.res[k]=900;
     updateDockPanel(true);
   });
-  await tap('#dockPanel [data-house-plan]');
+  await tap('#dockClose');
+  await tap(cta);
   const id=await run(()=>{
     const o=state.docked;
     check(document.activeElement.matches('[data-b="house"]')&&!o.buildings.length&&state.res.wood>=900,'go without spending');
     for(const n of [1,POPULATION_CAP]){
       state.up.crew=n;
-      check(!housingSummary('card').includes('data-house-plan'),'hide at '+n);
+      updateHUD();
+      check($('housingHud').querySelector('[data-house-plan]').hidden,'hide at '+n);
     }
     state.garrisonGuide.done=true;
     state.up.crew=30;
