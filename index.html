@@ -19785,6 +19785,17 @@ function chartGrid(c,{w,h,X,Y,scale}){
   c.beginPath();c.moveTo(0,-9);c.lineTo(6,9);c.lineTo(0,5);c.lineTo(-6,9);c.fill();
   c.restore();
 }
+function drawChartPlayer(c,{w,h,X,Y}){
+  const px=X(boat.x),py=Y(boat.y);
+  if(px<0||px>w||py<0||py>h)return;
+  const x=Math.max(11,Math.min(w-11,px)),y=Math.max(11,Math.min(h-11,py));
+  c.save();c.translate(x,y);c.rotate(boat.angle);
+  c.beginPath();c.moveTo(10,0);c.lineTo(-7,6);c.lineTo(-4,0);c.lineTo(-7,-6);c.closePath();
+  c.fillStyle='#edf6ff';c.fill();
+  c.lineWidth=2;c.lineJoin='round';c.strokeStyle='#071626';c.stroke();
+  c.restore();
+  return {x,y,a:11,b:11};
+}
 function drawBigMap(t=performance.now()/1000){
   if(!$('bigMap').open)return;
   const v=chartView(),{w,h,X,Y,scale}=v,c=chartCtx;
@@ -19814,9 +19825,10 @@ function drawBigMap(t=performance.now()/1000){
     c.restore();
     if(x>=0&&x<=w&&y>=0&&y<=h)visible.push({o,x,y,r});
   }
+  const player=drawChartPlayer(c,v);
   const next=nextIslandTarget();
   if(next?.known)markNextIsland(c,X(next.x),Y(next.y),w,h,Math.max(8,next.R*scale+3));
-  chartNames(c,visible,w,h);
+  chartNames(c,visible,w,h,player);
   $('chartCount').textContent=known.length+' / '+islands.length+' 岛';
   $('chartScale').textContent=chart.zoom+'×';
   $('chartOut').disabled=chart.zoom===1;
@@ -19829,11 +19841,12 @@ function drawBigMap(t=performance.now()/1000){
   chart.lastDraw=t;
   if(chart.hover)showChartBuildings(chart.hover);
 }
-function chartNames(c,visible,w,h){
+function chartNames(c,visible,w,h,player){
   const font=w<520?12:w<850?13:15;
   c.font=canvasFont(font,700);c.textAlign='center';c.textBaseline='middle';
   c.lineWidth=3;c.lineJoin='round';c.strokeStyle='#071626';
   const boxes=visible.map(({x,y,r})=>({x,y,a:r*.8,b:r*.8}));
+  if(player)boxes.push(player);
   chart.labels=[];
   for(const {o,x,y,r} of visible){
     const name=o.name.replace(/^👑 /,'');
