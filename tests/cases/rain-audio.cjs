@@ -18,7 +18,7 @@ module.exports=async({p,width,run})=>{
       return play.call(this);
     };
     weather='sunny';weatherT=90;bossStormT=0;
-    SFX.setMusic(true);SFX.setSfx(true);SFX.media.update(2);
+    SFX.setMusic(false);SFX.setSfx(true);SFX.media.update(2);
     check(!loops.length,'gesture required');
   },!!process.env.GAME_FILE?.includes('island-game.html'));
   if(width===390)await p.touchscreen.tap(200,400);
@@ -42,8 +42,9 @@ module.exports=async({p,width,run})=>{
     check(only('rain')&&a.volume===.21,'storm strengthens same loop');
     weather='sunny';bossStormT=20;m.update(2);
     check(only('rain')&&!a.paused,'boss storm');
-    SFX.setMusic(false);check(only('rain'),'independent effects');
-    SFX.setMusic(true);SFX.setSfx(false);m.update(2);
+    SFX.setMusic(true);SFX.setMusic(false);
+    check(only('rain')&&!a.paused,'music toggle preserves the same rain loop');
+    SFX.setSfx(false);m.update(2);
     check(!live().length,'muting rain does not turn surf on');
     SFX.setSfx(true);m.update(2);check(only('rain'),'unmute');
     Object.defineProperty(document,'hidden',{configurable:true,value:true});
@@ -60,6 +61,7 @@ module.exports=async({p,width,run})=>{
   await p.waitForFunction(()=>only('waves')&&live()[0].a.currentTime>0);
   await run(()=>{
     const m=SFX.media;
+    check(!SFX.pref.music&&SFX.pref.sfx,'surf returns in effects only mode');
     const [src]=m.slots.rainAmbience;
     weather='rain';m.slots.rainAmbience=[];m.update(2);
     check(only('waves'),'missing rain falls back to waves');

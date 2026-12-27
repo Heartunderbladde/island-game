@@ -9,7 +9,8 @@ module.exports=async({p,width,run})=>{
       if(this.getAttribute('src')===src)surfVoices.push(this);
       return play.call(this);
     };
-    SFX.setMusic(true);SFX.media.update(1);
+    weather='sunny';weatherT=90;bossStormT=0;
+    SFX.setSfx(true);SFX.setMusic(true);SFX.media.update(1);
     check(!surfVoices.length,'cold start waits for gesture');
   },offline);
   if(width===390)await p.touchscreen.tap(200,400);
@@ -22,9 +23,15 @@ module.exports=async({p,width,run})=>{
   });
   await p.waitForFunction(()=>!surfVoices[0].seeking&&surfVoices[0].currentTime<3&&!surfVoices[0].paused);
   await run(()=>{
-    SFX.setMusic(false);SFX.media.update(.1);
-    check(surfVoices.every(a=>a.paused),'muted');
-    SFX.setMusic(true);SFX.media.update(.1);
+    const [a]=surfVoices;
+    $('btnAudio').click();SFX.media.update(2);
+    check(!SFX.pref.music&&SFX.pref.sfx&&surfVoices.length===1&&!a.paused&&a.volume===.075,
+      'effects only keeps the same waves loop');
+    $('btnAudio').click();SFX.media.update(2);
+    check(!SFX.pref.music&&!SFX.pref.sfx&&surfVoices.every(v=>v.paused),'full mute');
+    SFX.setMusic(true);SFX.media.update(2);
+    check(surfVoices.length===1&&a.paused,'music alone cannot start waves');
+    SFX.setMusic(false);SFX.setSfx(true);
   });
   await p.waitForFunction(()=>surfVoices.at(-1).currentTime>0&&!surfVoices.at(-1).paused);
   await run(()=>{
@@ -34,5 +41,9 @@ module.exports=async({p,width,run})=>{
     delete document.hidden;document.dispatchEvent(new Event('visibilitychange'));
   });
   await p.waitForFunction(()=>surfVoices.at(-1).currentTime>0&&!surfVoices.at(-1).paused);
-  await run(()=>check(surfVoices.filter(a=>!a.paused).length===1,'resumed without duplicates'));
+  await run(()=>{
+    check(!SFX.pref.music&&surfVoices.filter(a=>!a.paused).length===1,'effects only resumes once');
+    over=true;SFX.media.update(0);
+    check(surfVoices.every(a=>a.paused),'game over stops waves');
+  });
 };

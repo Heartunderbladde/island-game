@@ -1,5 +1,8 @@
-module.exports=async({p,run,dock,width})=>{
+module.exports=async({p,run,dock,width,errors})=>{
   // 在页面脚本之前记录预载、播放和循环请求，离线内嵌的旧曲也必须保持冷启动。
+  p.on('request',req=>{
+    if(/\/audio\/(mondstadt-|dev-bgm)/.test(req.url()))errors.push('legacy BGM requested');
+  });
   await p.addInitScript(()=>{
     window.legacyRequests=[];
     window.mediaPlays=[];
@@ -63,6 +66,15 @@ module.exports=async({p,run,dock,width})=>{
   });
   await p.reload();
   await unmute();
+  await run(()=>{
+    weather='sunny';weatherT=90;bossStormT=0;SFX.media.update(2);
+    check(tutorial.done&&!mediaPlays.length&&!legacyRequests.length,'loaded save waits for gesture');
+  });
   await gesture();
-  await run(()=>check(!legacyRequests.length&&!SFX.devAudio&&!SFX.cbAudio&&!SFX.bossTimer,'no restart on reload'));
+  await run(()=>{
+    SFX.setMusic(false);SFX.media.update(2);
+    const live=mediaPlays.filter(a=>!a.paused);
+    check(live.length===1&&live[0].getAttribute('src')===SFX.media.slots.waves[0],'only surf after reload');
+    check(!legacyRequests.length&&!SFX.devAudio&&!SFX.cbAudio&&!SFX.bossTimer,'no restart on reload');
+  });
 };

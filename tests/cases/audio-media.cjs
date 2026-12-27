@@ -101,9 +101,9 @@ module.exports=async({run,p,width})=>{
     m.update(1);
     check(mediaLog.filter(a=>a.src==='broken-rain').length===1&&
       mediaLog.at(-1).src==='surf'&&!mediaLog.at(-1).paused,'decode failure falls back to waves');
-    SFX.setMusic(false);
+    SFX.setSfx(false);
     m.slots.waves=['broken'];
-    SFX.setMusic(true);
+    SFX.setSfx(true);
   });
   await run(()=>{
     for(let i=0;i<40;i++)SFX.media.update(.05);
