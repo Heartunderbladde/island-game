@@ -28,7 +28,8 @@ module.exports=async({p,dock,run,width,shot})=>{
         let count=0;
         for(let i=3;i<data.length;i+=4)if(data[i])count++;
         check(count>100&&count<1000,'icon pixels '+k);
-        stamps.push(canvas.toDataURL());
+        // 同一组像素在 Chrome 中可能编码为不同的 PNG，直接比较图标的 RGBA 值。
+        stamps.push(data.join(','));
       }
       check(stamps[0]===stamps[1],'matching icon '+k);pictures.add(stamps[0]);
     }

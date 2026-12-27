@@ -89,11 +89,14 @@ module.exports=async({dock,p,width,run})=>{
     check(detailText().includes(t.desc)&&detailText().includes('需人口 '+t.pop)&&detailText().includes('设施效率 1.0 倍')&&
       detailText().includes('可研究')&&!state.tech.active,'ready detail only');
     window.woodBefore=state.res.wood;
+    window.gainedBefore=dayGained.wood;
   });
   await close();
   await tap('[data-research="carpentry"]');
   await run(()=>{
-    check(state.tech.active==='carpentry'&&state.res.wood===woodBefore-TECHS.carpentry.cost.wood,'paid once');
+    // 详情关闭和点击研究之间，船员仍会交回木材。扣费只计算这段时间的净支出。
+    const delivered=dayGained.wood-gainedBefore;
+    check(state.tech.active==='carpentry'&&state.res.wood===woodBefore+delivered-TECHS.carpentry.cost.wood,'paid once');
     updateResearch(5);renderTechPanel(true);
     const summary=$('techPanel').querySelector('.researchSummary');
     check(summary.textContent.includes(TECHS.carpentry.name)&&summary.textContent.includes('剩余')&&
