@@ -1,6 +1,6 @@
 function researchSummary(){
   const power=labPower(),active=TECHS[state.tech.active];
-  const efficiency='设施效率 '+power.toFixed(1)+' 倍';
+  const efficiency='研究速度 ×'+power.toFixed(2);
   if(!active)return {efficiency,status:'当前没有研究项目',bar:''};
   const remaining=power?'剩余约 '+Math.ceil((active.time-state.tech.progress)/power)+' 秒':'无实验室，已暂停';
   const status=active.icon+' 研究中：'+active.name+' · '+Math.floor(state.tech.progress)+'/'+active.time+' 秒 · '+remaining;

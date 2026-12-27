@@ -45,7 +45,7 @@ module.exports=async({dock,p,width,run})=>{
     check(c.querySelector('[data-research]').disabled,'no lab');
   });
   await open('rules');
-  await run(()=>check(detailText().includes('人口揭示蓝图')&&detailText().includes('设施效率'),'rules'));
+  await run(()=>check(detailText().includes('人口揭示蓝图')&&detailText().includes('研究速度 ×'),'rules'));
   await close(true);
   await open('tech:carpentry');
   await run(()=>check(detailText().includes(researchBlockReason('carpentry')),'missing lab'));
@@ -86,7 +86,7 @@ module.exports=async({dock,p,width,run})=>{
   await open('tech:carpentry');
   await run(()=>{
     const t=TECHS.carpentry;
-    check(detailText().includes(t.desc)&&detailText().includes('需人口 '+t.pop)&&detailText().includes('设施效率 1.0 倍')&&
+    check(detailText().includes(t.desc)&&detailText().includes('需人口 '+t.pop)&&detailText().includes('研究速度 ×1.00')&&
       detailText().includes('可研究')&&!state.tech.active,'ready detail only');
     window.woodBefore=state.res.wood;
     window.gainedBefore=dayGained.wood;
