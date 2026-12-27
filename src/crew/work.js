@@ -85,6 +85,7 @@ function newShoreTarget(c,fromCamp=false){
   if(c && c.isCaptain){ c.target = null; c.pk = null; c.pick = null; c.carry = null; if(c.st !== 'fight') c.st = 'shore'; return; }
   c.reachedLanding=false;c.afterBoat=null;c.crossing=false;c.route=null;
   const o = state.docked;
+  if(isNight()){c.pick=null;c.pk=null;c.st='wait';c.t=3;return}
   if(o?.pirateBase){seekFortTreasure(o,c);return}
   const pk = nearestPickup(c, 220);
   if(pk){
@@ -311,7 +312,7 @@ function syncCampfire(o,threats){
   }
   if(!waiting.length) return;
   // 返船交货也占名额，途中再生的资源等下一趟。夜间停工时留在原座。
-  if(refill && (!isNight() || (state.torchMode && state.res.wood>0)) &&
+  if(refill && !isNight() &&
      !crew.some(c=>!c.isCaptain && !c.aboard && !c.hidden && !c.battleWound && !c.buildJob &&
        ((c.st==='boat' && c.carry) || (c.pick && (c.st==='shore' || c.st==='gather'))))){
     const worker=waiting.find(c=>!c.ukulele) || waiting[0];
@@ -404,24 +405,16 @@ function updateCrew(dt){
         c.target=b;c.st='fight';c.atkT=0;
       }
     }
-    if(o.pirateBase && !c.hidden && c.hp>0 && (c.st==='shore' || c.st==='gather')){
+    if(isNight() && ['shore','gather','toPickup'].includes(c.st)){
+      newShoreTarget(c);
+    } else if(o.pirateBase && !c.hidden && c.hp>0 && (c.st==='shore' || c.st==='gather')){
       searchFortTreasure(o,c,dt);
     } else if(c.st === 'shore'){
       if(moveTo(c, c.tx, c.ty, crewSpd(), dt, o)){
-        if(isNight() && (!state.torchMode || state.res.wood <= 0)){
-          // 夜间未开工：不出火把或没木材时停工
-          c.st = 'wait'; c.t = 3;
-        } else {
-          if(!c.pick||o.res[c.pick]<=0){newShoreTarget(c);continue}
-          c.st = 'gather'; c.t = gatherTime();
-        }
+        if(!c.pick||o.res[c.pick]<=0){newShoreTarget(c);continue}
+        c.st = 'gather'; c.t = gatherTime();
       }
     } else if(c.st === 'gather'){
-      if(isNight() && (!state.torchMode || state.res.wood <= 0)){
-        // 夜间停工令生效：立即停手待命
-        c.st = 'wait'; c.t = 3;
-        continue;
-      }
       c.t -= dt;
       if(c.t <= 0){
         const take = Math.min(carryAmt(), o.res[c.pick] || 0);

@@ -202,46 +202,50 @@ function mobileCloseModals(){
   dockInteractT = 3;
   refreshEventPanel(true); tutorialUiSig = ''; updateMobileHud();
 }
-function mobilePanelAction(kind){
-  if(!mobileMode || !story.seen) return;
-  SFX.init(); closeMobileMenu();
-  if(kind === 'up'){ const was = upOpen; mobileCloseModals(); if(!was) toggleUpPanel(); }
-  else if(kind === 'gear'){ const was = gearOpen; mobileCloseModals(); if(!was) toggleGearPanel(); }
-  else if(kind === 'tech'){ const was = techOpen; mobileCloseModals(); if(!was) toggleTechPanel(); }
-  else if(kind === 'lore'){ const was = loreOpen; mobileCloseModals(); if(!was) toggleLore(); }
-  else if(kind === 'island'){ if(state.docked){ const was = $('dockPanel').style.display === 'block'; mobileCloseModals(); if(!was) toggleDockPanel(); } }
-  else if(kind === 'intel'){ const was = intelOpen; mobileCloseModals(); if(!was) toggleIntelPanel(); }
+function openSection(kind){
+  if(!story.seen || over || boarding) return;
+  SFX.init();
+  closeMobileMenu();
+  const dockPage=kind==='guard'||kind==='island';
+  if(dockPage && !state.docked){banner('请先停靠岛屿');return}
+  const was=dockPage ? $('dockPanel').style.display==='block' && dockSection===kind :
+    {up:upOpen,gear:gearOpen,tech:techOpen,lore:loreOpen,intel:intelOpen}[kind];
+  mobileCloseModals();
+  if(!was){
+    if(dockPage){
+      dockSection=kind;
+      toggleDockPanel();
+      updateDockPanel(true);
+      $('dockPanel').scrollTop=0;
+    }else ({up:toggleUpPanel,gear:toggleGearPanel,tech:toggleTechPanel,lore:toggleLore,intel:toggleIntelPanel})[kind]();
+  }
   refreshEventPanel(true); tutorialUiSig = ''; updateMobileHud();
 }
-$('mMenuBtn').onclick = e => {
-  e.stopPropagation();
-  if(mobileModalOpen() || !story.seen) return;
-  const open = !$('mMenuPanel').classList.contains('open');
-  $('mMenuPanel').classList.toggle('open', open);
-  $('mMenuBtn').setAttribute('aria-expanded', open ? 'true' : 'false');
-};
+function toggleFunctionBar(){
+  if(!story.seen || over || boarding) return;
+  if($('mMenuPanel').classList.contains('open'))return closeMobileMenu();
+  if(mobileModalOpen())mobileCloseModals();
+  $('mMenuPanel').classList.add('open');
+  $('mMenuBtn').setAttribute('aria-expanded','true');
+}
+$('mMenuBtn').onclick=e=>{e.stopPropagation();toggleFunctionBar()};
 $('mMenuPanel').addEventListener('click', e => {
   const b = e.target.closest('button[data-mmenu]');
   if(!b) return;
   const k = b.dataset.mmenu;
   closeMobileMenu();
   if(k === 'close') return;
-  if(k === 'guide'){ banner('左下摇杆开船 · 装好船炮后直接点海面，点哪往哪打 · 双指捏合缩放 · 靠近岛会出现「停靠」'); return; }
-  mobilePanelAction(k);
+  if(k === 'guide'){ banner(mobileMode ? '左下摇杆开船 · 装好船炮后直接点海面，点哪往哪打 · 双指捏合缩放 · 靠近岛会出现「停靠」':'WASD 移动 · E 停靠 / 起航 · 左键或空格攻击 · M 地图 · F 抛套索'); return; }
+  openSection(k);
 });
 $('mBackdrop').addEventListener('click', () => { mobileCloseModals(); });
 $('mDock').onclick = () => {
   if(!mobileMode || !story.seen) return;
-  SFX.init(); resetStick(); mobileCloseModals();
+  SFX.init(); resetStick(); closeMobileMenu(); mobileCloseModals();
   if(!state.docked && !nearIsl) return;
   toggleDock(); refreshEventPanel(true); updateMobileHud();
 };
-$('mIsland').onclick = () => mobilePanelAction('island');
-$('mMed').onclick = () => { closeMobileMenu(); useMedkit(); updateMobileHud(); };
-$('mKeg').onclick = () => { closeMobileMenu(); useKeg(); updateMobileHud(); };
-$('mFix').onclick = () => { closeMobileMenu(); useFixkit(); updateMobileHud(); };
-$('mTorch').onclick = () => { closeMobileMenu(); $('btnTorch').onclick(); updateMobileHud(); };
-$('mAudio').onclick = () => { $('btnAudio').onclick(); setTxt($('mAudio'), '音频 '+$('btnAudio').textContent); };
+$('mIsland').onclick = () => openSection('island');
 $('mInput').onclick = () => { closeMobileMenu(); toggleInputMode(); };
 function setTxt(el, text){ if(el && el.textContent !== text) el.textContent = text; }
 function syncMobileCloseX(){
@@ -275,13 +279,6 @@ function updateMobileHud(){
   setTxt($('mDock'), captainReadyToLand()?'下船':state.docked ? (rally.active ? '登船中' : '起航') : '停靠');
   const islandOpen = !!state.docked && $('dockPanel').style.display === 'block';
   $('mIsland').setAttribute('aria-pressed', islandOpen ? 'true' : 'false');
-  setTxt($('mMed'), '药包×'+state.items.medkit); $('mMed').disabled = state.items.medkit <= 0;
-  setTxt($('mKeg'), '炸药×'+state.items.keg); $('mKeg').disabled = state.items.keg <= 0;
-  const repair=hullRepairQuote();
-  setTxt($('mFix'),repair.kit?'堵漏×'+state.items.fixkit:repair.label);
-  $('mFix').disabled = !repair.canPatch;
-  setTxt($('mTorch'), '火把:'+(state.torchMode ? '开' : '关'));
-  setTxt($('mAudio'), '音频 '+$('btnAudio').textContent);
 }
 setMobileMode(initialMobileMode(), false);
 

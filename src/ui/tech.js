@@ -90,6 +90,7 @@ function renderTechPanel(force){
   $('techPanel').querySelectorAll('[data-blueprint]').forEach(btn=>btn.onclick=()=>{
     if(!state.docked) return;
     toggleTechPanel();
+    dockSection='island';
     $('dockPanel').style.display='block';
     updateDockPanel(true);
     const id=btn.dataset.blueprint;

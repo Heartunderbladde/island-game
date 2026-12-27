@@ -26,7 +26,7 @@ module.exports=async({dock,p,width,run})=>{
     $('garrisonGuideSkip').click();
     updateDockPanel(true);
   });
-  await tap('#btnTechDock');
+  await p.keyboard.press('t');
   await run(()=>{
     window.techCard=key=>$('techPanel').querySelector('[data-card-info="'+key+'"]')?.closest('.compactCard');
     window.detailText=()=>$('cardInfo').textContent;
@@ -64,7 +64,7 @@ module.exports=async({dock,p,width,run})=>{
     const btn=$('dockPanel').querySelector('[data-ws="smithy"]'),rect=btn.getBoundingClientRect();
     check(!techOpen&&document.elementFromPoint(rect.left+10,rect.top+10)===btn,'land on smithy');
   });
-  await tap('#btnTechDock');
+  await p.keyboard.press('t');
   await run(()=>{
     // 直接放置已建实验室，避免触发手机端建造动画自动返回岛屿面板。
     const o=state.docked;

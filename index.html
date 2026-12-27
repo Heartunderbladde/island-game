@@ -54,12 +54,6 @@ body.captain-control #game{cursor:crosshair;}
 #captainRest .bar i{background:#9fe08a}
 #crewDetail{font-weight:400;color:var(--ui-dim);}
 #omenInfo:empty,#hungerWarn:empty{display:none;}
-#hud #btnIsland{margin-left:auto;}
-#hud #btnIsland[aria-expanded=true],#hud #btnIntel[aria-pressed=true]{color:var(--ui-brass);border-color:var(--ui-gold);background:var(--ui-card);}
-#hud .actionRow button{flex:1 0 auto;padding:2px 7px;min-height:30px;font-size:.96em;}
-#hud .actionRow #btnAudio{flex:none;min-width:42px;}
-#hud .item{min-width:4em;padding:1px 4px;text-align:center;font-size:1em;}
-#hud kbd{padding:0 4px;border:1px solid #52738b;background:var(--ui-bg);font:inherit;font-size:.84em;pointer-events:none;}
 #hud .warn{color:var(--ui-bad);font-weight:700;}
 /* 船体漏水：屏幕边缘红光脉冲，提醒玩家按3/点修；打开面板时仍不遮挡可读性 */
 #leakOverlay{position:fixed;inset:0;z-index:9;pointer-events:none;opacity:0;
@@ -189,13 +183,6 @@ button:not(:disabled):hover{background:#3a86c8;border-color:var(--ui-gold);}
 @supports (top:anchor(--hud bottom)){
   #dockPanel{top:calc(anchor(--hud bottom) + 8px);max-height:calc(100% - anchor-size(--hud height) - 60px);}
 }
-.pickGuide,.dockStats{display:flex;align-items:center;flex-wrap:wrap;color:var(--ui-dim);}
-.pickGuide{gap:9px;font-size:clamp(12px,.87em,15px);margin-bottom:8px;}
-.pickGuide b{color:var(--ui-text);margin-right:auto;font-size:1.1em;}
-.pickGuide .top{color:var(--ui-gold);}
-.pickGuide .ban{color:var(--ui-bad);}
-.dockStats{justify-content:space-between;gap:3px 8px;padding-inline:4px;}
-.panel .dockStats{font-size:clamp(12px,.94em,16px);margin:8px 0 12px;}
 .dockStatus{font-weight:400;font-size:.68em;color:var(--ui-good);border-left:1px solid var(--ui-line);margin-left:10px;padding-left:10px;}
 .garrisonActions{gap:6px;}
 .garrisonActions button:not(.cardInfoBtn){flex:1 0 auto;min-height:34px;font-size:1em;padding:4px 8px;}
@@ -610,16 +597,11 @@ body.mobile-ui :is(.panel,#cardInfo,#captainNamePanel,#partyDialog,#mMenuPanel){
 .mobile-ui #hud .statusRow{justify-content:space-between;}
 .mobile-ui #hud .statusRow .chip{font-size:clamp(10px,3.1vw,13px);padding:0 3px;}
 .mobile-ui #hud #weather{border:0;}
-.mobile-ui #hud .hudLabel,.mobile-ui #popGrowth,.mobile-ui #actInfo,.mobile-ui #omenInfo,.mobile-ui #crewDetail,
-.mobile-ui #hud .item,.mobile-ui #hud kbd,.mobile-ui #btnTorch,.mobile-ui #btnLore span,.mobile-ui #btnIsland{display:none!important;}
-.mobile-ui #hud .actionRow{gap:4px;}
-.mobile-ui #hud .actionRow button{min-height:36px;font-size:13px;padding:3px;}
-.mobile-ui #hud .actionRow #btnAudio{flex:auto;}
+.mobile-ui #hud .hudLabel,.mobile-ui #popGrowth,.mobile-ui #actInfo,.mobile-ui #omenInfo,.mobile-ui #crewDetail{display:none!important;}
 .mobile-ui #hud .resourceBox{min-width:0;}
 .mobile-ui #hungerWarn{font-size:10px;display:block;width:100%;}
 /* 给教程留出原有位置，触屏菜单仍提供所有快捷操作。 */
 body:not(.mobile-ui) #stage:has(:is(#tutorialPanel,#labGuidePanel,#garrisonGuidePanel)[style*="display: block"]) #hud{max-width:50%;}
-.mobile-ui #stage:has(:is(#tutorialPanel,#labGuidePanel,#garrisonGuidePanel)[style*="display: block"]) #hud .actionRow{display:none;}
 .mobile-ui #mapWrap{position:fixed;top:max(4px,env(safe-area-inset-top));right:max(4px,env(safe-area-inset-right));width:86px;}
 .mobile-ui #mapNorth{grid-row:auto;font-size:10px;padding:1px 4px;}
 .mobile-ui #mapCaption,.mobile-ui #navInfo,.mobile-ui #mapLegend{display:none!important;}
@@ -655,7 +637,6 @@ body:not(.mobile-ui) #stage:has(:is(#tutorialPanel,#labGuidePanel,#garrisonGuide
 .mobile-ui .panel>h3{top:-8px;margin:-8px -6px 8px;padding:10px 44px 9px 8px;min-height:48px;font-size:18px;}
 .mobile-ui #eventPanel .evHead{margin:-9px -10px 8px;font-size:16px;flex-wrap:wrap;}
 .mobile-ui .panel>.closeX:first-child{top:-1px;margin:-1px 1px -40px 0;}
-.mobile-ui .pickGuide{gap:7px;}
 .mobile-ui .housingSummary .buildingThumb{width:32px;height:25px;}
 .mobile-ui .housingSummary .compactHead{gap:5px;padding-right:39px;}
 .mobile-ui .housingSummary .housingCount{font-size:15px;}
@@ -716,26 +697,16 @@ body:not(.mobile-ui) #stage:has(:is(#tutorialPanel,#labGuidePanel,#garrisonGuide
 .mobile-ui #mobileContext button{display:none;min-width:88px;min-height:46px;padding:8px 14px;font-size:15px;font-weight:700;border-radius:9px;
   background:rgba(23,61,92,.95);border:1.5px solid #8fc3ea;color:#fff;box-shadow:0 4px 14px rgba(0,0,0,.35);}
 .mobile-ui #mobileContext #mDock{border-color:var(--ui-gold);background:rgba(122,71,29,.96);color:#ffe9a8;}
-.mobile-ui #mMenuBtn{position:fixed;top:calc(max(4px,env(safe-area-inset-top)) + 132px);right:max(5px,env(safe-area-inset-right));
   min-height:32px;padding:3px 10px;font-size:12px;font-weight:700;border-radius:7px;pointer-events:auto;touch-action:manipulation;
   background:rgba(7,22,38,.92);border:1px solid var(--ui-gold);color:var(--ui-gold);box-shadow:0 2px 8px rgba(0,0,0,.3);}
-.mobile-ui #mMenuPanel{display:none;position:fixed;top:calc(max(4px,env(safe-area-inset-top)) + 169px);right:max(5px,env(safe-area-inset-right));
   width:min(76vw,252px);padding:8px;background:rgba(7,22,38,.97);border:1px solid var(--ui-gold);border-radius:10px;
   box-shadow:0 8px 24px rgba(0,0,0,.5);z-index:60;pointer-events:auto;touch-action:pan-y;}
-.mobile-ui #mMenuPanel.open{display:block;}
-.mobile-ui .mMenuTitle{font-size:12px;font-weight:700;color:var(--ui-gold);margin:0 2px 6px;}
-.mobile-ui .mMenuGrid{display:grid;grid-template-columns:1fr 1fr;gap:5px;}
-.mobile-ui .mMenuGrid button{min-height:36px;padding:4px 5px;font-size:12px;font-weight:600;border-radius:6px;background:#153852;}
-.mobile-ui .mMenuGrid button:disabled{opacity:.45;}
 .mobile-ui #mBackdrop{display:none;position:fixed;inset:0;background:rgba(2,10,20,.46);z-index:45;pointer-events:auto;touch-action:none;}
 .mobile-ui #mBackdrop.show{display:block;}
 
 @media (max-height:500px) and (orientation:landscape){
   .mobile-ui #hud{width:min(56vw,480px);padding:3px 4px;}
-  .mobile-ui #hud .actionRow{display:none;}
   .mobile-ui #mapWrap{width:80px;}
-  .mobile-ui #mMenuBtn{top:calc(max(4px,env(safe-area-inset-top)) + 126px);}
-  .mobile-ui #mMenuPanel{top:calc(max(4px,env(safe-area-inset-top)) + 162px);max-height:calc(100dvh - 170px);overflow-y:auto;}
   .mobile-ui #tutorialPanel{top:calc(max(4px,env(safe-area-inset-top)) + 84px);width:min(38vw,270px);max-height:84px;font-size:11px;}
   .mobile-ui #touchStick{width:90px;height:90px;left:max(8px,env(safe-area-inset-left));bottom:max(6px,env(safe-area-inset-bottom));}
   .mobile-ui #stickKnob{width:40%;height:40%;margin-left:-20%;margin-top:-20%;}
@@ -936,6 +907,35 @@ body.inCave #wrap{visibility:hidden}
 .mobile-ui .compactCard .chip{padding:0 2px;}
 .mobile-ui .panel .compactCard .goalBtn{padding:2px 4px;}
 .mobile-ui .compactCard .forgeRow{gap:4px;}
+
+/* 六个目的地与共用实用条 */
+#mMenuBtn,#mMenuPanel{position:fixed;bottom:8px;z-index:39;pointer-events:auto}
+#mMenuBtn{right:92px;color:var(--ui-brass);border-color:var(--ui-gold);min-height:34px}
+.prologue-open :is(#mMenuBtn,#mMenuPanel),#mInput{display:none}
+#mMenuPanel{display:none;bottom:50px;left:50%;transform:translateX(-50%);width:min(94vw,1040px);
+  max-height:calc(100dvh - 64px);overflow:auto;padding:10px;touch-action:pan-y}
+#mMenuPanel.open,.mMenuGrid{display:grid;gap:8px}
+.mMenuGrid{grid-template-columns:repeat(6,minmax(0,1fr))}
+.mMenuGrid button{padding:0 0 6px;min-width:0;font-size:clamp(15px,1.32vw,19px);font-weight:700;background:#0d243a}
+.mMenuGrid button:is(:hover,:focus-visible),#mMenuBtn[aria-expanded=true]{color:var(--ui-brass);border-color:var(--ui-gold);background:#24496a}
+.mMenuGrid canvas{display:block;width:100%;image-rendering:pixelated;margin-bottom:5px;border-bottom:1px solid var(--ui-rule)}
+#mMenuPanel kbd,#mMenuBtn kbd{padding:0 4px;border:1px solid #52738b;color:var(--ui-brass);font:inherit;font-size:.82em}
+.utilities{display:flex;flex-wrap:wrap;justify-content:center;gap:5px}
+.utilities button{flex:auto;font-size:14px;min-height:34px;padding:3px 7px}
+.mobile-ui #mMenuBtn{left:50%;right:auto;transform:translateX(-50%);min-height:44px;bottom:70px}
+.mobile-ui #mMenuPanel{bottom:max(128px,calc(env(safe-area-inset-bottom) + 116px));max-height:calc(100dvh - 144px)}
+.mobile-ui #mInput{display:block}
+.mobile-ui .utilities button{min-height:40px;font-size:13px}
+.mobile-ui #mMenuBtn kbd{display:none}
+@media(max-width:760px){
+  #mMenuPanel{padding:6px}
+  .mMenuGrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+  .mMenuGrid button{font-size:14px}
+}
+@media(max-height:500px) and (orientation:landscape){
+  .mobile-ui #mMenuPanel{width:calc(100vw - 225px);bottom:10px;max-height:calc(100dvh - 20px)}
+  .mobile-ui #mMenuBtn{left:135px;bottom:12px}
+}
 body.observing #stage > :not(#game){visibility:hidden!important}
 #scopeView{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;
   margin:0;padding:0;border:none;background:transparent;color:#edf6ff;touch-action:none}
@@ -974,22 +974,29 @@ body.observing #stage > :not(#game){visibility:hidden!important}
         <span class="chip" id="weather">☀ 晴朗</span>
         <span class="chip gold" id="actInfo">第一幕·余潮</span>
         <span class="chip" id="omenInfo"></span>
-        <button id="btnIsland" class="btnIcon" style="display:none" title="打开岛屿面板 (Tab)" aria-controls="dockPanel" aria-expanded="false">岛屿</button>
-        <button id="btnIntel" class="btnIcon" style="display:none" title="望远镜岛屿情报：远程查看各岛状态">🔭 情报</button>
-      </div>
-      <div class="hudRow actionRow">
-        <span class="hudLabel">操作</span>
-        <span class="chip item zero" id="itMed" title="1 · 治疗所有船员">💊×0</span>
-        <span class="chip item zero" id="itKeg" title="2 · 炸伤附近敌人">💣×0</span>
-        <span class="chip item zero" id="itFix" title="3 · 堵漏">🔧×0</span>
-        <button id="btnUp">升级 <kbd>U</kbd></button>
-        <button id="btnTech" title="人口蓝图与实验室研究">蓝图 <kbd>T</kbd></button>
-        <button id="btnTorch" title="夜间船员是否打火把出工">🌙出工:开</button>
-        <button id="btnGear">装备 <kbd>G</kbd></button>
-        <button id="btnLore" title="大融冰与方舟计划"><span>航海</span>日志</button>
-        <button id="btnAudio" title="音频：点击切换 全开→仅音效→全关">🔊</button>
       </div>
     </div>
+    <button id="mMenuBtn" aria-expanded="false" aria-controls="mMenuPanel">功能栏 <kbd>Tab</kbd></button>
+    <nav id="mMenuPanel" aria-label="功能栏">
+      <div class="mMenuGrid">
+        <button data-mmenu="guard" id="btnGuard" aria-keyshortcuts="H">驻守 <kbd>H</kbd></button>
+        <button data-mmenu="island" id="btnIsland" aria-keyshortcuts="B">建筑 <kbd>B</kbd></button>
+        <button data-mmenu="up" id="btnUp" aria-keyshortcuts="U">升级 <kbd>U</kbd></button>
+        <button data-mmenu="tech" id="btnTech" aria-keyshortcuts="T">蓝图 <kbd>T</kbd></button>
+        <button data-mmenu="gear" id="btnGear" aria-keyshortcuts="G">装备 <kbd>G</kbd></button>
+        <button data-mmenu="lore" id="btnLore" aria-keyshortcuts="L">航海日志 <kbd>L</kbd></button>
+      </div>
+      <div class="utilities">
+        <button id="itMed" title="1 · 治疗所有船员">药包</button>
+        <button id="itKeg" title="2 · 炸伤附近敌人">炸药</button>
+        <button id="itFix" title="3 · 堵漏">堵漏</button>
+        <button id="btnIntel" style="display:none">情报</button>
+        <button id="btnAudio" title="切换音频模式">音频</button>
+        <button data-mmenu="guide">操作说明</button>
+        <button id="mInput">切换键鼠</button>
+        <button data-mmenu="close" aria-label="收起功能栏">收起</button>
+      </div>
+    </nav>
     <div id="tutorialPanel" style="display:none">
       <div class="tutorialHead">新手教程 <span id="tutorialStep">1/7</span><button id="tutorialSkip">跳过</button></div>
       <div id="tutorialText"></div><div id="tutorialProgress"></div>
@@ -1033,7 +1040,7 @@ body.observing #stage > :not(#game){visibility:hidden!important}
     <button id="autoNavChip" type="button" title="点击取消自动航行"></button>
     <div id="prologuePanel" class="panel" style="display:none"><h3>大融冰 · 序章</h3><div id="prologueText"></div><div class="btnRow"><button id="prologueNext">继续</button><button id="prologueSkip" class="btnMini">跳过</button></div></div>
     <button id="btnInputMode" title="切换触屏手游界面 / 键鼠界面">📱 触屏</button>
-    <div id="help">WASD / 方向键 移动 · E 停靠/起航 · Esc 关闭面板 · 滚轮 指针缩放 · U 升级 · G 装备 · T 蓝图 · 左键/空格 攻击 · F 或点近海漂浮箱抛套索 · 1/2/3 使用道具</div>
+    <div id="help">WASD / 方向键 移动 · E 停靠/起航 · Esc 关闭面板 · 滚轮 指针缩放 · Tab 功能栏 · 左键/空格 攻击 · F 或点近海漂浮箱抛套索 · 1/2/3 使用道具</div>
     <div id="banner"></div>
     <div id="floatLayer"></div>
     <div id="worldPromptLayer" aria-label="场景交互提示"></div>
@@ -1043,27 +1050,8 @@ body.observing #stage > :not(#game){visibility:hidden!important}
         <div id="stickKnob"></div><span id="stickCaption">移动</span>
       </div>
       <div id="mobileContext">
-        <button id="mIsland" aria-pressed="false">🏝 岛屿</button>
+        <button id="mIsland" aria-pressed="false">建筑</button>
         <button id="mDock">停靠</button>
-      </div>
-      <button id="mMenuBtn" aria-expanded="false" aria-controls="mMenuPanel">☰ 菜单</button>
-      <div id="mMenuPanel" role="menu" aria-label="航海管理菜单">
-        <div class="mMenuTitle">航海管理</div>
-        <div class="mMenuGrid">
-          <button data-mmenu="up">⚓ 升级</button>
-          <button data-mmenu="gear">🎒 装备</button>
-          <button data-mmenu="tech">📜 蓝图</button>
-          <button data-mmenu="intel" id="mIntelMenu" style="display:none">🔭 岛情</button>
-          <button data-mmenu="lore">📖 日志</button>
-          <button id="mMed">药包×0</button>
-          <button id="mKeg">炸药×0</button>
-          <button id="mFix">堵漏</button>
-          <button id="mTorch">火把:开</button>
-          <button id="mAudio">音频</button>
-          <button data-mmenu="guide">玩法说明</button>
-          <button id="mInput">切换键鼠</button>
-          <button data-mmenu="close">收起菜单</button>
-        </div>
       </div>
     </div>
     <div id="mBackdrop" aria-hidden="true"></div>
@@ -4762,7 +4750,7 @@ const state = {
   docked: null,
   won: false,
   finalWon: false,
-  torchMode: true, // 夜间是否打火把出工
+  torchMode: false, // 兼容旧档与绘制路径，夜间固定停工
   stats: {time: 0, gathered: 0, shipsLost: 0, crewLost: 0}
 };
 const prio = {wood: 'normal', stone: 'normal', fiber: 'normal', food: 'normal', water: 'normal'};
@@ -5015,7 +5003,7 @@ function load(){
     if(typeof d.day === 'number') day = d.day;
     if(typeof d.dayTime === 'number') dayTime = d.dayTime;
     if(d.stats) Object.assign(state.stats, d.stats);
-    if(typeof d.torchMode === 'boolean') state.torchMode = d.torchMode;
+    state.torchMode = false; // 旧档夜间出工设置作废
     state.won = !!d.won;
     if(d.ev){ const de = defaultEv(); Object.keys(de).forEach(k => { if(d.ev[k] !== undefined) de[k] = d.ev[k]; }); ev = de; }
     ev.nextT = rnd(30, 55); // 读档后首次事件延后
@@ -5616,13 +5604,21 @@ addEventListener('keydown', e => {
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault();
   keys[e.code] = true;
   if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)) cancelAutoNav(true);
-  if(e.code === 'Tab' && state.docked){ e.preventDefault(); if(!e.repeat) toggleDockPanel(); }
+  if(!e.altKey && !e.ctrlKey && !e.metaKey && story.seen && !over && !boarding){
+    const section = sectionKeys[e.code];
+    if(section || e.code==='Tab' || (e.code==='Escape' && $('mMenuPanel').classList.contains('open'))){
+      e.preventDefault();
+      if(!e.repeat){
+        if(section) openSection(section);
+        else if(e.code==='Tab') toggleFunctionBar();
+        else closeMobileMenu();
+      }
+      return;
+    }
+  }
   if(!e.repeat){
     if(e.code === 'KeyF') castLasso();
     if(e.code === 'KeyE') toggleDock();
-    if(e.code === 'KeyU') toggleUpPanel();
-    if(e.code === 'KeyG') toggleGearPanel();
-    if(e.code === 'KeyT') toggleTechPanel();
   }
   if(e.code === 'Escape'){ e.preventDefault(); if(!e.repeat) closeTopLayerByEsc(); }
   if(e.code === 'Space'){ if(!captainOnIsland()) fireCannon(); }
@@ -5634,11 +5630,12 @@ addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('blur', () => resetInputState());
 addEventListener('pagehide', () => resetInputState());
 document.addEventListener('visibilitychange', () => { if(document.hidden) resetInputState(); });
-$('btnUp').onclick = () => toggleUpPanel();
-$('btnGear').onclick = () => toggleGearPanel();
-$('btnTech').onclick = () => toggleTechPanel();
-$('btnIsland').onclick = () => toggleDockPanel();
-$('btnIntel').onclick = e => { e.stopPropagation(); toggleIntelPanel(); };
+const sectionKeys = {};
+for(const button of document.querySelectorAll('.mMenuGrid button')){
+  sectionKeys['Key'+button.getAttribute('aria-keyshortcuts')]=button.dataset.mmenu;
+  drawSectionArt(button);
+}
+$('btnIntel').onclick = e => { e.stopPropagation(); openSection('intel'); };
 
 // 音频三态：全开 → 仅音效 → 全关（本地记忆，不进存档）
 const AUDIO_MODES = [
@@ -5648,7 +5645,7 @@ const AUDIO_MODES = [
 ];
 function syncAudioBtn(){
   const i = !SFX.pref.sfx ? 2 : (SFX.pref.music ? 0 : 1);
-  $('btnAudio').textContent = AUDIO_MODES[i].icon;
+  $('btnAudio').textContent = AUDIO_MODES[i].icon+' 音频';
 }
 $('btnAudio').onclick = () => {
   const cur = !SFX.pref.sfx ? 2 : (SFX.pref.music ? 0 : 1);
@@ -5706,8 +5703,6 @@ $('dockPanel').addEventListener('click', e => {
   if(btn.id === 'btnCave') return chooseCaveParty(o);
   if(btn.id === 'btnDock') return buildDock(o);
   if(btn.id === 'btnShip') return buildShip(o);
-  if(btn.id === 'btnGearDock') return toggleGearPanel();
-  if(btn.id === 'btnTechDock') return toggleTechPanel();
 });
 $('dockPanel').addEventListener('keydown', e => {
   if((e.code === 'Enter' || e.code === 'Space') && e.target.classList.contains('row')){
@@ -5717,13 +5712,6 @@ $('dockPanel').addEventListener('keydown', e => {
 $('itMed').onclick = () => useMedkit();
 $('itKeg').onclick = () => useKeg();
 $('itFix').onclick = () => useFixkit();
-$('btnTorch').onclick = () => {
-  state.torchMode = !state.torchMode;
-  banner(state.torchMode ? '🔥 夜间出工：船员将打火把继续采集' : '🌙 夜间停工：船员回船休息，不耗木材');
-  save();
-  updateHUD();
-};
-
 // ================= 停靠 =================
 let nearIsl = null;
 function findNear(){
@@ -7606,6 +7594,7 @@ function newShoreTarget(c,fromCamp=false){
   if(c && c.isCaptain){ c.target = null; c.pk = null; c.pick = null; c.carry = null; if(c.st !== 'fight') c.st = 'shore'; return; }
   c.reachedLanding=false;c.afterBoat=null;c.crossing=false;c.route=null;
   const o = state.docked;
+  if(isNight()){c.pick=null;c.pk=null;c.st='wait';c.t=3;return}
   if(o?.pirateBase){seekFortTreasure(o,c);return}
   const pk = nearestPickup(c, 220);
   if(pk){
@@ -7832,7 +7821,7 @@ function syncCampfire(o,threats){
   }
   if(!waiting.length) return;
   // 返船交货也占名额，途中再生的资源等下一趟。夜间停工时留在原座。
-  if(refill && (!isNight() || (state.torchMode && state.res.wood>0)) &&
+  if(refill && !isNight() &&
      !crew.some(c=>!c.isCaptain && !c.aboard && !c.hidden && !c.battleWound && !c.buildJob &&
        ((c.st==='boat' && c.carry) || (c.pick && (c.st==='shore' || c.st==='gather'))))){
     const worker=waiting.find(c=>!c.ukulele) || waiting[0];
@@ -7925,24 +7914,16 @@ function updateCrew(dt){
         c.target=b;c.st='fight';c.atkT=0;
       }
     }
-    if(o.pirateBase && !c.hidden && c.hp>0 && (c.st==='shore' || c.st==='gather')){
+    if(isNight() && ['shore','gather','toPickup'].includes(c.st)){
+      newShoreTarget(c);
+    } else if(o.pirateBase && !c.hidden && c.hp>0 && (c.st==='shore' || c.st==='gather')){
       searchFortTreasure(o,c,dt);
     } else if(c.st === 'shore'){
       if(moveTo(c, c.tx, c.ty, crewSpd(), dt, o)){
-        if(isNight() && (!state.torchMode || state.res.wood <= 0)){
-          // 夜间未开工：不出火把或没木材时停工
-          c.st = 'wait'; c.t = 3;
-        } else {
-          if(!c.pick||o.res[c.pick]<=0){newShoreTarget(c);continue}
-          c.st = 'gather'; c.t = gatherTime();
-        }
+        if(!c.pick||o.res[c.pick]<=0){newShoreTarget(c);continue}
+        c.st = 'gather'; c.t = gatherTime();
       }
     } else if(c.st === 'gather'){
-      if(isNight() && (!state.torchMode || state.res.wood <= 0)){
-        // 夜间停工令生效：立即停手待命
-        c.st = 'wait'; c.t = 3;
-        continue;
-      }
       c.t -= dt;
       if(c.t <= 0){
         const take = Math.min(carryAmt(), o.res[c.pick] || 0);
@@ -9384,46 +9365,50 @@ function mobileCloseModals(){
   dockInteractT = 3;
   refreshEventPanel(true); tutorialUiSig = ''; updateMobileHud();
 }
-function mobilePanelAction(kind){
-  if(!mobileMode || !story.seen) return;
-  SFX.init(); closeMobileMenu();
-  if(kind === 'up'){ const was = upOpen; mobileCloseModals(); if(!was) toggleUpPanel(); }
-  else if(kind === 'gear'){ const was = gearOpen; mobileCloseModals(); if(!was) toggleGearPanel(); }
-  else if(kind === 'tech'){ const was = techOpen; mobileCloseModals(); if(!was) toggleTechPanel(); }
-  else if(kind === 'lore'){ const was = loreOpen; mobileCloseModals(); if(!was) toggleLore(); }
-  else if(kind === 'island'){ if(state.docked){ const was = $('dockPanel').style.display === 'block'; mobileCloseModals(); if(!was) toggleDockPanel(); } }
-  else if(kind === 'intel'){ const was = intelOpen; mobileCloseModals(); if(!was) toggleIntelPanel(); }
+function openSection(kind){
+  if(!story.seen || over || boarding) return;
+  SFX.init();
+  closeMobileMenu();
+  const dockPage=kind==='guard'||kind==='island';
+  if(dockPage && !state.docked){banner('请先停靠岛屿');return}
+  const was=dockPage ? $('dockPanel').style.display==='block' && dockSection===kind :
+    {up:upOpen,gear:gearOpen,tech:techOpen,lore:loreOpen,intel:intelOpen}[kind];
+  mobileCloseModals();
+  if(!was){
+    if(dockPage){
+      dockSection=kind;
+      toggleDockPanel();
+      updateDockPanel(true);
+      $('dockPanel').scrollTop=0;
+    }else ({up:toggleUpPanel,gear:toggleGearPanel,tech:toggleTechPanel,lore:toggleLore,intel:toggleIntelPanel})[kind]();
+  }
   refreshEventPanel(true); tutorialUiSig = ''; updateMobileHud();
 }
-$('mMenuBtn').onclick = e => {
-  e.stopPropagation();
-  if(mobileModalOpen() || !story.seen) return;
-  const open = !$('mMenuPanel').classList.contains('open');
-  $('mMenuPanel').classList.toggle('open', open);
-  $('mMenuBtn').setAttribute('aria-expanded', open ? 'true' : 'false');
-};
+function toggleFunctionBar(){
+  if(!story.seen || over || boarding) return;
+  if($('mMenuPanel').classList.contains('open'))return closeMobileMenu();
+  if(mobileModalOpen())mobileCloseModals();
+  $('mMenuPanel').classList.add('open');
+  $('mMenuBtn').setAttribute('aria-expanded','true');
+}
+$('mMenuBtn').onclick=e=>{e.stopPropagation();toggleFunctionBar()};
 $('mMenuPanel').addEventListener('click', e => {
   const b = e.target.closest('button[data-mmenu]');
   if(!b) return;
   const k = b.dataset.mmenu;
   closeMobileMenu();
   if(k === 'close') return;
-  if(k === 'guide'){ banner('左下摇杆开船 · 装好船炮后直接点海面，点哪往哪打 · 双指捏合缩放 · 靠近岛会出现「停靠」'); return; }
-  mobilePanelAction(k);
+  if(k === 'guide'){ banner(mobileMode ? '左下摇杆开船 · 装好船炮后直接点海面，点哪往哪打 · 双指捏合缩放 · 靠近岛会出现「停靠」':'WASD 移动 · E 停靠 / 起航 · 左键或空格攻击 · M 地图 · F 抛套索'); return; }
+  openSection(k);
 });
 $('mBackdrop').addEventListener('click', () => { mobileCloseModals(); });
 $('mDock').onclick = () => {
   if(!mobileMode || !story.seen) return;
-  SFX.init(); resetStick(); mobileCloseModals();
+  SFX.init(); resetStick(); closeMobileMenu(); mobileCloseModals();
   if(!state.docked && !nearIsl) return;
   toggleDock(); refreshEventPanel(true); updateMobileHud();
 };
-$('mIsland').onclick = () => mobilePanelAction('island');
-$('mMed').onclick = () => { closeMobileMenu(); useMedkit(); updateMobileHud(); };
-$('mKeg').onclick = () => { closeMobileMenu(); useKeg(); updateMobileHud(); };
-$('mFix').onclick = () => { closeMobileMenu(); useFixkit(); updateMobileHud(); };
-$('mTorch').onclick = () => { closeMobileMenu(); $('btnTorch').onclick(); updateMobileHud(); };
-$('mAudio').onclick = () => { $('btnAudio').onclick(); setTxt($('mAudio'), '音频 '+$('btnAudio').textContent); };
+$('mIsland').onclick = () => openSection('island');
 $('mInput').onclick = () => { closeMobileMenu(); toggleInputMode(); };
 function setTxt(el, text){ if(el && el.textContent !== text) el.textContent = text; }
 function syncMobileCloseX(){
@@ -9457,13 +9442,6 @@ function updateMobileHud(){
   setTxt($('mDock'), captainReadyToLand()?'下船':state.docked ? (rally.active ? '登船中' : '起航') : '停靠');
   const islandOpen = !!state.docked && $('dockPanel').style.display === 'block';
   $('mIsland').setAttribute('aria-pressed', islandOpen ? 'true' : 'false');
-  setTxt($('mMed'), '药包×'+state.items.medkit); $('mMed').disabled = state.items.medkit <= 0;
-  setTxt($('mKeg'), '炸药×'+state.items.keg); $('mKeg').disabled = state.items.keg <= 0;
-  const repair=hullRepairQuote();
-  setTxt($('mFix'),repair.kit?'堵漏×'+state.items.fixkit:repair.label);
-  $('mFix').disabled = !repair.canPatch;
-  setTxt($('mTorch'), '火把:'+(state.torchMode ? '开' : '关'));
-  setTxt($('mAudio'), '音频 '+$('btnAudio').textContent);
 }
 setMobileMode(initialMobileMode(), false);
 
@@ -13036,21 +13014,8 @@ function consume(dt){
   while(eatAcc >= 1){ eatAcc--; if(state.res.food > 0) state.res.food--; }
   while(drinkAcc >= 1){ drinkAcc--; if(state.res.water > 0) state.res.water--; }
 }
-// 夜间火把：出工才耗木，15秒1根（全队共用）
-let torchT = 0;
-function updateTorch(dt){
-  if(!isNight() || !state.torchMode){ torchT = 0; return; }
-  const working = crew.some(c =>
-    c.st === 'gather' || c.st === 'shore' || c.st === 'boat' ||
-    c.st === 'toPickup' || c.st === 'fight' || c.st === 'explore');
-  if(!working){ torchT = 0; return; }
-  torchT += dt;
-  if(torchT >= 15){
-    torchT = 0;
-    if(state.res.wood > 0) state.res.wood--;
-  }
-}
-
+// 保留主循环接口，夜间停工不再消耗木材。
+function updateTorch(){}
 // ================= 船只移动 =================
 const wake = [];
 let wakeT = 0, devAutoFireT = 0;
@@ -17874,7 +17839,7 @@ for(const box of $('hud').querySelectorAll('[data-resource]')){
   box.style.setProperty('--res-color',RES_COLOR[k]);
   box.insertAdjacentHTML('afterbegin',resourceLabel(k));
 }
-$('itFix').innerHTML=portArt.wrench+'<span></span>';
+$('itFix').innerHTML='3 堵漏'+portArt.wrench+'<span></span>';
 
 function materialChips(cost){
   return reqChips(cost).replace('纤维',portArt.leaf+'纤维');
@@ -17923,8 +17888,8 @@ function updateHUD(){
     navEl.textContent = '🧭 ' + dirs[di] + ' ' + nb.name + ' 约' + Math.max(0, Math.round(nd/10)*10);
   }
   const med = $('itMed'), keg = $('itKeg'), fix = $('itFix');
-  med.textContent = '💊×' + state.items.medkit;
-  keg.textContent = '💣×' + state.items.keg;
+  med.textContent = '1 药包 ×' + state.items.medkit;
+  keg.textContent = '2 炸药 ×' + state.items.keg;
   const repair=hullRepairQuote();
   fix.lastElementChild.textContent = state.items.fixkit || !repair.needed ? '×'+state.items.fixkit : repair.wood?' '+repair.wood+'木':' 缺木';
   med.className = 'chip item' + (state.items.medkit ? '' : ' zero');
@@ -17949,19 +17914,12 @@ function updateHUD(){
   pg.textContent=ps.reason==='增长中'?'新居民 '+Math.floor(state.housing.growthT)+'/'+GROWTH_PERIOD+'s':ps.reason;
   pg.className='chip'+(ps.reason==='增长中'?' ok':' bad');
   pg.title=`下次出生：食物${ps.cost.food} + 水${ps.cost.water}，每增加1人两项各+1；`+upkeep;
-  $('btnTorch').textContent = '夜间出工 · ' + (state.torchMode ? '开' : '关');
-  const islandOpen = !!state.docked && $('dockPanel').style.display === 'block';
-  $('btnIsland').style.display = state.docked ? 'inline-block' : 'none';
   const intelReady = hasTech('telescope') || ships.length>0;
   const cargoLabel=ships.length?(hasTech('telescope')?'⛵ 货运/岛情':'⛵ 货运'):'';
   setTxt($('btnIntel'),cargoLabel||'🔭 情报');
-  setTxt($('mIntelMenu'),cargoLabel||'🔭 岛情');
   $('btnIntel').title=ships.length?'调度货船和查看航线':'望远镜岛屿情报：远程查看各岛状态';
   $('btnIntel').style.display = intelReady ? 'inline-block' : 'none';
   $('btnIntel').setAttribute('aria-pressed', intelOpen ? 'true' : 'false');
-  if($('mIntelMenu')) $('mIntelMenu').style.display = intelReady ? 'block' : 'none';
-  $('btnIsland').setAttribute('aria-expanded', islandOpen ? 'true' : 'false');
-  $('btnIsland').title = (islandOpen ? '关闭' : '打开') + '岛屿面板 (Tab)';
 }
 let promptHideTimer = 0;
 function showPrompt(text){
@@ -18001,7 +17959,7 @@ function updatePrompt(){
         if(tutorial.active) showPrompt('已停靠 ' + state.docked.name + ' · 摇杆控船长/点屏幕攻击 · 点漂浮箱抛套索 · 点「起航」集结回船');
         else fadePrompt();
       } else {
-        showPrompt('已停靠 ' + state.docked.name + ' · 点「岛屿」开面板 / 点「起航」出海');
+        showPrompt('已停靠 ' + state.docked.name + ' · 点「建筑」开面板 / 点「起航」出海');
       }
     } else if(nearIsl){
       showPrompt('已靠近 ' + nearIsl.name + ' · 点右侧「停靠」泊船');
@@ -18012,10 +17970,10 @@ function updatePrompt(){
     const panelClosed = $('dockPanel').style.display !== 'block';
     if(captainControllable()){
       // 教程结束后不再常驻显示登岛操作提示，让出画面。
-      if(tutorial.active) showPrompt('已停靠 ' + state.docked.name + (panelClosed ? ' · Tab 面板' : '') + ' · WASD 移动船长 · 左键/空格攻击 · E 集结回船');
+      if(tutorial.active) showPrompt('已停靠 ' + state.docked.name + (panelClosed ? ' · B 建筑' : '') + ' · WASD 移动船长 · 左键/空格攻击 · E 集结回船');
       else fadePrompt();
     } else {
-      showPrompt('已停靠 ' + state.docked.name + (panelClosed ? ' · 按 Tab 打开岛屿面板' : '') + ' · 按 E 起航');
+      showPrompt('已停靠 ' + state.docked.name + (panelClosed ? ' · 按 B 打开建筑' : '') + ' · 按 E 起航');
     }
   } else if(nearIsl){
     showPrompt('按 E 停靠 ' + nearIsl.name);
@@ -18060,7 +18018,6 @@ function workshopHtml(o){
     const card=workshopCard(o,kind);
     h+=card?compactCard(card):'<div class="blueprintCard unknown">🔒 人口 '+(kind==='smithy'?30:40)+' 解锁</div>';
   }
-  h += '<div class="btnRow"><button id="btnGearDock">装备与船员配装 (G)</button><button id="btnTechDock">方舟蓝图与研究 (T)</button></div>';
   return h;
 }
 function shipDockHtml(o){
@@ -18094,6 +18051,86 @@ function shipDockHtml(o){
   return h+cargoPanelHtml(o);
 }
 let dockSig = '';
+
+// 48 × 32 原像素，按卡片宽度整幅放大。所有坐标及色阶均为本地绘制。
+function drawSectionArt(button){
+  const kind=button.dataset.mmenu,art=document.createElement('canvas');
+  art.width=48;art.height=32;art.setAttribute('aria-hidden','true');
+  const g=art.getContext('2d');
+  const ink='#071626',gold='#e8ac4e',light='#ffe5a0',ice='#edf6ff',blue='#5482a5',sea='#24496a';
+  function box(x,y,w,h,c){g.fillStyle=c;g.fillRect(x,y,w,h)}
+  function line(x,y,n,step,c,w=1){for(let i=0;i<n;i++)box(x+i*step,y+i,w,1,c)}
+  box(0,0,48,32,'#12304a');
+  for(let i=0;i<12;i++)box((i*23+2)%46,3+(i*7)%24,2,1,sea);
+  for(const [x,y] of [[6,8],[40,19],[37,5]]){
+    box(x-1,y,3,1,blue);box(x,y-1,1,3,blue);box(x,y,1,1,ice);
+  }
+  box(6,29,36,2,ink);
+  if(kind==='guard'||kind==='island'){
+    const guard=kind==='guard';
+    g.translate(guard?-4:0,0);
+    box(12,21,24,9,ink);box(10,24,28,6,ink);box(12,24,24,5,blue);
+    box(15,22,18,8,sea);box(19,21,10,9,ice);box(21,24,6,6,'#bf4839');
+    box(16,20,16,3,'#ff7854');box(16,7,16,13,ink);
+    box(14,11,20,6,'#7c4232');box(15,13,18,3,'#e6945e');
+    box(17,10,14,9,'#dc8354');box(18,11,12,8,'#ffd196');box(19,19,10,2,'#f6af73');
+    for(const x of [20,27]){box(x,13,2,3,ink);box(x,13,1,1,ice)}
+    box(23,18,3,1,'#874737');box(18,16,2,1,'#ff966e');box(28,16,2,1,'#ff966e');
+    if(guard){
+      box(16,3,16,6,ink);box(14,5,20,4,ice);box(17,3,14,5,ice);
+      box(16,8,16,4,sea);box(15,10,17,2,ink);box(22,6,4,4,gold);box(23,6,2,3,light);
+      for(let i=0;i<17;i++){
+        const r=i<8?9:Math.max(1,17-i);
+        box(34-r,14+i,2*r,1,ink);
+        if(i>0&&r>1)box(35-r,14+i,2*r-2,1,i<3?light:gold);
+        if(i>2&&r>3){box(37-r,14+i,r-3,1,blue);box(34,14+i,r-3,1,sea)}
+      }
+      box(33,18,2,8,light);box(30,20,8,2,light);
+    }else{
+      box(16,5,16,5,'#e68424');box(18,3,12,6,'#ffc328');box(15,7,18,4,gold);
+      box(17,6,14,4,'#ffcd32');box(22,2,4,8,'#ea8b16');box(23,2,2,7,'#ffdf4b');
+      box(18,5,3,2,light);box(14,9,20,2,'#ffe356');box(15,11,18,1,'#b45524');
+      for(const x of [15,29]){box(x,22,4,8,'#ed8a27');box(x,25,4,2,light)}
+      box(35,18,3,12,'#a25c32');box(32,16,10,4,blue);box(32,15,9,2,ice);box(34,24,5,4,'#ffd196');
+    }
+  }else if(kind==='up'){
+    for(let i=0;i<14;i++){
+      box(25-i,2+i,2*i+2,1,'#23735b');
+      box(25-i,2+i,2*i+1,1,'#91e879');
+      box(25-i,2+i,2,1,'#dfffb2');
+    }
+    for(let i=0;i<17;i++){
+      const shift=Math.floor(i*i*i/356),x=21-shift,w=11-Math.floor(i/4);
+      box(x,13+i,w,1,'#23735b');box(x,13+i,w-2,1,'#55c963');box(x,13+i,2,1,'#beff87');
+    }
+    for(const y of [22,26])box(32,y,7,1,gold);
+  }else if(kind==='gear'){
+    // 枪管、木托和扳机，前景为反向斜跨的双刃剑。
+    line(10,3,24,1,ink,6);line(11,3,18,1,ice,3);line(12,5,17,1,blue,2);
+    line(10,6,22,1,'#914728',4);line(11,6,22,1,'#e49750',2);
+    line(27,20,8,1,'#793b2a',7);line(29,20,7,1,'#cb7140',4);
+    box(21,18,2,4,gold);box(22,21,4,2,gold);
+    for(const i of [1,9,13,22])line(13+i,2+i,5,-1,gold,2);
+    line(37,3,26,-1,ink,5);line(37,3,18,-1,'#85beda',5);
+    line(37,3,18,-1,ice,2);line(36,5,16,-1,'#c8edff',1);
+    line(17,22,7,-1,'#bc5541',3);line(15,16,10,1,gold,3);line(15,16,9,1,light);
+    box(10,26,4,4,gold);box(10,26,2,2,light);
+  }else if(kind==='tech'){
+    box(11,5,26,22,ink);box(12,5,24,21,'#2977a0');
+    for(let i=0;i<5;i++){box(13+i*5,6,1,19,'#4593b4');box(12,6+i*4,24,1,'#4593b4')}
+    for(const x of [9,35]){box(x,3,5,25,gold);box(x+1,4,2,22,light);box(x,26,5,2,'#98522b')}
+    line(21,11,5,-1,ice,2);line(23,10,6,1,ice,2);box(19,15,9,6,ice);box(21,15,5,5,sea);
+    box(15,22,18,1,light);box(30,9,1,11,light);
+  }else{
+    box(11,5,26,24,ink);box(12,5,24,22,'#763626');box(13,24,23,3,light);
+    box(12,3,24,21,'#b65d37');box(13,3,3,21,'#763626');box(17,5,17,17,gold);
+    box(18,6,15,15,'#8a4431');box(20,23,3,7,'#ed5446');
+    for(const y of [6,18])box(12,y,4,2,gold);
+    box(24,8,3,3,light);box(25,10,1,9,light);box(22,12,7,1,light);
+    line(20,15,4,1,light,2);line(29,15,4,-1,light,2);box(23,18,5,1,light);
+  }
+  button.prepend(art);
+}
 // 只排序展示用的键副本。同人口沿用定义顺序，不改变站点生成或存档索引。
 const buildingDisplayOrder = Object.keys(BUILDINGS).sort((a,b)=>BUILDINGS[a].unlock-BUILDINGS[b].unlock);
 function buildingIcon(type){
@@ -18134,28 +18171,33 @@ function pirateForgeHtml(o){
   }
   return html+'</div>';
 }
+let dockSection='island';
 function updateDockPanel(force){
   if(!state.docked) return;
   if(!force && ($('dockPanel')._uiPointerDown || cargoEditing($('dockPanel')))) return;
   const o = state.docked;
   const duties=garrisonSummary(o);
   // 签名：内容没变就不重建 DOM（下拉选择/按钮操作不再被周期性重绘打断）
-  const sigNow = JSON.stringify([o.name,o.guardian && state.trophies[o.guardian.id],o.res,o.max,prio,o.garrison,o.campBuildings?.map(b=>b.hp),o.campChestDone,o.capturedForge && state.gear.length,o.beasts.filter(b=>b.hp>0).length,aliveRaiders(o).length,caveStatus(o),
+  const sigNow = JSON.stringify([dockSection,o.name,o.guardian && state.trophies[o.guardian.id],o.res,o.max,prio,o.garrison,o.campBuildings?.map(b=>b.hp),o.campChestDone,o.capturedForge && state.gear.length,o.beasts.filter(b=>b.hp>0).length,aliveRaiders(o).length,caveStatus(o),
     duties.text,duties.job?.phase,o.buildings.indexOf(duties.job?.building),o.stock,
     o.buildings.map(b => [b.type,b.level||1,Math.ceil(b.hp||0),!!b.ruined,!!b.construction,b.pos]), o.dock, o.smithy, o.armory,
     cargoSignature(),
-    state.res, state.tech.researched, state.up.cannon, state.up.crew, forgeReqOk(1), forgeReqOk(2), Math.floor(state.housing.growthT), goal, Math.ceil(cannonT*2)]);
+    state.res, state.tech.researched, state.up.cannon, state.up.crew, forgeReqOk(1), forgeReqOk(2), Math.floor(state.housing.growthT), goal]);
   if(!force && sigNow === dockSig) return;
   dockSig = sigNow;
-  const busy = crew.filter(c => !c.hidden && c.st !== 'wait' && c.st !== 'rest' && c.st !== 'injured' && c.st !== 'down').length;
-  const beastsAlive = o.beasts.filter(b => !b.isRaider && !b.isCampPirate && b.hp > 0).length;
-  const raidersAlive = o.beasts.filter(b => b.isRaider && b.hp > 0).length;
-  const bossAlive = o.boss && o.boss.hp > 0;
-  const cannonInfo = !state.up.cannon ? '未安装'
-    : cannonT > 0 ? '冷却 ' + cannonT.toFixed(1) + 's' : '就绪（空格）';
   let html = '<button class="closeX" id="dockClose" title="关闭面板 (Esc)">×</button>' +
-    '<h3><span class="panelHint">Tab 开合　Esc 关闭</span>⚓ ' + o.name + (o.cave ? ' 🕳' : '') +
+    '<h3><span class="panelHint">' + (dockSection==='guard'?'H 驻守':'B 建筑') + '　Esc 关闭</span>⚓ ' + o.name + (o.cave ? ' 🕳' : '') +
     '<span class="dockStatus">已停靠</span>';
+  if(dockSection==='guard'){
+    $('dockPanel').innerHTML=html+'</h3><div class="secTitle">驻守与生产</div>'+
+      '<p>本岛驻守 '+o.garrison+' 人 · '+duties.text+'</p>'+
+      '<div class="btnRow garrisonActions"><button id="btnGarr">留1人驻守('+o.garrison+')</button>'+
+      '<button id="btnGarrOut" '+(o.garrison?'':'disabled')+'>撤回1人</button>'+
+      '<button id="btnGarrison" aria-controls="garrisonPanel">驻守管理</button>'+
+      cardInfoButton('garrison','驻守与生产')+'</div>';
+    $('btnGarrison').onclick=openGarrisonPanel;
+    return;
+  }
   const caveButton=o.cave ? '<button id="btnCave" ' + (o.caveExplored || o.caveCd>0 ? 'disabled>'+caveStatus(o) : '>探索洞穴') + '</button>' : '';
   if(o.guardian){
     const sealed=state.trophies[o.guardian.id];
@@ -18175,7 +18217,6 @@ function updateDockPanel(force){
     const left=o.treasure.filter(q=>q.left).length;
     html+='<div class="tip">'+(left?'藏宝点剩余 '+left+' / '+o.treasure.length+' · 船员和驻守者自动翻找':'藏宝点已搜空 · 船员待命')+'</div>';
   }else{
-    html += '<div class="pickGuide"><b>资源采集</b>点按切换　· 普通 <span class="top">★ 优先</span><span class="ban">✕ 禁采</span></div>';
     html += Object.keys(RES_CN).map(k => {
       const pct = o.max[k] ? o.res[k]/o.max[k]*100 : 0;
       const needed = target && target.cost[k]>state.res[k];
@@ -18189,13 +18230,6 @@ function updateDockPanel(force){
         '<span class="num">'+o.res[k]+' <span>/ '+o.max[k]+'</span></span></div>';
     }).join('');
   }
-  const hurt = crew.filter(c => c.st === 'injured' || c.st === 'down');
-  const hurtTxt = hurt.length
-    ? ' · <span style="color:#ffc857">🦴 伤员 ' + hurt.map(c => Math.ceil(c.t) + 's').join(' ') + '</span>' : '';
-  html += '<div class="tip dockStats"><span>船员 ' + busy + ' / ' + crew.length + ' 工作</span>' + hurtTxt + '<span>野兽 ' + beastsAlive + ' / ' + o.beasts.filter(b=>!b.isRaider&&!b.isCampPirate).length + '</span>' +
-    (raidersAlive ? ' · <span style="color:#ff8f8f">☠ 登岛海盗 ' + raidersAlive + '</span>' : '') +
-    (bossAlive ? ' · <span style="color:#ff6a6a">'+portArt.crown+(o.boss.isFinal?'深渊':'巨兽')+' ' + o.boss.hp + '/' + o.boss.maxHp + '</span>' : '') +
-    '<span>船炮 ' + cannonInfo + '</span></div>';
   if(target){
     html += '<div class="cardHead goalSummary"><b>🎯 '+target.name+'</b><button class="btnMini" data-g="'+goal+'">取消目标</button></div>' +
       '<div class="chips">' + materialChips(target.cost) + '</div>';
@@ -18203,11 +18237,7 @@ function updateDockPanel(force){
     if(hint) html += '<div class="cardSub">'+hint+'</div>';
   }
   html+=housingSummary('card');
-  html += '<div class="btnRow garrisonActions">' +
-    '<button id="btnGarr">留1人驻守(' + o.garrison + ')</button>' +
-    '<button id="btnGarrOut" ' + (o.garrison ? '' : 'disabled') + '>撤回1人</button>' +
-    '<button id="btnGarrison" aria-controls="garrisonPanel">驻守管理</button>' +
-    (o.guardian?'':caveButton) + cardInfoButton('garrison','驻守与生产')+'</div>';
+  if(!o.guardian)html+=caveButton;
   html += '<div class="secTitle">已建建筑　' + o.buildings.length + ' 座</div>' +
     (o.buildings.length && o.garrison <= 0 ? '<div class="tip">生产建筑需驻守；房屋除外</div>' : '');
   // 展示顺序与原数组解耦，所有操作仍按原索引寻址。
@@ -18239,7 +18269,6 @@ function updateDockPanel(force){
   $('dockPanel').innerHTML = html;
   if(focusedResource)$('dockPanel').querySelector('.pick[data-k="'+focusedResource+'"]')?.focus({preventScroll:true});
   if(houseFocus)focusHousePlan();
-  $('btnGarrison').onclick = openGarrisonPanel;
   if($('captureForge')) $('captureForge').onclick=()=>captureCampForge(o);
   for(const button of $('dockPanel').querySelectorAll('[data-pirate-forge]')){
     button.onclick=()=>forgePirateWeapon(o,button.dataset.pirateForge);
@@ -18269,6 +18298,7 @@ for(const panel of [$('dockPanel'),$('upPanel')])panel.addEventListener('click',
   if(!state.docked){banner('停靠岛屿后建造');return}
   closeMobileMenu();
   mobileCloseModals();
+  dockSection='island';
   toggleDockPanel();
   updateDockPanel(true);
   focusHousePlan()?.scrollIntoView({block:'center'});
@@ -18540,6 +18570,7 @@ function renderTechPanel(force){
   $('techPanel').querySelectorAll('[data-blueprint]').forEach(btn=>btn.onclick=()=>{
     if(!state.docked) return;
     toggleTechPanel();
+    dockSection='island';
     $('dockPanel').style.display='block';
     updateDockPanel(true);
     const id=btn.dataset.blueprint;
@@ -20063,7 +20094,7 @@ function renderLore(){
  $('loreClose').onclick=toggleLore;$('lorePanel').scrollTop=top;
 }
 function toggleLore(){loreOpen=!loreOpen;$('lorePanel').style.display=loreOpen?'block':'none';if(loreOpen){upOpen=false;gearOpen=false;techOpen=false;intelOpen=false;$('upPanel').style.display='none';$('gearPanel').style.display='none';$('techPanel').style.display='none';$('intelPanel').style.display='none';renderLore()}refreshEventPanel(true)}
-$('btnLore').onclick=toggleLore;
+
 function updateStory(){const a=evAct();$('actInfo').textContent=STORY_ACTS[a-1][0];if(a!==lastStoryAct){lastStoryAct=a;toast(STORY_ACTS[a-1][0]+'｜'+STORY_ACTS[a-1][1])}}
 
 

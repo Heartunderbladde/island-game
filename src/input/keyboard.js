@@ -67,13 +67,21 @@ addEventListener('keydown', e => {
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault();
   keys[e.code] = true;
   if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)) cancelAutoNav(true);
-  if(e.code === 'Tab' && state.docked){ e.preventDefault(); if(!e.repeat) toggleDockPanel(); }
+  if(!e.altKey && !e.ctrlKey && !e.metaKey && story.seen && !over && !boarding){
+    const section = sectionKeys[e.code];
+    if(section || e.code==='Tab' || (e.code==='Escape' && $('mMenuPanel').classList.contains('open'))){
+      e.preventDefault();
+      if(!e.repeat){
+        if(section) openSection(section);
+        else if(e.code==='Tab') toggleFunctionBar();
+        else closeMobileMenu();
+      }
+      return;
+    }
+  }
   if(!e.repeat){
     if(e.code === 'KeyF') castLasso();
     if(e.code === 'KeyE') toggleDock();
-    if(e.code === 'KeyU') toggleUpPanel();
-    if(e.code === 'KeyG') toggleGearPanel();
-    if(e.code === 'KeyT') toggleTechPanel();
   }
   if(e.code === 'Escape'){ e.preventDefault(); if(!e.repeat) closeTopLayerByEsc(); }
   if(e.code === 'Space'){ if(!captainOnIsland()) fireCannon(); }
@@ -85,11 +93,12 @@ addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('blur', () => resetInputState());
 addEventListener('pagehide', () => resetInputState());
 document.addEventListener('visibilitychange', () => { if(document.hidden) resetInputState(); });
-$('btnUp').onclick = () => toggleUpPanel();
-$('btnGear').onclick = () => toggleGearPanel();
-$('btnTech').onclick = () => toggleTechPanel();
-$('btnIsland').onclick = () => toggleDockPanel();
-$('btnIntel').onclick = e => { e.stopPropagation(); toggleIntelPanel(); };
+const sectionKeys = {};
+for(const button of document.querySelectorAll('.mMenuGrid button')){
+  sectionKeys['Key'+button.getAttribute('aria-keyshortcuts')]=button.dataset.mmenu;
+  drawSectionArt(button);
+}
+$('btnIntel').onclick = e => { e.stopPropagation(); openSection('intel'); };
 
 // 音频三态：全开 → 仅音效 → 全关（本地记忆，不进存档）
 const AUDIO_MODES = [
@@ -99,7 +108,7 @@ const AUDIO_MODES = [
 ];
 function syncAudioBtn(){
   const i = !SFX.pref.sfx ? 2 : (SFX.pref.music ? 0 : 1);
-  $('btnAudio').textContent = AUDIO_MODES[i].icon;
+  $('btnAudio').textContent = AUDIO_MODES[i].icon+' 音频';
 }
 $('btnAudio').onclick = () => {
   const cur = !SFX.pref.sfx ? 2 : (SFX.pref.music ? 0 : 1);
@@ -157,8 +166,6 @@ $('dockPanel').addEventListener('click', e => {
   if(btn.id === 'btnCave') return chooseCaveParty(o);
   if(btn.id === 'btnDock') return buildDock(o);
   if(btn.id === 'btnShip') return buildShip(o);
-  if(btn.id === 'btnGearDock') return toggleGearPanel();
-  if(btn.id === 'btnTechDock') return toggleTechPanel();
 });
 $('dockPanel').addEventListener('keydown', e => {
   if((e.code === 'Enter' || e.code === 'Space') && e.target.classList.contains('row')){
@@ -168,10 +175,3 @@ $('dockPanel').addEventListener('keydown', e => {
 $('itMed').onclick = () => useMedkit();
 $('itKeg').onclick = () => useKeg();
 $('itFix').onclick = () => useFixkit();
-$('btnTorch').onclick = () => {
-  state.torchMode = !state.torchMode;
-  banner(state.torchMode ? '🔥 夜间出工：船员将打火把继续采集' : '🌙 夜间停工：船员回船休息，不耗木材');
-  save();
-  updateHUD();
-};
-

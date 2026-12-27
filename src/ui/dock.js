@@ -38,28 +38,33 @@ function pirateForgeHtml(o){
   }
   return html+'</div>';
 }
+let dockSection='island';
 function updateDockPanel(force){
   if(!state.docked) return;
   if(!force && ($('dockPanel')._uiPointerDown || cargoEditing($('dockPanel')))) return;
   const o = state.docked;
   const duties=garrisonSummary(o);
   // 签名：内容没变就不重建 DOM（下拉选择/按钮操作不再被周期性重绘打断）
-  const sigNow = JSON.stringify([o.name,o.guardian && state.trophies[o.guardian.id],o.res,o.max,prio,o.garrison,o.campBuildings?.map(b=>b.hp),o.campChestDone,o.capturedForge && state.gear.length,o.beasts.filter(b=>b.hp>0).length,aliveRaiders(o).length,caveStatus(o),
+  const sigNow = JSON.stringify([dockSection,o.name,o.guardian && state.trophies[o.guardian.id],o.res,o.max,prio,o.garrison,o.campBuildings?.map(b=>b.hp),o.campChestDone,o.capturedForge && state.gear.length,o.beasts.filter(b=>b.hp>0).length,aliveRaiders(o).length,caveStatus(o),
     duties.text,duties.job?.phase,o.buildings.indexOf(duties.job?.building),o.stock,
     o.buildings.map(b => [b.type,b.level||1,Math.ceil(b.hp||0),!!b.ruined,!!b.construction,b.pos]), o.dock, o.smithy, o.armory,
     cargoSignature(),
-    state.res, state.tech.researched, state.up.cannon, state.up.crew, forgeReqOk(1), forgeReqOk(2), Math.floor(state.housing.growthT), goal, Math.ceil(cannonT*2)]);
+    state.res, state.tech.researched, state.up.cannon, state.up.crew, forgeReqOk(1), forgeReqOk(2), Math.floor(state.housing.growthT), goal]);
   if(!force && sigNow === dockSig) return;
   dockSig = sigNow;
-  const busy = crew.filter(c => !c.hidden && c.st !== 'wait' && c.st !== 'rest' && c.st !== 'injured' && c.st !== 'down').length;
-  const beastsAlive = o.beasts.filter(b => !b.isRaider && !b.isCampPirate && b.hp > 0).length;
-  const raidersAlive = o.beasts.filter(b => b.isRaider && b.hp > 0).length;
-  const bossAlive = o.boss && o.boss.hp > 0;
-  const cannonInfo = !state.up.cannon ? '未安装'
-    : cannonT > 0 ? '冷却 ' + cannonT.toFixed(1) + 's' : '就绪（空格）';
   let html = '<button class="closeX" id="dockClose" title="关闭面板 (Esc)">×</button>' +
-    '<h3><span class="panelHint">Tab 开合　Esc 关闭</span>⚓ ' + o.name + (o.cave ? ' 🕳' : '') +
+    '<h3><span class="panelHint">' + (dockSection==='guard'?'H 驻守':'B 建筑') + '　Esc 关闭</span>⚓ ' + o.name + (o.cave ? ' 🕳' : '') +
     '<span class="dockStatus">已停靠</span>';
+  if(dockSection==='guard'){
+    $('dockPanel').innerHTML=html+'</h3><div class="secTitle">驻守与生产</div>'+
+      '<p>本岛驻守 '+o.garrison+' 人 · '+duties.text+'</p>'+
+      '<div class="btnRow garrisonActions"><button id="btnGarr">留1人驻守('+o.garrison+')</button>'+
+      '<button id="btnGarrOut" '+(o.garrison?'':'disabled')+'>撤回1人</button>'+
+      '<button id="btnGarrison" aria-controls="garrisonPanel">驻守管理</button>'+
+      cardInfoButton('garrison','驻守与生产')+'</div>';
+    $('btnGarrison').onclick=openGarrisonPanel;
+    return;
+  }
   const caveButton=o.cave ? '<button id="btnCave" ' + (o.caveExplored || o.caveCd>0 ? 'disabled>'+caveStatus(o) : '>探索洞穴') + '</button>' : '';
   if(o.guardian){
     const sealed=state.trophies[o.guardian.id];
@@ -79,7 +84,6 @@ function updateDockPanel(force){
     const left=o.treasure.filter(q=>q.left).length;
     html+='<div class="tip">'+(left?'藏宝点剩余 '+left+' / '+o.treasure.length+' · 船员和驻守者自动翻找':'藏宝点已搜空 · 船员待命')+'</div>';
   }else{
-    html += '<div class="pickGuide"><b>资源采集</b>点按切换　· 普通 <span class="top">★ 优先</span><span class="ban">✕ 禁采</span></div>';
     html += Object.keys(RES_CN).map(k => {
       const pct = o.max[k] ? o.res[k]/o.max[k]*100 : 0;
       const needed = target && target.cost[k]>state.res[k];
@@ -93,13 +97,6 @@ function updateDockPanel(force){
         '<span class="num">'+o.res[k]+' <span>/ '+o.max[k]+'</span></span></div>';
     }).join('');
   }
-  const hurt = crew.filter(c => c.st === 'injured' || c.st === 'down');
-  const hurtTxt = hurt.length
-    ? ' · <span style="color:#ffc857">🦴 伤员 ' + hurt.map(c => Math.ceil(c.t) + 's').join(' ') + '</span>' : '';
-  html += '<div class="tip dockStats"><span>船员 ' + busy + ' / ' + crew.length + ' 工作</span>' + hurtTxt + '<span>野兽 ' + beastsAlive + ' / ' + o.beasts.filter(b=>!b.isRaider&&!b.isCampPirate).length + '</span>' +
-    (raidersAlive ? ' · <span style="color:#ff8f8f">☠ 登岛海盗 ' + raidersAlive + '</span>' : '') +
-    (bossAlive ? ' · <span style="color:#ff6a6a">'+portArt.crown+(o.boss.isFinal?'深渊':'巨兽')+' ' + o.boss.hp + '/' + o.boss.maxHp + '</span>' : '') +
-    '<span>船炮 ' + cannonInfo + '</span></div>';
   if(target){
     html += '<div class="cardHead goalSummary"><b>🎯 '+target.name+'</b><button class="btnMini" data-g="'+goal+'">取消目标</button></div>' +
       '<div class="chips">' + materialChips(target.cost) + '</div>';
@@ -107,11 +104,7 @@ function updateDockPanel(force){
     if(hint) html += '<div class="cardSub">'+hint+'</div>';
   }
   html+=housingSummary('card');
-  html += '<div class="btnRow garrisonActions">' +
-    '<button id="btnGarr">留1人驻守(' + o.garrison + ')</button>' +
-    '<button id="btnGarrOut" ' + (o.garrison ? '' : 'disabled') + '>撤回1人</button>' +
-    '<button id="btnGarrison" aria-controls="garrisonPanel">驻守管理</button>' +
-    (o.guardian?'':caveButton) + cardInfoButton('garrison','驻守与生产')+'</div>';
+  if(!o.guardian)html+=caveButton;
   html += '<div class="secTitle">已建建筑　' + o.buildings.length + ' 座</div>' +
     (o.buildings.length && o.garrison <= 0 ? '<div class="tip">生产建筑需驻守；房屋除外</div>' : '');
   // 展示顺序与原数组解耦，所有操作仍按原索引寻址。
@@ -143,7 +136,6 @@ function updateDockPanel(force){
   $('dockPanel').innerHTML = html;
   if(focusedResource)$('dockPanel').querySelector('.pick[data-k="'+focusedResource+'"]')?.focus({preventScroll:true});
   if(houseFocus)focusHousePlan();
-  $('btnGarrison').onclick = openGarrisonPanel;
   if($('captureForge')) $('captureForge').onclick=()=>captureCampForge(o);
   for(const button of $('dockPanel').querySelectorAll('[data-pirate-forge]')){
     button.onclick=()=>forgePirateWeapon(o,button.dataset.pirateForge);
@@ -173,6 +165,7 @@ for(const panel of [$('dockPanel'),$('upPanel')])panel.addEventListener('click',
   if(!state.docked){banner('停靠岛屿后建造');return}
   closeMobileMenu();
   mobileCloseModals();
+  dockSection='island';
   toggleDockPanel();
   updateDockPanel(true);
   focusHousePlan()?.scrollIntoView({block:'center'});

@@ -39,6 +39,7 @@ module.exports=async({dock,p,width,run})=>{
     check(!$('dockPanel').innerText.includes('多余人手巡逻')&&!/驻守 \d+ 人 · 生产/.test($('dockPanel').innerText),'clutter removed');
     return w.id;
   });
+  await p.keyboard.press('h');
   await p.locator('#btnGarrison').evaluate(el=>el.scrollIntoView({block:'center'}));
   await tap('[data-card-info="garrison"]');
   await run(()=>{

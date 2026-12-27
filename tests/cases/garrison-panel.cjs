@@ -11,6 +11,7 @@ module.exports = async ({ p, run, dock, shot }) => {
     await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
   };
   const post=i=>p.locator('[data-guard="'+i+'"] [data-gpost]');
+  await p.keyboard.press('h');
   await click('#btnGarrison');
   await run(()=>{
     check($('garrisonPanel').open && $('garrisonRoster').innerText.includes('暂无驻守'),'empty roster');

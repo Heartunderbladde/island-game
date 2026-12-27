@@ -97,18 +97,5 @@ function consume(dt){
   while(eatAcc >= 1){ eatAcc--; if(state.res.food > 0) state.res.food--; }
   while(drinkAcc >= 1){ drinkAcc--; if(state.res.water > 0) state.res.water--; }
 }
-// 夜间火把：出工才耗木，15秒1根（全队共用）
-let torchT = 0;
-function updateTorch(dt){
-  if(!isNight() || !state.torchMode){ torchT = 0; return; }
-  const working = crew.some(c =>
-    c.st === 'gather' || c.st === 'shore' || c.st === 'boat' ||
-    c.st === 'toPickup' || c.st === 'fight' || c.st === 'explore');
-  if(!working){ torchT = 0; return; }
-  torchT += dt;
-  if(torchT >= 15){
-    torchT = 0;
-    if(state.res.wood > 0) state.res.wood--;
-  }
-}
-
+// 保留主循环接口，夜间停工不再消耗木材。
+function updateTorch(){}
