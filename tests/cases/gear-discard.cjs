@@ -49,7 +49,7 @@ module.exports = async ({p, run, shot}) => {
   await click(other);
   await p.locator('[data-equip="'+other+'"]').click();
   await p.evaluate(id=>{
-    check(!crewArmor({idx:0}) && crewArmor({idx:2})?.id===id &&
+    check(crewArmor({idx:0})?.id===id && !crewArmor({idx:2}) &&
       !document.querySelector('[data-gear-discard="'+id+'"]'),'equip cancels confirmation');
   },other);
 };

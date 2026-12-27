@@ -6,6 +6,7 @@ function equipOf(c, slot){
   return e ? (e[slot] || null) : null;
 }
 function crewWeapon(c){ return equipOf(c, 'weapon'); }
+function isRangedWeapon(w){ return w?.type==='musket'||w?.type==='watergun'; }
 function crewArmor(c){ return equipOf(c, 'armor'); }
 function crewRole(c){const r=c&&state.roles[c.idx];return hasTech('tactics')&&['guard','damage'].includes(r)?r:'balanced'}
 function crewRoleLabel(c){return {guard:'🛡抗伤',damage:'⚔输出',balanced:'均衡'}[crewRole(c)]}
@@ -13,7 +14,12 @@ function crewMaxHp(c){ const a = crewArmor(c); return CREW_HP + (a ? a.hp : 0)+(
 function crewDefense(c){ const a = crewArmor(c); return (a ? a.def : 0)+(crewRole(c)==='guard'?2:0); }
 function crewAtkRange(c){ const w = crewWeapon(c); return w ? w.range : 6; }
 function crewAtkCd(c){ const w = crewWeapon(c); return w ? w.cd : 0.8; }
-function crewAtk(c){ const w = crewWeapon(c),raw=crewDmg()+(w?w.atk:0),role=crewRole(c);return Math.max(1,Math.round(raw*(role==='damage'?1.2:role==='guard' ? 0.75 : 1))); }
+function crewAtk(c){
+  const w=crewWeapon(c);
+  if(w?.type==='watergun')return 1;
+  const raw=crewDmg()+(w?w.atk:0),role=crewRole(c);
+  return Math.max(1,Math.round(raw*(role==='damage'?1.2:role==='guard' ? 0.75 : 1)));
+}
 // Rank by expected weapon output and survivability, with the original slot as tie-break.
 function combatPower(idx){
   const c={idx};

@@ -172,7 +172,7 @@ function updateBeasts(dt){
         if(c.st !== 'work' && c.st !== 'shore' && c.st !== 'gather' && c.st !== 'wait' && c.st !== 'fight' && c.st !== 'toPickup' && c.st !== 'flee' && c.st !== 'boat' && c.st !== 'rest') continue;
         if(!b.isRaider && !insideIsland(o, c.x, c.y)) continue;
         const d = Math.hypot(c.x-b.x, c.y-b.y),role=crewRole(c);
-        let score=d*(c === b.target ? .65 : 1);if((boss||b.isRaider)&&role==='guard')score*=.45;else if(finalBoss&&crewWeapon(c)&&crewWeapon(c).type==='musket')score*=.7;
+        let score=d*(c === b.target ? .65 : 1);if((boss||b.isRaider)&&role==='guard')score*=.45;else if(finalBoss&&isRangedWeapon(crewWeapon(c)))score*=.7;
         if(score < best){ best = score; target = c; }
       }
     }

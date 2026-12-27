@@ -7,8 +7,8 @@ function makeBattleTeam(team){
     const maxHp = crewMaxHp(c), w = crewWeapon(c);
     ours.push({c, originalIdx:c.idx, side: 0, hp: maxHp, maxHp, atkT: rnd(0.25, 0.75),
       cd: crewAtkCd(c), range: Math.min(54, Math.max(9, crewAtkRange(c)*0.65)),
-      ranged: !!(w && w.type === 'musket'), speed: 18,
-      x: w?.type==='musket'?12:22+(i%2)*10, y: formationY(i, n), flash: 0, lunge: 0});
+      ranged: isRangedWeapon(w), speed: 18,
+      x: isRangedWeapon(w)?12:22+(i%2)*10, y: formationY(i, n), flash: 0, lunge: 0});
   }
   return ours;
 }
@@ -146,12 +146,14 @@ function updateBoarding(dt){
           tgt.hp = Math.max(survivorFloor, tgt.hp - dmg);
           tgt.flash = 0.2;
           if(!atSea && side===1 && tgt.hp<=0)settleBattleFalls(b);
+          const water=side===0 && crewWeapon(f.c)?.type==='watergun';
           if(f.ranged){
             const shot={x:f.x,y:f.y,tx:tgt.x,ty:tgt.y+(tgt.guardian?monsterBody(tgt).cy+4:0),life:.18,max:.18,side};
+            if(water){shot.water=true;SFX.play('splash')}
             b.shots.push(shot);
             if(!f.kind && !f.guardian && !f.offspring)markMusketShot(f,shot,dx,dy);
           }else f.lunge = 0.2;
-          if(Math.random() < 0.25) SFX.play('hit');
+          if(!water && Math.random() < 0.25) SFX.play('hit');
         }
       }
     }

@@ -44,7 +44,11 @@ function finalBossDamage(b,raw,kind){
   return Math.max(1,Math.min(cap,Math.round(raw*mul*(hasTech('arkAnalysis')?1.15:1))));
 }
 function crewHitEnemy(b,raw,w,src){
-  let dmg=raw;if(b.isFinal)dmg=finalBossDamage(b,raw,w&&w.type==='musket'?'ranged':'melee');
+  let dmg=raw;
+  if(w?.type==='watergun'){
+    dmg=1;
+    if(src && !src.isCaptain)watergunShot(src,b.x,b.y,true);
+  }else if(b.isFinal)dmg=finalBossDamage(b,raw,w&&w.type==='musket'?'ranged':'melee');
   else if(b.isRaider&&w&&w.type==='musket')dmg=Math.max(1,Math.round(raw*(hasTech('tactics') ? 0.9 : 0.8))-(b.raiderArmor||0));
   b.hp-=dmg;
   if(b.hp>0&&!b.isRaider){b.aggro=true;b.provokeT=10;if(src&&src.hp>0&&!src.hidden)b.target=src;}

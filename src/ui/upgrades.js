@@ -25,6 +25,7 @@ function toggleGearPanel(){
     upOpen = false; $('upPanel').style.display = 'none';
     techOpen=false;$('techPanel').style.display='none';
     intelOpen=false;$('intelPanel').style.display='none';
+    for(const sel of $('gearPanel').querySelectorAll('[data-eqsel][data-manual]'))delete sel.dataset.manual;
     renderGearPanel(true); SFX.play('open');
   }
   refreshEventPanel(true);

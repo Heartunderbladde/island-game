@@ -63,7 +63,7 @@ function fireIslandBossSkill(b, o, id){
     crewSlowT = 6;
     banner('⛈ ' + name + '掀起深渊风暴！船员动作变慢');
   } else if(id === 'abyssJets'){
-    const targets = crew.concat(o.garrisonCrew||[]).filter(c => !c.hidden && !c.aboard).sort((a,b)=>((crewWeapon(b)||{}).type==='musket'?1:0)-((crewWeapon(a)||{}).type==='musket'?1:0));
+    const targets = crew.concat(o.garrisonCrew||[]).filter(c => !c.hidden && !c.aboard).sort((a,b)=>(isRangedWeapon(crewWeapon(b))?1:0)-(isRangedWeapon(crewWeapon(a))?1:0));
     const n = Math.min(targets.length, 2 + (b.phase >= 3 ? 1 : 0));
     for(let i = 0; i < n; i++){
       const c = targets[i];

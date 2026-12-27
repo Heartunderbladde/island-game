@@ -126,7 +126,7 @@ function drawCaptainAshore(c, t){
   const bob = moving ? -Math.abs(Math.sin(t*9 + (c.phase||0))) * 1.5 : 0;
   const pose=captainSailorPose(c,t,moving);
   const swing=pose.key==='attack'&&c.swing;
-  const gun=!down && c.st==='shore' && !pose.pastime && crewWeapon(c)?.type==='musket' &&
+  const gun=!down && c.st==='shore' && !pose.pastime && isRangedWeapon(crewWeapon(c)) &&
     musketPose(c,c.atkT<=.32 && (mouseLeftHeld || keys.Space || mouse.inside));
   if(gun?.phase==='aim' && mouse.inside){
     gun.face=mouse.wx<c.x?-1:1;gun.angle=Math.atan2(mouse.wy-c.y+2,Math.abs(mouse.wx-c.x));
@@ -232,7 +232,7 @@ function drawCrew(c, t){
     }
     // 武器 / 工具
     if(c.st === 'fight' || c.st === 'flee'){
-      if(w && w.type === 'musket'){
+      if(isRangedWeapon(w)){
         ctx.save();ctx.translate(x,y);ctx.scale((c.target?.x<c.x?-1:1)/PERSON_SCALE,1/PERSON_SCALE);
         paintMusket(ctx,musketPose(c,c.st==='fight' && c.atkT<.32));ctx.restore();
       } else if(w && w.type === 'sword'){

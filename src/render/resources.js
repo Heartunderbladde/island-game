@@ -113,6 +113,8 @@ function drawGearSprite(px, py, g, t){
     ctx.fillStyle = '#d8b45a'; ctx.fillRect(px-3, py-1+bob, 7, 1);
     ctx.fillStyle = '#6a4320'; ctx.fillRect(px, py+bob, 1, 2);
     ctx.fillStyle = '#3a2a1a'; ctx.fillRect(px-1, py+2+bob, 3, 1);
+  } else if(g.type === 'watergun'){
+    ctx.save();ctx.translate(px-6,py-2+bob);paintWatergun(ctx,false);ctx.restore();
   } else if(g.type === 'musket'){
     ctx.fillStyle = '#5a3a1e'; ctx.fillRect(px-7, py-2+bob, 8, 3);
     ctx.fillStyle = '#8a5a2b'; ctx.fillRect(px-6, py-2+bob, 5, 1);

@@ -114,16 +114,10 @@ function renderGearPanel(force){
       '</div>' + (hasTech('tactics')?'<div class="crewLine2">战术分工：<select data-role="'+i+'">'+
         [['balanced','均衡'],['guard','🛡 抗伤（生命/防御，吸引敌人）'],['damage','⚔ 输出（攻击+20%）']].map(r=>'<option value="'+r[0]+'"'+(crewRole({idx:i})===r[0]?' selected':'')+'>'+r[1]+'</option>').join('')+'</select></div>':'')+'</div>';
   }
-  // 仅保留这次操作中手动改过的选项。重新打开或装备完成时按最新库存重算。
+  // 同一次打开面板期间只保留手动改过的选项。
   const manual=new Map();
-  if(!force)for(const sel of $('gearPanel').querySelectorAll('[data-eqsel][data-manual]')){
+  for(const sel of $('gearPanel').querySelectorAll('[data-eqsel][data-manual]')){
     if(+sel.value<n)manual.set(sel.dataset.eqsel,sel.value);
-  }
-  const candidates=Array.from({length:Math.max(0,n-1)},(_,i)=>i+1);
-  const empty=candidates.find(i=>!state.equip[i]?.weapon && !state.equip[i]?.armor);
-  const defaults={};
-  for(const slot of ['weapon','armor']){
-    defaults[slot]=empty??candidates.find(i=>!state.equip[i]?.[slot])??0;
   }
   const crewOptions = Array.from({length: n}, (_, i) =>
     '<option value="' + i + '">' + (i === 0 ? escapeCaptainHtml(captainDisplayName()) : '船员' + (i+1)) + ' · '+powerLabel(i)+'</option>').join('');
@@ -219,9 +213,9 @@ function renderGearPanel(force){
     toast('已丢弃 1 个'+({medkit:'药包',keg:'火药桶',fixkit:'修理包'})[k]);
     save();updateHUD();renderGearPanel(true);
   });
-  $('gearPanel').querySelectorAll('select[data-eqsel]').forEach((sel,i)=>{
+  $('gearPanel').querySelectorAll('select[data-eqsel]').forEach(sel=>{
     const id=sel.dataset.eqsel;
-    sel.value=manual.get(id)??defaults[state.gear[i].slot];
+    sel.value=manual.get(id)??'0';
     if(manual.has(id))sel.dataset.manual='1';
     sel.onchange=()=>{sel.dataset.manual='1'};
   });

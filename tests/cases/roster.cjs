@@ -21,20 +21,20 @@ module.exports = async (ctx) => {
       "assigned",
     );
     const choice=()=>document.querySelector("[data-eqsel]");
-    check(choice().value==="1" && !crewWeapon({idx:1}),"first unequipped sailor, no auto-equip");
+    check(choice().value==="0" && !crewWeapon({idx:0}),"captain, no auto-equip");
     const original=state.equip;
     state.equip={};
     for(let i=0;i<12;i++)state.equip[i]={weapon:makeGear("sword",1),armor:makeGear("armor",1)};
     delete state.equip[2].weapon;
     delete state.equip[5];
     renderGearPanel(true);
-    check(choice().value==="5","empty before free slot");
+    check(choice().value==="0","captain despite empty sailor");
     state.equip[5]={weapon:makeGear("musket",1)};
     renderGearPanel(true);
-    check(choice().value==="2","matching slot");
+    check(choice().value==="0","captain despite free slot");
     state.equip[2].weapon=makeGear("sword",1);
     renderGearPanel(true);
-    check(choice().value==="0","full slot fallback");
+    check(choice().value==="0","captain even when full");
     state.equip=original;
     renderGearPanel(true);
     choice().value="7";

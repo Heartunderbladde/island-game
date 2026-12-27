@@ -46,6 +46,7 @@ function drawBoarding(t){
   }
   // 射手弹线在近景甲板内绘制，伤害在出招瞬间结算但过程可见
   for(const s of b.shots){
+    if(s.water){paintWaterJet(ctx,ox+s.x,oy+s.y-4,ox+s.tx,oy+s.ty-4,s);continue}
     ctx.strokeStyle = s.side === 0 ? 'rgba(255,225,130,'+(s.life/s.max)+')' : 'rgba(255,100,80,'+(s.life/s.max)+')';
     ctx.beginPath();ctx.moveTo(ox+s.x,oy+s.y-4);ctx.lineTo(ox+s.tx,oy+s.ty-4);ctx.stroke();
   }

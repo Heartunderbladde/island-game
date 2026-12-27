@@ -158,6 +158,7 @@ function render(t){
   if(mouse.inside&&!upOpen&&!gearOpen&&!loreOpen&&!techOpen&&hitMarkerT>0){ctx.strokeStyle='#fff';ctx.lineWidth=2;for(const s of [-1,1]){ctx.beginPath();ctx.moveTo(x-7,y-7*s);ctx.lineTo(x+7,y+7*s);ctx.stroke()}ctx.lineWidth=1}
   // 弹道与炮弹
   for(const tr of traces){
+    if(tr.water){paintWaterJet(ctx,tr.x1-cam.x,tr.y1-cam.y,tr.x2-cam.x,tr.y2-cam.y,tr);continue}
     ctx.save();
     ctx.globalAlpha = Math.min(1, tr.life*10);
     ctx.strokeStyle = tr.color;

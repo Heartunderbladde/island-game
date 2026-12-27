@@ -203,7 +203,7 @@ function updateGarrisonCombat(o,dt){
         if(cover){g.st='rest';g.t=5;g.target=null;b.coverTarget=cover;b.coverT=6;cover.target=b;floatText(cover.x,cover.y-10,'🛡 驻守掩护','#8fd3ff');continue}
       }
       const d=Math.hypot(b.x-g.x,b.y-g.y);
-      const range=approachLandTarget(o,g,b,crewSpd(),dt,crewWeapon(g)?.type==='musket'?crewAtkRange(g):0);
+      const range=approachLandTarget(o,g,b,crewSpd(),dt,isRangedWeapon(crewWeapon(g))?crewAtkRange(g):0);
       g.atkT-=dt;if(g.atkT<=0&&d<=range+1){g.atkT=crewAtkCd(g);crewHitEnemy(b,crewAtk(g),crewWeapon(g),g);if(b.hp<=0)beastDeath(o,b)}
     }
   }

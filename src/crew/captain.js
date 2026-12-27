@@ -76,7 +76,7 @@ function captainAttack(){
   c.swing = c.punch = null;
   c.aimAngle = ang; c.faceDir = Math.cos(ang) >= 0 ? 1 : -1;
   const targets = captainTargets(o);
-  if(w && w.type === 'musket'){
+  if(isRangedWeapon(w)){
     const range = w.range || 72, cd = crewAtkCd(c);
     c.atkT = cd;
     const cosA = Math.cos(ang), sinA = Math.sin(ang);
@@ -93,15 +93,19 @@ function captainAttack(){
       }
     }
     const endX = best ? best.x : c.x + cosA * range, endY = best ? best.y : (c.y - 2) + sinA * range;
-    const col = RARITIES[w.rarity].color;
-    traces.push({x1:c.x + cosA*5, y1:c.y - 3 + sinA*5, x2:endX, y2:endY, life:0.14, color:col});
-    markMusketShot(c,traces.at(-1),cosA,sinA);
-    flashes.push({x:c.x + cosA*8, y:c.y - 3 + sinA*8, r:4, life:0.12, color:'255,220,120'});
-    SFX.play('hit');
+    if(w.type==='watergun'){
+      watergunShot(c,endX,endY,!!best);
+    }else{
+      const col = RARITIES[w.rarity].color;
+      traces.push({x1:c.x + cosA*5, y1:c.y - 3 + sinA*5, x2:endX, y2:endY, life:0.14, color:col});
+      markMusketShot(c,traces.at(-1),cosA,sinA);
+      flashes.push({x:c.x + cosA*8, y:c.y - 3 + sinA*8, r:4, life:0.12, color:'255,220,120'});
+      SFX.play('hit');
+    }
     if(best){
       if(best.isCampBuilding){ damageCampBuilding(o, best, crewAtk(c), c); return true; }
       crewHitEnemy(best, crewAtk(c), w, c);
-      flashes.push({x:best.x, y:best.y, r:4, life:0.2, color:'255,220,120'});
+      if(w.type!=='watergun')flashes.push({x:best.x, y:best.y, r:4, life:0.2, color:'255,220,120'});
       if(best.hp <= 0) beastDeath(o, best);
     }
     return true;

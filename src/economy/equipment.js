@@ -7,6 +7,10 @@ const RARITIES = [
   {name: '传说', color: '#ffcf5a', glow: 2, power: 3.0}
 ];
 const GEAR_TYPES = {
+  watergun: {
+    name:'水枪', icon:'💦', slot:'weapon', names:[['水枪']],
+    stats:()=>({atk:1,cd:.65,range:38})
+  },
   sword: {
     name: '长剑', icon: '⚔', slot: 'weapon', cd: 0.78, range: 6,
     names: [
@@ -55,11 +59,12 @@ function rollGear(tier, forcedType, minRarity){
   for(let i=0;i<weights.length;i++){ roll -= weights[i]; if(roll <= 0){ rarity = i; break; } }
   rarity = Math.max(rarity, minRarity || 0);
   rarity = Math.min(rarity,hasTech('arkAnalysis')?4:hasTech('engineering')?3:2);
-  const types = Object.keys(GEAR_TYPES);
+  const types = Object.keys(GEAR_TYPES).filter(k=>k!=='watergun'||(tier===0 && rarity===0));
   const type = forcedType || types[ri(0, types.length-1)];
   return makeGear(type, rarity);
 }
 function makeGear(type, rarity){
+  if(type==='watergun')rarity=0;
   rarity = Math.max(0, Math.min(RARITIES.length-1, rarity|0));
   const def = GEAR_TYPES[type];
   const names = def.names[rarity];
@@ -68,6 +73,7 @@ function makeGear(type, rarity){
   return g;
 }
 function gearStatText(g){
+  if(g.type==='watergun')return '白色短程水枪 · 固定 1 伤害 · 射程'+g.range+' 冷却'+g.cd.toFixed(2)+'s';
   if(g.slot === 'weapon'){
     return (g.type === 'musket' ? '远程' : '近战') + ' 攻击+' + g.atk +
       ' 射程' + g.range + ' 冷却' + g.cd.toFixed(2) + 's';

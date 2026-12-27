@@ -344,7 +344,7 @@ function crewRaidResponse(o,c,threats){
   for(const b of o.beasts){
     if(!b.aggro||b.target!==c||b.isRaider||b.isCampPirate||b.isBoss||b.hp<=0)continue;
     const d=Math.hypot(c.x-b.x,c.y-b.y);
-    const reach=weapon?.type==='musket'?weapon.range:combatRadius(c)+combatRadius(b)+5;
+    const reach=isRangedWeapon(weapon)?weapon.range:combatRadius(c)+combatRadius(b)+5;
     if(d<=reach+24&&d<nearest){attacker=b;nearest=d}
   }
   if(attacker)interruptedRaid.set(c,{alert,attacker});
@@ -462,10 +462,10 @@ function updateCrew(dt){
         const range = w ? w.range : 6;
         const cd = w ? w.cd : 0.8;
         const d = Math.hypot(b.x-c.x, b.y-c.y);
-        const engage=w?.type==='musket'?range:combatRadius(c)+combatRadius(b)+5;
+        const engage=isRangedWeapon(w)?range:combatRadius(c)+combatRadius(b)+5;
         if(d > engage + 24 && !b.isRaider && !b.isCampPirate){ finishCombat(c); }
         else {
-          const reach=approachLandTarget(o,c,b,crewSpd(),dt,w?.type==='musket'?range:0);
+          const reach=approachLandTarget(o,c,b,crewSpd(),dt,isRangedWeapon(w)?range:0);
           c.atkT -= dt;
           if(c.atkT <= 0 && d <= reach + 1){
             c.atkT = cd;
@@ -474,8 +474,10 @@ function updateCrew(dt){
               traces.push({x1:(c._visX ?? c.x), y1:(c._visY ?? c.y)-3, x2:b.x, y2:b.y-3, life:0.12, color:RARITIES[w.rarity].color});
               markMusketShot(c,traces.at(-1),b.x-c.x,b.y-c.y);
             }
-            flashes.push({x: b.x, y: b.y, r: 3, life: 0.2, color: '255,220,120'});
-            SFX.play('hit');
+            if(w?.type!=='watergun'){
+              flashes.push({x: b.x, y: b.y, r: 3, life: 0.2, color: '255,220,120'});
+              SFX.play('hit');
+            }
             if(b.hp <= 0) beastDeath(o, b);
           }
         }

@@ -18,7 +18,7 @@ function sailorPose(person,t){
   let key=moving?'walk':'idle',face=m.face;
   if(person.st==='fight' && person.target){
     face=person.target.x<person.x?-1:1;
-    if(!moving)key=crewWeapon(person)?.type==='musket'?'idle':'attack';
+    if(!moving)key=isRangedWeapon(crewWeapon(person))?'idle':'attack';
   }else if(person.repair?.phase==='fix'){
     key='hamering';face=person.repair.building.pos.x<person.x?-1:1;
   }else if(person.carry || person.repair?.phase==='carry')key='carry';
@@ -186,28 +186,64 @@ function paintSailorPunch(c,frame){
 }
 // 开火与现有弹线共用寿命。用出手时的方向，换目标、转身或移动不挪动枪口方向。
 const musketShots=new WeakMap();
+function watergunShot(c,x,y,hit){
+  if(x<cam.x-48||x>cam.x+viewW()+48||y<cam.y-48||y>cam.y+viewH()+48)return;
+  const tr={water:true,hit,x1:c._visX??c.x,y1:(c._visY??c.y)-6,x2:x,y2:y-3,life:.22,max:.22};
+  traces.push(tr);
+  markMusketShot(c,tr,x-c.x,y-c.y);
+  SFX.play('splash');
+}
+function paintWaterJet(c,x,y,tx,ty,shot){
+  const age=1-shot.life/shot.max;
+  c.save();
+  c.globalAlpha=Math.min(1,3*(1-age));
+  for(let i=0;i<12;i++){
+    const d=(i+age*2)/12;
+    if(d>1 || d<age*1.5)continue;
+    c.fillStyle=i%3?'#55dfff':'#e2fcff';
+    c.fillRect(Math.round(x+(tx-x)*d),Math.round(y+(ty-y)*d),3,2);
+  }
+  if(shot.hit!==false){
+    for(let i=-3;i<=3;i++){
+      c.fillStyle=i%2?'#55dfff':'#e2fcff';
+      c.fillRect(Math.round(tx+i*(.8+age*2)),Math.round(ty-(4-Math.abs(i))*(1+age*3)+age*age*13),2,2);
+    }
+  }
+  c.restore();
+}
+function paintWatergun(c,fire){
+  function box(color,x,y,w,h){c.fillStyle=color;c.fillRect(x,y,w,h)}
+  box('#102e4b',0,-2,13,5);box('#102e4b',2,2,4,4);
+  box('#f5a645',3,2,2,3);box('#ffffff',1,-1,11,2);
+  box('#42afdb',2,1,8,1);box('#ffad41',11,-2,2,4);
+  box('#136590',2,-5,7,4);box('#55dfff',3,-4,5,3);
+  box('#e2fcff',3,-4,4,1);
+  if(fire){box('#55dfff',13,-1,6,2);box('#e2fcff',18,-2,2,2)}
+}
 function markMusketShot(person,trace,dx,dy){
   musketShots.set(person,{trace,max:trace.life,dx,dy});
 }
 function musketPose(person,aim=false){
+  const water=crewWeapon(person.c||person)?.type==='watergun';
   const shot=musketShots.get(person);
   if(shot?.trace.life>0 && (person.side===undefined || boarding?.shots.includes(shot.trace))){
     const {dx,dy}=shot,age=shot.max-shot.trace.life;
-    return {phase:age<.085?'fire':'recover',face:dx<0?-1:1,angle:Math.atan2(dy,Math.abs(dx))};
+    return {water,phase:age<.085?'fire':'recover',face:dx<0?-1:1,angle:Math.atan2(dy,Math.abs(dx))};
   }
-  if(!aim)return {phase:'carry'};
+  if(!aim)return {water,phase:'carry'};
   const dx=person.target?.x-person.x,dy=person.target?.y-person.y;
-  return {phase:'aim',angle:person.target?Math.atan2(dy,Math.abs(dx)):0};
+  return {water,phase:'aim',angle:person.target?Math.atan2(dy,Math.abs(dx)):0};
 }
 function arenaMusket(f){
   return f.ranged && musketPose(f,!boarding?.result && f.target?.hp>0 && f.atkT<.32 &&
     Math.hypot(f.x-f.target.x,f.y-f.target.y)<=f.range+.01);
 }
-function paintMusket(c,{phase,angle}){
+function paintMusket(c,{phase,angle,water}){
   const fire=phase==='fire',recover=phase==='recover',carry=phase==='carry';
   c.save();c.translate(1,carry?-5:-7);
   c.rotate(carry?.22:angle||0);
   c.translate(fire?-3:recover?-1:0,0);
+  if(water){paintWatergun(c,fire);c.restore();return}
   function box(color,x,y,w,h){c.fillStyle=color;c.fillRect(x,y,w,h)}
   box('#191826',-2,-1,10,4);box('#a6532c',-1,0,9,2);
   box('#d7954b',0,0,6,1);box('#19243a',5,-2,12,3);
@@ -393,7 +429,7 @@ function paintWorldSailor(person,t,x,y){
   if(sailorHurt(person))return paintHurtSailor(ctx,person,t,x,y,sailorMotion.get(person)?.face??1,1/PERSON_SCALE,person.isCaptain);
   if(person.st==='wait' && person.campAge>0 && sailorAtlas.naturalWidth) return paintCampfireSailor(person,t,x,y);
   const pose=sailorPose(person,t);
-  const gun=person.st==='fight' && crewWeapon(person)?.type==='musket' &&
+  const gun=person.st==='fight' && isRangedWeapon(crewWeapon(person)) &&
     musketPose(person,person.target?.hp>0 && person.atkT<.32 &&
       Math.hypot(person.x-person.target.x,person.y-person.target.y)<=crewAtkRange(person)+1);
   return paintSailor(ctx,person,pose.key,pose.frame,x,y,gun?.face??pose.face,1/PERSON_SCALE,gun);
