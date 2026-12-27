@@ -1,4 +1,6 @@
 // ================= 音效系统 =================
+// 旧曲目与合成循环暂时停用。静态开关在创建音频或定时器之前生效，不影响 SFX.media。
+const LEGACY_BGM_ENABLED = false;
 // 预留音频替换位：把音频文件放入 audio/ 目录后，在 files 里填上文件名即可用真实音频替换合成音
 // 例如 files: {cannon: 'audio/cannon.mp3', pirate: 'audio/pirate.mp3'}
 const SFX = {
@@ -30,6 +32,7 @@ const SFX = {
   cbOn: false, cbTimer: null, cbStep: 0, cbNextT: 0, cbElapsed: 0, cbLevel: 0, cbPeak: 0, cbHold: 0, cbCombatPrev: false,
   cbBus: null, cbVerbIn: null, cbNoiseBuf: null, cbNotes: 0, cbTargetGain: 3.2, cbParamT: 0, cbLastTarget: -1, cbProx: 0,
   updateBgm(dt){
+    if(!LEGACY_BGM_ENABLED) return;
     try{
       if(!this.devAudio){
         this.devAudio = new Audio('audio/mondstadt-daily.mp3');
@@ -126,6 +129,7 @@ const SFX = {
   },
   // 战斗播放已授权原声 MP3（Five Armies，原样未改）；保留渐入/距离音量与 Boss/静音优先级
   combatBgm(on, instant){
+    if(!LEGACY_BGM_ENABLED) return;
     if(this.cbTimer){ clearInterval(this.cbTimer); this.cbTimer = null; }
     const nowMs = performance.now();
     const dt = this.cbAudioLastMs ? Math.min(0.25, Math.max(0.001, (nowMs - this.cbAudioLastMs)/1000)) : 0.05;
@@ -447,6 +451,7 @@ const SFX = {
   bossTimer: null,
   bossMode: null,
   bossMusic(mode){
+    if(!LEGACY_BGM_ENABLED) return;
     if(mode){
       if(!this.pref.music) return; // 音乐开关关闭时保持静默（开关恢复后由主循环重新启动）
       if(this.bossMode === mode) return;
@@ -588,5 +593,5 @@ SFX.loadPref();
 addEventListener('keydown', () => SFX.init());
 addEventListener('mousedown', () => SFX.init());
 addEventListener('touchstart', () => SFX.init(), {passive: true});
-document.addEventListener('visibilitychange', () => SFX.updateBgm());
+if(LEGACY_BGM_ENABLED) document.addEventListener('visibilitychange', () => SFX.updateBgm());
 
