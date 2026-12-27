@@ -109,6 +109,10 @@ module.exports=async({p,width})=>{
     return atlas.toDataURL();
   });
   const pt=await p.evaluate(()=>{
+    // 先播完开场报幕。淡入、展示和淡出期间的点击都不能触发船炮。
+    updateEvents(0);updateStory();
+    for(let i=0;i<200;i++)scheduleGuides(.05);
+    check(titleLayer.hidden && !state.announcements.pending.length,'ready for pointer fire');
     cannonT=0;
     const r=canvas.getBoundingClientRect();
     return [r.left+r.width*.63,r.top+r.height*.52];
