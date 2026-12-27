@@ -55,10 +55,11 @@ function updateDockPanel(force){
   const beastsAlive = o.beasts.filter(b => !b.isRaider && !b.isCampPirate && b.hp > 0).length;
   const raidersAlive = o.beasts.filter(b => b.isRaider && b.hp > 0).length;
   const bossAlive = o.boss && o.boss.hp > 0;
-  const cannonInfo = !state.up.cannon ? '未安装船炮'
+  const cannonInfo = !state.up.cannon ? '未安装'
     : cannonT > 0 ? '冷却 ' + cannonT.toFixed(1) + 's' : '就绪（空格）';
   let html = '<button class="closeX" id="dockClose" title="关闭面板 (Esc)">×</button>' +
-    '<h3>🏝 ' + o.name + (o.cave ? ' 🕳' : '') + '<span class="panelHint">Esc 关闭 · Tab 开合</span>';
+    '<h3><span class="panelHint">Tab 开合　Esc 关闭</span>⚓ ' + o.name + (o.cave ? ' 🕳' : '') +
+    '<span class="dockStatus">已停靠</span>';
   const caveButton=o.cave ? '<button id="btnCave" ' + (o.caveExplored || o.caveCd>0 ? 'disabled>'+caveStatus(o) : '>探索洞穴') + '</button>' : '';
   if(o.guardian){
     const sealed=state.trophies[o.guardian.id];
@@ -78,7 +79,7 @@ function updateDockPanel(force){
     const left=o.treasure.filter(q=>q.left).length;
     html+='<div class="tip">'+(left?'藏宝点剩余 '+left+' / '+o.treasure.length+' · 船员和驻守者自动翻找':'藏宝点已搜空 · 船员待命')+'</div>';
   }else{
-    html += '<div class="dim" style="font-size:.78em;margin-bottom:2px">点资源行设优先级：· 普通 → ★ 优先 → ✕ 禁采</div>';
+    html += '<div class="pickGuide"><b>资源采集</b>点按切换　· 普通 <span class="top">★ 优先</span><span class="ban">✕ 禁采</span></div>';
     html += Object.keys(RES_CN).map(k => {
       const pct = o.max[k] ? o.res[k]/o.max[k]*100 : 0;
       const needed = target && target.cost[k]>state.res[k];
@@ -95,24 +96,24 @@ function updateDockPanel(force){
   const hurt = crew.filter(c => c.st === 'injured' || c.st === 'down');
   const hurtTxt = hurt.length
     ? ' · <span style="color:#ffc857">🦴 伤员 ' + hurt.map(c => Math.ceil(c.t) + 's').join(' ') + '</span>' : '';
-  html += '<div class="tip">船员 ' + busy + '/' + crew.length + ' 工作' + hurtTxt + ' · 野兽 ' + beastsAlive + '/' + o.beasts.filter(b=>!b.isRaider&&!b.isCampPirate).length +
+  html += '<div class="tip dockStats"><span>船员 ' + busy + ' / ' + crew.length + ' 工作</span>' + hurtTxt + '<span>野兽 ' + beastsAlive + ' / ' + o.beasts.filter(b=>!b.isRaider&&!b.isCampPirate).length + '</span>' +
     (raidersAlive ? ' · <span style="color:#ff8f8f">☠ 登岛海盗 ' + raidersAlive + '</span>' : '') +
     (bossAlive ? ' · <span style="color:#ff6a6a">'+portArt.crown+(o.boss.isFinal?'深渊':'巨兽')+' ' + o.boss.hp + '/' + o.boss.maxHp + '</span>' : '') +
-    ' · 船炮 ' + cannonInfo + '</div>';
+    '<span>船炮 ' + cannonInfo + '</span></div>';
   if(target){
     html += '<div class="cardHead goalSummary"><b>🎯 '+target.name+'</b><button class="btnMini" data-g="'+goal+'">取消目标</button></div>' +
       '<div class="chips">' + materialChips(target.cost) + '</div>';
     const hint = goalBlockHint(target.cost);
     if(hint) html += '<div class="cardSub">'+hint+'</div>';
   }
-  html+='<div class="secTitle">🏠 人口与住房</div>'+housingSummary('card');
+  html+=housingSummary('card');
   html += '<div class="btnRow garrisonActions">' +
     '<button id="btnGarr">留1人驻守(' + o.garrison + ')</button>' +
     '<button id="btnGarrOut" ' + (o.garrison ? '' : 'disabled') + '>撤回1人</button>' +
     '<button id="btnGarrison" aria-controls="garrisonPanel">驻守管理</button>' +
     (o.guardian?'':caveButton) + cardInfoButton('garrison','驻守与生产')+'</div>';
-  html += '<div class="secTitle">🏠 已建建筑（' + o.buildings.length + ' 座' +
-    (o.buildings.length && o.garrison <= 0 ? ' · 生产建筑需驻守；房屋除外' : '') + '）</div>';
+  html += '<div class="secTitle">已建建筑　' + o.buildings.length + ' 座</div>' +
+    (o.buildings.length && o.garrison <= 0 ? '<div class="tip">生产建筑需驻守；房屋除外</div>' : '');
   // 展示顺序与原数组解耦，所有操作仍按原索引寻址。
   const groups = new Map(buildingDisplayOrder.map(type=>[type,[]]));
   o.buildings.forEach((b,bi)=>{
@@ -128,7 +129,7 @@ function updateDockPanel(force){
     return '<div class="sectionTitle" data-group="'+type+'">'+buildingIcon(type)+' '+def.name+' ×'+rows.length+'</div>'+
       rows.map(({bi})=>compactCard(builtCard(o,bi))).join('');
   }).join('') || '<div class="tip dim">还没有建筑。</div>';
-  html += '<div class="secTitle">🛠 营地与生产建筑</div>';
+  html += '<div class="secTitle">营地与生产建筑</div>';
   html += buildingDisplayOrder.map(k=>{
     if(o.pirateBase && (isSlotBuildType(k)||BUILDINGS[k].interval))return '';
     const card=buildingPreviewCard(o,k);
@@ -180,10 +181,14 @@ function housingSummary(classes){
   const {cap,reason,cost,progress}=populationStatus();
   const shortcut=reason==='住房已满'&&crewCount()<POPULATION_CAP?
     '<button type="button" data-house-plan aria-controls="dockPanel">去建造居民房屋</button>':'';
-  return '<div class="'+classes+' housingSummary"><div class="compactHead"><strong>人口 '+crewCount()+'/'+cap+'</strong>'+
-    '<span class="tag '+(reason==='增长中'?'ok':'lock')+'">'+reason+'</span>'+shortcut+
-    '<span>下次出生 · 食物 '+cost.food+' + 水 '+cost.water+'</span>'+cardInfoButton('housing','人口与住房')+'</div>'+
-    '<div class="bar"><i style="width:'+Math.min(100,progress*100).toFixed(0)+'%"></i></div></div>';
+  const birthCost=k=>'<span class="birthCost" style="--res-color:'+RES_COLOR[k]+'">'+resourceLabel(k)+' <b>'+cost[k]+'</b></span>';
+  return '<div class="'+classes+' housingSummary"><div class="compactHead">'+
+    buildingThumbnail('house')+'<strong>人口与住房</strong>'+
+    '<span class="housingCount"><b>'+crewCount()+'</b> / '+cap+'</span>'+
+    '<span class="tag '+(reason==='增长中'?'ok':'lock')+'">'+reason+'</span>'+cardInfoButton('housing','人口与住房')+'</div>'+
+    '<div class="birthLine">下次出生 '+birthCost('food')+' + '+birthCost('water')+
+    '<span class="birthTime">'+Math.floor(state.housing.growthT)+' / '+GROWTH_PERIOD+' 秒</span></div>'+
+    '<div class="bar"><i style="width:'+Math.min(100,progress*100).toFixed(0)+'%"></i></div>'+shortcut+'</div>';
 }
 function housingRules(){
   const n=crewCount(),{cap,reason,cost}=populationStatus();

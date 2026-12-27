@@ -62,17 +62,18 @@ function updateHUD(){
   $('leakWarn').className = boat.leak ? 'warn' : '';
   const leakOverlayEl = $('leakOverlay');
   if(leakOverlayEl) leakOverlayEl.classList.toggle('on', !!boat.leak && !over);
-  let crewTxt = crewCount() + '/' + housingCap() + ' · 船' + activeCrew();
+  setTxt($('crewTotal'),crewCount() + '/' + housingCap());
+  let crewTxt = '　船上 ' + activeCrew();
   if(totalGarrison()) crewTxt += ' · 驻守' + totalGarrison();
   if(ships.length) crewTxt += ' · 货船' + ships.length;
-  $('crewN').textContent = crewTxt;
+  setTxt($('crewDetail'),crewTxt);
   const ps=populationStatus(),pg=$('popGrowth');
   const upkeep=`每人每50秒吃1食物、每36秒喝1水（全部${crewCount()}人口核算）`;
   $('crewN').title=upkeep;
   pg.textContent=ps.reason==='增长中'?'新居民 '+Math.floor(state.housing.growthT)+'/'+GROWTH_PERIOD+'s':ps.reason;
   pg.className='chip'+(ps.reason==='增长中'?' ok':' bad');
   pg.title=`下次出生：食物${ps.cost.food} + 水${ps.cost.water}，每增加1人两项各+1；`+upkeep;
-  $('btnTorch').textContent = '🌙出工:' + (state.torchMode ? '开' : '关');
+  $('btnTorch').textContent = '夜间出工 · ' + (state.torchMode ? '开' : '关');
   const islandOpen = !!state.docked && $('dockPanel').style.display === 'block';
   $('btnIsland').style.display = state.docked ? 'inline-block' : 'none';
   const intelReady = hasTech('telescope') || ships.length>0;
@@ -177,7 +178,7 @@ function workshopCard(o,kind){
     extra:extra+'</div>',details:()=>'<p>'+desc+'</p><p>拆除只返还基础造价的一半</p><p>锻造耗材 · 库存 / 需要</p>'+recipes.map(render=>render()).join('')};
 }
 function workshopHtml(o){
-  let h='<div class="secTitle">⚒ 工坊</div>';
+  let h='<div class="secTitle">工坊</div>';
   for(const kind of ['smithy','armory']){
     const card=workshopCard(o,kind);
     h+=card?compactCard(card):'<div class="blueprintCard unknown">🔒 人口 '+(kind==='smithy'?30:40)+' 解锁</div>';
@@ -187,7 +188,7 @@ function workshopHtml(o){
 }
 function shipDockHtml(o){
   if(!o.dock&&crewCount()<35)return '<div class="blueprintCard unknown">🔒 人口 35 解锁</div>';
-  let h = '<div class="secTitle">⚓ 船坞 / 货船</div>';
+  let h = '<div class="secTitle">船坞 / 货船</div>';
   if(!o.dock){
     const locked = crewCount() < 35;
     if(locked)return h+'<div class="blueprintCard unknown">🔒 人口 35 解锁</div>';

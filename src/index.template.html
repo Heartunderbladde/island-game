@@ -38,13 +38,13 @@ body.observing #stage > :not(#game){visibility:hidden!important}
       </div>
       <div class="hudRow statusRow">
         <span class="hudLabel">航行</span>
-        <span class="chip">❤ 耐久 <b id="hullHp">40/40</b><span id="leakWarn"></span></span>
-        <span class="chip">👥 人口 <b id="crewN">2/2</b></span>
+        <span class="chip"><span class="hullLabel">♥ 耐久</span> <b id="hullHp">40/40</b><span id="leakWarn"></span></span>
+        <span class="chip">人口 <b id="crewN"><span id="crewTotal">2/2</span><span id="crewDetail"></span></b></span>
         <span class="chip" id="popGrowth">住房已满</span>
         <span class="chip" id="weather">☀ 晴朗</span>
         <span class="chip gold" id="actInfo">第一幕·余潮</span>
         <span class="chip" id="omenInfo"></span>
-        <button id="btnIsland" class="btnIcon" style="display:none" title="打开岛屿面板 (Tab)" aria-controls="dockPanel" aria-expanded="false">🏝 岛屿</button>
+        <button id="btnIsland" class="btnIcon" style="display:none" title="打开岛屿面板 (Tab)" aria-controls="dockPanel" aria-expanded="false">岛屿</button>
         <button id="btnIntel" class="btnIcon" style="display:none" title="望远镜岛屿情报：远程查看各岛状态">🔭 情报</button>
       </div>
       <div class="hudRow actionRow">
@@ -52,12 +52,12 @@ body.observing #stage > :not(#game){visibility:hidden!important}
         <span class="chip item zero" id="itMed" title="1 · 治疗所有船员">💊×0</span>
         <span class="chip item zero" id="itKeg" title="2 · 炸伤附近敌人">💣×0</span>
         <span class="chip item zero" id="itFix" title="3 · 修船+堵漏">🔧×0</span>
-        <button id="btnUp">升级 (U)</button>
-        <button id="btnTech" title="人口蓝图与实验室研究">蓝图 (T)</button>
+        <button id="btnUp">升级 <kbd>U</kbd></button>
+        <button id="btnTech" title="人口蓝图与实验室研究">蓝图 <kbd>T</kbd></button>
         <button id="btnTorch" title="夜间船员是否打火把出工">🌙出工:开</button>
-        <button id="btnGear">装备 (G)</button>
+        <button id="btnGear">装备 <kbd>G</kbd></button>
+        <button id="btnLore" title="大融冰与方舟计划"><span>航海</span>日志</button>
         <button id="btnAudio" title="音频：点击切换 全开→仅音效→全关">🔊</button>
-        <button id="btnLore" title="大融冰与方舟计划">航海日志</button>
       </div>
     </div>
     <div id="tutorialPanel" style="display:none">

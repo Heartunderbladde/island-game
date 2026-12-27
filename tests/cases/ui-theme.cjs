@@ -1,0 +1,71 @@
+module.exports=async({p,dock,run,width,shot})=>{
+  const tap=sel=>width===390?p.locator(sel).tap():p.locator(sel).click();
+  await dock();
+  if(process.env.CAPTURE)await p.waitForFunction(()=>$('banner').offsetHeight===0);
+  await run(()=>{
+    const o=state.docked;
+    state.up.crew=8;
+    o.garrison=1;
+    o.buildings=[0,1].map(i=>ensureBuildingState({type:'house',level:1,pos:{x:o.x-i,y:o.y}}));
+    Object.assign(o.res,{wood:205,stone:74,fiber:85,food:200,water:159});
+    Object.assign(o.max,{wood:270,stone:173,fiber:132,food:230,water:295});
+    state.housing.growthT=18;
+    prio.wood='top';prio.stone='ban';
+    updateLabGuide();$('labGuideSkip').click();$('garrisonGuideSkip').click();
+    Object.assign(state.res,{wood:128,stone:96,fiber:72,food:84,water:63});
+    updateHUD();updateDockPanel(true);
+    window.checkFrame=id=>{
+      const el=$(id),rect=el.getBoundingClientRect(),style=getComputedStyle(el);
+      check(rect.width>0&&rect.x>=0&&rect.right<=innerWidth+1&&rect.bottom<=innerHeight+1,'visible '+id);
+      check(el.scrollWidth<=el.clientWidth,'width '+id);
+      check(style.backgroundImage.includes('repeating-radial-gradient')&&parseFloat(style.borderWidth)>=5,'wood '+id);
+      const close=el.querySelector('.closeX');
+      if(close){
+        const r=close.getBoundingClientRect();
+        check(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===close,'close reachable '+id);
+      }
+    };
+    checkFrame('hud');checkFrame('dockPanel');
+    const hud=$('hud'),panel=$('dockPanel'),summary=panel.querySelector('.housingSummary');
+    check(hud.getBoundingClientRect().bottom<panel.getBoundingClientRect().top,'HUD above dock');
+    check(hud.querySelectorAll('.hudRow').length===3&&$('btnUp').offsetHeight>=30,'management shortcuts');
+    const {cost,reason,progress}=populationStatus();
+    check(summary.querySelector('.tag').textContent===reason&&reason==='增长中','housing status');
+    check([...summary.querySelectorAll('.birthCost b')].map(x=>x.textContent).join()===cost.food+','+cost.water,'birth costs');
+    check(summary.querySelector('.bar i').style.width===(progress*100).toFixed(0)+'%','birth progress');
+    const art=summary.querySelector('img'),info=summary.querySelector('[data-card-info="housing"]');
+    check(art.offsetWidth<=44&&info.offsetWidth>=(mobileMode?34:32)&&summary.offsetHeight<=115,'compact housing');
+    for(const bar of panel.querySelectorAll('.resourceBox .bar i,.housingSummary .bar i')){
+      check(getComputedStyle(bar).backgroundImage==='none','continuous fill');
+    }
+  });
+  await shot('theme-island');
+  await tap('#dockPanel [data-card-info="housing"]');
+  await p.waitForFunction(()=>$('cardInfo').dataset.face==='back');
+  await run(()=>checkFrame('cardInfo'));
+  if(process.env.CAPTURE)await p.waitForFunction(()=>!$('cardInfoSides').getAnimations().length);
+  await shot('theme-detail');
+  await tap('#cardInfoClose');
+  await p.locator('#dockPanel [data-b="house"]').evaluate(el=>el.scrollIntoView({block:'center'}));
+  await run(()=>checkFrame('dockPanel'));
+  await shot('theme-build');
+  await tap('#dockClose');
+  for(const [btn,panel] of [['Up','up'],['Tech','tech'],['Gear','gear'],['Lore','lore']]){
+    await tap('#btn'+btn);
+    await p.evaluate(id=>checkFrame(id),panel+'Panel');
+    await shot('theme-'+panel);
+    await p.keyboard.press('Escape');
+  }
+  await run(()=>{
+    state.tech.researched.telescope=true;
+    updateHUD();
+    check($('btnIntel').offsetWidth>0,'intel available');
+    checkFrame('hud');
+  });
+  await tap('#btnIntel');
+  await run(()=>{
+    checkFrame('intelPanel');
+    if(mobileMode)check($('hud').getBoundingClientRect().bottom<$('intelPanel').getBoundingClientRect().top,'HUD above intel');
+  });
+  await shot('theme-intel');
+};
