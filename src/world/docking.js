@@ -66,6 +66,7 @@ function toggleDock(allowCaptainLanding=true){
   updateDockPanel();
 }
 function undock(){
+  dockRepairT=0;
   rally.active = false;
   state.docked = null;
   if(captainRestLeft===0)captainRestLeft=null;

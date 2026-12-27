@@ -278,8 +278,8 @@ function updateMobileHud(){
   setTxt($('mMed'), '药包×'+state.items.medkit); $('mMed').disabled = state.items.medkit <= 0;
   setTxt($('mKeg'), '炸药×'+state.items.keg); $('mKeg').disabled = state.items.keg <= 0;
   const repair=hullRepairQuote();
-  setTxt($('mFix'),state.items.fixkit?'修理×'+state.items.fixkit:!repair.needed?'船体完好':repair.wood?'修船 '+repair.wood+'木':'修船缺木');
-  $('mFix').disabled = !repair.needed || (!state.items.fixkit && !repair.wood);
+  setTxt($('mFix'),repair.kit?'堵漏×'+state.items.fixkit:repair.label);
+  $('mFix').disabled = !repair.canPatch;
   setTxt($('mTorch'), '火把:'+(state.torchMode ? '开' : '关'));
   setTxt($('mAudio'), '音频 '+$('btnAudio').textContent);
 }

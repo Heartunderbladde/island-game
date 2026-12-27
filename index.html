@@ -980,7 +980,7 @@ body.observing #stage > :not(#game){visibility:hidden!important}
         <span class="hudLabel">操作</span>
         <span class="chip item zero" id="itMed" title="1 · 治疗所有船员">💊×0</span>
         <span class="chip item zero" id="itKeg" title="2 · 炸伤附近敌人">💣×0</span>
-        <span class="chip item zero" id="itFix" title="3 · 修船+堵漏">🔧×0</span>
+        <span class="chip item zero" id="itFix" title="3 · 堵漏">🔧×0</span>
         <button id="btnUp">升级 <kbd>U</kbd></button>
         <button id="btnTech" title="人口蓝图与实验室研究">蓝图 <kbd>T</kbd></button>
         <button id="btnTorch" title="夜间船员是否打火把出工">🌙出工:开</button>
@@ -1056,7 +1056,7 @@ body.observing #stage > :not(#game){visibility:hidden!important}
           <button data-mmenu="lore">📖 日志</button>
           <button id="mMed">药包×0</button>
           <button id="mKeg">炸药×0</button>
-          <button id="mFix">修理×0</button>
+          <button id="mFix">堵漏</button>
           <button id="mTorch">火把:开</button>
           <button id="mAudio">音频</button>
           <button data-mmenu="guide">玩法说明</button>
@@ -5791,6 +5791,7 @@ function toggleDock(allowCaptainLanding=true){
   updateDockPanel();
 }
 function undock(){
+  dockRepairT=0;
   rally.active = false;
   state.docked = null;
   if(captainRestLeft===0)captainRestLeft=null;
@@ -5999,37 +6000,45 @@ function useKeg(){
   save(); updateHUD();
 }
 function hullLeakHint(source){
-  return '⚠ '+(source?source+'造成':'')+'船体漏水！'+(mobileMode?'打开菜单修船':'按 3 修船')+'，优先用修理包，没有时用木材';
+  return '⚠ '+(source?source+'造成':'')+'船体漏水！'+(mobileMode?'打开菜单堵漏':'按 3 堵漏')+'，优先用修理包，没有时用木材';
 }
-// 主船每次最多修 20 点。木材按需取整，余料不够时允许先修一部分。
+// 沿用原先按耐久缺口计算的木材价格，手动操作仅堵漏。
 function hullRepairQuote(){
   const missing=Math.max(0,maxHp()-boat.hp);
-  const needed=boat.hp>0 && (missing>0 || boat.leak);
+  const needed=boat.hp>0 && boat.leak;
   const wood=needed?Math.min(10,Math.max(1,Math.ceil(missing/2)),Math.floor(state.res.wood)):0;
-  return {needed,wood,hp:Math.min(missing,wood*2)};
+  const kit=needed && state.items.fixkit>0;
+  const label=!needed?'无漏水':kit?'修理包堵漏':wood?'堵漏 '+wood+'木':'堵漏缺木材';
+  return {needed,wood,kit,label,canPatch:!!(kit||wood)};
 }
-function repairHull(withWood){
+function repairHull(){
   const q=hullRepairQuote();
   if(!q.needed || over) return false;
-  if(withWood){
-    if(!q.wood){ floatText(boat.x,boat.y-10,'修船至少需要 1 木材','#ff8f8f'); return false; }
-    state.res.wood-=q.wood;
-  }else{
-    if(state.items.fixkit<=0) return false;
-    state.items.fixkit--;
-  }
-  const before=boat.hp, leak=boat.leak;
-  boat.hp=Math.min(maxHp(),before+(withWood?q.hp:20));
+  if(!q.canPatch){floatText(boat.x,boat.y-10,'堵漏至少需要 1 木材','#ff8f8f');return false}
+  if(q.kit)state.items.fixkit--;
+  else state.res.wood-=q.wood;
   boat.leak=false;
-  const gain=boat.hp-before;
-  floatText(boat.x,boat.y-10,(withWood?'木材 -'+q.wood:'🔧')+
-    (gain>0?' 耐久 +'+Number(gain.toFixed(1)):'')+(leak?' 已堵漏':''),'#9fe08a');
+  floatText(boat.x,boat.y-10,(q.kit?'修理包 -1':'木材 -'+q.wood)+' 已堵漏','#9fe08a');
   save(); updateHUD();
   if(upOpen) renderUpPanel(true);
   return true;
 }
 function useFixkit(){
-  return repairHull(state.items.fixkit<=0);
+  return repairHull();
+}
+
+let dockRepairT=0;
+function updateDockRepair(dt){
+  if(!state.docked || over || boarding || caveRun || boat.hp<=0 || boat.hp>=maxHp() || state.res.wood<1){
+    dockRepairT=0;
+    return;
+  }
+  dockRepairT+=dt;
+  const ticks=Math.min(Math.floor(dockRepairT+1e-9),Math.floor(state.res.wood),Math.ceil((maxHp()-boat.hp)/2));
+  if(!ticks)return;
+  state.res.wood-=ticks;
+  boat.hp=Math.min(maxHp(),boat.hp+ticks*2);
+  dockRepairT=boat.hp>=maxHp()||state.res.wood<1?0:Math.max(0,dockRepairT-ticks);
 }
 
 // ================= 建筑 =================
@@ -9428,8 +9437,8 @@ function updateMobileHud(){
   setTxt($('mMed'), '药包×'+state.items.medkit); $('mMed').disabled = state.items.medkit <= 0;
   setTxt($('mKeg'), '炸药×'+state.items.keg); $('mKeg').disabled = state.items.keg <= 0;
   const repair=hullRepairQuote();
-  setTxt($('mFix'),state.items.fixkit?'修理×'+state.items.fixkit:!repair.needed?'船体完好':repair.wood?'修船 '+repair.wood+'木':'修船缺木');
-  $('mFix').disabled = !repair.needed || (!state.items.fixkit && !repair.wood);
+  setTxt($('mFix'),repair.kit?'堵漏×'+state.items.fixkit:repair.label);
+  $('mFix').disabled = !repair.canPatch;
   setTxt($('mTorch'), '火把:'+(state.torchMode ? '开' : '关'));
   setTxt($('mAudio'), '音频 '+$('btnAudio').textContent);
 }
@@ -13291,6 +13300,7 @@ function emitMainWake(speed,dt){
   });
 }
 function updateBoat(dt){
+  updateDockRepair(dt);
   if(state.docked || boarding) return;
   let ix = 0, iy = 0;
   if(keys.KeyW || keys.ArrowUp)    iy -= 1;
@@ -17871,12 +17881,12 @@ function updateHUD(){
   fix.lastElementChild.textContent = state.items.fixkit || !repair.needed ? '×'+state.items.fixkit : repair.wood?' '+repair.wood+'木':' 缺木';
   med.className = 'chip item' + (state.items.medkit ? '' : ' zero');
   keg.className = 'chip item' + (state.items.keg ? '' : ' zero');
-  fix.className = 'chip item' + (repair.needed && (state.items.fixkit || repair.wood) ? '' : ' zero');
-  fix.title = '按 3 修船并堵漏，优先消耗修理包，没有时用木材。按 U 可直接选木材修船。';
+  fix.className = 'chip item' + (repair.canPatch ? '' : ' zero');
+  fix.title = repair.label+' · 按 3 堵漏，优先消耗修理包。停靠后每秒用 1 木材恢复 2 耐久。';
   const hpEl = $('hullHp');
   hpEl.textContent = Math.ceil(boat.hp) + '/' + maxHp();
   hpEl.className = boat.hp < maxHp()*0.3 ? 'warn' : '';
-  $('leakWarn').textContent = boat.leak ? (mobileMode ? ' ⚠漏水(点修)' : ' ⚠漏水(按3)') : '';
+  $('leakWarn').textContent = boat.leak ? (mobileMode ? ' ⚠漏水(菜单堵漏)' : ' ⚠漏水(按3堵漏)') : '';
   $('leakWarn').className = boat.leak ? 'warn' : '';
   const leakOverlayEl = $('leakOverlay');
   if(leakOverlayEl) leakOverlayEl.classList.toggle('on', !!boat.leak && !over);
@@ -19330,9 +19340,9 @@ bindCardInfo($('upPanel'),key=>{
 function hullRepairRow(){
   const q=hullRepairQuote();
   const status='耐久 '+Math.ceil(boat.hp)+' / '+maxHp()+(boat.leak?' · 漏水':'');
-  const label=!q.needed?'船体完好':!q.wood?'修船缺木材':'用 '+q.wood+' 木材修船'+(q.hp?' +'+Number(q.hp.toFixed(1)):'');
   return '<div class="cardHead hullRepair"><span class="cardSub">'+status+'</span>'+
-    '<button id="btnWoodRepair" '+(q.wood?'':'disabled')+' title="每份木材修复 2 点耐久，每次最多 20 点，同时堵漏">'+portArt.wrench+label+'</button></div>';
+    '<button id="btnWoodRepair" '+(q.canPatch?'':'disabled')+' title="堵漏不恢复耐久，优先用修理包">'+portArt.wrench+q.label+'</button>'+
+    '<span class="cardSub">停靠自动修船 · 每秒 1 木材恢复 2 耐久</span></div>';
 }
 function renderUpPanel(force){
   const cannonHint = tutorial.active && tutorial.step===5 && !state.up.cannon ? tutorialCannonHint(true) : '';
@@ -19358,7 +19368,7 @@ function renderUpPanel(force){
   $('upPanel').querySelectorAll('button[data-g]').forEach(b =>
     b.onclick = () => toggleGoal(b.dataset.g));
   $('upClose').onclick = () => toggleUpPanel();
-  $('btnWoodRepair').onclick=()=>repairHull(true);
+  $('btnWoodRepair').onclick=useFixkit;
   $('btnTechUp').onclick=()=>toggleTechPanel();
   $('btnReset').onclick = () => {
     if(confirm('确定要重新开局吗？进度、资源和地图都会清空，并生成一张新地图。')){

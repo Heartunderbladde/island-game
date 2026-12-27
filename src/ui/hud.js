@@ -62,12 +62,12 @@ function updateHUD(){
   fix.lastElementChild.textContent = state.items.fixkit || !repair.needed ? '×'+state.items.fixkit : repair.wood?' '+repair.wood+'木':' 缺木';
   med.className = 'chip item' + (state.items.medkit ? '' : ' zero');
   keg.className = 'chip item' + (state.items.keg ? '' : ' zero');
-  fix.className = 'chip item' + (repair.needed && (state.items.fixkit || repair.wood) ? '' : ' zero');
-  fix.title = '按 3 修船并堵漏，优先消耗修理包，没有时用木材。按 U 可直接选木材修船。';
+  fix.className = 'chip item' + (repair.canPatch ? '' : ' zero');
+  fix.title = repair.label+' · 按 3 堵漏，优先消耗修理包。停靠后每秒用 1 木材恢复 2 耐久。';
   const hpEl = $('hullHp');
   hpEl.textContent = Math.ceil(boat.hp) + '/' + maxHp();
   hpEl.className = boat.hp < maxHp()*0.3 ? 'warn' : '';
-  $('leakWarn').textContent = boat.leak ? (mobileMode ? ' ⚠漏水(点修)' : ' ⚠漏水(按3)') : '';
+  $('leakWarn').textContent = boat.leak ? (mobileMode ? ' ⚠漏水(菜单堵漏)' : ' ⚠漏水(按3堵漏)') : '';
   $('leakWarn').className = boat.leak ? 'warn' : '';
   const leakOverlayEl = $('leakOverlay');
   if(leakOverlayEl) leakOverlayEl.classList.toggle('on', !!boat.leak && !over);

@@ -39,7 +39,7 @@ module.exports=async({p,run,width,shot})=>{
     await press('#cardInfoClose');
   }
   await press('#btnWoodRepair');
-  await run(()=>check(!boat.leak&&boat.hp===maxHp(),'patched'));
+  await run(()=>check(!boat.leak&&boat.hp<=maxHp()-15 && $('btnWoodRepair').disabled,'patched without healing'));
   await run(()=>{state.res.wood=0;renderUpPanel(true)});
   await press('#upPanel [data-g="tools"]');
   await run(()=>{check(goal==='tools','goal set');state.res.wood=1000;renderUpPanel(true)});

@@ -295,6 +295,7 @@ function emitMainWake(speed,dt){
   });
 }
 function updateBoat(dt){
+  updateDockRepair(dt);
   if(state.docked || boarding) return;
   let ix = 0, iy = 0;
   if(keys.KeyW || keys.ArrowUp)    iy -= 1;

@@ -53,36 +53,44 @@ function useKeg(){
   save(); updateHUD();
 }
 function hullLeakHint(source){
-  return '⚠ '+(source?source+'造成':'')+'船体漏水！'+(mobileMode?'打开菜单修船':'按 3 修船')+'，优先用修理包，没有时用木材';
+  return '⚠ '+(source?source+'造成':'')+'船体漏水！'+(mobileMode?'打开菜单堵漏':'按 3 堵漏')+'，优先用修理包，没有时用木材';
 }
-// 主船每次最多修 20 点。木材按需取整，余料不够时允许先修一部分。
+// 沿用原先按耐久缺口计算的木材价格，手动操作仅堵漏。
 function hullRepairQuote(){
   const missing=Math.max(0,maxHp()-boat.hp);
-  const needed=boat.hp>0 && (missing>0 || boat.leak);
+  const needed=boat.hp>0 && boat.leak;
   const wood=needed?Math.min(10,Math.max(1,Math.ceil(missing/2)),Math.floor(state.res.wood)):0;
-  return {needed,wood,hp:Math.min(missing,wood*2)};
+  const kit=needed && state.items.fixkit>0;
+  const label=!needed?'无漏水':kit?'修理包堵漏':wood?'堵漏 '+wood+'木':'堵漏缺木材';
+  return {needed,wood,kit,label,canPatch:!!(kit||wood)};
 }
-function repairHull(withWood){
+function repairHull(){
   const q=hullRepairQuote();
   if(!q.needed || over) return false;
-  if(withWood){
-    if(!q.wood){ floatText(boat.x,boat.y-10,'修船至少需要 1 木材','#ff8f8f'); return false; }
-    state.res.wood-=q.wood;
-  }else{
-    if(state.items.fixkit<=0) return false;
-    state.items.fixkit--;
-  }
-  const before=boat.hp, leak=boat.leak;
-  boat.hp=Math.min(maxHp(),before+(withWood?q.hp:20));
+  if(!q.canPatch){floatText(boat.x,boat.y-10,'堵漏至少需要 1 木材','#ff8f8f');return false}
+  if(q.kit)state.items.fixkit--;
+  else state.res.wood-=q.wood;
   boat.leak=false;
-  const gain=boat.hp-before;
-  floatText(boat.x,boat.y-10,(withWood?'木材 -'+q.wood:'🔧')+
-    (gain>0?' 耐久 +'+Number(gain.toFixed(1)):'')+(leak?' 已堵漏':''),'#9fe08a');
+  floatText(boat.x,boat.y-10,(q.kit?'修理包 -1':'木材 -'+q.wood)+' 已堵漏','#9fe08a');
   save(); updateHUD();
   if(upOpen) renderUpPanel(true);
   return true;
 }
 function useFixkit(){
-  return repairHull(state.items.fixkit<=0);
+  return repairHull();
+}
+
+let dockRepairT=0;
+function updateDockRepair(dt){
+  if(!state.docked || over || boarding || caveRun || boat.hp<=0 || boat.hp>=maxHp() || state.res.wood<1){
+    dockRepairT=0;
+    return;
+  }
+  dockRepairT+=dt;
+  const ticks=Math.min(Math.floor(dockRepairT+1e-9),Math.floor(state.res.wood),Math.ceil((maxHp()-boat.hp)/2));
+  if(!ticks)return;
+  state.res.wood-=ticks;
+  boat.hp=Math.min(maxHp(),boat.hp+ticks*2);
+  dockRepairT=boat.hp>=maxHp()||state.res.wood<1?0:Math.max(0,dockRepairT-ticks);
 }
 

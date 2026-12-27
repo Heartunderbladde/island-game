@@ -116,9 +116,9 @@ bindCardInfo($('upPanel'),key=>{
 function hullRepairRow(){
   const q=hullRepairQuote();
   const status='耐久 '+Math.ceil(boat.hp)+' / '+maxHp()+(boat.leak?' · 漏水':'');
-  const label=!q.needed?'船体完好':!q.wood?'修船缺木材':'用 '+q.wood+' 木材修船'+(q.hp?' +'+Number(q.hp.toFixed(1)):'');
   return '<div class="cardHead hullRepair"><span class="cardSub">'+status+'</span>'+
-    '<button id="btnWoodRepair" '+(q.wood?'':'disabled')+' title="每份木材修复 2 点耐久，每次最多 20 点，同时堵漏">'+portArt.wrench+label+'</button></div>';
+    '<button id="btnWoodRepair" '+(q.canPatch?'':'disabled')+' title="堵漏不恢复耐久，优先用修理包">'+portArt.wrench+q.label+'</button>'+
+    '<span class="cardSub">停靠自动修船 · 每秒 1 木材恢复 2 耐久</span></div>';
 }
 function renderUpPanel(force){
   const cannonHint = tutorial.active && tutorial.step===5 && !state.up.cannon ? tutorialCannonHint(true) : '';
@@ -144,7 +144,7 @@ function renderUpPanel(force){
   $('upPanel').querySelectorAll('button[data-g]').forEach(b =>
     b.onclick = () => toggleGoal(b.dataset.g));
   $('upClose').onclick = () => toggleUpPanel();
-  $('btnWoodRepair').onclick=()=>repairHull(true);
+  $('btnWoodRepair').onclick=useFixkit;
   $('btnTechUp').onclick=()=>toggleTechPanel();
   $('btnReset').onclick = () => {
     if(confirm('确定要重新开局吗？进度、资源和地图都会清空，并生成一张新地图。')){
