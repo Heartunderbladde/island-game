@@ -2,7 +2,7 @@
 
 - 日期：2026-12-27
 - 实现：Codex
-- 读取范围：`src/economy/items.js`、`src/world/navigation.js`、`src/core/loop.js`、`src/ui/hud.js`、`src/ui/upgrade-panel.js`、`src/input/keyboard.js`、`src/input/touch.js`、`src/economy/cargo.js`（只读）、`src/combat/skills.js`；测试 `hull-repair.cjs`、`upgrade-cards.cjs`、`controls.cjs`、`items.cjs`、`mobile-controls.cjs`；新建/重写 `hull-repair-dock.cjs`。不要读旧任务单、生成页面或历史。
+- 读取范围：`src/economy/items.js`、`src/world/navigation.js`、`src/core/loop.js`、`src/ui/hud.js`、`src/ui/upgrade-panel.js`、`src/input/keyboard.js`、`src/input/touch.js`、`src/economy/cargo.js`（只读）、`src/combat/skills.js`；测试 `hull-repair.cjs`、`upgrade-cards.cjs`、`controls.cjs`；新建/重写 `hull-repair-dock.cjs`。不要读旧任务单、生成页面或历史。
 
 ## 现状
 
@@ -23,7 +23,7 @@
 
 ```powershell
 node scripts/build.mjs
-node tests/game.cjs hull-repair-dock hull-repair upgrade-cards controls items mobile-controls
+node tests/game.cjs hull-repair-dock hull-repair upgrade-cards controls
 node scripts/build.mjs --check
 ```
 

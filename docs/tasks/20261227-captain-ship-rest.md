@@ -2,7 +2,7 @@
 
 - 日期：2026-12-27
 - 实现：Codex
-- 读取范围：`src/combat/island-boss.js`、`src/combat/casualties.js`、`src/combat/land.js`、`src/crew/captain.js`、`src/crew/work.js`、`src/world/docking.js`、`src/input/keyboard.js`、`src/ui/hud.js`、`src/ui/dock.js`、`src/index.template.html`、`src/styles.css`；测试 `captain-swing.cjs`、`boarding.cjs`、`crew-land.cjs`、`controls.cjs`、`tutorial-gather.cjs`；新增 `captain-rest.cjs`。不要读旧任务单、生成页面或历史。
+- 读取范围：`src/combat/island-boss.js`、`src/combat/casualties.js`、`src/combat/land.js`、`src/crew/captain.js`、`src/crew/work.js`、`src/world/docking.js`、`src/input/keyboard.js`、`src/ui/hud.js`、`src/ui/dock.js`、`src/index.template.html`、`src/styles.css`；测试 `captain-swing.cjs`、`crew-pirate-behavior.cjs`、`crew-land.cjs`、`controls.cjs`、`tutorial-gather.cjs`；新增 `captain-rest.cjs`。不要读旧任务单、生成页面或历史。
 
 ## 现状
 
@@ -23,7 +23,7 @@
 
 ```powershell
 node scripts/build.mjs
-node tests/game.cjs captain-rest captain-swing boarding crew-land controls tutorial-gather
+node tests/game.cjs captain-rest captain-swing crew-pirate-behavior crew-land controls tutorial-gather
 node scripts/build.mjs --check
 ```
 
