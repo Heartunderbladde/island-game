@@ -18,10 +18,13 @@ module.exports = async (ctx) => {
         "crew drawn off land " + c.idx,
       );
     }
+    // 登陆时附近野兽可能刚把船长切到 fight。清场后等正常帧恢复，再测试套索。
+    o.beasts=[];
   });
+  await p.waitForFunction(()=>captainUnit()?.st==='shore',null,{timeout:3000});
   await run(()=>{
     const o=state.docked,c=captainUnit();
-    o.beasts=[];crates.length=0;
+    crates.length=0;
     $('dockPanel').style.display='none';
     const q=spawnCrate(c.x+60,c.y,2);
     Object.assign(q,{vx:0,vy:0,gear:null,sgear:null,item:null,loot:{wood:7}});
