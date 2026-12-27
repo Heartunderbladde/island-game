@@ -57,14 +57,11 @@ module.exports=async({p,width,run,dock,shot})=>{
     mobileCloseModals();
     const o=state.docked;
     o.beasts=[];o.boss=null;dayTime=.81;
-    state.torchMode=true;
     const c=crew.find(c=>!c.isCaptain);
     Object.assign(c,{st:'gather',pick:'wood',t:.01,delay:0,hidden:false,aboard:false});
-    const wood=state.res.wood,trees=o.res.wood;
-    for(let i=0;i<400;i++){updateTime(.05);updateCrew(.05)}
-    check(c.st==='wait' && wood===state.res.wood && trees===o.res.wood,'night rest');
-    dayTime=.35;refreshGatherers();
-    check(c.st==='shore','resume at dawn');
+    const trees=o.res.wood;
+    updateCrew(.05);
+    check(c.st==='boat' && c.carry?.k==='wood' && trees>o.res.wood,'night work without a switch');
     save();suppressSave=true;
   });
   await p.reload();
