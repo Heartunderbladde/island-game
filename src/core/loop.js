@@ -6,15 +6,13 @@ function loop(ts){
   last = t;
   SFX.media.update(dt);
   restoreGarrisonCamera();
-  if(!nextIslandPanel.hidden&&(!canUseMap()||gearOpen))nextIslandPanel.hidden=true;
   if($('bigMap').open && (over||boarding||caveRun||$('partyDialog').open))closeBigMap();
-  if($('garrisonGuidePanel').style.display==='block' && !canShowGarrisonGuide()) hideGarrisonGuide();
   if(observation){
     restoreObservationCamera();
     if(over||boarding||caveRun||!canObserveIsland())endObservation(false);
   }
 
-  updateCenterTitle(dt);
+  scheduleGuides(dt);
   if(over){
     SFX.bossMusic(false);
     SFX.updateBgm(0.05);

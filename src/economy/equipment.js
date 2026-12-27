@@ -87,6 +87,7 @@ function addGear(g){
     return false;
   }
   state.gear.push(g);
+  queueSectionGuide('gear');
   return true;
 }
 

@@ -16,6 +16,7 @@ const state = {
   up:  {hull: 1, sail: 1, crew: 2, tools: 1, cannon: 0},
   housing: {legacy: 0, growthT: 0},
   tech: {researched: {}, active: null, progress: 0},
+  sectionGuides: {seen:[], pending:[]},
   announcements: {acts:[], omenDay:0, pending:[]},
   garrisonGuide: {started:false, productionSeen:false, done:false, skipped:false},
   nextIslandGuide: {target:null, seen:[]},

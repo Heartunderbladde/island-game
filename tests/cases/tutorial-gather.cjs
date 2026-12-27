@@ -1,13 +1,11 @@
 // Browser regression case: tutorial-gather.
 // Extracted from the former single-file harness; keep checks in this file.
-module.exports = async (ctx) => {
-  const { p, run, shot, dock, width } = ctx;
-  await dock();
+async function playFromDock({p,run,shot,width},beforeTour){
   await run(() => {
     nearIsl = state.docked;
     updateTutorial(0.01);
     check(
-      tutorial.step === 2 && $("tutorialStep").textContent === "3/7" &&
+      tutorial.step === 2 && $("tutorialStep").textContent === "3/8" &&
         document.querySelector("[data-b=house].tutorialFocus:enabled"),
       "build a house with initial inventory",
     );
@@ -97,11 +95,26 @@ module.exports = async (ctx) => {
     check(tutorial.step === 6 && !upOpen && state.up.cannon === 1, "installed");
     undock();
     updateTutorial(0.01);
-    check(
-      hitTutorialBuoy(tutorialBuoy.x, tutorialBuoy.y) &&
-        captainNameModalOpen,
-      "finish",
-    );
+    Object.assign(mouse,{wx:tutorialBuoy.x,wy:tutorialBuoy.y});
+    fireCannon();
+    for(let i=0;i<32 && tutorialBuoy;i++)updateCannonballs(.05);
+    check(!tutorialBuoy && tutorial.active && tutorial.step===7,"tour after cannon hit");
+    updateTutorial(0);
+    check($("tutorialStep").textContent==="8/8" && $("tutorialText").innerText.includes("航海日志"),"shortcuts");
+  });
+  if(beforeTour)await beforeTour();
+  if(width===390)await p.locator("#mMenuBtn").tap();
+  else await p.keyboard.press("Tab");
+  await p.waitForFunction(()=>tutorial.done && !$("help").offsetHeight);
+  await run(()=>check($("mMenuPanel").offsetHeight && !captainNameModalOpen,"see all cards"));
+  await p.keyboard.press("Tab");
+  await p.waitForFunction(()=>captainNameModalOpen);
+}
+module.exports = async (ctx) => {
+  const {p,run}=ctx;
+  await ctx.dock();
+  await playFromDock(ctx);
+  await run(()=>{
     suppressSave = true;
     let d = JSON.parse(localStorage.getItem(SAVE_KEY));
     d.tutorial = { version: 2, step: 3, done: false };
@@ -127,7 +140,8 @@ module.exports = async (ctx) => {
     updateTutorial(0);
     check(tutorial.step === 5, "last load delivered on rally");
     finishTutorial(true);
-    check(tutorial.skipped, "skip");
+    check(tutorial.skipped && !$('help').offsetHeight && !document.querySelector('.tutorialFocus'), "skip clears help and focus");
   });
 };
 module.exports.setup = "tutorial";
+module.exports.playFromDock = playFromDock;

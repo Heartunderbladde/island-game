@@ -60,8 +60,11 @@ function buildingBlueprintCard(r){
     }};
 }
 
+function technologyVisible(id){
+  return crewCount()>=TECHS[id].pop || hasTech(id) || state.tech.active===id;
+}
 function blueprintCardData(r){
-  if(crewCount()<r.pop && !(r.kind==='tech'?hasTech(r.id)||state.tech.active===r.id:productionBlueprintKnown(BUILDINGS[r.id])))return null;
+  if(r.kind==='tech' ? !technologyVisible(r.id) : crewCount()<r.pop && !productionBlueprintKnown(BUILDINGS[r.id]))return null;
   return r.kind==='tech'?researchCard(r):buildingBlueprintCard(r);
 }
 bindCardInfo($('techPanel'),key=>{

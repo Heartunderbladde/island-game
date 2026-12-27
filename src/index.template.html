@@ -60,7 +60,7 @@ body.observing #stage > :not(#game){visibility:hidden!important}
       </div>
     </nav>
     <div id="tutorialPanel" style="display:none">
-      <div class="tutorialHead">新手教程 <span id="tutorialStep">1/7</span><button id="tutorialSkip">跳过</button></div>
+      <div class="tutorialHead">新手教程 <span id="tutorialStep">1/8</span><button id="tutorialSkip">跳过</button></div>
       <div id="tutorialText"></div><div id="tutorialProgress"></div>
     </div>
     <div id="captainNameBackdrop" style="display:none"></div>
@@ -71,6 +71,10 @@ body.observing #stage > :not(#game){visibility:hidden!important}
       <div class="capNameBtns"><button id="captainNameOk">确认名字</button><button id="captainNameLater" class="btnMini">以后再说</button></div>
       <div class="capNameHint">回车确认 · 留空保持原名 · 之后可在装备面板点「改名」修改</div>
     </div>
+    <aside id="sectionGuidePanel" hidden>
+      <div class="tutorialHead"><span id="sectionGuideHeading"></span><button id="sectionGuideClose">知道了</button></div>
+      <div id="sectionGuideText" aria-live="polite"></div>
+    </aside>
     <div id="garrisonGuidePanel" style="display:none">
       <div class="tutorialHead">驻守引导 <span id="garrisonGuideStep"></span><button id="garrisonGuideSkip">跳过</button></div>
       <div id="garrisonGuideText" aria-live="polite"></div>
@@ -103,7 +107,7 @@ body.observing #stage > :not(#game){visibility:hidden!important}
     <button id="autoNavChip" type="button" title="点击取消自动航行"></button>
     <div id="prologuePanel" class="panel" style="display:none"><h3>大融冰 · 序章</h3><div id="prologueText"></div><div class="btnRow"><button id="prologueNext">继续</button><button id="prologueSkip" class="btnMini">跳过</button></div></div>
     <button id="btnInputMode" title="切换触屏手游界面 / 键鼠界面">📱 触屏</button>
-    <div id="help">WASD / 方向键 移动 · E 停靠/起航 · Esc 关闭面板 · 滚轮 指针缩放 · Tab 功能栏 · 左键/空格 攻击 · F 或点近海漂浮箱抛套索 · 1/2/3 使用道具</div>
+    <div id="help" hidden>WASD / 方向键 移动 · E 停靠/起航 · Esc 关闭 · 滚轮 缩放 · Tab 功能栏 · H 驻守 · B 建筑 · U 升级 · T 蓝图 · G 装备 · L 航海日志 · 左键/空格 攻击 · F 或点漂浮箱抛套索 · 1/2/3 道具</div>
     <div id="announcementLayer" hidden>
       <div id="centerTitle" role="status"><strong></strong><span></span></div>
     </div>

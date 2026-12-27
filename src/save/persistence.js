@@ -34,12 +34,13 @@ function save(){
         res1: s.res1, res2: s.res2, x: s.x, y: s.y, cargo: s.cargo, leg: s.leg,
         state: s.state, name: s.name, crew: s.crew, hp: s.hp, maxHp: s.maxHp, leak: !!s.leak})),
       prio: prio, goal: goal, won: state.won, ev: ev, finalWon: state.finalWon,
-      tutorial: {version: 4, step: tutorial.step, done: tutorial.done, skipped: tutorial.skipped,
+      tutorial: {version: 5, step: tutorial.step, done: tutorial.done, skipped: tutorial.skipped,
         target: tutorial.target, gathered: tutorial.gathered}, storySeen: story.seen,
+      sectionGuides: state.sectionGuides,
       announcements: state.announcements,
       garrisonGuide: state.garrisonGuide,
       nextIslandGuide: state.nextIslandGuide,
-      labGuide: {unlocked: state.labGuide.unlocked, active: state.labGuide.active, done: state.labGuide.done,
+      labGuide: {dismissedStep: labGuideDismissedStep, unlocked: state.labGuide.unlocked, active: state.labGuide.active, done: state.labGuide.done,
         skipped: state.labGuide.skipped, step: state.labGuide.step, houseUpgraded: state.labGuide.houseUpgraded},
       housing: {legacy: state.housing.legacy, growthT: state.housing.growthT},
       tech: {researched: state.tech.researched, active: state.tech.active, progress: state.tech.progress}, roles: state.roles, journal: state.journal, questsDone: state.questsDone,
@@ -67,7 +68,7 @@ function load(){
           : (step > (k==='wood'?2:3) ? TUTORIAL_GATHER : 0);
       }
       if(version < 4 && step >= 2 && step <= 4) step = 2;
-      tutorial.step = Math.max(0,Math.min(6,step));
+      tutorial.step = Math.max(0,Math.min(version>=5?7:6,step));
       tutorial.target = d.tutorial.target && Number.isFinite(d.tutorial.target.x) && Number.isFinite(d.tutorial.target.y)
         ? {x:d.tutorial.target.x,y:d.tutorial.target.y} : null;
     } else {
@@ -92,6 +93,7 @@ function load(){
       const g=d.labGuide;
       state.labGuide={unlocked:!!g.unlocked,active:!!g.active,done:!!g.done,skipped:!!g.skipped,
         step:Math.max(0,Math.min(2,Math.floor(Number(g.step)||0))),houseUpgraded:!!g.houseUpgraded};
+      labGuideDismissedStep=Number.isInteger(g.dismissedStep)?g.dismissedStep:-1;
       if(state.labGuide.done)state.labGuide.active=false;
     }
     if(d.roles&&typeof d.roles==='object')state.roles=d.roles;
@@ -294,6 +296,7 @@ function load(){
     };
     if(state.nextIslandGuide.target!==null)islands[next.target].known=true;
     restoreAnnouncements(d.announcements);
+    restoreSectionGuides(d.sectionGuides);
     restoreSeaTrail(d.seaTrail);
   }catch(e){console.error('存档恢复中断',e)}
 }

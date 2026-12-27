@@ -415,7 +415,7 @@ select:disabled{color:#93a6b4;background:#263442;}
 .milestoneBar{border-radius:1px;border:0;border-left:3px solid var(--ui-gold);background:rgba(70,59,31,.30);}
 #prompt{border:1px solid var(--ui-gold);border-radius:1px;box-shadow:3px 3px 0 rgba(2,10,18,.4);}
 #help{color:#c3d8e8;background:rgba(7,22,38,.82);border-left:2px solid var(--ui-gold);
-  padding:3px 8px;max-width:calc(100% - 16px);line-height:1.45;}
+  padding:3px 8px;max-width:calc(100% - 225px);line-height:1.45;}
 #banner{border:1px solid var(--ui-gold);border-left:4px solid var(--ui-gold);border-radius:2px;
   box-shadow:4px 4px 0 rgba(2,10,18,.42);}
 .floatTxt{border-radius:2px;box-shadow:2px 2px 0 rgba(2,10,18,.42);}
@@ -525,38 +525,37 @@ body:not(.mobile-ui) #expandMap{grid-row:1;justify-self:center;width:80px;margin
 .loreEntry{border-left:2px solid var(--ui-line);padding:7px 10px;margin:5px 0;background:rgba(13,36,58,.4);}
 .loreEntry b{color:var(--ui-gold);}.loreEntry p{margin-top:3px;color:var(--ui-dim);font-size:.9em;}
 .journalDate{font-size:12px;color:#8fd3ff;margin-bottom:3px}.journalItem{border-left:3px solid #315472;padding-left:10px}.journalItem.latest{border-left-color:var(--ui-gold);background:rgba(232,201,121,.07)}.journalAppendix{opacity:.92}
-/* ---------- v3.27 新手教程 ---------- */
-#tutorialPanel{position:absolute;top:8px;right:calc(18% + 18px);width:min(29%,380px);z-index:18;
-  background:rgba(7,22,38,.96);border:1px solid var(--ui-gold);border-left:3px solid var(--ui-gold);
-  padding:8px 11px;color:var(--ui-text);font-size:clamp(12px,1.55vmin,16px);line-height:1.45;
-  box-shadow:3px 3px 0 rgba(2,10,18,.4);transition:opacity .45s;pointer-events:auto;}
-#tutorialPanel.done{opacity:0;pointer-events:none;}
-.tutorialHead{display:flex;align-items:center;gap:7px;color:var(--ui-gold);font-weight:700;}
-#tutorialStep{margin-left:auto;font-variant-numeric:tabular-nums;}
-#tutorialSkip{min-height:22px;padding:0 6px;font-size:.72em;background:transparent;color:var(--ui-dim);}
-#tutorialText{margin-top:4px;}
-#tutorialProgress{color:#ffe5a0;font-size:.88em;margin-top:3px;font-variant-numeric:tabular-nums;}
-#garrisonGuidePanel,#labGuidePanel{position:absolute;top:8px;right:calc(18% + 18px);width:min(26%,340px);z-index:36;pointer-events:none;
-  background:rgba(7,22,38,.97);border:1px solid var(--ui-gold);border-left:3px solid var(--ui-gold);
-  padding:8px 11px;color:var(--ui-text);font-size:clamp(12px,1.5vmin,16px);line-height:1.45;box-shadow:3px 3px 0 rgba(2,10,18,.45);}
-#garrisonGuideStep,#labGuideStep{margin-left:auto;font-variant-numeric:tabular-nums;color:var(--ui-gold);font-weight:700;}
-#garrisonGuideSkip{pointer-events:auto;min-height:28px;padding:1px 8px}
-#garrisonGuideText{margin-top:4px}
-.garrisonFocus{outline:2px solid var(--ui-gold);outline-offset:2px}
+/* 教程与航程提示共用 HUD 右边的一列，只让按钮接收指针。 */
+:is(#tutorialPanel,#labGuidePanel,#garrisonGuidePanel,#sectionGuidePanel,#nextIslandPanel){
+  position:absolute;left:calc(var(--supplies) + 30px);top:10px;width:min(35%,456px);padding:11px 14px;
+  background:rgba(7,22,38,.96);border:1px solid var(--ui-line);border-left:4px solid var(--ui-gold);
+  color:var(--ui-text);font-size:clamp(15px,1.86vmin,19px);line-height:1.55;pointer-events:none;
+  box-shadow:3px 3px 0 rgba(2,10,18,.4);z-index:18}
+.tutorialHead{display:flex;align-items:center;flex-wrap:wrap;gap:4px 7px;color:var(--ui-brass);font-size:1.08em;font-weight:700;margin-bottom:5px}
+#tutorialStep,#garrisonGuideStep,#labGuideStep,#sectionGuideClose{margin-left:auto;font-variant-numeric:tabular-nums}
+.tutorialHead button,#nextIslandPanel button{pointer-events:auto;min-height:32px;padding:2px 9px;font-size:14px}
+#tutorialProgress,#labGuideProgress{color:var(--ui-brass);font-size:.93em;margin-top:4px;font-variant-numeric:tabular-nums}
 .garrison-view #dockPanel,.garrison-view #mBackdrop{visibility:hidden}
-.mobile-ui #garrisonGuidePanel{position:fixed;left:5vw;right:auto;top:calc(98px + env(safe-area-inset-top));
-  width:min(76vw,350px);padding:5px 8px;line-height:1.35;font-size:12px;z-index:65}
-#labGuidePanel button{pointer-events:auto;}
-#labGuideSkip{min-height:24px;padding:1px 8px;font-size:.78em;background:transparent;color:var(--ui-dim);}
-#labGuideClose{min-height:24px;min-width:24px;padding:1px 6px;font-size:.85em;background:transparent;color:var(--ui-dim);}
-#labGuideText{margin-top:4px;}
-#labGuideProgress{color:#ffe5a0;font-size:.88em;margin-top:3px;font-variant-numeric:tabular-nums;}
-.mobile-ui #labGuidePanel{position:fixed;top:calc(max(4px,env(safe-area-inset-top)) + 96px);left:max(6px,env(safe-area-inset-left));
-  width:min(58vw,264px);max-height:136px;overflow-y:auto;padding:6px 8px;font-size:11px;line-height:1.32;z-index:55;border-radius:8px;}
-.mobile-ui #labGuideSkip{min-height:26px;min-width:40px;font-size:11px;padding:1px 6px;}
-.tutorialFocus{outline:2px solid var(--ui-gold)!important;outline-offset:2px;animation:tutorialPulse 1.2s ease-in-out infinite;}
-@keyframes tutorialPulse{0%,100%{background-color:rgba(70,59,31,.18)}50%{background-color:rgba(232,201,121,.28)}}
-@media(max-width:700px){#tutorialPanel{right:calc(18% + 10px);width:38%;padding:6px 8px}}
+.mobile-ui :is(#tutorialPanel,#labGuidePanel,#garrisonGuidePanel,#sectionGuidePanel,#nextIslandPanel){
+  position:fixed;left:calc(max(6px,env(safe-area-inset-left)) + var(--supplies) + 8px);top:max(5px,env(safe-area-inset-top));
+  width:min(400px,100vw - var(--supplies) - 110px - env(safe-area-inset-left) - env(safe-area-inset-right));
+  font-size:14px;line-height:1.4;z-index:65;padding:7px 8px}
+.mobile-ui .tutorialHead{gap:4px;font-size:14px}
+.mobile-ui .tutorialHead button,.mobile-ui #nextIslandPanel button{font-size:13px;min-height:32px;padding:2px 5px}
+.mobile-ui #nextIslandPanel button{flex:1 0 100%}
+.mobile-ui #nextIslandPanel .btnRow{flex-wrap:wrap}
+/* 只移动轮廓，按钮尺寸和触屏命中区域保持不变。 */
+:is(.tutorialFocus,.garrisonFocus){
+  outline:3px solid #ffd45c;outline-offset:1px;
+  animation:guideRim 1.35s ease-in-out infinite;
+}
+@keyframes guideRim{
+  0%,100%{border-color:#e8b745;outline-color:#ffca3c;outline-width:2px;outline-offset:0}
+  50%{border-color:#fff2af;outline-color:#ffe88a;outline-width:4px;outline-offset:3px}
+}
+@media(prefers-reduced-motion:reduce){
+  :is(.tutorialFocus,.garrisonFocus){animation:none}
+}
 
 /* ---------- v4.0.1 精简手游界面（仅 .mobile-ui 生效） ---------- */
 html,body{overscroll-behavior:none;}
@@ -584,10 +583,6 @@ body.mobile-ui :is(.panel,#cardInfo,#captainNamePanel,#partyDialog,#mMenuPanel){
 
 .mobile-ui #banner{position:fixed;top:38%;max-width:84vw;padding:7px 12px;font-size:13px;line-height:1.4;z-index:46;}
 .mobile-ui #banner.revival{top:calc(var(--panel-center,50%) - min(34dvh,285px));width:84vw;z-index:55}
-.mobile-ui #tutorialPanel{position:fixed;top:calc(max(4px,env(safe-area-inset-top)) + 96px);left:max(6px,env(safe-area-inset-left));
-  width:min(57vw,280px);max-height:96px;overflow-y:auto;padding:6px 8px;font-size:11.5px;line-height:1.35;z-index:21;border-radius:8px;}
-.mobile-ui #tutorialSkip{min-height:26px;min-width:40px;font-size:11px;padding:1px 6px;}
-
 .mobile-ui .panel{font-size:13px;line-height:1.42;}
 /* 竖屏给情报、预警和地图菜单留出一行。宽高充足时仍居中。 */
 @media (orientation:portrait){
@@ -675,7 +670,6 @@ body.mobile-ui :is(.panel,#cardInfo,#captainNamePanel,#partyDialog,#mMenuPanel){
 
 @media (max-height:500px) and (orientation:landscape){
   .mobile-ui #mapWrap{width:80px;}
-  .mobile-ui #tutorialPanel{top:calc(max(4px,env(safe-area-inset-top)) + 84px);width:min(38vw,270px);max-height:84px;font-size:11px;}
   .mobile-ui #touchStick{width:90px;height:90px;left:max(8px,env(safe-area-inset-left));bottom:max(6px,env(safe-area-inset-bottom));}
   .mobile-ui #stickKnob{width:40%;height:40%;margin-left:-20%;margin-top:-20%;}
   .mobile-ui #stickCaption{font-size:9px;bottom:4px;}
@@ -789,15 +783,15 @@ body.inCave #wrap{visibility:hidden}
   .dungeon[data-room-phase="merchant"] #caveActions button{height:100%}
 }
 
-/* Leave the current objective and the highlighted resource visible together. */
-.mobile-ui.dock-tutorial #tutorialPanel{z-index:65;width:min(76vw,350px);right:auto;left:5vw;font-size:12px}
 @media (orientation:portrait){
-  .mobile-ui.garrison-hint #dockPanel,.mobile-ui.dock-tutorial #dockPanel{top:calc(202px + env(safe-area-inset-top))!important;
-    transform:translateX(-50%)!important;max-height:min(520px,calc(100dvh - 216px - env(safe-area-inset-top)))!important}
+  .mobile-ui #stage:has(:is(#garrisonGuidePanel,#labGuidePanel,#tutorialPanel)[style*="display: block"],#nextIslandPanel:not([hidden])) #dockPanel{
+    top:calc(275px + env(safe-area-inset-top))!important;transform:translateX(-50%)!important;
+    max-height:min(480px,calc(100dvh - 290px - env(safe-area-inset-top)))!important}
 }
 @media (orientation:landscape){
-  .mobile-ui #garrisonGuidePanel,.mobile-ui.dock-tutorial #tutorialPanel{width:29vw;left:2vw;max-height:42dvh}
-  .mobile-ui.garrison-hint #dockPanel,.mobile-ui.dock-tutorial #dockPanel{left:66%!important;width:65vw!important}
+  .mobile-ui #stage:has(#dockPanel[style*="display: block"]) :is(#tutorialPanel,#labGuidePanel,#garrisonGuidePanel,#nextIslandPanel){
+    width:calc(44vw - var(--supplies) - 20px)}
+  .mobile-ui #stage #dockPanel{left:72%!important;width:55vw!important}
 }
 
 /* 建造和蓝图用同一套图框、价格、操作行与独立滚动详情。 */
@@ -905,11 +899,6 @@ body.inCave #wrap{visibility:hidden}
   .mobile-ui #mMenuBtn{left:135px;bottom:12px}
 }
 
-@media(orientation:portrait){
-  .mobile-ui #stage :is(#tutorialPanel,#labGuidePanel,#garrisonGuidePanel){
-    left:calc(var(--supplies) + 14px);top:max(5px,env(safe-area-inset-top));right:auto;width:calc(100vw - var(--supplies) - 110px)}
-}
-
 /* 报幕层只接住场景点按。摇杆、地图和功能栏保持独立。 */
 #announcementLayer{position:fixed;inset:0;z-index:9;touch-action:none}
 #announcementLayer:not([hidden]){display:grid;place-items:center}
@@ -971,7 +960,7 @@ body.observing #stage > :not(#game){visibility:hidden!important}
       </div>
     </nav>
     <div id="tutorialPanel" style="display:none">
-      <div class="tutorialHead">新手教程 <span id="tutorialStep">1/7</span><button id="tutorialSkip">跳过</button></div>
+      <div class="tutorialHead">新手教程 <span id="tutorialStep">1/8</span><button id="tutorialSkip">跳过</button></div>
       <div id="tutorialText"></div><div id="tutorialProgress"></div>
     </div>
     <div id="captainNameBackdrop" style="display:none"></div>
@@ -982,6 +971,10 @@ body.observing #stage > :not(#game){visibility:hidden!important}
       <div class="capNameBtns"><button id="captainNameOk">确认名字</button><button id="captainNameLater" class="btnMini">以后再说</button></div>
       <div class="capNameHint">回车确认 · 留空保持原名 · 之后可在装备面板点「改名」修改</div>
     </div>
+    <aside id="sectionGuidePanel" hidden>
+      <div class="tutorialHead"><span id="sectionGuideHeading"></span><button id="sectionGuideClose">知道了</button></div>
+      <div id="sectionGuideText" aria-live="polite"></div>
+    </aside>
     <div id="garrisonGuidePanel" style="display:none">
       <div class="tutorialHead">驻守引导 <span id="garrisonGuideStep"></span><button id="garrisonGuideSkip">跳过</button></div>
       <div id="garrisonGuideText" aria-live="polite"></div>
@@ -1014,7 +1007,7 @@ body.observing #stage > :not(#game){visibility:hidden!important}
     <button id="autoNavChip" type="button" title="点击取消自动航行"></button>
     <div id="prologuePanel" class="panel" style="display:none"><h3>大融冰 · 序章</h3><div id="prologueText"></div><div class="btnRow"><button id="prologueNext">继续</button><button id="prologueSkip" class="btnMini">跳过</button></div></div>
     <button id="btnInputMode" title="切换触屏手游界面 / 键鼠界面">📱 触屏</button>
-    <div id="help">WASD / 方向键 移动 · E 停靠/起航 · Esc 关闭面板 · 滚轮 指针缩放 · Tab 功能栏 · 左键/空格 攻击 · F 或点近海漂浮箱抛套索 · 1/2/3 使用道具</div>
+    <div id="help" hidden>WASD / 方向键 移动 · E 停靠/起航 · Esc 关闭 · 滚轮 缩放 · Tab 功能栏 · H 驻守 · B 建筑 · U 升级 · T 蓝图 · G 装备 · L 航海日志 · 左键/空格 攻击 · F 或点漂浮箱抛套索 · 1/2/3 道具</div>
     <div id="announcementLayer" hidden>
       <div id="centerTitle" role="status"><strong></strong><span></span></div>
     </div>
@@ -4715,6 +4708,7 @@ const state = {
   up:  {hull: 1, sail: 1, crew: 2, tools: 1, cannon: 0},
   housing: {legacy: 0, growthT: 0},
   tech: {researched: {}, active: null, progress: 0},
+  sectionGuides: {seen:[], pending:[]},
   announcements: {acts:[], omenDay:0, pending:[]},
   garrisonGuide: {started:false, productionSeen:false, done:false, skipped:false},
   nextIslandGuide: {target:null, seen:[]},
@@ -4783,12 +4777,13 @@ function save(){
         res1: s.res1, res2: s.res2, x: s.x, y: s.y, cargo: s.cargo, leg: s.leg,
         state: s.state, name: s.name, crew: s.crew, hp: s.hp, maxHp: s.maxHp, leak: !!s.leak})),
       prio: prio, goal: goal, won: state.won, ev: ev, finalWon: state.finalWon,
-      tutorial: {version: 4, step: tutorial.step, done: tutorial.done, skipped: tutorial.skipped,
+      tutorial: {version: 5, step: tutorial.step, done: tutorial.done, skipped: tutorial.skipped,
         target: tutorial.target, gathered: tutorial.gathered}, storySeen: story.seen,
+      sectionGuides: state.sectionGuides,
       announcements: state.announcements,
       garrisonGuide: state.garrisonGuide,
       nextIslandGuide: state.nextIslandGuide,
-      labGuide: {unlocked: state.labGuide.unlocked, active: state.labGuide.active, done: state.labGuide.done,
+      labGuide: {dismissedStep: labGuideDismissedStep, unlocked: state.labGuide.unlocked, active: state.labGuide.active, done: state.labGuide.done,
         skipped: state.labGuide.skipped, step: state.labGuide.step, houseUpgraded: state.labGuide.houseUpgraded},
       housing: {legacy: state.housing.legacy, growthT: state.housing.growthT},
       tech: {researched: state.tech.researched, active: state.tech.active, progress: state.tech.progress}, roles: state.roles, journal: state.journal, questsDone: state.questsDone,
@@ -4816,7 +4811,7 @@ function load(){
           : (step > (k==='wood'?2:3) ? TUTORIAL_GATHER : 0);
       }
       if(version < 4 && step >= 2 && step <= 4) step = 2;
-      tutorial.step = Math.max(0,Math.min(6,step));
+      tutorial.step = Math.max(0,Math.min(version>=5?7:6,step));
       tutorial.target = d.tutorial.target && Number.isFinite(d.tutorial.target.x) && Number.isFinite(d.tutorial.target.y)
         ? {x:d.tutorial.target.x,y:d.tutorial.target.y} : null;
     } else {
@@ -4841,6 +4836,7 @@ function load(){
       const g=d.labGuide;
       state.labGuide={unlocked:!!g.unlocked,active:!!g.active,done:!!g.done,skipped:!!g.skipped,
         step:Math.max(0,Math.min(2,Math.floor(Number(g.step)||0))),houseUpgraded:!!g.houseUpgraded};
+      labGuideDismissedStep=Number.isInteger(g.dismissedStep)?g.dismissedStep:-1;
       if(state.labGuide.done)state.labGuide.active=false;
     }
     if(d.roles&&typeof d.roles==='object')state.roles=d.roles;
@@ -5043,6 +5039,7 @@ function load(){
     };
     if(state.nextIslandGuide.target!==null)islands[next.target].known=true;
     restoreAnnouncements(d.announcements);
+    restoreSectionGuides(d.sectionGuides);
     restoreSeaTrail(d.seaTrail);
   }catch(e){console.error('存档恢复中断',e)}
 }
@@ -5182,6 +5179,7 @@ function addGear(g){
     return false;
   }
   state.gear.push(g);
+  queueSectionGuide('gear');
   return true;
 }
 
@@ -18508,8 +18506,11 @@ function buildingBlueprintCard(r){
     }};
 }
 
+function technologyVisible(id){
+  return crewCount()>=TECHS[id].pop || hasTech(id) || state.tech.active===id;
+}
 function blueprintCardData(r){
-  if(crewCount()<r.pop && !(r.kind==='tech'?hasTech(r.id)||state.tech.active===r.id:productionBlueprintKnown(BUILDINGS[r.id])))return null;
+  if(r.kind==='tech' ? !technologyVisible(r.id) : crewCount()<r.pop && !productionBlueprintKnown(BUILDINGS[r.id]))return null;
   return r.kind==='tech'?researchCard(r):buildingBlueprintCard(r);
 }
 bindCardInfo($('techPanel'),key=>{
@@ -20195,7 +20196,7 @@ function tutorialGatherKey(){
 function tutorialCannonHint(inPanel){
   const cost=upCost('cannon');
   const open=inPanel?'':mobileMode
-    ? ($('dockPanel').style.display==='block'?'关闭岛屿面板，':'')+'点「菜单 → 升级」，'
+    ? ($('dockPanel').style.display==='block'?'关闭建筑面板，':'')+'点「功能栏 → 升级」，'
     : '按 U 打开升级面板，';
   if(canAfford(cost)) return '船炮材料已齐，'+open+'点「安装」。';
   if(goal==='cannon') return goalBlockHint(cost) || '船员正在自动采集材料。'+(inPanel?'集齐后点「安装」。':'集齐后再打开升级面板。');
@@ -20204,23 +20205,60 @@ function tutorialCannonHint(inPanel){
 function tutorialCost(cost){
   return Object.keys(cost).map(k=>RES_CN[k]+' '+state.res[k]+'/'+cost[k]).join(' · ');
 }
-let tutorialFocusKey = '';
+// 功能栏、停靠页和引导每帧都可能刷新。只在目标变化时换描边、滚动到卡片。
+let guideFocus=null;
+function clearGuideFocus(owner){
+  if(!guideFocus || (owner && owner!==guideFocus.owner))return;
+  guideFocus.el.classList.remove(guideFocus.cls);
+  guideFocus=null;
+}
+function focusGuide(owner,el){
+  if(!el)return clearGuideFocus(owner);
+  if(guideFocus?.el===el && guideFocus.owner===owner)return;
+  const key=el.id || el.dataset.b || el.dataset.g || el.dataset.k || el.dataset.up || el.dataset.research;
+  const same=guideFocus?.owner===owner && key && guideFocus.key===key;
+  const start=same?guideFocus.start:performance.now();
+  clearGuideFocus();
+  const cls=owner==='garrison'?'garrisonFocus':'tutorialFocus';
+  guideFocus={owner,el,cls,key,start};
+  el.classList.add(cls);
+  // 资源交付会重建整张卡片，延续同一目标的动画进度。
+  if(same){
+    const rim=el.getAnimations().find(a=>a.animationName==='guideRim');
+    if(rim)rim.currentTime=performance.now()-start;
+    return;
+  }
+  const scroller=el.closest('.panel');
+  if(scroller){
+    const card=el.closest('.compactCard') || el;
+    const r=card.getBoundingClientRect(), p=scroller.getBoundingClientRect();
+    scroller.scrollTop+=r.top-p.top-(scroller.clientHeight-r.height)/2;
+  }
+}
+function guideMenuOpen(){return $('mMenuPanel').classList.contains('open')}
+function guideEntry(kind){
+  if(guideMenuOpen())return $('mMenuPanel').querySelector('[data-mmenu="'+kind+'"]');
+  if(mobileMode && $('dockPanel').style.display==='block')return $('dockClose');
+  return mobileMode && kind==='island'?$('mIsland'):$('mMenuBtn');
+}
 function tutorialHasHouse(){
   return islands.some(o=>o.buildings.some(b=>b.type==='house'&&!b.ruined));
 }
 function clearTutorialTarget(){ tutorialBuoy = null; tutorial.target = null; }
 function setTutorialStep(n){
-  n = Math.max(tutorial.step,Math.min(6,n));
+  n = Math.max(tutorial.step,Math.min(7,n));
   if(n === tutorial.step) return;
-  tutorial.step = n; tutorialUiSig = ''; tutorialFocusKey = ''; save();
+  tutorial.step = n; tutorialUiSig = ''; clearGuideFocus('tutorial'); save();
 }
 function finishTutorial(skipped){
   if(!tutorial.active) return;
   tutorial.active = false; tutorial.done = true; tutorial.skipped = !!skipped;
-  clearTutorialTarget(); tutorialFadeT = skipped ? 0 : 1.2; tutorialUiSig = ''; tutorialFocusKey = '';
+  clearTutorialTarget(); tutorialFadeT = skipped ? 0 : 1.2; tutorialUiSig = ''; clearGuideFocus('tutorial');
+  $('help').hidden=true;
+  $('tutorialPanel').style.display='none';
   save(); updateHUD();
   toast(skipped ? '已跳过新手教程 · 继续自由航行' : '教程完成 · 下一步：研究方舟蓝图，升级营地并探索更远海域');
-  if(!state.captainNamePrompted) openCaptainNameModal(false);
+  if(!state.captainNamePrompted && !$('mMenuPanel').classList.contains('open'))openCaptainNameModal(false);
 }
 function spawnTutorialBuoy(){
   if(tutorialBuoy || !tutorial.active || tutorial.step !== 6 || state.docked) return;
@@ -20240,64 +20278,41 @@ function hitTutorialBuoy(x,y){
   if(!tutorial.active || tutorial.step !== 6 || !tutorialBuoy) return false;
   if(Math.hypot(x-tutorialBuoy.x,y-tutorialBuoy.y) > 10) return false;
   flashes.push({x:tutorialBuoy.x,y:tutorialBuoy.y,r:12,life:0.4,color:'255,220,120'});
-  finishTutorial(false); return true;
+  clearTutorialTarget();
+  setTutorialStep(7);
+  return true;
 }
-function applyTutorialFocus(){
-  document.querySelectorAll('.tutorialFocus').forEach(el=>el.classList.remove('tutorialFocus'));
-  if(!tutorial.active){tutorialFocusKey='';return}
-  const focus=(key,el,scroll=true,button=false)=>{
-    if(!el)return;
-    const target=el.closest('.card')||el;
-    (button ? el : target).classList.add('tutorialFocus');
-    if(!scroll) tutorialFocusKey=key;
-    if(scroll&&tutorialFocusKey!==key){
-      tutorialFocusKey=key;
-      const scroller=target.closest('.panel');
-      if(scroller){
-        const r=target.getBoundingClientRect(),p=scroller.getBoundingClientRect();
-        scroller.scrollTop=Math.max(0,scroller.scrollTop+r.top-p.top-(scroller.clientHeight-r.height)/2);
-      }
-    }
-  };
-  if((tutorial.step>=2&&tutorial.step<=4)&&state.docked){
-    if($('dockPanel').style.display!=='block'){focus('panel',mobileMode?$('mIsland'):$('btnIsland'),false);return}
+function tutorialFocusTarget(){
+  const dock=$('dockPanel');
+  if(tutorial.step===7)return $('mMenuBtn');
+  if(tutorial.step>=2 && tutorial.step<=4 && state.docked){
+    if(dock.style.display!=='block')return guideEntry('island');
     if(tutorial.step===2){
-      const ready=canAfford(BUILDINGS.house.cost);
-      const selector=ready?'[data-b="house"]':'.goalBtn[data-g="build:house"]';
-      focus('house', $('dockPanel').querySelector(selector),true,ready || goal!=='build:house');
+      if(canAfford(BUILDINGS.house.cost))return dock.querySelector('[data-b="house"]');
+      const btn=dock.querySelector('.goalBtn[data-g="build:house"]');
+      return goal==='build:house'?btn?.closest('.card'):btn;
     }
-    else{
-      const k=tutorialGatherKey();
-      focus('gather-'+k,$('dockPanel').querySelector('.row.pick[data-k="'+k+'"]'));
-    }
-  }else if(tutorial.step===5){
-    if(upOpen){
-      const ready=canAfford(upCost('cannon'));
-      const selector=ready?'[data-k="cannon"]':'[data-g="cannon"]';
-      focus(ready?'install':'cannon',$('upPanel').querySelector(selector),true,ready || goal!=='cannon');
-    }else if(goal==='cannon' && !canAfford(upCost('cannon'))){
-      tutorialFocusKey='';
-    }else if(mobileMode){
-      if($('dockPanel').style.display==='block')focus('close-dock',$('dockClose'),false);
-      else if($('mMenuPanel').classList.contains('open'))focus('menuup',$('mMenuPanel').querySelector('[data-mmenu="up"]'),false);
-      else focus('mmenu',$('mMenuBtn'),false);
-    }else focus('open-up',$('btnUp'),false);
+    return dock.querySelector('.row.pick[data-k="'+tutorialGatherKey()+'"]');
+  }
+  if(tutorial.step===5){
+    const ready=canAfford(upCost('cannon'));
+    if(!upOpen)return goal==='cannon'&&!ready?null:guideEntry('up');
+    const btn=$('upPanel').querySelector(ready?'[data-k="cannon"]':'[data-g="cannon"]');
+    return !ready && goal==='cannon'?btn?.closest('.card'):btn;
   }
 }
 function updateTutorialUI(){
-  const panel=$('tutorialPanel');
-  const dockHint=mobileMode && (tutorial.active || !nextIslandPanel.hidden) && state.docked && $('dockPanel').style.display==='block' &&
-    !upOpen && !gearOpen && !loreOpen && !techOpen && !intelOpen;
-  document.body.classList.toggle('dock-tutorial',!!dockHint);
-  if(upOpen || gearOpen || loreOpen || techOpen || intelOpen){ panel.style.display='none'; return; }
-  if(!tutorial.active && tutorialFadeT <= 0){ panel.style.display='none'; return; }
+  const panel=$('tutorialPanel'), turn=guideTurn()==='tutorial';
+  $('help').hidden=!turn || mobileMode || mobileModalOpen() || guideMenuOpen();
+  focusGuide('tutorial',turn?tutorialFocusTarget():null);
+  if(!turn || guideMenuOpen() || upOpen){panel.style.display='none';return}
   const k=tutorialGatherKey(),dockClosed=!!state.docked&&$('dockPanel').style.display!=='block';
   const sig=[tutorial.step,tutorial.active,tutorial.panTried,state.res.stone,state.res.wood,state.res.fiber,
     !!state.docked,dockClosed,mobileMode,tutorialFadeT.toFixed(1),tutorial.gathered[k],prio.wood,prio.stone,
     goal,prio.fiber,state.docked?.res.wood>0,state.docked?.res.stone>0,state.docked?.res.fiber>0].join('|');
-  panel.style.display='block';panel.classList.toggle('done',!tutorial.active);
+  panel.style.display='block';
   if(sig===tutorialUiSig)return;tutorialUiSig=sig;
-  $('tutorialStep').textContent=(tutorial.step+1)+'/7';
+  $('tutorialStep').textContent=(tutorial.step+1)+'/8';
   let text='',progress='';
   if(tutorial.step===0){
     text=mobileMode?'用左下摇杆把船开到最近的小岛':'用 WASD / 方向键把船开到最近的小岛';
@@ -20319,12 +20334,15 @@ function updateTutorialUI(){
   }else if(tutorial.step===5){
     text=tutorialCannonHint(false);
     progress='船炮 · '+tutorialCost(upCost('cannon'));
+  }else if(tutorial.step===7){
+    text='Tab 开合功能栏。H 驻守 · B 建筑 · U 升级 · T 蓝图 · G 装备 · L 航海日志。';
+    progress=mobileMode?'点下方「功能栏」完成教程':'按 Tab 或点「功能栏」完成教程';
   }else{
-    text=mobileMode?(state.docked?(dockClosed?'':'关闭岛屿面板，')+'点右下「起航」':'点海面的教练浮标开炮'):
+    text=mobileMode?(state.docked?(dockClosed?'':'关闭建筑面板，')+'点右下「起航」':'点海面的教练浮标开炮'):
       (state.docked?'按 E 起航，准备试射船炮':'瞄准教练浮标，按空格或左键开炮');
     progress=state.docked?'等待起航':'教练靶命中 0/1';
   }
-  if((tutorial.step>=2&&tutorial.step<=4)&&dockClosed)text=mobileMode?'点右下「岛屿」重开面板，再继续教程':'按 Tab 或点「岛屿」重开面板，再继续教程';
+  if((tutorial.step>=2&&tutorial.step<=4)&&dockClosed)text=mobileMode?'点右下「建筑」继续教程':'按 B 或在功能栏点「建筑」继续教程';
   else if(tutorial.step>=2&&tutorial.step<=4&&!state.docked)text=mobileMode?'靠近沙滩后点「停靠」，继续采集和建造':'按 E 停靠小岛，继续采集和建造';
   $('tutorialText').textContent=text;
   $('tutorialProgress').textContent=progress;
@@ -20339,22 +20357,26 @@ function updateTutorial(dt){
     if(tutorial.step===4&&tutorial.gathered.stone>=TUTORIAL_GATHER)setTutorialStep(5);
     if(tutorial.step===5&&state.up.cannon>=1)setTutorialStep(6);
     if(tutorial.step===6&&!state.docked)spawnTutorialBuoy();
+    if(tutorial.step===7 && $('mMenuPanel').classList.contains('open'))finishTutorial(false);
     pirateT=Math.max(pirateT,60);monsterT=Math.max(monsterT,60);ev.nextT=Math.max(ev.nextT,15);
   }
-  updateTutorialUI();applyTutorialFocus();
+  if(tutorial.done && tutorial.step===7 && !tutorial.skipped && !state.captainNamePrompted &&
+     !$('mMenuPanel').classList.contains('open') && !mobileModalOpen() && !guideBlocked())openCaptainNameModal(false);
+  updateTutorialUI();
 }
 // 驻守进度随航程保存，人物、岗位引用和镜头只在当前画面有效。
-let garrisonView=null, garrisonHintButton=null, garrisonHintKey='';
+let garrisonView=null;
+function labGuidePending(){
+  return state.labGuide.active && state.labGuide.step!==labGuideDismissedStep;
+}
 function garrisonGuidePending(){
   // 已经开始的教程先讲完，避免读档或直接进入研究所时被尚未显示的驻守提示抢占。
-  if(state.labGuide.active && !state.garrisonGuide.started)return false;
+  if(labGuidePending() && !state.garrisonGuide.started)return false;
   return !state.garrisonGuide.done && crewCount()>=BUILDINGS.ranch.unlock &&
     (tutorial.done || tutorial.skipped) && !tutorial.active;
 }
 function canShowGarrisonGuide(){
-  return !nextIslandTarget() && garrisonGuidePending() && story.seen && !tutorialFadeT && !captainNameModalOpen &&
-    !over && !boarding && !caveRun && !observation && !$('partyDialog').open &&
-    !$('garrisonPanel').open && !gearOpen && !intelOpen && !loreOpen && !upOpen && !techOpen;
+  return guideTurn()==='garrison';
 }
 function restoreGarrisonCamera(){
   if(!garrisonView?.home)return;
@@ -20373,11 +20395,10 @@ function focusGarrisonCamera(){
   cam.y=Math.round((a.y+b.y-viewH())/2);
 }
 function hideGarrisonGuide(){
+  clearGuideFocus('garrison');
+  if(!garrisonView && $('garrisonGuidePanel').style.display==='none')return;
   restoreGarrisonCamera();
   garrisonView=null;
-  garrisonHintButton?.classList.remove('garrisonFocus');
-  garrisonHintButton=null;
-  garrisonHintKey='';
   $('garrisonGuidePanel').style.display='none';
   document.body.classList.remove('garrison-hint','garrison-view');
 }
@@ -20395,23 +20416,18 @@ function showGarrisonHint(step,text,button){
   if(label.textContent!==text)label.textContent=text;
   document.body.classList.add('garrison-hint');
   document.body.classList.toggle('garrison-view',!!garrisonView);
-  const key=button?.id || button?.dataset.b || '';
-  if(button!==garrisonHintButton){
-    garrisonHintButton?.classList.remove('garrisonFocus');
-    garrisonHintButton=button;
-    button?.classList.add('garrisonFocus');
-  }
-  if(button && key!==garrisonHintKey && button.closest('#dockPanel')){
-    const panel=$('dockPanel');
-    panel.scrollTop+=button.getBoundingClientRect().top-panel.getBoundingClientRect().top-panel.clientHeight*.35;
-  }
-  garrisonHintKey=key;
+  focusGuide('garrison',button);
 }
 function updateGarrisonGuide(dt){
-  if(!canShowGarrisonGuide())return;
+  if(!canShowGarrisonGuide())return hideGarrisonGuide();
   const o=state.docked, guide=state.garrisonGuide;
-  guide.started=true;
   const jobs=o?.buildings.filter(isProductionPost) || [];
+  if(guideMenuOpen()){
+    if(garrisonView || $('garrisonGuidePanel').style.display==='block')hideGarrisonGuide();
+    const entry=o && !o.pirateBase?guideEntry(jobs.length?'guard':'island'):null;
+    return focusGuide('garrison',entry);
+  }
+  guide.started=true;
   const slots=Math.min(2,jobs.length);
   const workers=(o?.garrisonCrew || []).filter(w=>atProductionPost(w) && jobs.includes(w.post));
   const building=o?.buildings.some(b=>b.construction && BUILDINGS[b.type].interval);
@@ -20427,17 +20443,30 @@ function updateGarrisonGuide(dt){
       guide.productionSeen=true;
       hideGarrisonGuide();
       save();
-      return showGarrisonHint(3,'生产岗位满后，多余人手会自动巡逻守卫。');
+      return showGarrisonHint(3,'生产岗位已满。'+garrisonActionText()+'多余人手会自动巡逻守卫。',garrisonActionButton());
     }else return;
   }
-  if(!o || o.pirateBase)return showGarrisonHint(1,'停靠可建造的岛屿，开设捕鱼场和蒸馏厂。');
-  const panel=$('dockPanel'), open=panel.style.display==='block';
-  const islandButton=$(mobileMode?'mIsland':'btnIsland');
+  if(!o || o.pirateBase)return showGarrisonHint(1,'先停靠有鱼群的小岛，再按 B 或从 Tab 功能栏打开「建筑」，建造捕鱼场。');
   if(slots<2 && building)return showGarrisonHint(1,'正在建造。完工后，每座生产建筑需要 1 人驻守。');
   if(!slots){
-    const target=panel.querySelector('[data-b="ranch"]:enabled,[data-b="distillery"]:enabled') ||
-      panel.querySelector('[data-b="ranch"],[data-b="distillery"]');
-    return showGarrisonHint(1,'在「岛屿」建捕鱼场和蒸馏厂，先建一座也可以。',open?target:islandButton);
+    const panel=$('dockPanel');
+    if(panel.style.display!=='block' || dockSection!=='island'){
+      const close=mobileMode && panel.style.display==='block'?'先关驻守页，':'';
+      return showGarrisonHint(1,close+'按 B 或从 Tab 功能栏打开「建筑」，在捕鱼场或蒸馏厂旁点「建造」。',guideEntry('island'));
+    }
+    const free=slotTypeCounts(o).free;
+    const types=['ranch','distillery'].filter(k=>free[k]>0);
+    if(!types.length)return showGarrisonHint(1,'这里没有空闲的捕鱼场或蒸馏厂资源点，请换岛停靠。');
+    const type=types.find(k=>canAfford(BUILDINGS[k].cost)) || types[0];
+    const name=BUILDINGS[type].name;
+    if(canAfford(BUILDINGS[type].cost)){
+      return showGarrisonHint(1,'在「建筑」页（B）点'+name+'旁的「建造」。捕鱼场和蒸馏厂先建一座即可。',
+        panel.querySelector('[data-b="'+type+'"]'));
+    }
+    const key='build:'+type;
+    if(goal===key)return showGarrisonHint(1,'正在为'+name+'备料。材料齐了，在「建筑」页（B）点「建造」。');
+    return showGarrisonHint(1,'在「建筑」页（B）点'+name+'旁的「◎ 目标」备料，再点「建造」。',
+      panel.querySelector('[data-g="'+key+'"]'));
   }
   const patrol=o.garrisonCrew.find(w=>patrolling(w) && w.patrolPoint);
   if(full && (!guide.productionSeen || patrol)){
@@ -20446,15 +20475,22 @@ function updateGarrisonGuide(dt){
     return guide.productionSeen ? showGarrisonHint(3,'船员正在巡逻守卫') :
       showGarrisonHint(2,'船员们正在生产 · '+BUILDINGS[person.post.type].name);
   }
-  const button=open?$('btnGarr'):islandButton;
   if(!full){
     const need=o.garrisonCrew.filter(w=>!w.patrol).length<slots;
     return showGarrisonHint(2,'生产到岗 '+workers.length+'/'+slots+'。'+(need?
-      '在「岛屿」点「留1人驻守」，每座建筑需要 1 人。':'等待船员抵达生产岗位。'),need?button:null);
+      garrisonActionText()+'每座建筑需要 1 人。':'等待船员抵达生产岗位。'),need?garrisonActionButton():null);
   }
   const extra=o.garrisonCrew.some(w=>w.patrol);
   showGarrisonHint(3,extra?'多余人手会自动巡逻守卫，等待守卫出发。':
-    '在「岛屿」点「留1人驻守」。生产岗位满后，多余人手会自动巡逻守卫。',extra?null:button);
+    garrisonActionText()+'生产岗位满后，多余人手会自动巡逻守卫。',extra?null:garrisonActionButton());
+}
+function garrisonActionButton(){
+  return $('dockPanel').style.display==='block' && dockSection==='guard'?$('btnGarr'):guideEntry('guard');
+}
+function garrisonActionText(){
+  if($('dockPanel').style.display==='block' && dockSection==='guard')return '在「驻守」页（H）点「留1人驻守」。';
+  const close=mobileMode && $('dockPanel').style.display==='block'?'先关建筑页，':'';
+  return close+'按 H 或从 Tab 功能栏打开「驻守」，点「留1人驻守」。';
 }
 
 function drawTutorialGuideLine(sx,sy,tx,ty,t){
@@ -20518,13 +20554,10 @@ function nearestExplorableIsland(from){
 }
 const nextIslandPanel=document.createElement('aside');
 nextIslandPanel.id='nextIslandPanel';
-nextIslandPanel.className='panel';
-nextIslandPanel.hidden=true;
-nextIslandPanel.style.cssText='position:fixed;z-index:45;padding:6px 9px;max-width:68vw;font-size:14px;pointer-events:auto';
 nextIslandPanel.innerHTML='<strong id="nextIslandLabel" style="color:var(--ui-gold)"></strong>'+
   '<div class="btnRow" style="margin-top:3px;gap:4px"><button id="nextIslandGo">一键导航</button>'+
   '<button id="nextIslandManual">手动前往</button><button id="nextIslandClose">关闭引导</button></div>';
-document.body.append(nextIslandPanel);
+$('stage').append(nextIslandPanel);
 $('nextIslandGo').onclick=()=>{
   const o=nextIslandTarget();
   if(o)setAutoNavDestination(o.x,o.y,0,o,true);
@@ -20550,7 +20583,7 @@ function updateNextIslandGuide(){
   if(!here && g.target===null){if(!nextIslandPanel.hidden)nextIslandPanel.hidden=true;return}
   // 已领到的航程先走完。途中解锁的教程不能在接舷结束后抢走面板。
   const ready=canUseMap()&&!tutorial.active&&!tutorialFadeT&&
-    (g.target!==null||(!state.labGuide.active&&!garrisonGuidePending()));
+    (g.target!==null||(!labGuidePending()&&!garrisonGuidePending()));
   if(ready && here && !rally.active && g.target===null && !g.seen.includes(islands.indexOf(here)) &&
     ['wood','stone','fiber','food','water'].every(k=>(here.res[k]??0)===0)){
     const o=nearestExplorableIsland(here);
@@ -20562,16 +20595,12 @@ function updateNextIslandGuide(){
     }
   }
   const target=nextIslandTarget();
-  const hidden=!ready||!target||upOpen||gearOpen||loreOpen||techOpen||intelOpen||!!buildingMove;
+  const hidden=!ready||!target||guideTurn()!=='next';
   if(nextIslandPanel.hidden!==hidden)nextIslandPanel.hidden=hidden;
   if(nextIslandPanel.hidden)return;
   const dx=target.x-boat.x,dy=target.y-boat.y;
   const direction=['东','东南','南','西南','西','西北','北','东北'][(Math.round(Math.atan2(dy,dx)*4/Math.PI)+8)%8];
   const label='下一岛 · '+target.name+' · '+direction+' '+Math.round(Math.hypot(dx,dy));
-  const style=nextIslandPanel.style;
-  style.left=mobileMode?'2vw':'auto';
-  style.right=mobileMode?'auto':'20%';
-  style.top=mobileMode?'calc(98px + env(safe-area-inset-top))':'8px';
   if($('nextIslandLabel').textContent!==label)$('nextIslandLabel').textContent=label;
   const navigating=autoNav?.islIdx===g.target;
   if($('nextIslandGo').disabled!==navigating)$('nextIslandGo').disabled=navigating;
@@ -20595,8 +20624,108 @@ function drawNextIslandRoute(){
   ctx.restore();
 }
 
+
+// 教程、场景讲解和一次性通知共用显示位置。长任务仍按原条件推进，
+// 只在实际展示时标记一次性提示，面板和战斗不消耗等待时间。
+let sectionGuide=null;
+function sectionUnlocked(kind){
+  if(kind==='tech')return Object.keys(TECHS).some(technologyVisible);
+  return state.gear.length>0 || state.shipGear.length>0 ||
+    Object.values(state.equip).some(slots=>slots&&Object.values(slots).some(Boolean)) ||
+    Object.values(state.shipEquip).some(Boolean);
+}
+function restoreSectionGuides(data){
+  sectionGuide=null;
+  $('sectionGuidePanel').hidden=true;
+  const kinds=['tech','gear'];
+  const seen=kinds.filter(k=>data ? Array.isArray(data.seen)&&data.seen.includes(k) : sectionUnlocked(k));
+  const pending=Array.isArray(data?.pending)?[...new Set(data.pending.filter(k=>kinds.includes(k)&&!seen.includes(k)))]:[];
+  state.sectionGuides={seen,pending};
+  $('help').hidden=!tutorial.active;
+}
+function queueSectionGuide(kind){
+  const {seen,pending}=state.sectionGuides;
+  if(!seen.includes(kind)&&!pending.includes(kind))pending.push(kind);
+}
+function markSectionSeen(kind){
+  const q=state.sectionGuides;
+  if(q.seen.includes(kind))return;
+  q.seen.push(kind);
+  q.pending=q.pending.filter(k=>k!==kind);
+  save();
+}
+function dismissSectionGuide(){
+  sectionGuide=null;
+  $('sectionGuidePanel').hidden=true;
+}
+$('sectionGuideClose').onclick=dismissSectionGuide;
+function guideBlocked(){
+  return !story.seen || over || boarding || caveRun || observation || buildingMove || captainNameModalOpen ||
+    ev.active || pirates.some(p=>!p.retreat) || monster?.state==='active' || bossFight() ||
+    crew.some(c=>c.st==='fight') || document.querySelector('dialog[open]');
+}
+function guideTurn(){
+  if(guideBlocked() || gearOpen || intelOpen || loreOpen)return null;
+  const dockOpen=$('dockPanel').style.display==='block';
+  // 功能栏和相关的操作页只需要描边，不在面板上叠放讲解。
+  if(tutorial.active){
+    if(techOpen || (upOpen && tutorial.step!==5) || (dockOpen && dockSection!=='island'))return null;
+    return 'tutorial';
+  }
+  if(upOpen)return null;
+  if(techOpen)return labGuidePending() && state.labGuide.step===1 && !garrisonGuidePending() && !nextIslandTarget()?'lab':null;
+  if(tutorialFadeT>0)return null;
+  const menu=guideMenuOpen();
+  if(nextIslandTarget())return menu?null:'next';
+  // 已经显示的分步讲解先讲完。停靠页只保留与当前岛操作相关的引导。
+  if(garrisonGuidePending() && $('garrisonGuidePanel').style.display==='block')return 'garrison';
+  const lab=labGuidePending() && (!dockOpen || dockSection==='island');
+  if(lab && $('labGuidePanel').style.display==='block')return 'lab';
+  if(!menu && !dockOpen && !garrisonView){
+    if(showingTitle)return 'title';
+    if(sectionGuide || state.sectionGuides.pending.length)return 'section';
+    if(state.announcements.pending.length)return 'title';
+  }
+  if(garrisonGuidePending())return 'garrison';
+  if(lab)return 'lab';
+  return null;
+}
+function scheduleGuides(dt){
+  const q=state.sectionGuides;
+  for(const kind of ['tech','gear']){
+    if(!q.seen.includes(kind)&&!q.pending.includes(kind)&&sectionUnlocked(kind))queueSectionGuide(kind);
+    if(kind==='gear'?gearOpen:techOpen){
+      if(q.pending.includes(kind))markSectionSeen(kind);
+      if(sectionGuide?.kind===kind)dismissSectionGuide();
+    }
+  }
+  const turn=guideTurn();
+  // 配装、洞穴、队伍选择会提前返回主循环，因此在这些分支之前收起旧内容。
+  if(guideFocus && guideFocus.owner!==turn)clearGuideFocus();
+  if(turn!=='tutorial')$('tutorialPanel').style.display='none';
+  if(turn!=='garrison' && $('garrisonGuidePanel').style.display==='block')hideGarrisonGuide();
+  if(turn!=='lab')$('labGuidePanel').style.display='none';
+  if(turn!=='next')nextIslandPanel.hidden=true;
+  $('help').hidden=turn!=='tutorial'||mobileMode||mobileModalOpen()||guideMenuOpen();
+  if(turn==='title')updateCenterTitle(dt);
+  else titleLayer.hidden=true;
+  const panel=$('sectionGuidePanel');
+  panel.hidden=turn!=='section';
+  if(panel.hidden)return;
+  if(!sectionGuide){
+    const kind=q.pending[0];
+    sectionGuide={kind,left:9};
+    $('sectionGuideHeading').textContent=kind==='tech'?'蓝图 · T':'装备 · G';
+    $('sectionGuideText').textContent=kind==='tech'?
+      '新科技已揭示。按 T 或点「功能栏 → 蓝图」，查看研究条件和所需材料。':
+      '获得了装备。按 G 或点「功能栏 → 装备」，选择船员或船只，为其配装。';
+    markSectionSeen(kind);
+  }
+  sectionGuide.left-=dt;
+  if(sectionGuide.left<=0)dismissSectionGuide();
+}
 // ================= 研究所解锁后的进阶教程（存档字段 state.labGuide） =================
-let labGuideUiSig = '', labGuideFocusEl = null, labGuideFocusKey = '';
+let labGuideUiSig = '';
 function hasActiveLab(){
   return islands.some(o => o.buildings.some(b => b.type === 'laboratory' && buildingIsActive(b)));
 }
@@ -20610,20 +20739,15 @@ function labGuideHouseTarget(island){
   return best;
 }
 let labGuideDismissedStep = -1;
-function clearLabGuideFocus(resetKey=true){
-  if(labGuideFocusEl) labGuideFocusEl.classList.remove('tutorialFocus');
-  labGuideFocusEl = null;
-  if(resetKey) labGuideFocusKey = '';
-}
 function labGuideVisible(){
   const g = state.labGuide;
-  return !!(g && g.unlocked && g.active && story.seen && !tutorial.active && !intelOpen && !nextIslandTarget() && !garrisonGuidePending());
+  return !!(g && g.unlocked && g.active && labGuideDismissedStep!==g.step && guideTurn()==='lab');
 }
 function finishLabGuide(skipped){
   const g = state.labGuide;
   if(!g || !g.active) return;
   g.active = false; g.done = true; g.skipped = !!skipped; g.houseUpgraded = g.houseUpgraded || !!skipped;
-  labGuideUiSig = ''; clearLabGuideFocus();
+  labGuideUiSig = ''; clearGuideFocus('lab');
   $('labGuidePanel').style.display = 'none';
   save();
   toast(skipped ? '已跳过研究所进阶教程' : '✅ 研究所教程完成：实验室可研究科技，房屋升级提高人口容量');
@@ -20632,85 +20756,32 @@ $('labGuideSkip').onclick = () => finishLabGuide(true);
 $('labGuideClose').onclick = () => {
   if(!state.labGuide) return;
   labGuideDismissedStep = state.labGuide.step;
+  save();
   labGuideUiSig = '';
   $('labGuidePanel').style.display = 'none';
-  clearLabGuideFocus(true);
+  clearGuideFocus('lab');
 };
-function layoutLabGuidePanel(){
-  const p = $('labGuidePanel');
-  p.style.left = ''; p.style.right = ''; p.style.top = ''; p.style.bottom = ''; p.style.width = ''; p.style.maxHeight = '';
-  const openEls = ['techPanel','upPanel','gearPanel','lorePanel','dockPanel','intelPanel'].map(id => $(id)).filter(el => el && el.style.display === 'block');
-  if(!openEls.length) return;
-  const opRect = p.offsetParent ? p.offsetParent.getBoundingClientRect() : {left:0, top:0};
-  const rects = openEls.map(el => { const r = el.getBoundingClientRect(); return {l:r.left, r:r.right, t:r.top, b:r.bottom}; });
-  const hud = $('hud') ? $('hud').getBoundingClientRect() : null, map = $('mapWrap') ? $('mapWrap').getBoundingClientRect() : null;
-  const softRects = [hud, map].filter(r => r && (r.right - r.left) > 2 && (r.bottom - r.top) > 2).map(r => ({l:r.left, r:r.right, t:r.top, b:r.bottom}));
-  const vw = window.innerWidth, vh = window.innerHeight;
-  const defW = mobileMode ? Math.min(250, Math.round(vw * 0.56)) : 300;
-  const inside = pr => pr.left >= 4 && pr.top >= 4 && pr.right <= vw - 4 && pr.bottom <= vh - 4;
-  const overlaps = (pr, list) => list.some(r => pr.left < r.r - 2 && pr.right > r.l + 2 && pr.top < r.b - 2 && pr.bottom > r.t + 2);
-  const candidates = [];
-  for(const a of rects){
-    const lw = Math.min(defW, Math.floor(a.l - 16));
-    if(lw >= 140){
-      let lt = Math.max(a.t, 8);
-      if(softRects.some(r => r.r > 8 && r.l < lw && r.t < lt + 100)) lt = Math.max(...softRects.filter(r => r.r > 8 && r.l < lw).map(r => r.b)) + 8;
-      candidates.push({l:8, t:Math.round(lt), w:lw, maxH:Math.floor(Math.min(180, vh - lt - 12))});
-      candidates.push({l:8, t:Math.round(a.t), w:lw, maxH:160});
-    }
-    const rw = Math.min(defW, Math.floor(vw - a.r - 16)), rl = Math.round(a.r + 8);
-    if(rw >= 140){
-      let rt = Math.max(a.t, 8);
-      if(softRects.some(r => r.l < rl + rw && r.r > rl && r.t < rt + 100)) rt = Math.max(...softRects.filter(r => r.l < rl + rw && r.r > rl).map(r => r.b)) + 8;
-      candidates.push({l:rl, t:Math.round(rt), w:rw, maxH:Math.floor(Math.min(180, vh - rt - 12))});
-      candidates.push({l:rl, t:Math.round(a.t), w:rw, maxH:160});
-    }
-    const bl = Math.round(Math.max(8, Math.min(vw - defW - 8, a.l + (a.r - a.l - defW) / 2)));
-    const bMaxH = Math.floor(Math.min(180, vh - a.b - 16));
-    if(bMaxH >= 60) candidates.push({l:bl, t:Math.round(a.b + 8), w:defW, maxH:bMaxH});
-    const aMaxH = Math.floor(Math.min(180, a.t - 16));
-    if(aMaxH >= 60) candidates.push({l:bl, t:Math.round(a.t - 8 - aMaxH), w:defW, maxH:aMaxH});
-  }
-  const applyC = c => {
-    p.style.left = Math.round(c.l - opRect.left) + 'px';
-    p.style.top = Math.round(c.t - opRect.top) + 'px';
-    p.style.right = 'auto'; p.style.bottom = 'auto';
-    p.style.width = Math.round(c.w) + 'px'; p.style.maxHeight = Math.round(c.maxH) + 'px';
-  };
-  let ok = false;
-  for(const c of candidates){ applyC(c); const pr = p.getBoundingClientRect(); if(inside(pr) && !overlaps(pr, rects) && !overlaps(pr, softRects)){ ok = true; break; } }
-  if(!ok){
-    for(const c of candidates){ applyC(c); const pr = p.getBoundingClientRect(); if(inside(pr) && !overlaps(pr, rects)){ ok = true; break; } }
-  }
-  if(!ok){
-    p.style.left = 'auto'; p.style.top = 'auto'; p.style.width = Math.min(defW, 210) + 'px';
-    p.style.right = '6px'; p.style.bottom = '6px'; p.style.maxHeight = '76px';
-
-  }
-}
 function renderLabGuideUI(){
   const p = $('labGuidePanel'), g = state.labGuide;
-  if(!labGuideVisible() || (g && labGuideDismissedStep === g.step)){ p.style.display = 'none'; clearLabGuideFocus(true); return; }
-  p.style.display = 'block';
+  if(!labGuideVisible()){ p.style.display='none'; return; }
+  p.style.display=techOpen || guideMenuOpen()?'none':'block';
   const dockOpen = $('dockPanel').style.display === 'block';
-  const modalId = ['techPanel','upPanel','gearPanel','lorePanel','dockPanel','intelPanel'].find(id => $(id).style.display === 'block');
-  const modalBottom = modalId ? Math.round($(modalId).getBoundingClientRect().bottom) : -1;
   const localTarget = state.docked ? labGuideHouseTarget(state.docked) : null;
   const cost = g.step === 2 ? (localTarget ? localTarget.cost : (labGuideHouseTarget() || {}).cost) : null;
   const localHouses = state.docked ? state.docked.buildings.filter(b => b.type === 'house' && buildingIsActive(b)).length : 0;
-  const sig = [g.step, crewCount(), mobileMode, dockOpen, techOpen, modalBottom, window.innerHeight, Math.round(document.documentElement.clientWidth), state.res.wood, state.res.stone, state.res.fiber,
+  const sig = [g.step, crewCount(), mobileMode, dockOpen, techOpen, window.innerHeight, Math.round(document.documentElement.clientWidth), state.res.wood, state.res.stone, state.res.fiber,
     state.tech.active, Math.floor(state.tech.progress), !!state.docked, localTarget ? localTarget.idx : -1, localHouses,
     cost ? cost.wood+'/'+cost.stone+'/'+cost.fiber : 'none'].join('|');
   if(sig === labGuideUiSig) return;
   labGuideUiSig = sig;
-  layoutLabGuidePanel();
   $('labGuideStep').textContent = (g.step + 1) + '/3';
   let text = '', prog = '';
   if(g.step === 0){
     if(dockOpen) text = '在下方高亮的「方舟实验室」卡片点「建造」（60木+50石+30纤维），建好后自动进入下一步。';
+    else if(state.docked) text='按 B 或从 Tab 功能栏打开「建筑」，在「方舟实验室」旁点「建造」。';
     else text = mobileMode
       ? '「方舟实验室」（研究所）已解锁！靠近沙滩点右下「停靠」，在面板里建造方舟实验室。'
-      : '「方舟实验室」（研究所）已解锁！停靠一座小岛（E），在「营地与生产建筑」里建造方舟实验室。';
+      : '「方舟实验室」（研究所）已解锁！停靠一座小岛（E），按 B 打开「建筑」，建造方舟实验室。';
     prog = '造价 木 '+state.res.wood+'/60 · 石 '+state.res.stone+'/50 · 纤维 '+state.res.fiber+'/30' + (state.docked ? '' : ' · 尚未停靠');
   }else if(g.step === 1){
     const why=researchBlockReason('carpentry');
@@ -20721,19 +20792,19 @@ function renderLabGuideUI(){
       if(why) text='「框架营造」暂不可研究。'+why+'。';
       else if(techOpen) text='材料已齐，点「框架营造」卡片上的「研究」解锁房屋升级。';
       else text=mobileMode
-        ? (dockOpen?'先关闭岛屿面板，':'')+'点「菜单 → 蓝图」，研究「框架营造」。'
+        ? (dockOpen?'先关闭建筑面板，':'')+'点「功能栏 → 蓝图」，研究「框架营造」。'
         : '按 T 打开「方舟蓝图」，研究「框架营造」，解锁房屋升级。';
       prog='研究消耗 · '+tutorialCost(TECHS.carpentry.cost);
     }
   }else{
     if(localTarget){
-      text = mobileMode
+      text = !dockOpen?'按 B 或从 Tab 功能栏打开「建筑」，在居民房屋旁点「升级」。':mobileMode
         ? '框架营造已完成！给下方这座「居民房屋」点一次「升级」，提升人口容量。'
         : '框架营造已完成！给当前岛这座「居民房屋」点一次「升级」，提升人口容量。';
       const lv = localTarget.b.level||1;
       prog = '本次升级（Lv.'+lv+'→'+(lv+1)+'） 木 '+state.res.wood+'/'+cost.wood+' · 石 '+state.res.stone+'/'+cost.stone+' · 纤维 '+state.res.fiber+'/'+cost.fiber;
     }else if(state.docked){
-      text = '本岛没有可升级的居民房屋。可先在下方建造一座居民房屋再升级，或换到有房屋的岛停靠。';
+      text = '本岛没有可升级的居民房屋。可在「建筑」页（B）建造一座再升级，或换到有房屋的岛停靠。';
       prog = localHouses ? '本岛房屋已满级 · 房屋升级 '+ (g.houseUpgraded ? 1 : 0) +'/1' : '尚无本岛房屋 · 建造 18木 + 6石 + 8纤维';
     }else{
       text = mobileMode
@@ -20747,47 +20818,18 @@ function renderLabGuideUI(){
   $('labGuideText').textContent = text;
   $('labGuideProgress').textContent = prog;
 }
-function applyLabGuideFocus(){
-  if(labGuideFocusEl){ labGuideFocusEl.classList.remove('tutorialFocus'); labGuideFocusEl = null; }
-  if(!labGuideVisible() || (state.labGuide && labGuideDismissedStep === state.labGuide.step)){ labGuideFocusKey = ''; return; }
-  const g = state.labGuide;
-  const focus = (key, el, scroll=true) => {
-    if(!el) return;
-    const target = el.closest('.card') || el;
-    target.classList.add('tutorialFocus');
-    labGuideFocusEl = target;
-    if(scroll && labGuideFocusKey !== key){
-      labGuideFocusKey = key;
-      const scroller = target.closest('.panel');
-      if(scroller){
-        const r = target.getBoundingClientRect(), pr = scroller.getBoundingClientRect();
-        const anchor = mobileMode ? 0.36 : 0.5;
-        scroller.scrollTop = Math.max(0, scroller.scrollTop + r.top - pr.top - (scroller.clientHeight*anchor - r.height/2));
-      }
-    }else if(!scroll) labGuideFocusKey = key;
-  };
-  const dockOpen = $('dockPanel').style.display === 'block';
-  if(g.step === 0){
-    if(dockOpen) focus('lab-build', $('dockPanel').querySelector('button[data-b="laboratory"]'));
-    else if(state.docked) focus('lab-island-open', mobileMode ? $('mIsland') : $('btnIsland'), false);
-    else if(mobileMode && nearIsl) focus('lab-dock-near', $('mDock'), false);
-  }else if(g.step === 1){
-    if(crewCount()<TECHS.carpentry.pop || state.tech.active) return;
-    if(techOpen){
-      const btn = $('techPanel').querySelector('button[data-research="carpentry"]');
-      if(btn) focus('lab-research-carp', btn, true);
-    }else if(mobileMode){
-      if($('mMenuPanel').classList.contains('open')) focus('lab-menu-tech', $('mMenuPanel').querySelector('[data-mmenu="tech"]'), false);
-      else focus('lab-menu-open', $('mMenuBtn'), false);
-    }else focus('lab-tech-open', $('btnTech'), false);
-  }else{
-    if(dockOpen && state.docked){
-      const t = labGuideHouseTarget(state.docked), btn = t ? $('dockPanel').querySelector('button[data-up="'+t.idx+'"]') : null;
-      if(btn) focus('lab-house-up-'+t.idx, btn, true);
-      else focus('lab-house-build-alt', $('dockPanel').querySelector('button[data-b="house"]'), true);
-    }else if(state.docked) focus('lab-island-open2', mobileMode ? $('mIsland') : $('btnIsland'), false);
-    else if(mobileMode && nearIsl) focus('lab-dock-near2', $('mDock'), false);
+function labGuideFocusTarget(){
+  const g=state.labGuide;
+  if(g.step===1){
+    if(crewCount()<TECHS.carpentry.pop || state.tech.active)return;
+    return techOpen?$('techPanel').querySelector('[data-research="carpentry"]'):guideEntry('tech');
   }
+  if(!state.docked)return mobileMode && nearIsl && !guideMenuOpen() ? $('mDock') : null;
+  const dock=$('dockPanel');
+  if(dock.style.display!=='block')return guideEntry('island');
+  if(g.step===0)return dock.querySelector('[data-b="laboratory"]')?.closest('.card');
+  const t=labGuideHouseTarget(state.docked);
+  return dock.querySelector(t?'[data-up="'+t.idx+'"]':'[data-b="house"]')?.closest('.card');
 }
 function updateLabGuide(){
   const g = state.labGuide;
@@ -20814,9 +20856,9 @@ function updateLabGuide(){
       return;
     }
   }
-  if(changed){ labGuideUiSig = ''; labGuideFocusKey = ''; labGuideDismissedStep = -1; save(); }
+  if(changed){ labGuideUiSig = ''; clearGuideFocus('lab'); labGuideDismissedStep = -1; save(); }
   renderLabGuideUI();
-  applyLabGuideFocus();
+  focusGuide('lab',labGuideVisible()?labGuideFocusTarget():null);
 }
 
 // All state, event, journal and UI bindings must exist before save migration.
@@ -20998,15 +21040,13 @@ function loop(ts){
   last = t;
   SFX.media.update(dt);
   restoreGarrisonCamera();
-  if(!nextIslandPanel.hidden&&(!canUseMap()||gearOpen))nextIslandPanel.hidden=true;
   if($('bigMap').open && (over||boarding||caveRun||$('partyDialog').open))closeBigMap();
-  if($('garrisonGuidePanel').style.display==='block' && !canShowGarrisonGuide()) hideGarrisonGuide();
   if(observation){
     restoreObservationCamera();
     if(over||boarding||caveRun||!canObserveIsland())endObservation(false);
   }
 
-  updateCenterTitle(dt);
+  scheduleGuides(dt);
   if(over){
     SFX.bossMusic(false);
     SFX.updateBgm(0.05);

@@ -407,7 +407,7 @@ select:disabled{color:#93a6b4;background:#263442;}
 .milestoneBar{border-radius:1px;border:0;border-left:3px solid var(--ui-gold);background:rgba(70,59,31,.30);}
 #prompt{border:1px solid var(--ui-gold);border-radius:1px;box-shadow:3px 3px 0 rgba(2,10,18,.4);}
 #help{color:#c3d8e8;background:rgba(7,22,38,.82);border-left:2px solid var(--ui-gold);
-  padding:3px 8px;max-width:calc(100% - 16px);line-height:1.45;}
+  padding:3px 8px;max-width:calc(100% - 225px);line-height:1.45;}
 #banner{border:1px solid var(--ui-gold);border-left:4px solid var(--ui-gold);border-radius:2px;
   box-shadow:4px 4px 0 rgba(2,10,18,.42);}
 .floatTxt{border-radius:2px;box-shadow:2px 2px 0 rgba(2,10,18,.42);}
@@ -517,38 +517,37 @@ body:not(.mobile-ui) #expandMap{grid-row:1;justify-self:center;width:80px;margin
 .loreEntry{border-left:2px solid var(--ui-line);padding:7px 10px;margin:5px 0;background:rgba(13,36,58,.4);}
 .loreEntry b{color:var(--ui-gold);}.loreEntry p{margin-top:3px;color:var(--ui-dim);font-size:.9em;}
 .journalDate{font-size:12px;color:#8fd3ff;margin-bottom:3px}.journalItem{border-left:3px solid #315472;padding-left:10px}.journalItem.latest{border-left-color:var(--ui-gold);background:rgba(232,201,121,.07)}.journalAppendix{opacity:.92}
-/* ---------- v3.27 新手教程 ---------- */
-#tutorialPanel{position:absolute;top:8px;right:calc(18% + 18px);width:min(29%,380px);z-index:18;
-  background:rgba(7,22,38,.96);border:1px solid var(--ui-gold);border-left:3px solid var(--ui-gold);
-  padding:8px 11px;color:var(--ui-text);font-size:clamp(12px,1.55vmin,16px);line-height:1.45;
-  box-shadow:3px 3px 0 rgba(2,10,18,.4);transition:opacity .45s;pointer-events:auto;}
-#tutorialPanel.done{opacity:0;pointer-events:none;}
-.tutorialHead{display:flex;align-items:center;gap:7px;color:var(--ui-gold);font-weight:700;}
-#tutorialStep{margin-left:auto;font-variant-numeric:tabular-nums;}
-#tutorialSkip{min-height:22px;padding:0 6px;font-size:.72em;background:transparent;color:var(--ui-dim);}
-#tutorialText{margin-top:4px;}
-#tutorialProgress{color:#ffe5a0;font-size:.88em;margin-top:3px;font-variant-numeric:tabular-nums;}
-#garrisonGuidePanel,#labGuidePanel{position:absolute;top:8px;right:calc(18% + 18px);width:min(26%,340px);z-index:36;pointer-events:none;
-  background:rgba(7,22,38,.97);border:1px solid var(--ui-gold);border-left:3px solid var(--ui-gold);
-  padding:8px 11px;color:var(--ui-text);font-size:clamp(12px,1.5vmin,16px);line-height:1.45;box-shadow:3px 3px 0 rgba(2,10,18,.45);}
-#garrisonGuideStep,#labGuideStep{margin-left:auto;font-variant-numeric:tabular-nums;color:var(--ui-gold);font-weight:700;}
-#garrisonGuideSkip{pointer-events:auto;min-height:28px;padding:1px 8px}
-#garrisonGuideText{margin-top:4px}
-.garrisonFocus{outline:2px solid var(--ui-gold);outline-offset:2px}
+/* 教程与航程提示共用 HUD 右边的一列，只让按钮接收指针。 */
+:is(#tutorialPanel,#labGuidePanel,#garrisonGuidePanel,#sectionGuidePanel,#nextIslandPanel){
+  position:absolute;left:calc(var(--supplies) + 30px);top:10px;width:min(35%,456px);padding:11px 14px;
+  background:rgba(7,22,38,.96);border:1px solid var(--ui-line);border-left:4px solid var(--ui-gold);
+  color:var(--ui-text);font-size:clamp(15px,1.86vmin,19px);line-height:1.55;pointer-events:none;
+  box-shadow:3px 3px 0 rgba(2,10,18,.4);z-index:18}
+.tutorialHead{display:flex;align-items:center;flex-wrap:wrap;gap:4px 7px;color:var(--ui-brass);font-size:1.08em;font-weight:700;margin-bottom:5px}
+#tutorialStep,#garrisonGuideStep,#labGuideStep,#sectionGuideClose{margin-left:auto;font-variant-numeric:tabular-nums}
+.tutorialHead button,#nextIslandPanel button{pointer-events:auto;min-height:32px;padding:2px 9px;font-size:14px}
+#tutorialProgress,#labGuideProgress{color:var(--ui-brass);font-size:.93em;margin-top:4px;font-variant-numeric:tabular-nums}
 .garrison-view #dockPanel,.garrison-view #mBackdrop{visibility:hidden}
-.mobile-ui #garrisonGuidePanel{position:fixed;left:5vw;right:auto;top:calc(98px + env(safe-area-inset-top));
-  width:min(76vw,350px);padding:5px 8px;line-height:1.35;font-size:12px;z-index:65}
-#labGuidePanel button{pointer-events:auto;}
-#labGuideSkip{min-height:24px;padding:1px 8px;font-size:.78em;background:transparent;color:var(--ui-dim);}
-#labGuideClose{min-height:24px;min-width:24px;padding:1px 6px;font-size:.85em;background:transparent;color:var(--ui-dim);}
-#labGuideText{margin-top:4px;}
-#labGuideProgress{color:#ffe5a0;font-size:.88em;margin-top:3px;font-variant-numeric:tabular-nums;}
-.mobile-ui #labGuidePanel{position:fixed;top:calc(max(4px,env(safe-area-inset-top)) + 96px);left:max(6px,env(safe-area-inset-left));
-  width:min(58vw,264px);max-height:136px;overflow-y:auto;padding:6px 8px;font-size:11px;line-height:1.32;z-index:55;border-radius:8px;}
-.mobile-ui #labGuideSkip{min-height:26px;min-width:40px;font-size:11px;padding:1px 6px;}
-.tutorialFocus{outline:2px solid var(--ui-gold)!important;outline-offset:2px;animation:tutorialPulse 1.2s ease-in-out infinite;}
-@keyframes tutorialPulse{0%,100%{background-color:rgba(70,59,31,.18)}50%{background-color:rgba(232,201,121,.28)}}
-@media(max-width:700px){#tutorialPanel{right:calc(18% + 10px);width:38%;padding:6px 8px}}
+.mobile-ui :is(#tutorialPanel,#labGuidePanel,#garrisonGuidePanel,#sectionGuidePanel,#nextIslandPanel){
+  position:fixed;left:calc(max(6px,env(safe-area-inset-left)) + var(--supplies) + 8px);top:max(5px,env(safe-area-inset-top));
+  width:min(400px,100vw - var(--supplies) - 110px - env(safe-area-inset-left) - env(safe-area-inset-right));
+  font-size:14px;line-height:1.4;z-index:65;padding:7px 8px}
+.mobile-ui .tutorialHead{gap:4px;font-size:14px}
+.mobile-ui .tutorialHead button,.mobile-ui #nextIslandPanel button{font-size:13px;min-height:32px;padding:2px 5px}
+.mobile-ui #nextIslandPanel button{flex:1 0 100%}
+.mobile-ui #nextIslandPanel .btnRow{flex-wrap:wrap}
+/* 只移动轮廓，按钮尺寸和触屏命中区域保持不变。 */
+:is(.tutorialFocus,.garrisonFocus){
+  outline:3px solid #ffd45c;outline-offset:1px;
+  animation:guideRim 1.35s ease-in-out infinite;
+}
+@keyframes guideRim{
+  0%,100%{border-color:#e8b745;outline-color:#ffca3c;outline-width:2px;outline-offset:0}
+  50%{border-color:#fff2af;outline-color:#ffe88a;outline-width:4px;outline-offset:3px}
+}
+@media(prefers-reduced-motion:reduce){
+  :is(.tutorialFocus,.garrisonFocus){animation:none}
+}
 
 /* ---------- v4.0.1 精简手游界面（仅 .mobile-ui 生效） ---------- */
 html,body{overscroll-behavior:none;}
@@ -576,10 +575,6 @@ body.mobile-ui :is(.panel,#cardInfo,#captainNamePanel,#partyDialog,#mMenuPanel){
 
 .mobile-ui #banner{position:fixed;top:38%;max-width:84vw;padding:7px 12px;font-size:13px;line-height:1.4;z-index:46;}
 .mobile-ui #banner.revival{top:calc(var(--panel-center,50%) - min(34dvh,285px));width:84vw;z-index:55}
-.mobile-ui #tutorialPanel{position:fixed;top:calc(max(4px,env(safe-area-inset-top)) + 96px);left:max(6px,env(safe-area-inset-left));
-  width:min(57vw,280px);max-height:96px;overflow-y:auto;padding:6px 8px;font-size:11.5px;line-height:1.35;z-index:21;border-radius:8px;}
-.mobile-ui #tutorialSkip{min-height:26px;min-width:40px;font-size:11px;padding:1px 6px;}
-
 .mobile-ui .panel{font-size:13px;line-height:1.42;}
 /* 竖屏给情报、预警和地图菜单留出一行。宽高充足时仍居中。 */
 @media (orientation:portrait){
@@ -667,7 +662,6 @@ body.mobile-ui :is(.panel,#cardInfo,#captainNamePanel,#partyDialog,#mMenuPanel){
 
 @media (max-height:500px) and (orientation:landscape){
   .mobile-ui #mapWrap{width:80px;}
-  .mobile-ui #tutorialPanel{top:calc(max(4px,env(safe-area-inset-top)) + 84px);width:min(38vw,270px);max-height:84px;font-size:11px;}
   .mobile-ui #touchStick{width:90px;height:90px;left:max(8px,env(safe-area-inset-left));bottom:max(6px,env(safe-area-inset-bottom));}
   .mobile-ui #stickKnob{width:40%;height:40%;margin-left:-20%;margin-top:-20%;}
   .mobile-ui #stickCaption{font-size:9px;bottom:4px;}
@@ -781,15 +775,15 @@ body.inCave #wrap{visibility:hidden}
   .dungeon[data-room-phase="merchant"] #caveActions button{height:100%}
 }
 
-/* Leave the current objective and the highlighted resource visible together. */
-.mobile-ui.dock-tutorial #tutorialPanel{z-index:65;width:min(76vw,350px);right:auto;left:5vw;font-size:12px}
 @media (orientation:portrait){
-  .mobile-ui.garrison-hint #dockPanel,.mobile-ui.dock-tutorial #dockPanel{top:calc(202px + env(safe-area-inset-top))!important;
-    transform:translateX(-50%)!important;max-height:min(520px,calc(100dvh - 216px - env(safe-area-inset-top)))!important}
+  .mobile-ui #stage:has(:is(#garrisonGuidePanel,#labGuidePanel,#tutorialPanel)[style*="display: block"],#nextIslandPanel:not([hidden])) #dockPanel{
+    top:calc(275px + env(safe-area-inset-top))!important;transform:translateX(-50%)!important;
+    max-height:min(480px,calc(100dvh - 290px - env(safe-area-inset-top)))!important}
 }
 @media (orientation:landscape){
-  .mobile-ui #garrisonGuidePanel,.mobile-ui.dock-tutorial #tutorialPanel{width:29vw;left:2vw;max-height:42dvh}
-  .mobile-ui.garrison-hint #dockPanel,.mobile-ui.dock-tutorial #dockPanel{left:66%!important;width:65vw!important}
+  .mobile-ui #stage:has(#dockPanel[style*="display: block"]) :is(#tutorialPanel,#labGuidePanel,#garrisonGuidePanel,#nextIslandPanel){
+    width:calc(44vw - var(--supplies) - 20px)}
+  .mobile-ui #stage #dockPanel{left:72%!important;width:55vw!important}
 }
 
 /* 建造和蓝图用同一套图框、价格、操作行与独立滚动详情。 */
@@ -895,11 +889,6 @@ body.inCave #wrap{visibility:hidden}
 @media(max-height:500px) and (orientation:landscape){
   .mobile-ui #mMenuPanel{width:calc(100vw - 225px);bottom:10px;max-height:calc(100dvh - 20px)}
   .mobile-ui #mMenuBtn{left:135px;bottom:12px}
-}
-
-@media(orientation:portrait){
-  .mobile-ui #stage :is(#tutorialPanel,#labGuidePanel,#garrisonGuidePanel){
-    left:calc(var(--supplies) + 14px);top:max(5px,env(safe-area-inset-top));right:auto;width:calc(100vw - var(--supplies) - 110px)}
 }
 
 /* 报幕层只接住场景点按。摇杆、地图和功能栏保持独立。 */

@@ -18,7 +18,26 @@ module.exports = async ({p, run, dock, shot, width}) => {
     syncMainCrewRoster();
     updateDockPanel();
     updateGarrisonGuide(.01);
-    check($('garrisonGuidePanel').innerText.includes('捕鱼场'),'build prompt');
+    const text=$('garrisonGuideText').innerText;
+    check(['捕鱼场','建筑','B','建造'].every(word=>text.includes(word)) && !text.includes('岛屿'),'build prompt '+text);
+    window.checkRim=el=>{
+      check(el && el.offsetWidth && document.querySelectorAll('.tutorialFocus,.garrisonFocus').length===1,'unique visible focus');
+      const rim=el.getAnimations().find(a=>a.animationName==='guideRim');
+      check(rim && rim.playState==='running','running border');
+      const sample=progress=>{
+        rim.currentTime=progress*rim.effect.getTiming().duration;
+        const s=getComputedStyle(el);
+        return [s.borderTopColor,s.outlineColor,s.outlineWidth,s.outlineOffset];
+      };
+      const start=sample(0),peak=sample(.5);
+      check(start.every((v,i)=>v!==peak[i]),'visible moving rim '+start+' / '+peak);
+    };
+    checkRim(document.querySelector('[data-b=ranch].garrisonFocus'));
+    const wood=state.res.wood;
+    state.res.wood=0;updateDockPanel(true);updateGarrisonGuide(0);
+    check($('garrisonGuideText').innerText.includes('◎ 目标') &&
+      document.querySelector('[data-g="build:ranch"].garrisonFocus:enabled'),'collect before building');
+    state.res.wood=wood;updateDockPanel(true);updateGarrisonGuide(0);
     if(mobileMode)check($('garrisonGuidePanel').getBoundingClientRect().bottom<=$('dockPanel').getBoundingClientRect().top,'no overlap');
     window.checkView=patrol=>{
       const v=garrisonView,w=v?.person,b=v?.post?.pos || w;
@@ -32,10 +51,40 @@ module.exports = async ({p, run, dock, shot, width}) => {
     };
   });
   await shot('garrison-build');
+  await p.emulateMedia({reducedMotion:'reduce'});
+  await run(()=>{
+    const b=document.querySelector('[data-b=ranch].garrisonFocus'),s=getComputedStyle(b);
+    check(s.animationName==='none' && s.outlineStyle==='solid' && parseFloat(s.outlineWidth)>=2,'static rim');
+  });
+  await p.emulateMedia({reducedMotion:'no-preference'});
+  const menu=async id=>{
+    if(width===390){
+      await press('#dockClose');
+      await press('#mMenuBtn');
+    }else await p.keyboard.press('Tab');
+    await p.waitForSelector('#'+id+'.garrisonFocus');
+    await run(()=>check(!$('garrisonGuidePanel').offsetWidth && !document.querySelector('#dockPanel .garrisonFocus'),'old page clear'));
+  };
+  await menu('btnIsland');
+  if(width===390)await press('#btnIsland');else await p.keyboard.press('b');
+  await p.waitForSelector('[data-b=ranch].garrisonFocus');
   await press('[data-b=ranch]');
   await run(()=>{updateConstruction(2.1);updateDockPanel();check(state.docked.buildings.some(b=>b.type==='ranch' && isProductionPost(b)),'fishery')});
   await press('[data-b=distillery]');
   await run(()=>{updateConstruction(2.1);updateDockPanel();check(state.docked.buildings.filter(isProductionPost).length===2,'both jobs')});
+  await p.waitForFunction(()=>$('garrisonGuideText').innerText.includes('留1人驻守'));
+  await run(()=>{
+    const text=$('garrisonGuideText').innerText;
+    check(['Tab','功能栏','驻守','H'].every(word=>text.includes(word)) && !text.includes('岛屿'),'guard route '+text);
+    check(!document.querySelector('[data-b].garrisonFocus'),'building step cleared');
+  });
+  await menu('btnGuard');
+  if(width===390)await press('#btnGuard');else await p.keyboard.press('h');
+  await p.waitForSelector('#btnGarr.garrisonFocus');
+  await run(()=>{
+    checkRim($('btnGarr'));
+    check($('btnGarr').innerText.includes('留1人驻守') && $('garrisonGuideText').innerText.includes('留1人驻守'),'real action');
+  });
   await press('#btnGarr');
   await run(()=>{
     walkToWork();
@@ -78,6 +127,7 @@ module.exports = async ({p, run, dock, shot, width}) => {
     updateGarrisonGuide(3.1);
     updateGarrisonGuide(.1);
     check(state.garrisonGuide.done && !state.garrisonGuide.skipped && !$('garrisonGuidePanel').offsetWidth && captainControllable(),'finished once');
+    check(!document.querySelector('.garrisonFocus'),'no remaining highlight');
     const o=state.docked;
     withdrawGarrison(); withdrawGarrison();
     o.buildings=o.buildings.filter(b=>b.type!=='distillery');
@@ -95,6 +145,7 @@ module.exports = async ({p, run, dock, shot, width}) => {
     updateLabGuide();
     check(!$('labGuidePanel').offsetWidth,'no concurrent lab');
     finishGarrisonGuide(true);
+    openSection('island');
     updateLabGuide();
     check($('labGuidePanel').offsetWidth,'lab resumes');
     state.garrisonGuide={started:false,productionSeen:false,done:false,skipped:false};
