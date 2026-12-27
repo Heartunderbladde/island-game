@@ -780,6 +780,16 @@ body.inCave #wrap{visibility:hidden}
     top:calc(275px + env(safe-area-inset-top))!important;transform:translateX(-50%)!important;
     max-height:min(480px,calc(100dvh - 290px - env(safe-area-inset-top)))!important}
 }
+/* 窄屏上地图和物资栏之间放不下引导，改用地图下方的空位。 */
+@media (orientation:portrait) and (max-width:374px){
+  .mobile-ui #garrisonGuidePanel{
+    top:calc(158px + env(safe-area-inset-top));right:max(6px,env(safe-area-inset-right));width:auto;padding-inline:5px}
+  .mobile-ui #garrisonGuidePanel .tutorialHead{gap:2px}
+  .mobile-ui #garrisonGuideSkip{padding-inline:2px}
+  .mobile-ui #stage:has(#garrisonGuidePanel[style*="display: block"]) #dockPanel{
+    top:calc(370px + env(safe-area-inset-top))!important;
+    max-height:min(480px,calc(100dvh - 385px - env(safe-area-inset-top)))!important}
+}
 @media (orientation:landscape){
   .mobile-ui #stage:has(#dockPanel[style*="display: block"]) :is(#tutorialPanel,#labGuidePanel,#garrisonGuidePanel,#nextIslandPanel){
     width:calc(44vw - var(--supplies) - 20px)}

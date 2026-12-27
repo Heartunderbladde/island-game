@@ -788,6 +788,16 @@ body.inCave #wrap{visibility:hidden}
     top:calc(275px + env(safe-area-inset-top))!important;transform:translateX(-50%)!important;
     max-height:min(480px,calc(100dvh - 290px - env(safe-area-inset-top)))!important}
 }
+/* 窄屏上地图和物资栏之间放不下引导，改用地图下方的空位。 */
+@media (orientation:portrait) and (max-width:374px){
+  .mobile-ui #garrisonGuidePanel{
+    top:calc(158px + env(safe-area-inset-top));right:max(6px,env(safe-area-inset-right));width:auto;padding-inline:5px}
+  .mobile-ui #garrisonGuidePanel .tutorialHead{gap:2px}
+  .mobile-ui #garrisonGuideSkip{padding-inline:2px}
+  .mobile-ui #stage:has(#garrisonGuidePanel[style*="display: block"]) #dockPanel{
+    top:calc(370px + env(safe-area-inset-top))!important;
+    max-height:min(480px,calc(100dvh - 385px - env(safe-area-inset-top)))!important}
+}
 @media (orientation:landscape){
   .mobile-ui #stage:has(#dockPanel[style*="display: block"]) :is(#tutorialPanel,#labGuidePanel,#garrisonGuidePanel,#nextIslandPanel){
     width:calc(44vw - var(--supplies) - 20px)}
@@ -20437,20 +20447,26 @@ function updateGarrisonGuide(dt){
   if(!canShowGarrisonGuide())return hideGarrisonGuide();
   const o=state.docked, guide=state.garrisonGuide;
   const jobs=o?.buildings.filter(isProductionPost) || [];
-  if(guideMenuOpen()){
-    if(garrisonView || $('garrisonGuidePanel').style.display==='block')hideGarrisonGuide();
-    const entry=o && !o.pirateBase?guideEntry(jobs.length?'guard':'island'):null;
-    return focusGuide('garrison',entry);
-  }
-  guide.started=true;
   const slots=Math.min(2,jobs.length);
-  const workers=(o?.garrisonCrew || []).filter(w=>atProductionPost(w) && jobs.includes(w.post));
-  const building=o?.buildings.some(b=>b.construction && BUILDINGS[b.type].interval);
+  const roster=o?.garrisonCrew || [];
+  const workers=roster.filter(w=>atProductionPost(w) && jobs.includes(w.post));
+  const building=o?.buildings.find(b=>b.construction && BUILDINGS[b.type].interval);
+  const free=o && !o.pirateBase && !slots && !building ? slotTypeCounts(o).free : null;
+  const types=free ? ['ranch','distillery'].filter(k=>free[k]>0) : [];
   const full=slots>0 && (slots===2 || !building) && new Set(workers.map(w=>w.post)).size>=slots;
   const patrolling=w=>w.patrol && w.st==='work' && w.hp>0 && !w.repair && !w.post;
+  const need=slots>0 && roster.filter(w=>!w.patrol).length<slots;
+  const extra=roster.some(w=>w.patrol);
+  if(guideMenuOpen()){
+    if(garrisonView || $('garrisonGuidePanel').style.display==='block')hideGarrisonGuide();
+    // 施工、等待到岗或需要换岛时，功能栏里没有下一步操作。
+    const staff=!o?.pirateBase && !(slots<2 && building) && (need || (full && guide.productionSeen && !extra));
+    return focusGuide('garrison',types.length?guideEntry('island'):staff?guideEntry('guard'):null);
+  }
+  guide.started=true;
   if(garrisonView){
     const v=garrisonView;
-    if(!full || v.island!==o || !o.garrisonCrew.includes(v.person) ||
+    if(!full || v.island!==o || !roster.includes(v.person) ||
        (v.post ? !workers.includes(v.person) || v.person.post!==v.post : !patrolling(v.person))){
       hideGarrisonGuide();
     }else if((v.left-=dt)<=0){
@@ -20458,24 +20474,22 @@ function updateGarrisonGuide(dt){
       guide.productionSeen=true;
       hideGarrisonGuide();
       save();
-      return showGarrisonHint(3,'生产岗位已满。'+garrisonActionText()+'多余人手会自动巡逻守卫。',garrisonActionButton());
+      return showPatrolHint(extra);
     }else return;
   }
   if(!o || o.pirateBase)return showGarrisonHint(1,'先停靠有鱼群的小岛，再按 B 或从 Tab 功能栏打开「建筑」，建造捕鱼场。');
-  if(slots<2 && building)return showGarrisonHint(1,'正在建造。完工后，每座生产建筑需要 1 人驻守。');
+  if(slots<2 && building)return showGarrisonHint(1,'正在建造'+BUILDINGS[building.type].name+'。完工后，在「驻守」（H）为每座生产建筑留 1 人。');
   if(!slots){
-    const panel=$('dockPanel');
-    if(panel.style.display!=='block' || dockSection!=='island'){
-      const close=mobileMode && panel.style.display==='block'?'先关驻守页，':'';
-      return showGarrisonHint(1,close+'按 B 或从 Tab 功能栏打开「建筑」，在捕鱼场或蒸馏厂旁点「建造」。',guideEntry('island'));
-    }
-    const free=slotTypeCounts(o).free;
-    const types=['ranch','distillery'].filter(k=>free[k]>0);
     if(!types.length)return showGarrisonHint(1,'这里没有空闲的捕鱼场或蒸馏厂资源点，请换岛停靠。');
     const type=types.find(k=>canAfford(BUILDINGS[k].cost)) || types[0];
     const name=BUILDINGS[type].name;
+    const panel=$('dockPanel');
+    if(panel.style.display!=='block' || dockSection!=='island'){
+      const close=mobileMode && panel.style.display==='block'?'先关驻守页，':'';
+      return showGarrisonHint(1,close+'按 B 或从 Tab 功能栏打开「建筑」，找到'+name+'的建造卡。',close?$('dockClose'):$('mMenuBtn'));
+    }
     if(canAfford(BUILDINGS[type].cost)){
-      return showGarrisonHint(1,'在「建筑」页（B）点'+name+'旁的「建造」。捕鱼场和蒸馏厂先建一座即可。',
+      return showGarrisonHint(1,'在「建筑」页（B）点'+name+'旁的「建造」。'+(types.length>1?'捕鱼场和蒸馏厂先建一座即可。':''),
         panel.querySelector('[data-b="'+type+'"]'));
     }
     const key='build:'+type;
@@ -20483,7 +20497,7 @@ function updateGarrisonGuide(dt){
     return showGarrisonHint(1,'在「建筑」页（B）点'+name+'旁的「◎ 目标」备料，再点「建造」。',
       panel.querySelector('[data-g="'+key+'"]'));
   }
-  const patrol=o.garrisonCrew.find(w=>patrolling(w) && w.patrolPoint);
+  const patrol=roster.find(w=>patrolling(w) && w.patrolPoint);
   if(full && (!guide.productionSeen || patrol)){
     const person=guide.productionSeen ? patrol : workers[0];
     garrisonView={island:o,person,post:person.post,left:3};
@@ -20491,13 +20505,17 @@ function updateGarrisonGuide(dt){
       showGarrisonHint(2,'船员们正在生产 · '+BUILDINGS[person.post.type].name);
   }
   if(!full){
-    const need=o.garrisonCrew.filter(w=>!w.patrol).length<slots;
     return showGarrisonHint(2,'生产到岗 '+workers.length+'/'+slots+'。'+(need?
-      garrisonActionText()+'每座建筑需要 1 人。':'等待船员抵达生产岗位。'),need?garrisonActionButton():null);
+      garrisonActionText()+'每座生产建筑需要 1 人。':'等待船员抵达生产岗位。'),need?garrisonActionButton():null);
   }
-  const extra=o.garrisonCrew.some(w=>w.patrol);
-  showGarrisonHint(3,extra?'多余人手会自动巡逻守卫，等待守卫出发。':
-    garrisonActionText()+'生产岗位满后，多余人手会自动巡逻守卫。',extra?null:garrisonActionButton());
+  showPatrolHint(extra);
+}
+function showPatrolHint(extra){
+  if(extra)return showGarrisonHint(3,'生产岗位已满，等待多余的船员出发巡逻。');
+  const open=$('dockPanel').style.display==='block' && dockSection==='guard';
+  const text=open?'在「驻守」页（H）再点「留1人驻守」派人巡逻。可在「驻守管理」改派，或点「撤回1人」召回。':
+    '生产岗位已满。'+garrisonActionText()+'多余人手会自动巡逻。';
+  showGarrisonHint(3,text,garrisonActionButton());
 }
 function garrisonActionButton(){
   return $('dockPanel').style.display==='block' && dockSection==='guard'?$('btnGarr'):guideEntry('guard');
