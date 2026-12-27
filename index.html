@@ -17781,6 +17781,8 @@ function shipDockHtml(o){
   return h+cargoPanelHtml(o);
 }
 let dockSig = '';
+// 只排序展示用的键副本。同人口沿用定义顺序，不改变站点生成或存档索引。
+const buildingDisplayOrder = Object.keys(BUILDINGS).sort((a,b)=>BUILDINGS[a].unlock-BUILDINGS[b].unlock);
 function buildingIcon(type){
   return type==='lumber' ? portArt.saw : type==='fiberworks' ? portArt.sprig : BUILDINGS[type].icon;
 }
@@ -17895,7 +17897,7 @@ function updateDockPanel(force){
   html += '<div class="secTitle">🏠 已建建筑（' + o.buildings.length + ' 座' +
     (o.buildings.length && o.garrison <= 0 ? ' · 生产建筑需驻守；房屋除外' : '') + '）</div>';
   // 展示顺序与原数组解耦，所有操作仍按原索引寻址。
-  const groups = new Map(Object.keys(BUILDINGS).map(type=>[type,[]]));
+  const groups = new Map(buildingDisplayOrder.map(type=>[type,[]]));
   o.buildings.forEach((b,bi)=>{
     if(!groups.has(b.type)) groups.set(b.type,[]);
     groups.get(b.type).push({b,bi});
@@ -17910,7 +17912,7 @@ function updateDockPanel(force){
       rows.map(({bi})=>compactCard(builtCard(o,bi))).join('');
   }).join('') || '<div class="tip dim">还没有建筑。</div>';
   html += '<div class="secTitle">🛠 营地与生产建筑</div>';
-  html += Object.keys(BUILDINGS).map(k=>{
+  html += buildingDisplayOrder.map(k=>{
     if(o.pirateBase && (isSlotBuildType(k)||BUILDINGS[k].interval))return '';
     const card=buildingPreviewCard(o,k);
     return card?compactCard(card):'<div class="blueprintCard unknown">🔒 人口 '+BUILDINGS[k].unlock+' 解锁</div>';
@@ -18121,7 +18123,7 @@ function endBuildingMove(reopen){
 }
 let techOpen=false,techSig='';
 function blueprintList(){
-  const rows=Object.keys(BUILDINGS).map(id=>({id,kind:'building',pop:BUILDINGS[id].unlock,icon:buildingIcon(id),name:BUILDINGS[id].name,cost:BUILDINGS[id].cost,desc:buildingDesc(id)}));
+  const rows=buildingDisplayOrder.map(id=>({id,kind:'building',pop:BUILDINGS[id].unlock,icon:buildingIcon(id),name:BUILDINGS[id].name,cost:BUILDINGS[id].cost,desc:buildingDesc(id)}));
   rows.push({id:'smithy',kind:'building',pop:30,icon:'⚒',name:'铁匠铺',cost:SMITHY_COST,desc:'人口 30，备齐材料即可建造，无需研究。锻造长剑与护甲。'},
     {id:'dock',kind:'building',pop:35,icon:'⚓',name:'船坞',cost:DOCK_COST,desc:'建造货船，开设双向航线或向船长送货。'},
     {id:'armory',kind:'building',pop:40,icon:'🗡',name:'武器铺',cost:ARMORY_COST,desc:'锻造火枪，组建远程输出船员。'});
