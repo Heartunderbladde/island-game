@@ -11,7 +11,7 @@ module.exports=async({run,p,width})=>{
       }
       play(){
         mediaLog.push(this);this.paused=false;
-        return this.src==='broken'?Promise.reject(new Error('decode')):Promise.resolve();
+        return this.src.startsWith('broken')?Promise.reject(new Error('decode')):Promise.resolve();
       }
       pause(){this.paused=true}
     };
@@ -28,17 +28,16 @@ module.exports=async({run,p,width})=>{
   await run(()=>{
     const m=SFX.media;
     const find=src=>mediaLog.find(a=>a.src===src);
-    const wave=find('surf'),rain=find('rain');
-    check(wave?.loop&&rain?.loop&&mediaLog.length===2,'only two loops');
-    const start=wave.volume;m.update(.25);
-    check(wave.volume>start&&rain.volume>0,'fade in');
+    const rain=find('rain');
+    check(rain?.loop&&mediaLog.length===1,'rain only');
+    const start=rain.volume;m.update(.25);
+    check(rain.volume>start,'fade in');
     for(let i=0;i<100;i++)m.update(.05);
-    check(wave.volume<=.1&&mediaLog.length===2,'quiet single loop');
-    const normal=wave.volume,wet=rain.volume;
+    check(rain.volume===.15&&mediaLog.length===1,'quiet single loop');
+    const wet=rain.volume;
     SFX.bossMode='normal';weather='storm';m.update(1);
-    check(wave.volume<normal&&rain.volume>wet,'boss and storm');
-    SFX.bossMode=null;SFX.cbOn=true;m.update(1);
-    check(wave.volume<normal,'combat');SFX.cbOn=false;
+    check(!find('surf')&&rain.volume>wet,'boss and storm');
+    SFX.bossMode=null;
     m.slots.rainImpact=['drop'];
     window.drops=()=>mediaLog.filter(a=>a.src==='drop');
     cam.x=260;cam.y=260;updateRainImpacts(0,seededRandom(111));
@@ -52,10 +51,14 @@ module.exports=async({run,p,width})=>{
     const m=SFX.media;
     SFX.rainImpact(true);
     check(drops().length===2,'two voices max');
-    const rain=mediaLog.find(a=>a.src==='rain'),wave=mediaLog.find(a=>a.src==='surf');
+    const rain=mediaLog.find(a=>a.src==='rain');
     weather='sunny';m.update(.3);
     check(rain.volume>0&&rain.volume<.21&&drops().every(a=>a.paused),'rain tail');
-    m.update(2);check(rain.paused&&!wave.paused,'rain stops');
+    m.update(2);
+    const wave=mediaLog.find(a=>a.src==='surf'),normal=wave.volume;
+    check(rain.paused&&wave.loop&&!wave.paused&&normal<=.075,'rain stops');
+    SFX.cbOn=true;m.update(1);
+    check(wave.volume<normal,'combat');SFX.cbOn=false;
     weather='rain';m.update(1);SFX.setMusic(false);
     check(wave.paused&&!mediaLog.at(-1).paused&&!m.playUkulele(),'effects only');
     SFX.setSfx(false);
@@ -82,15 +85,25 @@ module.exports=async({run,p,width})=>{
     document.dispatchEvent(new Event('visibilitychange'));
     check(mediaLog.every(a=>a.paused),'hidden');
     delete document.hidden;m.update(1);
-    check(mediaLog.filter(a=>!a.paused).length===2,'resume');
+    check(mediaLog.filter(a=>!a.paused).length===1,'resume');
     over=true;m.update(.05);check(mediaLog.every(a=>a.paused),'game over');
     over=false;
     for(const key in m.slots)m.slots[key]=[];
     const before=mediaLog.length;
     m.update(1);SFX.rainImpact(true);
     check(!m.playUkulele()&&mediaLog.length===before,'empty slots after gesture');
-    m.slots.waves=['broken'];
+    m.slots.rainAmbience=['broken-rain'];
+    m.slots.waves=['surf'];
     m.update(1);
+  });
+  await run(()=>{
+    const m=SFX.media;
+    m.update(1);
+    check(mediaLog.filter(a=>a.src==='broken-rain').length===1&&
+      mediaLog.at(-1).src==='surf'&&!mediaLog.at(-1).paused,'decode failure falls back to waves');
+    SFX.setMusic(false);
+    m.slots.waves=['broken'];
+    SFX.setMusic(true);
   });
   await run(()=>{
     for(let i=0;i<40;i++)SFX.media.update(.05);

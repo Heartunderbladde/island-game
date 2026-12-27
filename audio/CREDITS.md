@@ -1,5 +1,10 @@
 # 环境音与背景音乐署名
 
+## 雨天环境音
+
+- 用户指定来源为 rainasleep 的[海上狂风暴雨，咆哮的海浪，甲板上的大雨，深海雨夜白噪音助眠，雨声助眠](https://www.bilibili.com/video/BV1MSwWeyEjB/)（Bilibili BV1MSwWeyEjB，音轨 30280）。录音中自带海况声。此素材的授权独立于下方音乐，公开分发前需确认授权。
+- `audio/rain-BV1MSwWeyEjB.ogg` 取 07:00–09:58，避开 10:00 处的音量突变。45 Hz 高通，首尾等功率交叉淡化 8 秒，增益 +5 dB。成品为 170 秒立体声 Ogg Opus，48 kHz，目标码率 80 kb/s，实测综合响度 −28.8 LUFS，真峰值 −16.6 dBTP。
+
 ## 海浪环境音
 
 - 素材取自 [8小时整晚伴着海浪入睡，在圣朱利亚海滩上沉睡的海洋之声](https://www.bilibili.com/video/BV1hi4y187jn/)（Bilibili BV1hi4y187jn，音轨 30280）。此录音的授权独立于下方背景音乐，公开分发前需确认授权。

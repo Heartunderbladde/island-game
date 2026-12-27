@@ -1,5 +1,5 @@
 {
-  "rainAmbience": [],
+  "rainAmbience": ["audio/rain-BV1MSwWeyEjB.ogg"],
   "rainImpact": [],
   "seagull": [],
   "waves": ["audio/waves-BV1hi4y187jn.ogg"],

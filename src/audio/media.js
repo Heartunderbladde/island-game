@@ -84,22 +84,28 @@ SFX.media=(()=>{
   function update(dt){
     if(!unlocked&&!gull&&!rain&&!waves&&!song&&!hits.size)return;
     const active=unlocked&&!document.hidden&&!over;
-    const wet=active&&SFX.pref.sfx&&overcastWeather();
+    const wet=active&&overcastWeather();
+    // 天气决定环境音，开关只控制各自的声道。雨声缺失或解码失败才回退到海浪。
+    const useRain=wet&&slots.rainAmbience.some(src=>!failed.has(src));
     if(!active||!SFX.pref.sfx||wet)release(gull);
-    if(!wet)for(const hit of hits)release(hit);
-    if(wet&&!rain&&slots.rainAmbience.length)rain=start(pick('rainAmbience'),true,0);
+    if(!wet||!SFX.pref.sfx)for(const hit of hits)release(hit);
+    // 先淡出并释放上一段，再启动下一段，快速变天时也不会叠播。
+    if(!active||!SFX.pref.music)release(waves);
+    else if(useRain)adjust(waves,0,dt*.3);
     if(!active||!SFX.pref.sfx)release(rain);
     else{
+      if(useRain&&!rain&&!waves)rain=start(pick('rainAmbience'),true,0);
       const level=weather==='storm'||bossStormT>0 ? .21 : .15;
-      adjust(rain,wet?level:0,dt*.18);
+      adjust(rain,useRain?level:0,dt*.18);
     }
     if(!active||!SFX.pref.music){
-      release(waves);
       if(playing||song)stopUkulele(0);
       return;
     }
-    if(!waves&&slots.waves.length)waves=start(pick('waves'),true,0);
-    adjust(waves,SFX.bossMode||SFX.cbOn||playing ? .016 : .075,dt*.08);
+    if(!useRain&&!rain){
+      if(!waves&&slots.waves.length)waves=start(pick('waves'),true,0);
+      adjust(waves,SFX.bossMode||SFX.cbOn||playing ? .016 : .075,dt*.08);
+    }
     if(playing&&!song){
       wait-=dt;
       if(wait<=0){
