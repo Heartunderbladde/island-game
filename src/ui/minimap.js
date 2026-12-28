@@ -184,7 +184,7 @@ function drawMini(){
   }
 }
 
-// 只读海图只保留视窗与选择。岛屿、航线与观测权限每次从游戏中读取。
+// 海图只保留视窗与选择。岛屿、航线与观测权限每次从游戏中读取。
 const chartCanvas=$('chartCanvas'),chartCtx=chartCanvas.getContext('2d');
 const chart={zoom:1,x:WORLD_W/2,y:WORLD_H/2,selected:null,labels:[],drag:null,lastDraw:0};
 const chartMasks=new WeakMap();
@@ -323,7 +323,7 @@ function drawBigMap(t=performance.now()/1000){
   $('chartOut').disabled=chart.zoom===1;
   $('chartIn').disabled=chart.zoom===4;
   if(canObserveIsland())clearChartTip();
-  const hint=canObserveIsland()?'点岛实时观测':'放大后可拖动';
+  const hint=(canObserveIsland()?'点岛实时观测':'放大后可拖动')+' · 点海面巡航';
   const o=chart.selected;
   const text=o?.known?o.name+' · X '+Math.round(o.x)+'  Y '+Math.round(o.y)+' · '+hint:
     (next?'下一岛 · '+next.name+' · '+hint:'点岛查看坐标 · '+hint);
@@ -408,10 +408,16 @@ function chartKey(e){
   }
 }
 chartCanvas.onpointerdown=e=>{
+  if(chart.drag){chart.drag.moved=true;return}
+  if(e.button!==0 || !e.isPrimary)return;
+  const overTip=[$('chartTip'),$('chartBuildings')].some(el=>{
+    if(el.hidden)return false;
+    const r=el.getBoundingClientRect();
+    return e.clientX>=r.left && e.clientX<r.right && e.clientY>=r.top && e.clientY<r.bottom;
+  });
   hideChartBuildings();
-  if(e.button!==0||chart.drag)return;
   chartCanvas.setPointerCapture(e.pointerId);
-  chart.drag={id:e.pointerId,x:e.clientX,y:e.clientY,cx:chart.x,cy:chart.y};
+  chart.drag={id:e.pointerId,x:e.clientX,y:e.clientY,cx:chart.x,cy:chart.y,overTip};
 };
 chartCanvas.onpointermove=e=>{
   const d=chart.drag;
@@ -427,13 +433,26 @@ chartCanvas.onpointermove=e=>{
   chart.x=d.cx-dx/scale;chart.y=d.cy-dy/scale;
   drawBigMap();
 };
-chartCanvas.onlostpointercapture=()=>{chart.drag=null};
+chartCanvas.onpointercancel=chartCanvas.onlostpointercapture=e=>{
+  if(chart.drag?.id===e.pointerId)chart.drag=null;
+};
 chartCanvas.onpointerup=e=>{
   const d=chart.drag;
   if(!d||d.id!==e.pointerId)return;
   chart.drag=null;
-  if(d.moved)return;
-  chartChoose(chartIslandAt(e.clientX,e.clientY));
+  if(d.moved || Math.hypot(e.clientX-d.x,e.clientY-d.y)>=5)return;
+  const o=chartIslandAt(e.clientX,e.clientY);
+  if(o)return chartChoose(o);
+  if(d.overTip || chartIslandAt(d.x,d.y))return;
+  const rect=chartCanvas.getBoundingClientRect(),{w,h,scale}=chartView();
+  const x=e.clientX-rect.left,y=e.clientY-rect.top;
+  if(x<0 || y<0 || x>=w || y>=h)return;
+  const wx=chart.x+(x-w/2)/scale,wy=chart.y+(y-h/2)/scale;
+  // 和小地图一致，未开图岛的中心（包括环礁内水面）也不作为海域目标。
+  if(islands.some(i=>!i.known && Math.hypot(i.x-wx,i.y-wy)<=i.R))return chartChoose(null);
+  // 起航入口会校验海图已关闭，且 fixedIsland=false 禁止二次吸附。
+  closeBigMap();
+  setAutoNavDestination(wx,wy,0,false,true);
 };
 function chartIslandAt(clientX,clientY){
   const rect=chartCanvas.getBoundingClientRect(),{X,Y,scale}=chartView();
