@@ -20999,6 +20999,8 @@ function chartKey(e){
     e.preventDefault();if(!e.repeat)chartChoose(chart.selected);
   }
 }
+// 海图在 pointerup 关闭。阻止触屏随后合成的点击落到下层航线取消条等控件。
+chartCanvas.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});
 chartCanvas.onpointerdown=e=>{
   if(chart.drag){chart.drag.moved=true;return}
   if(e.button!==0 || !e.isPrimary)return;

@@ -13,10 +13,17 @@ module.exports=async({p,run,width,shot})=>{
     };
   });
   await click('#expandMap');
-  for(const xy of await run(()=>[guidePoint(startingIsland),guidePoint(islands.find(o=>o.guardian)),guidePoint({x:40,y:40})])){
+  for(const xy of await run(()=>[guidePoint(startingIsland),guidePoint(islands.find(o=>o.guardian))])){
     await tap(xy);
-    await run(()=>check($('chartTip').hidden,'current, unknown or blank'));
+    await run(()=>check($('bigMap').open && $('chartTip').hidden && !autoNav,'current or unknown island'));
   }
+  await tap(await run(()=>guidePoint({x:WORLD_W*.06,y:WORLD_H*.06})));
+  await run(()=>{
+    check(!$('bigMap').open && $('chartTip').hidden && autoNav?.islIdx===-1 && autoNav.depart,'sea starts cruise without guide');
+    cancelAutoNav(true);
+  });
+  await p.waitForFunction(()=>!state.docked);
+  await click('#expandMap');
   const select=async()=>tap(await run(()=>guidePoint(guideGoal)));
   await select();
   const through=await run(()=>{
