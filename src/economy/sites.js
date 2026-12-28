@@ -33,7 +33,7 @@ function desiredSiteTypes(o){
   const count = o.ring ? Math.min(5,o.ring+1+Math.floor(rng()*2)) : 3+Math.floor(rng()*3);
   const out = base.slice(0, Math.min(count, 4));
   while(out.length < count) out.push(base[Math.floor(rng() * 4)]);
-  return out;
+  return supplyIslandSites(o,out);
 }
 // 锚点在真实岸线内侧，撒网方向指向外海或潟湖。岸上留足站位，网心必须落在水中。
 const FISH_BANK_INSET=11, NET_CAST_DISTANCE=30;
@@ -90,10 +90,45 @@ function positionFisheries(o){
     occupied.push(p);
   }
 }
+// ?????????????????????????
+function needsIslandSupplies(o,first){
+  return o.shape && o!==startingIsland && !o.pirateBase && !o.guardian && !o.boss && !o.fort &&
+    (o.ring===1 || o===first);
+}
+function supplyIslandSites(o,types,first=nearestExplorableIsland(startingIsland)){
+  if(!needsIslandSupplies(o,first))return types;
+  const saved=(o.buildSites||[]).filter(s=>isSlotBuildType(s.type));
+  const out=saved.length?saved.map(s=>s.type):types.slice();
+  const required=o===first?['ranch','distillery','quarry']:['ranch','distillery'];
+  for(const type of required){
+    if(out.includes(type))continue;
+    // ?????????????????????????
+    const index=saved.length?-1:out.findIndex(t=>!required.includes(t));
+    if(index<0)out.push(type);
+    else out[index]=type;
+  }
+  return out;
+}
+function supplyIslandNodes(o,first=nearestExplorableIsland(startingIsland)){
+  if(!needsIslandSupplies(o,first))return;
+  for(const kind of o===first?['food','water','fiber','stone']:['food','water']){
+    if(!(o.max[kind]>0)){
+      o.max[kind]=150;
+      if(!o.buildSites?.length && !(o.res[kind]>0))o.res[kind]=o.max[kind];
+    }
+    if(!o.nodes.some(n=>n.kind===kind)){
+      const count=Math.max(3,Math.min(8,Math.round(o.baseRadius/120)));
+      for(let i=0;i<count;i++)o.nodes.push({kind,x:o.x,y:o.y,phase:o.nodes.length,s:1});
+    }
+  }
+}
 function ensureBuildSites(o){
   if(o.sitesReady) return o.buildSites;
   o.sitesReady = true;
-  if(o.shape) return layoutNaturalIsland(o,desiredSiteTypes(o));
+  if(o.shape){
+    supplyIslandNodes(o);
+    return layoutNaturalIsland(o,desiredSiteTypes(o));
+  }
   if(Array.isArray(o.buildSites) && o.buildSites.length === desiredSiteTypes(o).length &&
      o.buildSites.every(s => s && isSlotBuildType(s.type) && Number.isFinite(s.x) && Number.isFinite(s.y) && insideIsland(o, s.x, s.y))){
     positionFisheries(o);
