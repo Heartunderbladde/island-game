@@ -218,7 +218,25 @@ function drawDolphins(){
     ctx.restore();
   }
 }
+function drawWindCurrents(t){
+  if(!isWindy())return;
+  const w=windVector(),W=viewW()+16,H=viewH()+16;
+  ctx.save();
+  ctx.strokeStyle='#c3f4ff';ctx.lineWidth=1;
+  for(let i=0;i<44;i++){
+    const drift=t*(6+hash(i,71)*6);
+    const x=((hash(i,73)*W+w.x*drift-cam.x)%W+W)%W-8;
+    const y=((hash(i,79)*H+w.y*drift-cam.y)%H+H)%H-8;
+    ctx.globalAlpha=.19+.08*Math.sin(t*2+i);
+    ctx.beginPath();
+    ctx.moveTo(x-4*w.y,y+4*w.x);
+    ctx.quadraticCurveTo(x+4*w.x,y+4*w.y,x+4*w.y,y-4*w.x);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
 function drawWind(t){
+  drawWindCurrents(t);
   if(!isWindy()) return;
   const w = windVector(), W = viewW(), H = viewH();
   ctx.strokeStyle = 'rgba(210,240,250,0.34)'; ctx.lineWidth = 1;

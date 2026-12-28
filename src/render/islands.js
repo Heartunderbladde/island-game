@@ -41,11 +41,21 @@ function naturalCoast(shape){
     water.globalAlpha=(pad+1-d)/(pad+1);
     water.fillStyle=seaWaterColor(d<=2?1:2,{cloud:0,night:0});
     water.fillRect(x,y,1,1);
-    if(d===1&&hash(u,v)<.42)foam.push({x,y,phase:u*.49+v*.38,open:index<0||sea[index]});
+    if(d===1&&hash(u,v)<.42){
+      let dx=0,dy=0;
+      for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){
+        if(u+i>=0 && u+i<w && land[(v+j)*w+u+i]){dx+=i;dy+=j}
+      }
+      const len=Math.hypot(dx,dy)||1;
+      foam.push({x,y,dx:dx/len,dy:dy/len,phase:u*.49+v*.38,open:index<0||sea[index]});
+    }
   }
   const result={ground:ground.canvas,water:water.canvas,pad,foam};
   naturalCoasts.set(shape,result);
   return result;
+}
+function tideLevel(){
+  return .5-.5*Math.cos((dayTime-.385)*Math.PI*2);
 }
 function drawNaturalCoast(o,t,light){
   const {ground,water,foam}=naturalCoast(o.shape),s=o.islandScale;
@@ -53,23 +63,21 @@ function drawNaturalCoast(o,t,light){
   ctx.save();ctx.imageSmoothingEnabled=false;
   ctx.globalAlpha=1-.32*light.cloud-.23*light.night;
   ctx.drawImage(water,x,y,water.width*s,water.height*s);
-  ctx.fillStyle=seaWaterColor(3,light);
-  for(const f of foam){
-    const px=x+f.x*s,py=y+f.y*s;
-    if(px<-s||py<-s||px>viewW()||py>viewH())continue;
-    const crest=Math.sin(t*1.8+f.phase);
-    if(crest<=0)continue;
-    ctx.globalAlpha=crest*(f.open?.88:.44);
-    ctx.fillRect(Math.round(px),Math.round(py+s*.5),Math.max(1,Math.round(s)),1);
-    if(light.cloud && crest>.58){
-      ctx.globalAlpha=light.cloud*crest*(.6+.4*light.flash);
-      ctx.fillStyle='#d3f7ff';
-      ctx.fillRect(Math.round(px)-1,Math.round(py)-1,3,1);
-      ctx.fillStyle=seaWaterColor(3,light);
-    }
-  }
   ctx.globalAlpha=1;
   ctx.drawImage(ground,x,y,ground.width*s,ground.height*s);
+  const tide=tideLevel(),size=Math.max(1,Math.round(s)),white=seaWaterColor(3,light);
+  for(const f of foam){
+    const px=x+f.x*s,py=y+f.y*s;
+    if(px<-s-4||py<-s-4||px>viewW()+4||py>viewH()+4)continue;
+    const crest=.5+.5*Math.sin(t*1.8+f.phase),reach=2*tide+crest;
+    ctx.globalAlpha=.25-.13*tide;
+    ctx.fillStyle='#427d86';
+    ctx.fillRect(Math.round(px+2*f.dx),Math.round(py+2*f.dy),size,size);
+    ctx.globalAlpha=(.26+.55*crest)*(f.open?1:.5);
+    ctx.fillStyle=light.cloud && crest>.8?'#d3f7ff':white;
+    ctx.fillRect(Math.round(px+reach*f.dx),Math.round(py+reach*f.dy),size,1);
+  }
+  ctx.globalAlpha=1;
   if(light.cloud){
     ctx.fillStyle='#c7edff';
     for(let i=0;i<o.shape.main.length;i+=613){
