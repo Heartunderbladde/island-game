@@ -122,6 +122,36 @@ function captainSailorPose(c,t,moving){
   const key=moving?'walk':'idle';
   return {key,frame:sailorFrame(key,t),pastime:moving?null:captainPausePose(c)};
 }
+const captainSwingMotion=matchMedia('(prefers-reduced-motion: reduce)');
+function drawCaptainSwing(s){
+  const progress=s.age/CAPTAIN_SWING.duration;
+  if(progress>=1)return;
+  const x=s.x-cam.x,y=s.y-cam.y,r=s.reach,h=CAPTAIN_SWING.halfAngle;
+  const start=s.ang-h,end=s.ang+h;
+  const fade=Math.min(1,(1-progress)*2.4);
+  ctx.save();
+  // 整个命中扇区立即可见，后续刀锋与残影都裁在边界内。
+  ctx.beginPath();ctx.moveTo(x,y);ctx.arc(x,y,r,start,end);ctx.closePath();
+  ctx.clip();
+  ctx.globalAlpha=fade*.24;ctx.fillStyle=s.color;ctx.fill();
+  ctx.globalAlpha=fade*.86;ctx.strokeStyle='#ffe5a0';ctx.lineWidth=1.6;ctx.stroke();
+  if(!captainSwingMotion.matches){
+    const sweep=1-Math.pow(1-Math.min(1,progress/.78),2);
+    const tip=s.ang+s.direction*h*(2*sweep-1);
+    for(let i=2;i>=0;i--){
+      const tail=tip-s.direction*(.42+i*.35);
+      ctx.beginPath();
+      ctx.arc(x,y,r-1.2-i*1.5,tail,tip,s.direction<0);
+      ctx.lineWidth=i?1.5:2.4;ctx.strokeStyle=i?s.color:'#fff9df';
+      ctx.globalAlpha=fade*(1-i*.29);ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.moveTo(x+Math.cos(tip)*5,y+Math.sin(tip)*5);
+    ctx.lineTo(x+Math.cos(tip)*r,y+Math.sin(tip)*r);
+    ctx.lineWidth=1.3;ctx.stroke();
+  }
+  ctx.restore();
+}
 function drawCaptainAshore(c, t){
   const x = Math.round(c.x - cam.x), y = Math.round(c.y - cam.y);
   const down = sailorHurt(c);
@@ -151,11 +181,7 @@ function drawCaptainAshore(c, t){
     }
   }
   ctx.restore();
-  if(swing && swing.age<.1){
-    // 斜向攻击保留真实扇区中心的命中提示。
-    const sx=Math.round(x+Math.cos(swing.ang)*swing.reach), sy=Math.round(y-2+Math.sin(swing.ang)*swing.reach);
-    ctx.fillStyle=swing.color;ctx.fillRect(sx-2,sy,5,1);ctx.fillRect(sx,sy-2,1,5);
-  }
+  if(swing)drawCaptainSwing(swing);
   const maxHp = crewMaxHp(c), ratio = Math.max(0, c.hp)/Math.max(1, maxHp), barY = y - 28;
   ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(x-9, barY-1, 18, 4);
   ctx.fillStyle = '#4a1a1a'; ctx.fillRect(x-8, barY, 16, 2);

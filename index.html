@@ -7416,7 +7416,11 @@ function captainTargets(o){
   return list;
 }
 // 一次攻击只结算一次，动画不重复扣血。
-const CAPTAIN_SWING = {duration:0.26, halfAngle:1.2};
+const CAPTAIN_SWING = {duration:0.26, halfAngle:1.2, extraReach:17};
+function inCaptainSwing(s,b){
+  const dx=b.x-s.x,dy=b.y-s.y;
+  return Math.hypot(dx,dy)<=s.reach && Math.abs(angDiff(s.ang,Math.atan2(dy,dx)))<=CAPTAIN_SWING.halfAngle;
+}
 const CAPTAIN_PUNCH_DURATION=.25;
 function captainAttack(){
   if(!captainControllable()) return false;
@@ -7433,7 +7437,7 @@ function captainAttack(){
     if(nb){ tx = nb.x; ty = nb.y; }
     else { tx = c.x + Math.cos(c.aimAngle || 0)*40; ty = c.y + Math.sin(c.aimAngle || 0)*40; }
   }
-  const ang = Math.atan2(ty - (c.y - 2), tx - c.x);
+  const originY=c.y-2, ang = Math.atan2(ty-originY,tx-c.x);
   c.swing = c.punch = null;
   c.aimAngle = ang; c.faceDir = Math.cos(ang) >= 0 ? 1 : -1;
   const targets = captainTargets(o);
@@ -7473,12 +7477,13 @@ function captainAttack(){
   }
   // 近战武器或空手近战
   const bare = !w, sword = w?.type==='sword';
-  const reach = sword ? (w.range || 6) + 17 : bare ? 21 : 18, cd = w ? w.cd : 0.45;
+  const reach = sword ? (w.range || 6) + CAPTAIN_SWING.extraReach : bare ? 21 : 18, cd = w ? w.cd : 0.45;
   c.atkT = cd;
   const raw = w ? crewAtk(c) : Math.max(2, crewDmg());
   const col = w ? RARITIES[w.rarity].color : '#f0e0b8';
   if(sword){
-    c.swing = {age:0, ang, reach, color:col, direction:c.faceDir};
+    // 结算后船长可以继续移动，刀光仍留在本次命中的世界坐标。
+    c.swing = {age:0, x:c.x, y:originY, ang, reach, color:col, direction:c.faceDir};
   }else{
     if(bare)c.punch={age:0,direction:c.faceDir};
     const ex = c.x + Math.cos(ang)*reach*0.85, ey = (c.y - 2) + Math.sin(ang)*reach*0.85;
@@ -7487,10 +7492,12 @@ function captainAttack(){
   if(bare && !c._bareTip){ c._bareTip = true; floatText(c.x, c.y - 18, '空手近战（装备长剑/火枪更强）', '#d8e4f0'); }
   let hitAny = false;
   for(const b of targets){
-    const d = Math.hypot(b.x - c.x, b.y - (sword ? c.y-2 : c.y));
-    if(d > reach) continue;
-    const da = Math.abs(angDiff(ang, Math.atan2(b.y - (c.y - 2), b.x - c.x)));
-    if(sword ? da > CAPTAIN_SWING.halfAngle : (d > 8 && da > 1.15)) continue;
+    if(sword){
+      if(!inCaptainSwing(c.swing,b))continue;
+    }else{
+      const d=Math.hypot(b.x-c.x,b.y-c.y);
+      if(d>reach || (d>8 && Math.abs(angDiff(ang,Math.atan2(b.y-originY,b.x-c.x)))>1.15))continue;
+    }
     hitAny = true;
     if(b.isCampBuilding){ damageCampBuilding(o, b, raw, c); continue; }
     crewHitEnemy(b, raw, w, c);
@@ -17698,6 +17705,36 @@ function captainSailorPose(c,t,moving){
   const key=moving?'walk':'idle';
   return {key,frame:sailorFrame(key,t),pastime:moving?null:captainPausePose(c)};
 }
+const captainSwingMotion=matchMedia('(prefers-reduced-motion: reduce)');
+function drawCaptainSwing(s){
+  const progress=s.age/CAPTAIN_SWING.duration;
+  if(progress>=1)return;
+  const x=s.x-cam.x,y=s.y-cam.y,r=s.reach,h=CAPTAIN_SWING.halfAngle;
+  const start=s.ang-h,end=s.ang+h;
+  const fade=Math.min(1,(1-progress)*2.4);
+  ctx.save();
+  // 整个命中扇区立即可见，后续刀锋与残影都裁在边界内。
+  ctx.beginPath();ctx.moveTo(x,y);ctx.arc(x,y,r,start,end);ctx.closePath();
+  ctx.clip();
+  ctx.globalAlpha=fade*.24;ctx.fillStyle=s.color;ctx.fill();
+  ctx.globalAlpha=fade*.86;ctx.strokeStyle='#ffe5a0';ctx.lineWidth=1.6;ctx.stroke();
+  if(!captainSwingMotion.matches){
+    const sweep=1-Math.pow(1-Math.min(1,progress/.78),2);
+    const tip=s.ang+s.direction*h*(2*sweep-1);
+    for(let i=2;i>=0;i--){
+      const tail=tip-s.direction*(.42+i*.35);
+      ctx.beginPath();
+      ctx.arc(x,y,r-1.2-i*1.5,tail,tip,s.direction<0);
+      ctx.lineWidth=i?1.5:2.4;ctx.strokeStyle=i?s.color:'#fff9df';
+      ctx.globalAlpha=fade*(1-i*.29);ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.moveTo(x+Math.cos(tip)*5,y+Math.sin(tip)*5);
+    ctx.lineTo(x+Math.cos(tip)*r,y+Math.sin(tip)*r);
+    ctx.lineWidth=1.3;ctx.stroke();
+  }
+  ctx.restore();
+}
 function drawCaptainAshore(c, t){
   const x = Math.round(c.x - cam.x), y = Math.round(c.y - cam.y);
   const down = sailorHurt(c);
@@ -17727,11 +17764,7 @@ function drawCaptainAshore(c, t){
     }
   }
   ctx.restore();
-  if(swing && swing.age<.1){
-    // 斜向攻击保留真实扇区中心的命中提示。
-    const sx=Math.round(x+Math.cos(swing.ang)*swing.reach), sy=Math.round(y-2+Math.sin(swing.ang)*swing.reach);
-    ctx.fillStyle=swing.color;ctx.fillRect(sx-2,sy,5,1);ctx.fillRect(sx,sy-2,1,5);
-  }
+  if(swing)drawCaptainSwing(swing);
   const maxHp = crewMaxHp(c), ratio = Math.max(0, c.hp)/Math.max(1, maxHp), barY = y - 28;
   ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(x-9, barY-1, 18, 4);
   ctx.fillStyle = '#4a1a1a'; ctx.fillRect(x-8, barY, 16, 2);
