@@ -24,11 +24,14 @@ function updateCloudCover(dt){
   const target=weather==='storm'||bossStormT>0?1:weather==='rain'?.68:0;
   cloudCover+=Math.max(-dt*.8,Math.min(dt*.8,target-cloudCover));
 }
+function safeWeather(kind){
+  return day<=2 && kind==='storm'?'rain':kind;
+}
 function updateWeather(dt){
   weatherT -= dt;
   if(weatherT <= 0){
     const next = WEATHER_NEXT[weather];
-    weather = next[ri(0, next.length-1)];
+    weather = safeWeather(next[ri(0, next.length-1)]);
     weatherT = rnd(40, 85);
     if(isWindy()){
       const hint = {windN:'向上',windE:'向右',windS:'向下',windW:'向左'}[weather];

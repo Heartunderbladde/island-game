@@ -234,6 +234,8 @@ function load(){
     if(d.prio) Object.keys(prio).forEach(k => { if(d.prio[k]) prio[k] = d.prio[k]; });
     goal = goalInfo(d.goal) ? d.goal : null;
     if(typeof d.day === 'number') day = d.day;
+    if(d.weather==='storm' && day<=2) weather='rain';
+    weather=safeWeather(weather);
     if(typeof d.dayTime === 'number') dayTime = d.dayTime;
     if(d.stats) Object.assign(state.stats, d.stats);
     state.torchMode = true; // 不沿用旧档中的夜间停工选项
