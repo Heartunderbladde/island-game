@@ -118,6 +118,7 @@ function render(t){
   if(monster) drawMonster(monster, t);
   castDayShadow(boat.x-cam.x,boat.y-cam.y,16,21);
   drawBoat(t);
+  drawEventScene();
   if(frameLight.cloud)drawWetHull(t,frameLight);
   drawAutoNavWorld(t);
   if(nearIsl && !state.docked){

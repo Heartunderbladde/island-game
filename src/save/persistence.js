@@ -34,7 +34,7 @@ function save(){
         home:islands.indexOf(s.home||s.a), captain:!!s.captain, waitT:s.waitT||0,
         res1: s.res1, res2: s.res2, x: s.x, y: s.y, cargo: s.cargo, leg: s.leg,
         state: s.state, name: s.name, crew: s.crew, hp: s.hp, maxHp: s.maxHp, leak: !!s.leak})),
-      prio: prio, goal: goal, won: state.won, ev: ev, finalWon: state.finalWon,
+      prio: prio, goal: goal, won: state.won, ev: {...ev,active:null}, finalWon: state.finalWon,
       tutorial: {version: 5, step: tutorial.step, done: tutorial.done, skipped: tutorial.skipped,
         target: tutorial.target, gathered: tutorial.gathered}, storySeen: story.seen,
       sectionGuides: state.sectionGuides,
@@ -244,6 +244,7 @@ function load(){
     if(d.ev){ const de = defaultEv(); Object.keys(de).forEach(k => { if(d.ev[k] !== undefined) de[k] = d.ev[k]; }); ev = de; }
     ev.nextT = rnd(30, 55); // 读档后首次事件延后
     ev.active = null;
+    eventScene = null;
     rescueCaptain(); // 旧档保底：船上不能没人
     state.battleWounds={};
     for(const [id,left] of Object.entries(d.battleWounds||{})){

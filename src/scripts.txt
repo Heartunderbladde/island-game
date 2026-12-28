@@ -82,6 +82,7 @@ render/sailors.js
 render/crew.js
 render/pickups.js
 render/seal.js
+render/event-scenes.js
 render/scene.js
 ui/cargo.js
 ui/cards.js

@@ -482,7 +482,7 @@ function pickFamily(){
 
 // ---- 触发 ----
 function triggerEvent(){
-  if(sealVisit)return;
+  if(sealVisit || ev.active)return;
   // 首个事件必须是补给或人群
   let fam;
   if(!Object.keys(ev.seen).length && !ev.lastId){
@@ -506,6 +506,7 @@ function triggerEvent(){
     save(); // 刷新不能绕过冷却
   }
   const e = EVENTS[id];
+  startEventScene(id,e);
   if(e.auto){
     e.run();
     save();
@@ -532,12 +533,13 @@ function evChoice(i){
   if(!ch) return;
   if(ch.disabled || (ch.cost && !canAfford(ch.cost))) return;
   if(ch.cost) pay(ch.cost);
-  closeEventCard();
+  closeEventCard(i);
   if(ch.apply) ch.apply();
   updateHUD();
   save();
 }
-function closeEventCard(){
+function closeEventCard(choice){
+  resolveEventScene(ev.active,choice);
   ev.active = null;
   ev.nextT = evInterval();
   $('eventPanel').style.display = 'none';

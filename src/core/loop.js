@@ -15,6 +15,8 @@ function loop(ts){
   scheduleGuides(dt);
   if(over||caveRun||boarding){sealVisit=null;sealButton.hidden=true;sealButton.style.display="none"}
   if(over){
+    eventScene=null;
+    document.body.classList.remove('event-scene');
     SFX.bossMusic(false);
     SFX.updateBgm(0.05);
     render(t);
@@ -146,6 +148,8 @@ function loop(ts){
   const cf = camFocus();
   cam.x = Math.round(Math.max(0, Math.min(WORLD_W-viewW(), cf.x - viewW()/2 + pan.x)));
   cam.y = Math.round(Math.max(0, Math.min(WORLD_H-viewH(), cf.y - viewH()/2 + pan.y)));
+  updateEventScene(dt);
+  document.body.classList.toggle('event-scene',!!eventScene);
   document.body.classList.toggle('captain-control', captainControllable());
 
   if(observation){

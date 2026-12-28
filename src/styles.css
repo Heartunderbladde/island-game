@@ -600,8 +600,13 @@ body.mobile-ui :is(.panel,#cardInfo,#captainNamePanel,#partyDialog,#mMenuPanel){
 .mobile-ui #lorePanel{max-height:min(76dvh,560px)!important;}
 .mobile-ui #dockPanel.showConstruction{visibility:hidden}
 .mobile-ui:has(#dockPanel.showConstruction) #mBackdrop{background:transparent}
-.mobile-ui #eventPanel{position:fixed;left:50%!important;right:auto!important;top:50%!important;bottom:auto!important;
-  transform:translate(-50%,-50%)!important;width:min(88vw,420px)!important;max-height:44dvh!important;z-index:32;padding:9px 10px;}
+.mobile-ui #eventPanel{position:fixed;right:6px;top:26dvh;width:min(40vw,360px);max-height:52dvh;
+  z-index:36;padding:9px 10px;overscroll-behavior:contain;}
+@media (orientation:portrait){
+  .mobile-ui #eventPanel{top:auto;bottom:max(128px,env(safe-area-inset-bottom));width:min(82vw,380px);
+    max-height:clamp(160px,calc(50dvh - 19vw - 128px),38dvh);}
+}
+.mobile-ui #eventPanel .evHead{position:sticky;top:-9px;background:var(--ui-panel,#0d243a);padding:6px 10px;z-index:1;}
 .mobile-ui #prologuePanel{left:50%!important;right:auto!important;top:50%!important;bottom:auto!important;width:min(88vw,480px)!important;
   max-height:82dvh!important;transform:translate(-50%,-50%)!important;z-index:60;padding:12px 13px;}
 .mobile-ui #prologueText{font-size:14px;line-height:1.55;}
@@ -921,6 +926,12 @@ body.inCave #wrap{visibility:hidden}
   background:#000e;border-block:2px solid #bba362;line-height:1.5}
 #centerTitle strong{display:block;color:var(--ui-brass);font-size:clamp(27px,4.2vw,64px);letter-spacing:.08em}
 #centerTitle span{font-size:clamp(16px,1.85vw,28px);color:#edf6ff}
+.event-scene #centerTitle{align-self:start;margin-top:5dvh;width:min(42vw,490px);padding:6px}
+.event-scene #centerTitle strong{font-size:clamp(16px,2vw,28px)}
+.event-scene #centerTitle span{font-size:14px}
+@media (orientation:portrait){
+  .mobile-ui.event-scene #centerTitle{margin-top:23dvh;width:60vw;justify-self:end;margin-right:3vw}
+}
 .mobile-ui #announcementLayer:not([hidden])~#banner{top:32%}
 
 #chartTip{position:absolute;top:max(64px,12%);left:50%;transform:translateX(-50%);pointer-events:none;
