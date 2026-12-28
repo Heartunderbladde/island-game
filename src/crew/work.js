@@ -447,6 +447,7 @@ function updateCrew(dt){
     } else if(c.st === 'wait'){
       if(c.campSeat){
         approachCampSeat(c,o,dt);
+        if(c.campAge>0)c.hp=Math.min(crewMaxHp(c),c.hp+dt*2);
         continue;
       }
       c.t -= dt;
@@ -492,7 +493,7 @@ function updateCrew(dt){
       if(c.campSeat)approachCampSeat(c,o,dt);
       c.hp = Math.min(crewMaxHp(c), c.hp + dt*2);
       c.t -= dt;
-      if(c.t <= 0 && c.hp >= crewMaxHp(c)*0.62){ c.st = 'shore'; newShoreTarget(c); } // 回到六成血再出工
+      if(c.t <= 0 && c.hp >= crewMaxHp(c)*(c.campSeat?1:.62)){ c.st = 'shore'; newShoreTarget(c); } // 回到六成血再出工
     }
     trackCrewMotion(c,x0,y0,dt);
   }

@@ -289,7 +289,7 @@ function drawCrew(c, t){
   // 围坐时满血条会遮住后排的脸和琴，受伤仍立即显示。
   if(c.st==='wait' && c.campAge>0 && c.hp>=crewMaxHp(c)){ctx.restore();return}
   const maxHpCrew = crewMaxHp(c);
-  const healing=c.st==='rest' && !down && !c.caveRest && c.hp<maxHpCrew;
+  const healing=(c.st==='rest'||(c.st==='wait'&&c.campSeat&&c.campAge>0)) && !down && !c.caveRest && c.hp<maxHpCrew;
   if(healing)drawRestMeal(c,t,x,y);
   const barY = y - (c.battleWound?19:c.carry?25:c.st==='fight'||c.st==='gather'?21:17);
   const ratio = Math.max(0, c.hp) / Math.max(1, maxHpCrew);
