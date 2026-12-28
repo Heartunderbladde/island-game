@@ -20,9 +20,13 @@ function spawnCrew(){
     if(isCap) initCaptainAshore(c, o);
     else bindProfile(c,mainProfiles[i]);
     c.hp = crewMaxHp(c);
-    if(!isCap && !applyBattleWound(c)) newShoreTarget(c);
+    if(!isCap){
+      const resting=restoreNaturalRest(c,state.pendingRest[i]);
+      if(!applyBattleWound(c) && !resting)newShoreTarget(c);
+    }
     crew.push(c);
   }
+  state.pendingRest={};
   updateCaptainRest(0);
 }
 function appendAboardCrew(){
@@ -298,8 +302,9 @@ function campfireRefill(o){
 function approachCampSeat(c,o,dt){
   const {x,y}=c.campSeat;
   if(moveTo(c,x,y,crewSpd(),dt,o)){
-    c.x=x;c.y=y;c.campAge+=dt;
+    c.x=x;c.y=y;return true;
   }
+  return false;
 }
 function syncCampfire(o,threats){
   const refill=campfireRefill(o);
@@ -365,7 +370,28 @@ function crewRaidResponse(o,c,threats){
   else interruptedRaid.delete(c);
   return attacker||alert;
 }
+function recoverInjury(c,dt){
+  const ready=Math.min(crewMaxHp(c),10);
+  if(c.hp>=ready || !hungry())c.t=Math.max(0,c.t-dt);
+  if(c.t<=0){
+    c.hp+=payForHealing(ready-c.hp);
+    if(c.hp>=ready){c.st='rest';c.t=2}
+  }
+}
+function recoverAboard(c,dt){
+  if(c.st==='injured')recoverInjury(c,dt);
+  else c.t=Math.max(0,(c.t||0)-healRestingCrew(c,dt,2));
+}
 function updateCrew(dt){
+  if(!state.docked){
+    for(const id in state.pendingRest){
+      if(state.battleWounds[id])continue;
+      const c=state.pendingRest[id];
+      c.idx=+id;
+      recoverAboard(c,dt);
+      if(c.hp>=crewMaxHp(c))delete state.pendingRest[id];
+    }
+  }
   updateBattleWounds(dt);
   updateCaptainRest(dt);
   if(!state.docked) return;
@@ -373,7 +399,17 @@ function updateCrew(dt){
   const threats=o.beasts.filter(b=>b.hp>0 && (b.isRaider || (b.isCampPirate && (b.aggro || b.provokeT>0))));
   syncCampfire(o,threats);
   for(const c of crew){
-    if(c.rallyBoarded){ c.x = boat.x; c.y = boat.y; continue; }
+    if(c.rallyBoarded || c.aboard){
+      c.x=boat.x;c.y=boat.y;
+      if(c.isCaptain)c.st='aboard';
+      else if(!c.battleWound){
+        const rest=c.rallyRest || c;
+        rest.idx=c.idx;rest.hp=c.hp;
+        recoverAboard(rest,dt);
+        c.hp=rest.hp;
+      }
+      continue;
+    }
     if(c.battleWound)continue;
     if(c.caveRest && c.st==='rest'){
       c.t-=dt;
@@ -385,11 +421,9 @@ function updateCrew(dt){
     }
     if(c.isCaptain){
       if(rally.active || c.st === 'rally') continue; // E 集结：由 updateRally 统一跑回船上
-      if(c.aboard){ c.x = boat.x; c.y = boat.y; c.st = 'aboard'; continue; }
       updateCaptainAshore(c, o, dt);
       continue;
     }
-    if(c.aboard){ c.x = boat.x; c.y = boat.y; continue; }
     if(c.st === 'rally') continue;
     if(c.buildJob && c.hp>0 && !['fight','down','injured','explore'].includes(c.st) && !threats.length) continue;
     if(c.delay > 0){ c.delay -= dt; continue; }
@@ -451,8 +485,7 @@ function updateCrew(dt){
       }
     } else if(c.st === 'wait'){
       if(c.campSeat){
-        approachCampSeat(c,o,dt);
-        if(c.campAge>0)c.hp=Math.min(crewMaxHp(c),c.hp+dt*2);
+        if(approachCampSeat(c,o,dt))c.campAge+=healRestingCrew(c,dt,2);
         continue;
       }
       c.t -= dt;
@@ -492,12 +525,11 @@ function updateCrew(dt){
     } else if(c.st === 'down'){
       if(moveCrewHome(c,o,dt,18)){ c.st = 'injured'; c.t = 15; }
     } else if(c.st === 'injured'){
-      c.t -= dt;
-      if(c.t <= 0){ c.hp = Math.max(c.hp, Math.min(crewMaxHp(c), 10)); c.st = 'rest'; c.t = 2; } // 恢复不压低现有血量
+      recoverInjury(c,dt);
     } else if(c.st === 'rest'){
-      if(c.campSeat)approachCampSeat(c,o,dt);
-      c.hp = Math.min(crewMaxHp(c), c.hp + dt*2);
-      c.t -= dt;
+      const elapsed=healRestingCrew(c,dt,2);
+      if(c.campSeat && approachCampSeat(c,o,dt))c.campAge+=elapsed;
+      c.t-=elapsed;
       if(c.t <= 0 && c.hp >= crewMaxHp(c)*(c.campSeat?1:.62)){ c.st = 'shore'; newShoreTarget(c); } // 回到六成血再出工
     }
     trackCrewMotion(c,x0,y0,dt);

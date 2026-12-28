@@ -4784,6 +4784,8 @@ const state = {
   nextIslandGuide: {target:null, seen:[]},
   labGuide: {unlocked: false, active: false, done: false, skipped: false, step: 0, houseUpgraded: false},
   roles: {},
+  healFoodRemainder: 0, // 已回血、尚不足一份的食物用量
+  pendingRest: {}, // 读档后随船人员在下次停靠时恢复休整状态
   battleWounds: {}, // 随船编号 → 剩余恢复秒数，航行中也计时
   questsDone: 0,
   journal: {entries: [], seq: 1, seaCoordinates:false},
@@ -4811,6 +4813,30 @@ let tutorialBuoy = null, tutorialFadeT = 0, tutorialUiSig = '';
 let suppressSave = false; // 重新开局/沉船重开时禁止自动保存，避免 beforeunload 把旧存档又写回去
 let autoNav = null, navGrid = null;
 let intelOpen = false, intelSig = '', intelT = 0, intelFilter = 'all';
+// 起航时会清空 crew。保留实际缺血和休整进度，船长和战伤计时仍各走原流程。
+function naturalRestSnapshot(c){
+  if(!c || c.isCaptain || c.hp>=crewMaxHp(c))return;
+  if(c.rallyRest)return {...c.rallyRest,hp:c.hp};
+  if(c.st==='down')return {hp:c.hp,st:'injured',t:15};
+  if(!c.battleWound && !c.caveRest && (c.st==='injured' || c.st==='rest' || (c.st==='wait' && c.campSeat)))
+    return {hp:c.hp,t:c.t,st:c.st};
+  return {hp:c.hp,st:'rest',t:2};
+}
+function savedCrewRest(){
+  if(!state.docked)return state.pendingRest;
+  const rest={};
+  for(const c of crew){
+    const entry=naturalRestSnapshot(c);
+    if(entry)rest[c.idx]=entry;
+  }
+  return rest;
+}
+function restoreNaturalRest(c,r){
+  if(!r || !['rest','wait','injured'].includes(r.st) || !Number.isFinite(r.hp) || !Number.isFinite(r.t))return false;
+  c.hp=Math.max(0,Math.min(crewMaxHp(c),r.hp));
+  c.st=r.st;c.t=Math.max(0,r.t);c.delay=0;
+  return true;
+}
 function save(){
   if(suppressSave) return;
   try{
@@ -4821,6 +4847,8 @@ function save(){
       mapVersion:savedMap.version,
       seaTrail:btoa(String.fromCharCode(...seaTrail)),
       res: state.res, up: state.up, items: state.items, gear: state.gear,
+      healFoodRemainder: state.healFoodRemainder || undefined,
+      crewRest: savedCrewRest(),
       battleWounds: Object.keys(state.battleWounds).length?state.battleWounds:undefined,
       captainRestLeft: captainRestLeft || undefined,
       equip: state.equip, gearSeq: gearSeq, relics: state.relics, seal: state.seal, sealVisit:savedSealVisit(),
@@ -4828,6 +4856,7 @@ function save(){
       trophies: state.trophies, pos: [boat.x, boat.y], hp: boat.hp, leak: boat.leak,
       day: day, dayTime: dayTime, stats: state.stats,
       isl: islands.map(i => ({known:!!i.known, sites: i.buildSites, res: i.res, garrison: i.garrison, stock: i.stock, caveCd: i.caveCd, caveExplored: !!i.caveExplored,
+        garrisonRest: i.garrison ? i.garrisonCrew?.map(naturalRestSnapshot) : undefined,
         garrisonPosts: i.garrison ? i.garrisonCrew?.map(g =>
           g.assignment==='patrol' ? 'patrol' : g.assignment ? i.buildings.indexOf(g.assignment) : null) : undefined,
         dock: i.dock, dockPos: i.dockPos, smithy: !!i.smithy, smithyPos: i.smithyPos,
@@ -4937,6 +4966,8 @@ function load(){
     boat.x = d.pos[0]; boat.y = d.pos[1];
     if(typeof d.hp === 'number') boat.hp = Math.min(d.hp,maxHp());
     boat.leak = !!d.leak;
+    state.healFoodRemainder=Number.isFinite(d.healFoodRemainder) && d.healFoodRemainder>=0 &&
+      d.healFoodRemainder<1 ? d.healFoodRemainder:0;
     captainRestLeft=Number.isFinite(d.captainRestLeft)&&d.captainRestLeft>0
       ? Math.min(CAPTAIN_REST_SECONDS,d.captainRestLeft) : null;
     if(d.isl)
@@ -5059,6 +5090,12 @@ function load(){
     ev.active = null;
     eventScene = null;
     rescueCaptain(); // 旧档保底：船上不能没人
+    state.pendingRest={};
+    for(const [id,r] of Object.entries(d.crewRest||{})){
+      const idx=Number(id),c={idx};
+      if(Number.isInteger(idx) && idx>0 && idx<activeCrew() && restoreNaturalRest(c,r))
+        state.pendingRest[idx]=c;
+    }
     state.battleWounds={};
     for(const [id,left] of Object.entries(d.battleWounds||{})){
       const idx=Number(id);
@@ -5072,6 +5109,7 @@ function load(){
         const posts=d.isl[i]?.garrisonPosts;
         if(!Array.isArray(posts)) return;
         o.garrisonCrew.forEach((g,j)=>{
+          restoreNaturalRest(g,d.isl[i].garrisonRest?.[j]);
           const v=posts[j];
           g.assignment=v==='patrol' ? v : Number.isInteger(v) ? o.buildings[v] : null;
         });
@@ -5531,6 +5569,26 @@ function updatePopulation(dt){
 function totalGarrison(){ return islands.reduce((s,o) => s+o.garrison, 0); }
 function totalShipCrew(){ return ships.reduce((n,s) => n + (s.crew || 0), 0); }
 function activeCrew(){ return Math.max(0, crewCount() - totalGarrison() - totalShipCrew()); }
+// 资源库存和日耗以整份计。所有自然恢复共用余量，先限制本次可恢复量，再结算。
+const HEAL_FOOD_PER_HP=.2;
+function payForHealing(wanted){
+  if(!(wanted>0) || !(state.res.food>0))return 0;
+  const available=(state.res.food-state.healFoodRemainder)/HEAL_FOOD_PER_HP;
+  const hp=Math.min(wanted,Math.max(0,available));
+  const total=state.healFoodRemainder+hp*HEAL_FOOD_PER_HP;
+  const spent=Math.min(state.res.food,Math.floor(total+1e-9));
+  state.res.food-=spent;
+  state.healFoodRemainder=Math.max(0,total-spent);
+  return hp;
+}
+// 返还可推进的休整时间。满血（例如刚使用药包）无需再消耗食物。
+function healRestingCrew(c,dt,rate){
+  const max=crewMaxHp(c),wanted=Math.min(max-c.hp,dt*rate);
+  if(wanted<=0)return dt;
+  const hp=payForHealing(wanted);
+  c.hp=Math.min(max,c.hp+hp);
+  return hp<wanted?hp/rate:dt;
+}
 function hungry(){ return state.res.food <= 0; }
 function thirsty(){ return state.res.water <= 0; }
 function gatherTime(){ return 2.4 / (1 + toolGatherBonus()/100) * ((hungry()||thirsty()) ? 1.8 : 1) * weatherWorkMul() * (crewSlowT > 0 ? 1.25 : 1); }
@@ -5857,6 +5915,7 @@ function revivalBerth(){
 function undock(){
   dockRepairT=0;
   rally.active = false;
+  state.pendingRest=savedCrewRest();
   state.docked = null;
   if(captainRestLeft===0)captainRestLeft=null;
   crew.length = 0;
@@ -5884,7 +5943,7 @@ function boardRallyCrew(c){
   deliverGathered(c);
   c.rallyBoarded = true; c.aboard = true; c.st = 'aboard'; c.target = null; c.pk = null; c.hidden = false;
   c.route = null; c.crossing = false;
-  if(c.hp <= 0) c.hp = 1;
+  if(c.isCaptain && c.hp <= 0) c.hp = 1;
   rally.boarded++;
 }
 function spawnRallyDust(c){
@@ -5900,6 +5959,7 @@ function startRally(){
   rally.active = true; rally.flagShow = true; rally.flagT = 0; rally.textT = 0; rally.fadeT = 1.2; rally.t = 0;
   rally.x = lp.x; rally.y = lp.y; rally.boarded = 0; rally.total = 0;
   for(const c of crew){
+    c.rallyRest=naturalRestSnapshot(c);
     if(c.aboard || c.delay > 0 || !insideIsland(o, c.x, c.y)){ if(!c.aboard) boardRallyCrew(c); }
     else if(c.st !== 'explore') initRallyCrew(c, o);
   }
@@ -6031,6 +6091,7 @@ function useMedkit(){
   }
   if(state.items.medkit <= 0) return;
   state.items.medkit--;
+  state.pendingRest={};
   for(const c of crew){
     if(c.isCaptain && captainRestLeft!==null)continue;
     c.hp = crewMaxHp(c);
@@ -7692,9 +7753,13 @@ function spawnCrew(){
     if(isCap) initCaptainAshore(c, o);
     else bindProfile(c,mainProfiles[i]);
     c.hp = crewMaxHp(c);
-    if(!isCap && !applyBattleWound(c)) newShoreTarget(c);
+    if(!isCap){
+      const resting=restoreNaturalRest(c,state.pendingRest[i]);
+      if(!applyBattleWound(c) && !resting)newShoreTarget(c);
+    }
     crew.push(c);
   }
+  state.pendingRest={};
   updateCaptainRest(0);
 }
 function appendAboardCrew(){
@@ -7970,8 +8035,9 @@ function campfireRefill(o){
 function approachCampSeat(c,o,dt){
   const {x,y}=c.campSeat;
   if(moveTo(c,x,y,crewSpd(),dt,o)){
-    c.x=x;c.y=y;c.campAge+=dt;
+    c.x=x;c.y=y;return true;
   }
+  return false;
 }
 function syncCampfire(o,threats){
   const refill=campfireRefill(o);
@@ -8037,7 +8103,28 @@ function crewRaidResponse(o,c,threats){
   else interruptedRaid.delete(c);
   return attacker||alert;
 }
+function recoverInjury(c,dt){
+  const ready=Math.min(crewMaxHp(c),10);
+  if(c.hp>=ready || !hungry())c.t=Math.max(0,c.t-dt);
+  if(c.t<=0){
+    c.hp+=payForHealing(ready-c.hp);
+    if(c.hp>=ready){c.st='rest';c.t=2}
+  }
+}
+function recoverAboard(c,dt){
+  if(c.st==='injured')recoverInjury(c,dt);
+  else c.t=Math.max(0,(c.t||0)-healRestingCrew(c,dt,2));
+}
 function updateCrew(dt){
+  if(!state.docked){
+    for(const id in state.pendingRest){
+      if(state.battleWounds[id])continue;
+      const c=state.pendingRest[id];
+      c.idx=+id;
+      recoverAboard(c,dt);
+      if(c.hp>=crewMaxHp(c))delete state.pendingRest[id];
+    }
+  }
   updateBattleWounds(dt);
   updateCaptainRest(dt);
   if(!state.docked) return;
@@ -8045,7 +8132,17 @@ function updateCrew(dt){
   const threats=o.beasts.filter(b=>b.hp>0 && (b.isRaider || (b.isCampPirate && (b.aggro || b.provokeT>0))));
   syncCampfire(o,threats);
   for(const c of crew){
-    if(c.rallyBoarded){ c.x = boat.x; c.y = boat.y; continue; }
+    if(c.rallyBoarded || c.aboard){
+      c.x=boat.x;c.y=boat.y;
+      if(c.isCaptain)c.st='aboard';
+      else if(!c.battleWound){
+        const rest=c.rallyRest || c;
+        rest.idx=c.idx;rest.hp=c.hp;
+        recoverAboard(rest,dt);
+        c.hp=rest.hp;
+      }
+      continue;
+    }
     if(c.battleWound)continue;
     if(c.caveRest && c.st==='rest'){
       c.t-=dt;
@@ -8057,11 +8154,9 @@ function updateCrew(dt){
     }
     if(c.isCaptain){
       if(rally.active || c.st === 'rally') continue; // E 集结：由 updateRally 统一跑回船上
-      if(c.aboard){ c.x = boat.x; c.y = boat.y; c.st = 'aboard'; continue; }
       updateCaptainAshore(c, o, dt);
       continue;
     }
-    if(c.aboard){ c.x = boat.x; c.y = boat.y; continue; }
     if(c.st === 'rally') continue;
     if(c.buildJob && c.hp>0 && !['fight','down','injured','explore'].includes(c.st) && !threats.length) continue;
     if(c.delay > 0){ c.delay -= dt; continue; }
@@ -8123,8 +8218,7 @@ function updateCrew(dt){
       }
     } else if(c.st === 'wait'){
       if(c.campSeat){
-        approachCampSeat(c,o,dt);
-        if(c.campAge>0)c.hp=Math.min(crewMaxHp(c),c.hp+dt*2);
+        if(approachCampSeat(c,o,dt))c.campAge+=healRestingCrew(c,dt,2);
         continue;
       }
       c.t -= dt;
@@ -8164,12 +8258,11 @@ function updateCrew(dt){
     } else if(c.st === 'down'){
       if(moveCrewHome(c,o,dt,18)){ c.st = 'injured'; c.t = 15; }
     } else if(c.st === 'injured'){
-      c.t -= dt;
-      if(c.t <= 0){ c.hp = Math.max(c.hp, Math.min(crewMaxHp(c), 10)); c.st = 'rest'; c.t = 2; } // 恢复不压低现有血量
+      recoverInjury(c,dt);
     } else if(c.st === 'rest'){
-      if(c.campSeat)approachCampSeat(c,o,dt);
-      c.hp = Math.min(crewMaxHp(c), c.hp + dt*2);
-      c.t -= dt;
+      const elapsed=healRestingCrew(c,dt,2);
+      if(c.campSeat && approachCampSeat(c,o,dt))c.campAge+=elapsed;
+      c.t-=elapsed;
       if(c.t <= 0 && c.hp >= crewMaxHp(c)*(c.campSeat?1:.62)){ c.st = 'shore'; newShoreTarget(c); } // 回到六成血再出工
     }
     trackCrewMotion(c,x0,y0,dt);
@@ -9970,13 +10063,13 @@ function removeBattleMember(idx,team){
   loseProfile(idx);
   // 在同一次压缩中保留幸存者的配装、岗位和计时。空出的末槽照旧保留，不入库、不掉落。
   const last=crewCount()-1;
-  for(const slots of [state.equip,state.roles,state.battleWounds]){
+  for(const slots of [state.equip,state.roles,state.battleWounds,state.pendingRest]){
     const old=slots[idx];
     for(let i=idx;i<last;i++){
       if(slots[i+1]!==undefined)slots[i]=slots[i+1];
       else delete slots[i];
     }
-    if(old!==undefined && slots!==state.battleWounds)slots[last]=old;
+    if(old!==undefined && (slots===state.equip || slots===state.roles))slots[last]=old;
     else delete slots[last];
   }
   const pos=crew.findIndex(c=>c.idx===idx);
@@ -12222,7 +12315,7 @@ function syncGarrisonRoster(){
     if(!o.garrisonCrew.length) continue;
     syncGarrisonDuties(o);
   }
-  let slot=activeCrew();for(const o of islands)for(const g of o.garrisonCrew){g.idx=slot++;const mh=crewMaxHp(g);g.hp=Math.min(mh,g.hp||mh)}
+  let slot=activeCrew();for(const o of islands)for(const g of o.garrisonCrew){g.idx=slot++;const mh=crewMaxHp(g);g.hp=Math.min(mh,g.hp??mh)}
 }
 // assignment 只表示手选岗位。运行时保留建筑引用，避免移除建筑后错派到同一序号。
 function syncGarrisonDuties(o){
@@ -12380,7 +12473,7 @@ function updateGarrisonCombat(o,dt){
   const raid=foes.some(b=>b.isRaider);
   for(const g of o.garrisonCrew){
     if(g.st==='rest'){
-      g.t-=dt;g.hp=Math.min(crewMaxHp(g),g.hp+dt);
+      g.t-=healRestingCrew(g,dt,1);
       if(g.t>0 || g.hp<crewMaxHp(g)*.6) continue;
       g.st='work';g.target=null;
     }
@@ -12577,14 +12670,17 @@ function leaveGarrison(){
   const start=insideIsland(o,member.x,member.y) ? member : crewLanding(o);
   g.x=start.x; g.y=start.y;
   g.hp=Math.min(member.hp,crewMaxHp(g));
+  if(member.st==='rest')restoreNaturalRest(g,naturalRestSnapshot(member));
   save(); updateDockPanel(); updateHUD();
 }
 function withdrawGarrison(){
   const o = state.docked;
   if(!o || o.garrison <= 0) return;
   const profile=o.profiles.pop();
+  const rest=naturalRestSnapshot(o.garrisonCrew?.at(-1));
   o.garrison--;
   syncGarrisonRoster();syncMainCrewRoster(profile);
+  if(rest)restoreNaturalRest(crew.at(-1),rest);
   save(); updateDockPanel(); updateHUD();
 }
 

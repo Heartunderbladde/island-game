@@ -1,3 +1,27 @@
+// 起航时会清空 crew。保留实际缺血和休整进度，船长和战伤计时仍各走原流程。
+function naturalRestSnapshot(c){
+  if(!c || c.isCaptain || c.hp>=crewMaxHp(c))return;
+  if(c.rallyRest)return {...c.rallyRest,hp:c.hp};
+  if(c.st==='down')return {hp:c.hp,st:'injured',t:15};
+  if(!c.battleWound && !c.caveRest && (c.st==='injured' || c.st==='rest' || (c.st==='wait' && c.campSeat)))
+    return {hp:c.hp,t:c.t,st:c.st};
+  return {hp:c.hp,st:'rest',t:2};
+}
+function savedCrewRest(){
+  if(!state.docked)return state.pendingRest;
+  const rest={};
+  for(const c of crew){
+    const entry=naturalRestSnapshot(c);
+    if(entry)rest[c.idx]=entry;
+  }
+  return rest;
+}
+function restoreNaturalRest(c,r){
+  if(!r || !['rest','wait','injured'].includes(r.st) || !Number.isFinite(r.hp) || !Number.isFinite(r.t))return false;
+  c.hp=Math.max(0,Math.min(crewMaxHp(c),r.hp));
+  c.st=r.st;c.t=Math.max(0,r.t);c.delay=0;
+  return true;
+}
 function save(){
   if(suppressSave) return;
   try{
@@ -8,6 +32,8 @@ function save(){
       mapVersion:savedMap.version,
       seaTrail:btoa(String.fromCharCode(...seaTrail)),
       res: state.res, up: state.up, items: state.items, gear: state.gear,
+      healFoodRemainder: state.healFoodRemainder || undefined,
+      crewRest: savedCrewRest(),
       battleWounds: Object.keys(state.battleWounds).length?state.battleWounds:undefined,
       captainRestLeft: captainRestLeft || undefined,
       equip: state.equip, gearSeq: gearSeq, relics: state.relics, seal: state.seal, sealVisit:savedSealVisit(),
@@ -15,6 +41,7 @@ function save(){
       trophies: state.trophies, pos: [boat.x, boat.y], hp: boat.hp, leak: boat.leak,
       day: day, dayTime: dayTime, stats: state.stats,
       isl: islands.map(i => ({known:!!i.known, sites: i.buildSites, res: i.res, garrison: i.garrison, stock: i.stock, caveCd: i.caveCd, caveExplored: !!i.caveExplored,
+        garrisonRest: i.garrison ? i.garrisonCrew?.map(naturalRestSnapshot) : undefined,
         garrisonPosts: i.garrison ? i.garrisonCrew?.map(g =>
           g.assignment==='patrol' ? 'patrol' : g.assignment ? i.buildings.indexOf(g.assignment) : null) : undefined,
         dock: i.dock, dockPos: i.dockPos, smithy: !!i.smithy, smithyPos: i.smithyPos,
@@ -124,6 +151,8 @@ function load(){
     boat.x = d.pos[0]; boat.y = d.pos[1];
     if(typeof d.hp === 'number') boat.hp = Math.min(d.hp,maxHp());
     boat.leak = !!d.leak;
+    state.healFoodRemainder=Number.isFinite(d.healFoodRemainder) && d.healFoodRemainder>=0 &&
+      d.healFoodRemainder<1 ? d.healFoodRemainder:0;
     captainRestLeft=Number.isFinite(d.captainRestLeft)&&d.captainRestLeft>0
       ? Math.min(CAPTAIN_REST_SECONDS,d.captainRestLeft) : null;
     if(d.isl)
@@ -246,6 +275,12 @@ function load(){
     ev.active = null;
     eventScene = null;
     rescueCaptain(); // 旧档保底：船上不能没人
+    state.pendingRest={};
+    for(const [id,r] of Object.entries(d.crewRest||{})){
+      const idx=Number(id),c={idx};
+      if(Number.isInteger(idx) && idx>0 && idx<activeCrew() && restoreNaturalRest(c,r))
+        state.pendingRest[idx]=c;
+    }
     state.battleWounds={};
     for(const [id,left] of Object.entries(d.battleWounds||{})){
       const idx=Number(id);
@@ -259,6 +294,7 @@ function load(){
         const posts=d.isl[i]?.garrisonPosts;
         if(!Array.isArray(posts)) return;
         o.garrisonCrew.forEach((g,j)=>{
+          restoreNaturalRest(g,d.isl[i].garrisonRest?.[j]);
           const v=posts[j];
           g.assignment=v==='patrol' ? v : Number.isInteger(v) ? o.buildings[v] : null;
         });

@@ -95,6 +95,26 @@ function updatePopulation(dt){
 function totalGarrison(){ return islands.reduce((s,o) => s+o.garrison, 0); }
 function totalShipCrew(){ return ships.reduce((n,s) => n + (s.crew || 0), 0); }
 function activeCrew(){ return Math.max(0, crewCount() - totalGarrison() - totalShipCrew()); }
+// 资源库存和日耗以整份计。所有自然恢复共用余量，先限制本次可恢复量，再结算。
+const HEAL_FOOD_PER_HP=.2;
+function payForHealing(wanted){
+  if(!(wanted>0) || !(state.res.food>0))return 0;
+  const available=(state.res.food-state.healFoodRemainder)/HEAL_FOOD_PER_HP;
+  const hp=Math.min(wanted,Math.max(0,available));
+  const total=state.healFoodRemainder+hp*HEAL_FOOD_PER_HP;
+  const spent=Math.min(state.res.food,Math.floor(total+1e-9));
+  state.res.food-=spent;
+  state.healFoodRemainder=Math.max(0,total-spent);
+  return hp;
+}
+// 返还可推进的休整时间。满血（例如刚使用药包）无需再消耗食物。
+function healRestingCrew(c,dt,rate){
+  const max=crewMaxHp(c),wanted=Math.min(max-c.hp,dt*rate);
+  if(wanted<=0)return dt;
+  const hp=payForHealing(wanted);
+  c.hp=Math.min(max,c.hp+hp);
+  return hp<wanted?hp/rate:dt;
+}
 function hungry(){ return state.res.food <= 0; }
 function thirsty(){ return state.res.water <= 0; }
 function gatherTime(){ return 2.4 / (1 + toolGatherBonus()/100) * ((hungry()||thirsty()) ? 1.8 : 1) * weatherWorkMul() * (crewSlowT > 0 ? 1.25 : 1); }

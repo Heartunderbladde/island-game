@@ -18,7 +18,7 @@ function syncGarrisonRoster(){
     if(!o.garrisonCrew.length) continue;
     syncGarrisonDuties(o);
   }
-  let slot=activeCrew();for(const o of islands)for(const g of o.garrisonCrew){g.idx=slot++;const mh=crewMaxHp(g);g.hp=Math.min(mh,g.hp||mh)}
+  let slot=activeCrew();for(const o of islands)for(const g of o.garrisonCrew){g.idx=slot++;const mh=crewMaxHp(g);g.hp=Math.min(mh,g.hp??mh)}
 }
 // assignment 只表示手选岗位。运行时保留建筑引用，避免移除建筑后错派到同一序号。
 function syncGarrisonDuties(o){
@@ -176,7 +176,7 @@ function updateGarrisonCombat(o,dt){
   const raid=foes.some(b=>b.isRaider);
   for(const g of o.garrisonCrew){
     if(g.st==='rest'){
-      g.t-=dt;g.hp=Math.min(crewMaxHp(g),g.hp+dt);
+      g.t-=healRestingCrew(g,dt,1);
       if(g.t>0 || g.hp<crewMaxHp(g)*.6) continue;
       g.st='work';g.target=null;
     }
@@ -373,14 +373,17 @@ function leaveGarrison(){
   const start=insideIsland(o,member.x,member.y) ? member : crewLanding(o);
   g.x=start.x; g.y=start.y;
   g.hp=Math.min(member.hp,crewMaxHp(g));
+  if(member.st==='rest')restoreNaturalRest(g,naturalRestSnapshot(member));
   save(); updateDockPanel(); updateHUD();
 }
 function withdrawGarrison(){
   const o = state.docked;
   if(!o || o.garrison <= 0) return;
   const profile=o.profiles.pop();
+  const rest=naturalRestSnapshot(o.garrisonCrew?.at(-1));
   o.garrison--;
   syncGarrisonRoster();syncMainCrewRoster(profile);
+  if(rest)restoreNaturalRest(crew.at(-1),rest);
   save(); updateDockPanel(); updateHUD();
 }
 

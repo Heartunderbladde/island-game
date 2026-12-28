@@ -86,6 +86,7 @@ function revivalBerth(){
 function undock(){
   dockRepairT=0;
   rally.active = false;
+  state.pendingRest=savedCrewRest();
   state.docked = null;
   if(captainRestLeft===0)captainRestLeft=null;
   crew.length = 0;
@@ -113,7 +114,7 @@ function boardRallyCrew(c){
   deliverGathered(c);
   c.rallyBoarded = true; c.aboard = true; c.st = 'aboard'; c.target = null; c.pk = null; c.hidden = false;
   c.route = null; c.crossing = false;
-  if(c.hp <= 0) c.hp = 1;
+  if(c.isCaptain && c.hp <= 0) c.hp = 1;
   rally.boarded++;
 }
 function spawnRallyDust(c){
@@ -129,6 +130,7 @@ function startRally(){
   rally.active = true; rally.flagShow = true; rally.flagT = 0; rally.textT = 0; rally.fadeT = 1.2; rally.t = 0;
   rally.x = lp.x; rally.y = lp.y; rally.boarded = 0; rally.total = 0;
   for(const c of crew){
+    c.rallyRest=naturalRestSnapshot(c);
     if(c.aboard || c.delay > 0 || !insideIsland(o, c.x, c.y)){ if(!c.aboard) boardRallyCrew(c); }
     else if(c.st !== 'explore') initRallyCrew(c, o);
   }

@@ -20,6 +20,7 @@ function useMedkit(){
   }
   if(state.items.medkit <= 0) return;
   state.items.medkit--;
+  state.pendingRest={};
   for(const c of crew){
     if(c.isCaptain && captainRestLeft!==null)continue;
     c.hp = crewMaxHp(c);

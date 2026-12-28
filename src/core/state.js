@@ -23,6 +23,8 @@ const state = {
   nextIslandGuide: {target:null, seen:[]},
   labGuide: {unlocked: false, active: false, done: false, skipped: false, step: 0, houseUpgraded: false},
   roles: {},
+  healFoodRemainder: 0, // 已回血、尚不足一份的食物用量
+  pendingRest: {}, // 读档后随船人员在下次停靠时恢复休整状态
   battleWounds: {}, // 随船编号 → 剩余恢复秒数，航行中也计时
   questsDone: 0,
   journal: {entries: [], seq: 1, seaCoordinates:false},

@@ -28,13 +28,13 @@ function removeBattleMember(idx,team){
   loseProfile(idx);
   // 在同一次压缩中保留幸存者的配装、岗位和计时。空出的末槽照旧保留，不入库、不掉落。
   const last=crewCount()-1;
-  for(const slots of [state.equip,state.roles,state.battleWounds]){
+  for(const slots of [state.equip,state.roles,state.battleWounds,state.pendingRest]){
     const old=slots[idx];
     for(let i=idx;i<last;i++){
       if(slots[i+1]!==undefined)slots[i]=slots[i+1];
       else delete slots[i];
     }
-    if(old!==undefined && slots!==state.battleWounds)slots[last]=old;
+    if(old!==undefined && (slots===state.equip || slots===state.roles))slots[last]=old;
     else delete slots[last];
   }
   const pos=crew.findIndex(c=>c.idx===idx);
