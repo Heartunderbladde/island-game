@@ -90,8 +90,26 @@ function restoreAnnouncements(saved){
       !pending.some(p=>p.day===item.day))pending.push({day:item.day,id:item.id});
   }
   state.announcements={acts,omenDay,pending};
+  trimAnnouncements();
+}
+function trimAnnouncements(){
+  const q=state.announcements,act=evAct();
+  q.omenDay=Math.max(q.omenDay,day-1);
+  const stale=item=>item.act?item.act!==act:item.day!==day;
+  for(let i=q.pending.length-1;i>=0;i--){
+    const item=q.pending[i];
+    if(!stale(item))continue;
+    if(item.act&&!q.acts.includes(item.act))q.acts.push(item.act);
+    q.pending.splice(i,1);
+  }
+  if(showingTitle&&stale(showingTitle.item)){
+    showingTitle=null;
+    titleLayer.hidden=true;
+  }
+  return q;
 }
 function updateStory(){
+  trimAnnouncements();
   if(!story.seen)return;
   const act=evAct(),{acts,pending}=state.announcements;
   if(!acts.includes(act)&&!pending.some(p=>p.act===act)){
@@ -124,10 +142,14 @@ function startTitleFade(){
   showingTitle.elapsed=0;
   titleLayer.dataset.phase='out';
 }
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)titleLayer.hidden=true;
+  else updateCenterTitle(0);
+});
 function updateCenterTitle(dt){
-  const q=state.announcements;
+  const q=trimAnnouncements();
   if(!showingTitle&&!q.pending.length)return;
-  if(!canShowCenterTitle()){
+  if(document.hidden||!canShowCenterTitle()){
     titleLayer.hidden=true;
     return;
   }
@@ -137,7 +159,7 @@ function updateCenterTitle(dt){
       [OMENS[item.id].icon+' '+OMENS[item.id].name,'第'+item.day+'天 · 潮讯'];
     title.firstElementChild.textContent=headline;
     title.lastElementChild.textContent=sub;
-    showingTitle={phase:'in',elapsed:0};
+    showingTitle={item,phase:'in',elapsed:0};
   }
   titleLayer.hidden=false;
   const current=showingTitle;

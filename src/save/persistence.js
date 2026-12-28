@@ -37,7 +37,7 @@ function save(){
       tutorial: {version: 5, step: tutorial.step, done: tutorial.done, skipped: tutorial.skipped,
         target: tutorial.target, gathered: tutorial.gathered}, storySeen: story.seen,
       sectionGuides: state.sectionGuides,
-      announcements: state.announcements,
+      announcements: trimAnnouncements(),
       garrisonGuide: state.garrisonGuide,
       nextIslandGuide: state.nextIslandGuide,
       labGuide: {dismissedStep: labGuideDismissedStep, unlocked: state.labGuide.unlocked, active: state.labGuide.active, done: state.labGuide.done,
