@@ -101,6 +101,7 @@ function drawAmbientLight(light,t){
 function render(t){
   ctx.save();
   ctx.scale(RENDER_SCALE*viewScale, RENDER_SCALE*viewScale);
+  focusSeal();
   frameLight=sceneDaylight();
   frameLight.flash=Math.min(1,Math.max(0,lightningFlash)/.35)**2;
   drawDaylitSea(t,frameLight);
