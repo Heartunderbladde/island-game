@@ -120,6 +120,18 @@ function refreshShipGearPanel(){
   renderGearPanel(true);
   panel.scrollTop=scroll;
 }
+// UI suggestion only. Ties keep the earlier roster position.
+function defaultGearTarget(g){
+  const captain=state.equip[0],n=crewCount();
+  if(n<=1||(!captain?.weapon&&!captain?.armor))return 0;
+  if(g.slot==='weapon'&&(!captain.weapon||g.rarity>captain.weapon.rarity))return 0;
+  let best=1;
+  const quality=i=>state.equip[i]?.[g.slot]?.rarity??-1;
+  for(let i=2;i<n;i++){
+    if(quality(i)<quality(best)||(quality(i)===quality(best)&&combatPower(i)<combatPower(best)))best=i;
+  }
+  return best;
+}
 function renderGearPanel(force){
   ensureProfiles();
   const profiles=crewProfiles();
@@ -270,9 +282,9 @@ function renderGearPanel(force){
     toast('已丢弃 1 个'+({medkit:'药包',keg:'火药桶',fixkit:'修理包'})[k]);
     save();updateHUD();renderGearPanel(true);
   });
-  $('gearPanel').querySelectorAll('select[data-eqsel]').forEach(sel=>{
+  $('gearPanel').querySelectorAll('select[data-eqsel]').forEach((sel,i)=>{
     const id=sel.dataset.eqsel;
-    sel.value=manual.get(id)??'0';
+    sel.value=manual.get(id)??defaultGearTarget(state.gear[i]);
     if(manual.has(id))sel.dataset.manual='1';
     sel.onchange=()=>{cancelDiscard();sel.dataset.manual='1'};
   });
