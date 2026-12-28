@@ -4,6 +4,7 @@ function save(){
     hasSeaCoordinates();
     markSeaTrail(boat);
     localStorage.setItem(SAVE_KEY, JSON.stringify({
+      profiles:saveProfiles(),
       mapVersion:savedMap.version,
       seaTrail:btoa(String.fromCharCode(...seaTrail)),
       res: state.res, up: state.up, items: state.items, gear: state.gear,
@@ -250,6 +251,7 @@ function load(){
       if(Number.isInteger(idx) && idx>0 && idx<activeCrew() && Number.isFinite(left) && left>0)
         state.battleWounds[idx]=Math.min(left,BATTLE_RECOVERY);
     }
+    loadProfiles(d.profiles);
     if(d.isl?.some(r=>Array.isArray(r.garrisonPosts))){
       syncGarrisonRoster();
       islands.forEach((o,i)=>{

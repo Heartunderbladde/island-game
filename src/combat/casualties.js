@@ -25,6 +25,7 @@ function updateBattleWounds(dt){
   }
 }
 function removeBattleMember(idx,team){
+  loseProfile(idx);
   // 在同一次压缩中保留幸存者的配装、岗位和计时。空出的末槽照旧保留，不入库、不掉落。
   const last=crewCount()-1;
   for(const slots of [state.equip,state.roles,state.battleWounds]){

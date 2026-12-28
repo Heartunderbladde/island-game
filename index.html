@@ -923,6 +923,8 @@ body.inCave #wrap{visibility:hidden}
 .floatTxt.resourceFloat{background:none;border:none;padding:0;box-shadow:none;text-shadow:none;pointer-events:none;display:flex;flex-wrap:wrap;justify-content:center;gap:4px;width:max-content}
 .resourceFloat span{display:flex;align-items:center;white-space:nowrap}
 .resourceFloat .portIcon{width:1.3em;height:1.3em}
+
+.sailorRename{color:#ffe5a0;background:#071626;border:1px solid var(--ui-line-soft);max-width:92vw;padding:16px}.sailorRename input{width:10em;font-size:16px}.sailorRename::backdrop{background:#020a1266}
 body.observing #stage > :not(#game){visibility:hidden!important}
 #scopeView{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;
   margin:0;padding:0;border:none;background:transparent;color:#edf6ff;touch-action:none}
@@ -4780,6 +4782,7 @@ function save(){
     hasSeaCoordinates();
     markSeaTrail(boat);
     localStorage.setItem(SAVE_KEY, JSON.stringify({
+      profiles:saveProfiles(),
       mapVersion:savedMap.version,
       seaTrail:btoa(String.fromCharCode(...seaTrail)),
       res: state.res, up: state.up, items: state.items, gear: state.gear,
@@ -5026,6 +5029,7 @@ function load(){
       if(Number.isInteger(idx) && idx>0 && idx<activeCrew() && Number.isFinite(left) && left>0)
         state.battleWounds[idx]=Math.min(left,BATTLE_RECOVERY);
     }
+    loadProfiles(d.profiles);
     if(d.isl?.some(r=>Array.isArray(r.garrisonPosts))){
       syncGarrisonRoster();
       islands.forEach((o,i)=>{
@@ -7560,6 +7564,77 @@ function reelCrate(dt){
   releaseLasso();
   return true;
 }
+function nameRandom(){return crypto.getRandomValues(new Uint32Array(1))[0]/4294967296}
+const sailorNames=`约翰 强尼 本 杰克 汤姆 亨利 乔治 威廉 查理 亚瑟
+奥利弗 哈利 诺亚 伊森 利亚姆 卢卡斯 詹姆斯 马克 保罗 彼得
+安德鲁 山姆 罗伯特 艾伦 丹尼尔 安东尼 迈克 大卫 罗伊 莱昂
+杰森 戴维斯 泰勒 贝克 雷恩 雷克斯 埃里克 菲利普 索尔 马丁
+尼克 奥斯卡 维克多 埃文 西蒙 布鲁诺 罗宾 路易 弗兰克 鲁本
+艾米 莉莉 安娜 艾玛 露西 苏珊 琳达 贝拉 莉亚 罗莎
+凯特 艾薇 梅格 玛丽 莎拉 米娅 佐伊 夏洛特 海伦 黛西
+凯文 卡尔 布莱恩 艾迪 加文 阿尔文 雨果 科林 里奥 亚当
+克里斯 吉姆 比利 洛克 帕克 迪伦 乔伊 奥托 费恩 康纳
+梅森 卢克 杰夫 布鲁斯 格雷 艾克 安迪 兰斯 温迪 伊娃`.split(/\s+/);
+let mainProfiles=[null], fallenNames=new Set();
+
+function crewProfiles(){
+  return mainProfiles.concat(...islands.filter(o=>o.garrison).map(o=>o.profiles||[]));
+}
+function chooseSailorName(look,used,roll=nameRandom()){
+  const dead=[...fallenNames].filter(n=>!used.has(n));
+  const pick=list=>list[Math.floor(nameRandom()*list.length)];
+  if(dead.length&&roll<.25)return pick(dead);
+  if(roll>=.25&&roll<.30&&!used.has('王泽涛'))return '王泽涛';
+  if(look.hair===3&&roll>=.30&&roll<.80&&!used.has('迪奥·不懒惰'))return '迪奥·不懒惰';
+  const free=sailorNames.filter(n=>!used.has(n));
+  const fresh=free.filter(n=>!fallenNames.has(n));
+  return pick(fresh.length?fresh:free);
+}
+function ensureProfiles(){
+  mainProfiles.length=Math.max(1,activeCrew());
+  const lists=[mainProfiles];
+  for(const o of islands)if(o.garrison){
+    o.profiles??=[];
+    o.profiles.length=o.garrison;
+    lists.push(o.profiles);
+  }
+  const used=new Set([state.captainName]);
+  for(const list of lists)for(const p of list)if(p){
+    if(used.has(p.name))p.name='';
+    if(p.name)used.add(p.name);
+  }
+  for(const list of lists)for(let i=list===mainProfiles?1:0;i<list.length;i++){
+    const p=list[i]??={seed:nameRandom()};
+    p.look??=createSailorLook(p.seed);
+    if(!p.name){
+      p.name=chooseSailorName(p.look,used);
+      used.add(p.name);
+    }
+  }
+}
+function bindProfile(c,p){
+  c.profile=p;
+  c.look=p.look;
+  Object.defineProperty(c,'name',{get:()=>p.name,configurable:true});
+}
+function loseProfile(i,o){
+  if(!o&&i<=0)return;
+  const [p]=(o?o.profiles:mainProfiles)?.splice(i,1)||[];
+  if(p?.name)fallenNames.add(p.name);
+}
+function saveProfiles(){
+  ensureProfiles();
+  const pack=list=>list.map(p=>p&&{name:p.name,seed:p.seed});
+  return {main:pack(mainProfiles),guards:islands.map(o=>o.garrison?pack(o.profiles):null),dead:[...fallenNames]};
+}
+function loadProfiles(data){
+  const read=list=>Array.isArray(list)?list.map(p=>Number.isFinite(p?.seed)?{name:sanitizeCaptainName(p.name),seed:p.seed}:null):[];
+  mainProfiles=read(data?.main);
+  mainProfiles[0]=null;
+  islands.forEach((o,i)=>o.profiles=read(data?.guards?.[i]));
+  fallenNames=new Set(Array.isArray(data?.dead)?data.dead.map(sanitizeCaptainName).filter(Boolean):[]);
+  ensureProfiles();
+}
 // 船一靠岸，船员直接出现在岛上；上下船过渡不让人物走到海面上。
 function crewSpawnSpot(o, idx){
   if(!o) return {x:boat.x, y:boat.y};
@@ -7568,6 +7643,7 @@ function crewSpawnSpot(o, idx){
 }
 function spawnCrew(){
   rescueCaptain(); // 保底：船上不能没人
+  ensureProfiles();
   crew.length = 0;
   const n = activeCrew(); // 不限船上人数，升多少人上多少人
   const o = state.docked;
@@ -7579,24 +7655,25 @@ function spawnCrew(){
                hp: CREW_HP, atkT: 0, target: null, hidden: false,
                isCaptain: isCap, aboard: false};
     if(isCap) initCaptainAshore(c, o);
-    else c.look=createSailorLook(c.phase);
+    else bindProfile(c,mainProfiles[i]);
     c.hp = crewMaxHp(c);
     if(!isCap && !applyBattleWound(c)) newShoreTarget(c);
     crew.push(c);
   }
   updateCaptainRest(0);
 }
-function appendAboardCrew(look){
+function appendAboardCrew(){
   if(!state.docked||crew.length>=activeCrew())return;
+  if(!mainProfiles[crew.length])ensureProfiles();
   const i=crew.length,isCap=i===0,o=state.docked;
   const spawn=!isCap?crewSpawnSpot(o,i):{x:boat.x,y:boat.y};
   const c={x:spawn.x,y:spawn.y,st:'shore',tx:0,ty:0,t:0,carry:null,pick:null,delay:0.4,
     idx:i,phase:rnd(0,6),hp:CREW_HP,atkT:0,target:null,hidden:false,isCaptain:isCap,aboard:false};
   if(isCap) initCaptainAshore(c, o);
-  else c.look=look ?? createSailorLook(c.phase);
+  else bindProfile(c,mainProfiles[i]);
   c.hp=crewMaxHp(c);if(!isCap && !applyBattleWound(c))newShoreTarget(c);crew.push(c);
 }
-function syncMainCrewRoster(returningLook){
+function syncMainCrewRoster(returningProfile){
   if(!state.docked)return;
   const n=activeCrew();
   while(crew.length>n){
@@ -7604,7 +7681,10 @@ function syncMainCrewRoster(returningLook){
     if(i<0)break;
     crew.splice(i,1);
   }
-  while(crew.length<n)appendAboardCrew(crew.length===n-1 ? returningLook : undefined);
+  mainProfiles=crew.map(c=>c.profile||null);
+  if(returningProfile)mainProfiles.push(returningProfile);
+  ensureProfiles();
+  while(crew.length<n)appendAboardCrew();
   // 调派健康船员后，战伤随本人移动，不能传给顶上来的替补。
   const wounds={};
   for(let i=0;i<crew.length;i++){
@@ -8554,7 +8634,7 @@ function killCrewInCombat(c, source){
   }
   const gIsland = islands.find(o=>o.garrisonCrew&&o.garrisonCrew.indexOf(c)>=0);
   if(gIsland){
-    const gi=gIsland.garrisonCrew.indexOf(c);gIsland.garrisonCrew.splice(gi,1);
+    const gi=gIsland.garrisonCrew.indexOf(c);loseProfile(gi,gIsland);gIsland.garrisonCrew.splice(gi,1);
     gIsland.garrison=Math.max(0,gIsland.garrison-1);
     state.stats.crewLost=(state.stats.crewLost||0)+1;crewDied(1);
     toast('☠ '+gIsland.name+' 一名驻守船员战死，剩余 '+gIsland.garrison+' 人');
@@ -8562,6 +8642,7 @@ function killCrewInCombat(c, source){
   }
   const i = crew.indexOf(c);
   if(i < 0) return;
+  loseProfile(i);
   crew.splice(i,1);
   state.stats.crewLost = (state.stats.crewLost || 0) + 1;
   crewDied(1);
@@ -9851,6 +9932,7 @@ function updateBattleWounds(dt){
   }
 }
 function removeBattleMember(idx,team){
+  loseProfile(idx);
   // 在同一次压缩中保留幸存者的配装、岗位和计时。空出的末槽照旧保留，不入库、不掉落。
   const last=crewCount()-1;
   for(const slots of [state.equip,state.roles,state.battleWounds]){
@@ -10932,6 +11014,7 @@ function strike(){
       if(stormDeaths < 1 && Math.random() < 0.02 && state.up.crew > 1){
         // 单场雷暴最多劈死1人
         stormDeaths++;
+        loseProfile(c.idx);
         crewDied(1);
         spawnCrew();
         banner('⚡ 闪电夺走了一名船员！有空住房与补给时可迎来新居民');
@@ -12003,7 +12086,8 @@ function updateGarrisonRepairs(o,dt){
   toast('🔧 '+o.name+'的'+BUILDINGS[b.type].name+'已修满 · '+materials);
 }
 // ================= 驻守分工 =================
-function syncGarrisonRoster(transfer){
+function syncGarrisonRoster(){
+  if(islands.some(o=>o.garrison && o.profiles?.length!==o.garrison))ensureProfiles();
   for(const o of islands){
     if(o.garrison>0)o.known=true;
     if(!o.garrisonCrew)o.garrisonCrew=[];
@@ -12015,7 +12099,7 @@ function syncGarrisonRoster(transfer){
       o.garrisonCrew.push({x:homeSpot.x,y:homeSpot.y,tx:px,ty:py,t:rnd(0,3),seed:rnd(0,10),working:false,
         st:'work',hp:20,atkT:0,target:null,idx:0,delay:0,hidden:false,aboard:false});
       const g=o.garrisonCrew.at(-1);
-      g.look=(transfer?.island===o && transfer.look) || createSailorLook(g.seed);
+      bindProfile(g,o.profiles[localIdx]);
     }
     if(o.garrisonCrew.length>o.garrison)o.garrisonCrew.length=o.garrison;
     if(!o.garrisonCrew.length) continue;
@@ -12368,8 +12452,10 @@ function leaveGarrison(){
   if(!member){ banner('暂无可调派的船员'); return; }
   deliverGathered(member);
   crew.splice(crew.indexOf(member),1);
+  mainProfiles.splice(member.idx,1);
+  (o.profiles??=[]).push(member.profile);
   o.garrison++;
-  syncGarrisonRoster({island:o,look:member.look});syncMainCrewRoster();
+  syncGarrisonRoster();syncMainCrewRoster();
   const g=o.garrisonCrew.at(-1);
   const start=insideIsland(o,member.x,member.y) ? member : crewLanding(o);
   g.x=start.x; g.y=start.y;
@@ -12379,9 +12465,9 @@ function leaveGarrison(){
 function withdrawGarrison(){
   const o = state.docked;
   if(!o || o.garrison <= 0) return;
-  const look=o.garrisonCrew.at(-1)?.look;
+  const profile=o.profiles.pop();
   o.garrison--;
-  syncGarrisonRoster();syncMainCrewRoster(look);
+  syncGarrisonRoster();syncMainCrewRoster(profile);
   save(); updateDockPanel(); updateHUD();
 }
 
@@ -19361,6 +19447,39 @@ function closeTopLayerByEsc(){
   return true;
 }
 panelManager.init();
+function renameSailorButton(i){
+  return '<button class="btnMini" data-sailor="'+i+'">改名</button>';
+}
+function bindSailorRename(root){
+  root.querySelectorAll('[data-sailor]').forEach(b=>b.onclick=()=>{
+    const profile=crewProfiles()[+b.dataset.sailor];
+    if(!profile)return;
+    const dialog=document.createElement('dialog');
+    dialog.className='sailorRename';
+    dialog.innerHTML='<form method="dialog"><label>船员姓名 <input maxlength="12" required></label> <button>确定</button> <button type="button">取消</button></form>';
+    const input=dialog.querySelector('input');
+    input.value=profile.name;
+    input.oninput=()=>input.setCustomValidity('');
+    dialog.querySelector('[type=button]').onclick=()=>dialog.close();
+    dialog.onclose=()=>dialog.remove();
+    dialog.firstChild.onsubmit=e=>{
+      const name=sanitizeCaptainName(input.value);
+      if(!name||name===state.captainName||crewProfiles().some(p=>p&&p!==profile&&p.name===name)){
+        e.preventDefault();
+        input.setCustomValidity('请输入未被使用的姓名');
+        input.reportValidity();
+        return;
+      }
+      profile.name=name;
+      save();
+      renderGearPanel(true);
+      if(root!==$('gearPanel'))renderGarrisonPanel();
+    };
+    document.body.append(dialog);
+    dialog.showModal();
+    input.select();
+  });
+}
 const garrisonPortraits=new Map();
 function garrisonPortrait(idx){
   const scarves=['#e8b75f','#f08464','#70cabe','#88bafa'];
@@ -19416,7 +19535,7 @@ function renderGarrisonPanel(){
       const post=g.repair?.building || g.post || g.assignment;
       const duty=o.pirateBase?"":posts[o.buildings.indexOf(post)] || (g.patrol?'巡逻':'');
       return '<div class="card compactCard" data-guard="'+i+'"><div class="cardArt">'+garrisonPortrait(g.idx)+'</div>'+
-        '<div class="compactSummary"><strong class="cardTitle">船员 '+(g.idx+1)+'</strong><span class="tag ok">'+garrisonDuty(g)+'</span>'+
+        '<div class="compactSummary"><strong class="cardTitle">'+escapeCaptainHtml(g.name)+'</strong>'+renameSailorButton(g.idx)+'<span class="tag ok">'+garrisonDuty(g)+'</span>'+
         (duty && duty!==garrisonDuty(g)?'<span class="lvTag">'+duty+'</span>':'')+
         '<div class="chips"><span class="chip">攻击 '+crewAtk(g)+'</span><span class="chip">生命 '+Math.ceil(g.hp)+' / '+crewMaxHp(g)+'</span><span class="chip">护甲 '+crewDefense(g)+'</span></div></div>'+
         '<div class="guardControls">'+
@@ -19426,6 +19545,7 @@ function renderGarrisonPanel(){
         '</select></label>')+
         slotRow(g,'weapon','武器')+slotRow(g,'armor','护甲')+'</div></div>';
     }).join(''));
+  bindSailorRename(list);
   list.querySelectorAll('[data-guard]').forEach(row=>{
     const g=o.garrisonCrew[+row.dataset.guard];
     if(!o.pirateBase) row.querySelector('[data-gpost]').onchange=({target})=>{
@@ -19450,10 +19570,13 @@ function refreshShipGearPanel(){
   panel.scrollTop=scroll;
 }
 function renderGearPanel(force){
+  ensureProfiles();
+  const profiles=crewProfiles();
+  const sailorLabel=i=>profiles[i]?escapeCaptainHtml(profiles[i].name):'船员 '+(i+1);
   const posts=crewAssignments();
   const sig = JSON.stringify(state.items) + itemSlots() + JSON.stringify(state.gear) + JSON.stringify(state.equip) +
     JSON.stringify(state.shipGear) + JSON.stringify(state.shipEquip) +
-    state.up.crew + totalGarrison() + ships.length + state.up.tools + JSON.stringify(state.roles) + hasTech('tactics') + '|' + state.captainName + JSON.stringify(posts);
+    state.up.crew + totalGarrison() + ships.length + state.up.tools + JSON.stringify(state.roles) + hasTech('tactics') + '|' + state.captainName + JSON.stringify(posts)+JSON.stringify(profiles.map(p=>p?.name));
   if(!force && $('gearPanel')._uiPointerDown) return;
   if(!force && sig === gearSig) return;
   gearSig = sig;
@@ -19467,10 +19590,10 @@ function renderGearPanel(force){
     const e = state.equip[i] || {};
     const w = e.weapon, a = e.armor;
     crewRows += '<div class="crewRow">' +
-      '<div class="crewLine1"><b>' + (i === 0 ? escapeCaptainHtml(captainDisplayName()) : '船员 ' + (i+1)) + '</b> · '+powerLabel(i)+(top.includes(i)?' · 接舷':'')+
+      '<div class="crewLine1"><b>' + (i === 0 ? escapeCaptainHtml(captainDisplayName()) : sailorLabel(i)) + '</b> · '+powerLabel(i)+(top.includes(i)?' · 接舷':'')+
         ' · 攻击 ' + crewAtk({idx:i}) +
         ' · 生命 ' + crewMaxHp({idx:i}) +
-        ' · 护甲 ' + crewDefense({idx:i}) + (w ? ' · ⚔战斗型' : '') + (i === 0 ? ' <button class="btnMini" data-renamecap="1" title="给船长改名字">改名</button>' : '') + '</div>' +
+        ' · 护甲 ' + crewDefense({idx:i}) + (w ? ' · ⚔战斗型' : '') + (i === 0 ? ' <button class="btnMini" data-renamecap="1" title="给船长改名字">改名</button>' : profiles[i]?renameSailorButton(i):'') + '</div>' +
       '<div class="crewLine2">武器：' + gearName(w) + ' · 护甲：' + gearName(a) +
         (w ? ' <button class="btnMini" data-unequip="' + i + ':weapon">卸下武器</button>' : '') +
         (a ? ' <button class="btnMini" data-unequip="' + i + ':armor">卸下护甲</button>' : '') +
@@ -19483,7 +19606,7 @@ function renderGearPanel(force){
     if(+sel.value<n)manual.set(sel.dataset.eqsel,sel.value);
   }
   const crewOptions = Array.from({length: n}, (_, i) =>
-    '<option value="' + i + '">' + (i === 0 ? escapeCaptainHtml(captainDisplayName()) : '船员' + (i+1)) + ' · '+powerLabel(i)+'</option>').join('');
+    '<option value="' + i + '">' + (i === 0 ? escapeCaptainHtml(captainDisplayName()) : sailorLabel(i)) + ' · '+powerLabel(i)+'</option>').join('');
   const cards = state.gear.map(g => {
     const r = RARITIES[g.rarity];
     return '<div class="gearCard' + (r.glow ? ' glow' : '') + '" style="--rar:' + r.color + '">' +
@@ -19598,6 +19721,7 @@ function renderGearPanel(force){
     const parts = b.dataset.unequip.split(':');
     unequipGear(+parts[0], parts[1]);
   });
+  bindSailorRename($('gearPanel'));
   $('gearPanel').querySelectorAll('button[data-renamecap]').forEach(b => b.onclick = () => openCaptainNameModal(true));
   $('gearPanel').querySelectorAll('select[data-role]').forEach(s=>s.onchange=()=>{state.roles[s.dataset.role]=s.value;save();renderGearPanel(true);if(state.docked)syncMainCrewRoster()});
   $('gearClose').onclick = () => toggleGearPanel();

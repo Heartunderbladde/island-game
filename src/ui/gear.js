@@ -1,3 +1,36 @@
+function renameSailorButton(i){
+  return '<button class="btnMini" data-sailor="'+i+'">改名</button>';
+}
+function bindSailorRename(root){
+  root.querySelectorAll('[data-sailor]').forEach(b=>b.onclick=()=>{
+    const profile=crewProfiles()[+b.dataset.sailor];
+    if(!profile)return;
+    const dialog=document.createElement('dialog');
+    dialog.className='sailorRename';
+    dialog.innerHTML='<form method="dialog"><label>船员姓名 <input maxlength="12" required></label> <button>确定</button> <button type="button">取消</button></form>';
+    const input=dialog.querySelector('input');
+    input.value=profile.name;
+    input.oninput=()=>input.setCustomValidity('');
+    dialog.querySelector('[type=button]').onclick=()=>dialog.close();
+    dialog.onclose=()=>dialog.remove();
+    dialog.firstChild.onsubmit=e=>{
+      const name=sanitizeCaptainName(input.value);
+      if(!name||name===state.captainName||crewProfiles().some(p=>p&&p!==profile&&p.name===name)){
+        e.preventDefault();
+        input.setCustomValidity('请输入未被使用的姓名');
+        input.reportValidity();
+        return;
+      }
+      profile.name=name;
+      save();
+      renderGearPanel(true);
+      if(root!==$('gearPanel'))renderGarrisonPanel();
+    };
+    document.body.append(dialog);
+    dialog.showModal();
+    input.select();
+  });
+}
 const garrisonPortraits=new Map();
 function garrisonPortrait(idx){
   const scarves=['#e8b75f','#f08464','#70cabe','#88bafa'];
@@ -53,7 +86,7 @@ function renderGarrisonPanel(){
       const post=g.repair?.building || g.post || g.assignment;
       const duty=o.pirateBase?"":posts[o.buildings.indexOf(post)] || (g.patrol?'巡逻':'');
       return '<div class="card compactCard" data-guard="'+i+'"><div class="cardArt">'+garrisonPortrait(g.idx)+'</div>'+
-        '<div class="compactSummary"><strong class="cardTitle">船员 '+(g.idx+1)+'</strong><span class="tag ok">'+garrisonDuty(g)+'</span>'+
+        '<div class="compactSummary"><strong class="cardTitle">'+escapeCaptainHtml(g.name)+'</strong>'+renameSailorButton(g.idx)+'<span class="tag ok">'+garrisonDuty(g)+'</span>'+
         (duty && duty!==garrisonDuty(g)?'<span class="lvTag">'+duty+'</span>':'')+
         '<div class="chips"><span class="chip">攻击 '+crewAtk(g)+'</span><span class="chip">生命 '+Math.ceil(g.hp)+' / '+crewMaxHp(g)+'</span><span class="chip">护甲 '+crewDefense(g)+'</span></div></div>'+
         '<div class="guardControls">'+
@@ -63,6 +96,7 @@ function renderGarrisonPanel(){
         '</select></label>')+
         slotRow(g,'weapon','武器')+slotRow(g,'armor','护甲')+'</div></div>';
     }).join(''));
+  bindSailorRename(list);
   list.querySelectorAll('[data-guard]').forEach(row=>{
     const g=o.garrisonCrew[+row.dataset.guard];
     if(!o.pirateBase) row.querySelector('[data-gpost]').onchange=({target})=>{
@@ -87,10 +121,13 @@ function refreshShipGearPanel(){
   panel.scrollTop=scroll;
 }
 function renderGearPanel(force){
+  ensureProfiles();
+  const profiles=crewProfiles();
+  const sailorLabel=i=>profiles[i]?escapeCaptainHtml(profiles[i].name):'船员 '+(i+1);
   const posts=crewAssignments();
   const sig = JSON.stringify(state.items) + itemSlots() + JSON.stringify(state.gear) + JSON.stringify(state.equip) +
     JSON.stringify(state.shipGear) + JSON.stringify(state.shipEquip) +
-    state.up.crew + totalGarrison() + ships.length + state.up.tools + JSON.stringify(state.roles) + hasTech('tactics') + '|' + state.captainName + JSON.stringify(posts);
+    state.up.crew + totalGarrison() + ships.length + state.up.tools + JSON.stringify(state.roles) + hasTech('tactics') + '|' + state.captainName + JSON.stringify(posts)+JSON.stringify(profiles.map(p=>p?.name));
   if(!force && $('gearPanel')._uiPointerDown) return;
   if(!force && sig === gearSig) return;
   gearSig = sig;
@@ -104,10 +141,10 @@ function renderGearPanel(force){
     const e = state.equip[i] || {};
     const w = e.weapon, a = e.armor;
     crewRows += '<div class="crewRow">' +
-      '<div class="crewLine1"><b>' + (i === 0 ? escapeCaptainHtml(captainDisplayName()) : '船员 ' + (i+1)) + '</b> · '+powerLabel(i)+(top.includes(i)?' · 接舷':'')+
+      '<div class="crewLine1"><b>' + (i === 0 ? escapeCaptainHtml(captainDisplayName()) : sailorLabel(i)) + '</b> · '+powerLabel(i)+(top.includes(i)?' · 接舷':'')+
         ' · 攻击 ' + crewAtk({idx:i}) +
         ' · 生命 ' + crewMaxHp({idx:i}) +
-        ' · 护甲 ' + crewDefense({idx:i}) + (w ? ' · ⚔战斗型' : '') + (i === 0 ? ' <button class="btnMini" data-renamecap="1" title="给船长改名字">改名</button>' : '') + '</div>' +
+        ' · 护甲 ' + crewDefense({idx:i}) + (w ? ' · ⚔战斗型' : '') + (i === 0 ? ' <button class="btnMini" data-renamecap="1" title="给船长改名字">改名</button>' : profiles[i]?renameSailorButton(i):'') + '</div>' +
       '<div class="crewLine2">武器：' + gearName(w) + ' · 护甲：' + gearName(a) +
         (w ? ' <button class="btnMini" data-unequip="' + i + ':weapon">卸下武器</button>' : '') +
         (a ? ' <button class="btnMini" data-unequip="' + i + ':armor">卸下护甲</button>' : '') +
@@ -120,7 +157,7 @@ function renderGearPanel(force){
     if(+sel.value<n)manual.set(sel.dataset.eqsel,sel.value);
   }
   const crewOptions = Array.from({length: n}, (_, i) =>
-    '<option value="' + i + '">' + (i === 0 ? escapeCaptainHtml(captainDisplayName()) : '船员' + (i+1)) + ' · '+powerLabel(i)+'</option>').join('');
+    '<option value="' + i + '">' + (i === 0 ? escapeCaptainHtml(captainDisplayName()) : sailorLabel(i)) + ' · '+powerLabel(i)+'</option>').join('');
   const cards = state.gear.map(g => {
     const r = RARITIES[g.rarity];
     return '<div class="gearCard' + (r.glow ? ' glow' : '') + '" style="--rar:' + r.color + '">' +
@@ -235,6 +272,7 @@ function renderGearPanel(force){
     const parts = b.dataset.unequip.split(':');
     unequipGear(+parts[0], parts[1]);
   });
+  bindSailorRename($('gearPanel'));
   $('gearPanel').querySelectorAll('button[data-renamecap]').forEach(b => b.onclick = () => openCaptainNameModal(true));
   $('gearPanel').querySelectorAll('select[data-role]').forEach(s=>s.onchange=()=>{state.roles[s.dataset.role]=s.value;save();renderGearPanel(true);if(state.docked)syncMainCrewRoster()});
   $('gearClose').onclick = () => toggleGearPanel();

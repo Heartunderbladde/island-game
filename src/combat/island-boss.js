@@ -143,7 +143,7 @@ function killCrewInCombat(c, source){
   }
   const gIsland = islands.find(o=>o.garrisonCrew&&o.garrisonCrew.indexOf(c)>=0);
   if(gIsland){
-    const gi=gIsland.garrisonCrew.indexOf(c);gIsland.garrisonCrew.splice(gi,1);
+    const gi=gIsland.garrisonCrew.indexOf(c);loseProfile(gi,gIsland);gIsland.garrisonCrew.splice(gi,1);
     gIsland.garrison=Math.max(0,gIsland.garrison-1);
     state.stats.crewLost=(state.stats.crewLost||0)+1;crewDied(1);
     toast('☠ '+gIsland.name+' 一名驻守船员战死，剩余 '+gIsland.garrison+' 人');
@@ -151,6 +151,7 @@ function killCrewInCombat(c, source){
   }
   const i = crew.indexOf(c);
   if(i < 0) return;
+  loseProfile(i);
   crew.splice(i,1);
   state.stats.crewLost = (state.stats.crewLost || 0) + 1;
   crewDied(1);

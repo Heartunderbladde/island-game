@@ -66,6 +66,7 @@ function strike(){
       if(stormDeaths < 1 && Math.random() < 0.02 && state.up.crew > 1){
         // 单场雷暴最多劈死1人
         stormDeaths++;
+        loseProfile(c.idx);
         crewDied(1);
         spawnCrew();
         banner('⚡ 闪电夺走了一名船员！有空住房与补给时可迎来新居民');

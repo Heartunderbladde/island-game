@@ -1,5 +1,6 @@
 // ================= 驻守分工 =================
-function syncGarrisonRoster(transfer){
+function syncGarrisonRoster(){
+  if(islands.some(o=>o.garrison && o.profiles?.length!==o.garrison))ensureProfiles();
   for(const o of islands){
     if(o.garrison>0)o.known=true;
     if(!o.garrisonCrew)o.garrisonCrew=[];
@@ -11,7 +12,7 @@ function syncGarrisonRoster(transfer){
       o.garrisonCrew.push({x:homeSpot.x,y:homeSpot.y,tx:px,ty:py,t:rnd(0,3),seed:rnd(0,10),working:false,
         st:'work',hp:20,atkT:0,target:null,idx:0,delay:0,hidden:false,aboard:false});
       const g=o.garrisonCrew.at(-1);
-      g.look=(transfer?.island===o && transfer.look) || createSailorLook(g.seed);
+      bindProfile(g,o.profiles[localIdx]);
     }
     if(o.garrisonCrew.length>o.garrison)o.garrisonCrew.length=o.garrison;
     if(!o.garrisonCrew.length) continue;
@@ -364,8 +365,10 @@ function leaveGarrison(){
   if(!member){ banner('暂无可调派的船员'); return; }
   deliverGathered(member);
   crew.splice(crew.indexOf(member),1);
+  mainProfiles.splice(member.idx,1);
+  (o.profiles??=[]).push(member.profile);
   o.garrison++;
-  syncGarrisonRoster({island:o,look:member.look});syncMainCrewRoster();
+  syncGarrisonRoster();syncMainCrewRoster();
   const g=o.garrisonCrew.at(-1);
   const start=insideIsland(o,member.x,member.y) ? member : crewLanding(o);
   g.x=start.x; g.y=start.y;
@@ -375,9 +378,9 @@ function leaveGarrison(){
 function withdrawGarrison(){
   const o = state.docked;
   if(!o || o.garrison <= 0) return;
-  const look=o.garrisonCrew.at(-1)?.look;
+  const profile=o.profiles.pop();
   o.garrison--;
-  syncGarrisonRoster();syncMainCrewRoster(look);
+  syncGarrisonRoster();syncMainCrewRoster(profile);
   save(); updateDockPanel(); updateHUD();
 }
 

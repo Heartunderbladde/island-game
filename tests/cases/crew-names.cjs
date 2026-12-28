@@ -1,0 +1,34 @@
+module.exports=async ({p})=>{
+  await p.evaluate(()=>{
+    check(new Set(sailorNames).size===100,'base names');
+    state.up.crew=100;ensureProfiles();
+    check(new Set(mainProfiles.slice(1).map(p=>p.name)).size===99,'unique');
+    const look={hair:3},used=new Set();
+    fallenNames.add('旧友');
+    const rolls=Array.from({length:100},(_,i)=>chooseSailorName(look,used,i/100));
+    for(const [n,k] of [['迪奥·不懒惰',50],['王泽涛',5],['旧友',25]])check(rolls.filter(x=>x===n).length===k,n);
+    const o=startingIsland;
+    Object.assign(boat,islandShorePoint(o,o.x,o.y,12));
+    state.up.crew=6; findNear();toggleDock();
+    const name=crew.at(-1).name;
+    leaveGarrison();check(o.garrisonCrew.at(-1).name===name,'transfer');
+    renderGarrisonPanel();
+    document.querySelector('#garrisonRoster [data-sailor]').click();
+    document.querySelector('.sailorRename[open] input').value='卫兵';
+    document.querySelector('.sailorRename[open] button').click();
+    withdrawGarrison();spawnCrew();check(crew.at(-1).name==='卫兵','renamed guard returns');
+    state.up.crew++;appendAboardCrew();
+    check(crew.at(-1).name&&crew.length===7,'new resident');
+    const lost=crew[2].name,next=crew[3].name;
+    removeBattleMember(2,[]);
+    check(fallenNames.has(lost)&&mainProfiles[2].name===next,'casualty compression');
+    renderGearPanel(true);
+    document.querySelector('[data-sailor="1"]').click();
+    document.querySelector('.sailorRename[open] input').value='新名字';
+    document.querySelector('.sailorRename[open] button').click();
+    check(crew[1].name==='新名字','rename');
+    save();
+  });
+  await p.reload();
+  await p.evaluate(()=>check(mainProfiles[1].name==='新名字'&&fallenNames.has('旧友'),'reload'));
+};
