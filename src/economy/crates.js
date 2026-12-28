@@ -147,8 +147,8 @@ function updateCrates(dt){
           !w.battleWound && !(w.delay>0) && insideIsland(c.shore,w.x,w.y) && Math.hypot(c.x-w.x,c.y-w.y)<12)
       : Math.hypot(c.x-boat.x,c.y-boat.y)<12);
     if(reached){
-      const parts = [];
-      Object.keys(c.loot).forEach(k => { gainRes(k, c.loot[k]); parts.push(RES_CN[k] + '+' + c.loot[k]); });
+      const parts = [], amounts={...c.loot};
+      Object.keys(c.loot).forEach(k => { gainRes(k, c.loot[k]); });
       if(c.item === 'relic'){
         const id = addRelic();
         if(id) parts.push(relicGainText(id));
@@ -156,7 +156,7 @@ function updateCrates(dt){
         const kinds = ['medkit', 'keg', 'fixkit'];
         const kind = kinds[ri(0, 2)];
         if(addItem(kind)) parts.push(kind === 'medkit' ? '💊' : kind === 'keg' ? '💣' : '🔧');
-        else parts.push('木材+5');
+        else { amounts.wood=(amounts.wood||0)+5;  }
       }
       if(c.gear){
         if(addGear(c.gear)){
@@ -165,7 +165,7 @@ function updateCrates(dt){
             sparkBurst(c.x, c.y, RARITIES[c.gear.rarity].color);
             banner('✨ ' + c.name + '开出：' + gearTitle(c.gear));
           }
-        } else parts.push('装备库满→木材+12');
+        } else { amounts.wood=(amounts.wood||0)+12; parts.push('装备库满'); }
       }
       if(c.sgear){
         if(addShipGear(c.sgear)){
@@ -174,9 +174,10 @@ function updateCrates(dt){
             sparkBurst(c.x, c.y, RARITIES[c.sgear.rarity].color);
             banner('✨ ' + c.name + '开出船用装备：' + shipGearTitle(c.sgear));
           }
-        } else parts.push('船用装备库满→木材+12');
+        } else { amounts.wood=(amounts.wood||0)+12; parts.push('船用装备库满'); }
       }
-      floatText(c.x, c.y - 8, '📦 ' + parts.join(' '), '#ffd94a');
+      floatResources(c.x,c.y-8,amounts,'#ffd94a');
+      if(parts.length) floatText(c.x, c.y - 32, '📦 ' + parts.join(' '), '#ffd94a');
       SFX.play('pickup');
       crates.splice(i, 1);
       updateHUD();

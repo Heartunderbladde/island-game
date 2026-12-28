@@ -66,7 +66,7 @@ function searchFortTreasure(o,w,dt){
   if(n>0){
     q.loot[k]-=n;q.left-=n;o.res[k]-=n;
     creditIsland(o,k,n);
-    if(state.docked===o) floatText(w.x,w.y-13,RES_CN[k]+' +'+n,'#ffe5a0');
+    if(state.docked===o) floatResources(w.x,w.y-13,{[k]:n},'#ffe5a0');
   }
   seekFortTreasure(o,w);
 }

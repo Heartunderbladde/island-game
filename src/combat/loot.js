@@ -16,7 +16,7 @@ function collectPickup(pk){
   SFX.play('pickup');
   if(pk.kind === 'meat'){
     gainRes('food', pk.amount);
-    floatText(pk.x, pk.y, '食物+' + pk.amount, '#e05a4a');
+    floatResources(pk.x, pk.y, {food:pk.amount}, '#e05a4a');
   } else if(pk.kind === 'relic'){
     const id = addRelic();
     if(id) floatText(pk.x, pk.y, relicGainText(id), '#d8b4fe');
@@ -27,13 +27,13 @@ function collectPickup(pk){
       floatText(pk.x, pk.y-4, gearTitle(g), RARITIES[g.rarity].color);
       banner((RARITIES[g.rarity].glow ? '✨ ' : '') + '获得装备：' + gearTitle(g) + ' · ' + gearStatText(g));
       if(RARITIES[g.rarity].glow) sparkBurst(pk.x, pk.y, RARITIES[g.rarity].color);
-    } else floatText(pk.x, pk.y, '装备库满 → 木材+12', '#8fd3ff');
+    } else { floatText(pk.x,pk.y-20,'装备库满','#8fd3ff'); floatResources(pk.x,pk.y,{wood:12},'#8fd3ff'); }
   } else {
     const kinds = ['medkit', 'keg', 'fixkit'];
     const kind = kinds[ri(0, 2)];
     const icon = kind === 'medkit' ? '💊 药包' : kind === 'keg' ? '💣 火药桶' : '🔧 修理包';
     if(addItem(kind)) floatText(pk.x, pk.y, icon, '#ffd94a');
-    else floatText(pk.x, pk.y, '道具栏满 → 木材+5', '#8fd3ff');
+    else { floatText(pk.x,pk.y-20,'道具栏满','#8fd3ff'); floatResources(pk.x,pk.y,{wood:5},'#8fd3ff'); }
   }
   updateHUD();
 }

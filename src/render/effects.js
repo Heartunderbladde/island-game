@@ -3,8 +3,11 @@ const floaters = [];
 const flashes = [];
 const traces = [];
 const particles = [];
-function floatText(x, y, text, color){
-  const f = {x, y, text, color: color || '#fff', life: 2.6, maxLife: 2.6, el: null};
+function floatResources(x,y,amounts,color){
+  if(Object.keys(amounts).length) floatText(x,y,'',color,amounts);
+}
+function floatText(x, y, text, color, amounts){
+  const f = {x, y, text, amounts, color: color || '#fff', life: 2.6, maxLife: 2.6, el: null};
   floaters.push(f);
   if(floaters.length > 10){
     const old = floaters.shift();
@@ -21,7 +24,16 @@ function syncFloaters(){
       f.el = document.createElement('div');
       f.el.className = 'floatTxt';
       f.el.style.color = f.color;
-      f.el.textContent = f.text;
+      if(f.amounts){
+        f.el.classList.add('resourceFloat');
+        f.el.setAttribute('aria-hidden','true');
+        for(const [key,n] of Object.entries(f.amounts)){
+          const chip=document.createElement('span');
+          chip.innerHTML=portArt[key==='fiber'?'leaf':key];
+          chip.append((n>=0?'+':'')+n);
+          f.el.append(chip);
+        }
+      }else f.el.textContent = f.text;
       layer.appendChild(f.el);
     }
     const sx = (f.x - cam.x) * viewScale * scale;

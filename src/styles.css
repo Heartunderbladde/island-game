@@ -911,3 +911,7 @@ body.inCave #wrap{visibility:hidden}
 .mobile-ui #announcementLayer:not([hidden])~#banner{top:32%}
 
 #chartTip{position:absolute;bottom:48px;left:50%;transform:translateX(-50%);pointer-events:none;background:#071626;color:#ffe5a0;border-left:2px solid #e8c979;padding:5px 8px;font-size:12px;width:max-content;max-width:90%;z-index:3}
+
+.floatTxt.resourceFloat{background:none;border:none;padding:0;box-shadow:none;text-shadow:none;pointer-events:none;display:flex;flex-wrap:wrap;justify-content:center;gap:4px;width:max-content}
+.resourceFloat span{display:flex;align-items:center;white-space:nowrap}
+.resourceFloat .portIcon{width:1.3em;height:1.3em}

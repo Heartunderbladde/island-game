@@ -919,6 +919,10 @@ body.inCave #wrap{visibility:hidden}
 .mobile-ui #announcementLayer:not([hidden])~#banner{top:32%}
 
 #chartTip{position:absolute;bottom:48px;left:50%;transform:translateX(-50%);pointer-events:none;background:#071626;color:#ffe5a0;border-left:2px solid #e8c979;padding:5px 8px;font-size:12px;width:max-content;max-width:90%;z-index:3}
+
+.floatTxt.resourceFloat{background:none;border:none;padding:0;box-shadow:none;text-shadow:none;pointer-events:none;display:flex;flex-wrap:wrap;justify-content:center;gap:4px;width:max-content}
+.resourceFloat span{display:flex;align-items:center;white-space:nowrap}
+.resourceFloat .portIcon{width:1.3em;height:1.3em}
 body.observing #stage > :not(#game){visibility:hidden!important}
 #scopeView{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;
   margin:0;padding:0;border:none;background:transparent;color:#edf6ff;touch-action:none}
@@ -3562,7 +3566,7 @@ function searchFortTreasure(o,w,dt){
   if(n>0){
     q.loot[k]-=n;q.left-=n;o.res[k]-=n;
     creditIsland(o,k,n);
-    if(state.docked===o) floatText(w.x,w.y-13,RES_CN[k]+' +'+n,'#ffe5a0');
+    if(state.docked===o) floatResources(w.x,w.y-13,{[k]:n},'#ffe5a0');
   }
   seekFortTreasure(o,w);
 }
@@ -8150,7 +8154,7 @@ function collectPickup(pk){
   SFX.play('pickup');
   if(pk.kind === 'meat'){
     gainRes('food', pk.amount);
-    floatText(pk.x, pk.y, '食物+' + pk.amount, '#e05a4a');
+    floatResources(pk.x, pk.y, {food:pk.amount}, '#e05a4a');
   } else if(pk.kind === 'relic'){
     const id = addRelic();
     if(id) floatText(pk.x, pk.y, relicGainText(id), '#d8b4fe');
@@ -8161,13 +8165,13 @@ function collectPickup(pk){
       floatText(pk.x, pk.y-4, gearTitle(g), RARITIES[g.rarity].color);
       banner((RARITIES[g.rarity].glow ? '✨ ' : '') + '获得装备：' + gearTitle(g) + ' · ' + gearStatText(g));
       if(RARITIES[g.rarity].glow) sparkBurst(pk.x, pk.y, RARITIES[g.rarity].color);
-    } else floatText(pk.x, pk.y, '装备库满 → 木材+12', '#8fd3ff');
+    } else { floatText(pk.x,pk.y-20,'装备库满','#8fd3ff'); floatResources(pk.x,pk.y,{wood:12},'#8fd3ff'); }
   } else {
     const kinds = ['medkit', 'keg', 'fixkit'];
     const kind = kinds[ri(0, 2)];
     const icon = kind === 'medkit' ? '💊 药包' : kind === 'keg' ? '💣 火药桶' : '🔧 修理包';
     if(addItem(kind)) floatText(pk.x, pk.y, icon, '#ffd94a');
-    else floatText(pk.x, pk.y, '道具栏满 → 木材+5', '#8fd3ff');
+    else { floatText(pk.x,pk.y-20,'道具栏满','#8fd3ff'); floatResources(pk.x,pk.y,{wood:5},'#8fd3ff'); }
   }
   updateHUD();
 }
@@ -11883,8 +11887,8 @@ function updateCrates(dt){
           !w.battleWound && !(w.delay>0) && insideIsland(c.shore,w.x,w.y) && Math.hypot(c.x-w.x,c.y-w.y)<12)
       : Math.hypot(c.x-boat.x,c.y-boat.y)<12);
     if(reached){
-      const parts = [];
-      Object.keys(c.loot).forEach(k => { gainRes(k, c.loot[k]); parts.push(RES_CN[k] + '+' + c.loot[k]); });
+      const parts = [], amounts={...c.loot};
+      Object.keys(c.loot).forEach(k => { gainRes(k, c.loot[k]); });
       if(c.item === 'relic'){
         const id = addRelic();
         if(id) parts.push(relicGainText(id));
@@ -11892,7 +11896,7 @@ function updateCrates(dt){
         const kinds = ['medkit', 'keg', 'fixkit'];
         const kind = kinds[ri(0, 2)];
         if(addItem(kind)) parts.push(kind === 'medkit' ? '💊' : kind === 'keg' ? '💣' : '🔧');
-        else parts.push('木材+5');
+        else { amounts.wood=(amounts.wood||0)+5;  }
       }
       if(c.gear){
         if(addGear(c.gear)){
@@ -11901,7 +11905,7 @@ function updateCrates(dt){
             sparkBurst(c.x, c.y, RARITIES[c.gear.rarity].color);
             banner('✨ ' + c.name + '开出：' + gearTitle(c.gear));
           }
-        } else parts.push('装备库满→木材+12');
+        } else { amounts.wood=(amounts.wood||0)+12; parts.push('装备库满'); }
       }
       if(c.sgear){
         if(addShipGear(c.sgear)){
@@ -11910,9 +11914,10 @@ function updateCrates(dt){
             sparkBurst(c.x, c.y, RARITIES[c.sgear.rarity].color);
             banner('✨ ' + c.name + '开出船用装备：' + shipGearTitle(c.sgear));
           }
-        } else parts.push('船用装备库满→木材+12');
+        } else { amounts.wood=(amounts.wood||0)+12; parts.push('船用装备库满'); }
       }
-      floatText(c.x, c.y - 8, '📦 ' + parts.join(' '), '#ffd94a');
+      floatResources(c.x,c.y-8,amounts,'#ffd94a');
+      if(parts.length) floatText(c.x, c.y - 32, '📦 ' + parts.join(' '), '#ffd94a');
       SFX.play('pickup');
       crates.splice(i, 1);
       updateHUD();
@@ -13537,8 +13542,11 @@ const floaters = [];
 const flashes = [];
 const traces = [];
 const particles = [];
-function floatText(x, y, text, color){
-  const f = {x, y, text, color: color || '#fff', life: 2.6, maxLife: 2.6, el: null};
+function floatResources(x,y,amounts,color){
+  if(Object.keys(amounts).length) floatText(x,y,'',color,amounts);
+}
+function floatText(x, y, text, color, amounts){
+  const f = {x, y, text, amounts, color: color || '#fff', life: 2.6, maxLife: 2.6, el: null};
   floaters.push(f);
   if(floaters.length > 10){
     const old = floaters.shift();
@@ -13555,7 +13563,16 @@ function syncFloaters(){
       f.el = document.createElement('div');
       f.el.className = 'floatTxt';
       f.el.style.color = f.color;
-      f.el.textContent = f.text;
+      if(f.amounts){
+        f.el.classList.add('resourceFloat');
+        f.el.setAttribute('aria-hidden','true');
+        for(const [key,n] of Object.entries(f.amounts)){
+          const chip=document.createElement('span');
+          chip.innerHTML=portArt[key==='fiber'?'leaf':key];
+          chip.append((n>=0?'+':'')+n);
+          f.el.append(chip);
+        }
+      }else f.el.textContent = f.text;
       layer.appendChild(f.el);
     }
     const sx = (f.x - cam.x) * viewScale * scale;
