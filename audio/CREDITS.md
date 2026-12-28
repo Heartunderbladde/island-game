@@ -12,9 +12,9 @@
 
 ## 当前背景音乐
 
-以下四首 MP3 由用户提供，按原文件收录，未剪辑或转码。
+以下六首 MP3 由用户提供，按原文件收录，未剪辑或转码。
 
-- 日常航行（`ukulele`）使用 `B-Chasing-Waves-Full.mp3` 和 `D-Wave-Call-Full.mp3`。
+- 日常航行（`ukulele`）使用 `B-Chasing-Waves-Full.mp3`、`D-Wave-Call-Full.mp3`、`E-Island-Hop-Full.mp3`、`F-Barefoot-Tide-Full.mp3`。
 - 船员围坐营火（`campfire`）使用 `A-Sea-Breeze.mp3` 和 `C-Afterglow.mp3`。
 
 加歌时将文件放入 `audio/`，把路径追加到 `src/audio/media.json` 对应列表。运行 `node scripts/build.mjs` 重建发布页，运行 `node scripts/build.mjs --offline` 将列表中的本地音频内嵌到离线版。

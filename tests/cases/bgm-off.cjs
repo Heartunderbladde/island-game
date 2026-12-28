@@ -30,6 +30,7 @@ module.exports=async({p,run,dock,width,errors})=>{
   await gesture();
   await run(()=>check(SFX.ctx&&SFX.sfxGain,'gesture initialized effects'));
   await run(()=>{
+    check(SFX.media.slots.ukulele.length===4&&SFX.media.slots.campfire.length===2,'music pools');
     check(!LEGACY_BGM_ENABLED&&!legacyRequests.length&&!SFX.devAudio,'legacy daily disabled');
     check(mediaPlays.filter(a=>SFX.media.slots.ukulele.includes(a.getAttribute('src'))&&!a.paused).length===1,
       'one authorized daily track after gesture');

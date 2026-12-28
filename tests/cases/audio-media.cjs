@@ -18,6 +18,7 @@ module.exports=async({run,p,width})=>{
     SFX.setSfx(true);SFX.setMusic(true);
     weather='rain';weatherT=90;bossStormT=0;
     m.update(1);SFX.rainImpact(false);
+    check(SFX.media.slots.ukulele.length===4&&SFX.media.slots.campfire.length===2,'music pools');
     check(!mediaLog.length&&!m.playUkulele(),'cold start');
     Object.assign(m.slots,{waves:['surf'],rainAmbience:['rain'],ukulele:['A','B','C']});
     m.update(1);

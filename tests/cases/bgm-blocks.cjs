@@ -5,8 +5,8 @@ module.exports=async({p,width,run,dock})=>{
     const expected=(list,files)=>offline
       ?list.length>=files.length&&list.every(s=>s.startsWith('data:audio/mpeg;base64,'))
       :files.every(s=>list.includes('audio/'+s+'.mp3'));
-    check(expected(ukulele,['B-Chasing-Waves-Full','D-Wave-Call-Full'])&&
-      expected(campfire,['A-Sea-Breeze','C-Afterglow'])&&new Set([...ukulele,...campfire]).size>=4,'local tracks');
+    check(expected(ukulele,['B-Chasing-Waves-Full','D-Wave-Call-Full','E-Island-Hop-Full','F-Barefoot-Tide-Full'])&&
+      expected(campfire,['A-Sea-Breeze','C-Afterglow'])&&new Set([...ukulele,...campfire]).size===6&&campfire.length===2&&ukulele.length===4,'local tracks');
     window.songs=[];
     const play=HTMLMediaElement.prototype.play;
     HTMLMediaElement.prototype.play=function(){
