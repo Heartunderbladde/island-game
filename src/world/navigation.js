@@ -106,9 +106,13 @@ function computeNavWaypoints(sx, sy, tx, ty){
   }
   return wps;
 }
+// 只让管理界面冻结巡航世界。停靠、战斗和引导仍需推进各自的流程。
+function autoNavPanelPaused(){
+  return !!autoNav && (mobileModalOpen() || guideMenuOpen() || $('cardInfo').open || captainNameModalOpen);
+}
 function autoNavPaused(){
   return !!(state.docked || boarding || over || !story.seen ||
-    upOpen || gearOpen || loreOpen || techOpen || intelOpen ||
+    autoNavPanelPaused() ||
     (!autoNav?.depart && (tutorial.active || state.labGuide?.active)));
 }
 function resolveAutoNavTarget(wx, wy, snapWorldPx, fixedIsland){

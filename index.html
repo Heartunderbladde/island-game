@@ -13605,9 +13605,13 @@ function computeNavWaypoints(sx, sy, tx, ty){
   }
   return wps;
 }
+// 只让管理界面冻结巡航世界。停靠、战斗和引导仍需推进各自的流程。
+function autoNavPanelPaused(){
+  return !!autoNav && (mobileModalOpen() || guideMenuOpen() || $('cardInfo').open || captainNameModalOpen);
+}
 function autoNavPaused(){
   return !!(state.docked || boarding || over || !story.seen ||
-    upOpen || gearOpen || loreOpen || techOpen || intelOpen ||
+    autoNavPanelPaused() ||
     (!autoNav?.depart && (tutorial.active || state.labGuide?.active)));
 }
 function resolveAutoNavTarget(wx, wy, snapWorldPx, fixedIsland){
@@ -22209,7 +22213,8 @@ function loop(ts){
     if(over||boarding||caveRun||!canObserveIsland())endObservation(false);
   }
 
-  scheduleGuides(dt);
+  const cruisePaused=autoNavPanelPaused();
+  scheduleGuides(cruisePaused?0:dt);
   if(over||caveRun||boarding){sealVisit=null;sealButton.hidden=true;sealButton.style.display="none"}
   if(over){
     eventScene=null;
@@ -22233,7 +22238,9 @@ function loop(ts){
     updateBoarding(dt); drawBoarding(t);
     requestAnimationFrame(loop); return;
   }
-  if(gearOpen || $('garrisonPanel').open){ // 管理配装时暂停世界，保留面板交互
+  // last 已逐帧更新，关闭最后一个面板时不会补算暂停时长。
+  if(cruisePaused || gearOpen || $('garrisonPanel').open){
+    if(cruisePaused)updateAutoNavHud();
     requestAnimationFrame(loop);
     return;
   }

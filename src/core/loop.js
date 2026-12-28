@@ -12,7 +12,8 @@ function loop(ts){
     if(over||boarding||caveRun||!canObserveIsland())endObservation(false);
   }
 
-  scheduleGuides(dt);
+  const cruisePaused=autoNavPanelPaused();
+  scheduleGuides(cruisePaused?0:dt);
   if(over||caveRun||boarding){sealVisit=null;sealButton.hidden=true;sealButton.style.display="none"}
   if(over){
     eventScene=null;
@@ -36,7 +37,9 @@ function loop(ts){
     updateBoarding(dt); drawBoarding(t);
     requestAnimationFrame(loop); return;
   }
-  if(gearOpen || $('garrisonPanel').open){ // 管理配装时暂停世界，保留面板交互
+  // last 已逐帧更新，关闭最后一个面板时不会补算暂停时长。
+  if(cruisePaused || gearOpen || $('garrisonPanel').open){
+    if(cruisePaused)updateAutoNavHud();
     requestAnimationFrame(loop);
     return;
   }
