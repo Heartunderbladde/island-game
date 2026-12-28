@@ -199,6 +199,7 @@ function openBigMap(restore=false){
   drawBigMap();
 }
 function closeBigMap(){
+  clearChartTip();
   hideChartBuildings();
   chart.drag=null;
   $('bigMap').close();
@@ -320,6 +321,7 @@ function drawBigMap(t=performance.now()/1000){
   $('chartScale').textContent=chart.zoom+'×';
   $('chartOut').disabled=chart.zoom===1;
   $('chartIn').disabled=chart.zoom===4;
+  if(canObserveIsland())clearChartTip();
   const hint=canObserveIsland()?'点岛实时观测':'二级望远镜可观测';
   const o=chart.selected;
   const text=o?.known?o.name+' · X '+Math.round(o.x)+'  Y '+Math.round(o.y)+' · '+hint:
@@ -375,7 +377,18 @@ chartCanvas.addEventListener('wheel',e=>{
   e.preventDefault();e.stopPropagation();
   chartZoom(chart.zoom-Math.sign(e.deltaY),e.clientX,e.clientY);
 },{passive:false});
+let chartTipTimer;
+function clearChartTip(){
+  clearTimeout(chartTipTimer);
+  chartTipTimer=null;
+  $('chartTip').hidden=true;
+}
 function chartChoose(o){
+  if(!o?.known||o===state.docked||canObserveIsland())clearChartTip();
+  else if(!chartTipTimer){
+    $('chartTip').hidden=false;
+    chartTipTimer=setTimeout(clearChartTip,2200);
+  }
   chart.selected=o?.known?o:null;
   if(!chart.selected||!startObservation(islands.indexOf(o)))drawBigMap();
 }

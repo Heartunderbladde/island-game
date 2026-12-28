@@ -917,6 +917,8 @@ body.inCave #wrap{visibility:hidden}
 #centerTitle strong{display:block;color:var(--ui-brass);font-size:clamp(27px,4.2vw,64px);letter-spacing:.08em}
 #centerTitle span{font-size:clamp(16px,1.85vw,28px);color:#edf6ff}
 .mobile-ui #announcementLayer:not([hidden])~#banner{top:32%}
+
+#chartTip{position:absolute;bottom:48px;left:50%;transform:translateX(-50%);pointer-events:none;background:#071626;color:#ffe5a0;border-left:2px solid #e8c979;padding:5px 8px;font-size:12px;width:max-content;max-width:90%;z-index:3}
 body.observing #stage > :not(#game){visibility:hidden!important}
 #scopeView{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;
   margin:0;padding:0;border:none;background:transparent;color:#edf6ff;touch-action:none}
@@ -1062,6 +1064,7 @@ body.observing #stage > :not(#game){visibility:hidden!important}
   <canvas id="chartCanvas" tabindex="0" aria-label="已开图岛屿，方向键选岛，回车确认"></canvas>
   <div id="chartBuildings" role="tooltip" hidden></div>
   <div id="chartLegend"><span>自动航行</span><span>货船航线</span><span id="chartScale" class="num"></span></div>
+  <div hidden id="chartTip" role="status">获得2级望远镜后可远程查看岛屿情况</div>
   <div id="chartInfo" aria-live="polite"></div>
 </dialog>
 <dialog id="scopeView" aria-labelledby="scopeName">
@@ -19830,6 +19833,7 @@ function openBigMap(restore=false){
   drawBigMap();
 }
 function closeBigMap(){
+  clearChartTip();
   hideChartBuildings();
   chart.drag=null;
   $('bigMap').close();
@@ -19951,6 +19955,7 @@ function drawBigMap(t=performance.now()/1000){
   $('chartScale').textContent=chart.zoom+'×';
   $('chartOut').disabled=chart.zoom===1;
   $('chartIn').disabled=chart.zoom===4;
+  if(canObserveIsland())clearChartTip();
   const hint=canObserveIsland()?'点岛实时观测':'二级望远镜可观测';
   const o=chart.selected;
   const text=o?.known?o.name+' · X '+Math.round(o.x)+'  Y '+Math.round(o.y)+' · '+hint:
@@ -20006,7 +20011,18 @@ chartCanvas.addEventListener('wheel',e=>{
   e.preventDefault();e.stopPropagation();
   chartZoom(chart.zoom-Math.sign(e.deltaY),e.clientX,e.clientY);
 },{passive:false});
+let chartTipTimer;
+function clearChartTip(){
+  clearTimeout(chartTipTimer);
+  chartTipTimer=null;
+  $('chartTip').hidden=true;
+}
 function chartChoose(o){
+  if(!o?.known||o===state.docked||canObserveIsland())clearChartTip();
+  else if(!chartTipTimer){
+    $('chartTip').hidden=false;
+    chartTipTimer=setTimeout(clearChartTip,2200);
+  }
   chart.selected=o?.known?o:null;
   if(!chart.selected||!startObservation(islands.indexOf(o)))drawBigMap();
 }

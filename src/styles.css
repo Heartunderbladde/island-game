@@ -909,3 +909,5 @@ body.inCave #wrap{visibility:hidden}
 #centerTitle strong{display:block;color:var(--ui-brass);font-size:clamp(27px,4.2vw,64px);letter-spacing:.08em}
 #centerTitle span{font-size:clamp(16px,1.85vw,28px);color:#edf6ff}
 .mobile-ui #announcementLayer:not([hidden])~#banner{top:32%}
+
+#chartTip{position:absolute;bottom:48px;left:50%;transform:translateX(-50%);pointer-events:none;background:#071626;color:#ffe5a0;border-left:2px solid #e8c979;padding:5px 8px;font-size:12px;width:max-content;max-width:90%;z-index:3}
