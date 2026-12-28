@@ -910,7 +910,14 @@ body.inCave #wrap{visibility:hidden}
 #centerTitle span{font-size:clamp(16px,1.85vw,28px);color:#edf6ff}
 .mobile-ui #announcementLayer:not([hidden])~#banner{top:32%}
 
-#chartTip{position:absolute;bottom:48px;left:50%;transform:translateX(-50%);pointer-events:none;background:#071626;color:#ffe5a0;border-left:2px solid #e8c979;padding:5px 8px;font-size:12px;width:max-content;max-width:90%;z-index:3}
+#chartTip{position:absolute;top:max(64px,12%);left:50%;transform:translateX(-50%);pointer-events:none;
+  width:min(23em,94%);padding:9px 14px;background:#071626f5;border:1px solid var(--ui-gold);
+  border-left-width:4px;box-shadow:3px 3px 0 #020a1266;font-size:clamp(16px,2.3vmin,20px);line-height:1.55;z-index:3}
+#chartTip .tutorialHead{font-size:1.15em}
+#chartTip .tutorialHead span{font-size:1.3em}
+#chartTip strong{color:#ffe5a0}
+#chartTipClose{margin-left:auto;min-height:36px;border-color:var(--ui-gold)}
+#chartTipClose:hover,#chartTipClose:focus-visible{background:#255776}
 
 .floatTxt.resourceFloat{background:none;border:none;padding:0;box-shadow:none;text-shadow:none;pointer-events:none;display:flex;flex-wrap:wrap;justify-content:center;gap:4px;width:max-content}
 .resourceFloat span{display:flex;align-items:center;white-space:nowrap}

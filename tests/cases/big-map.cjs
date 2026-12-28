@@ -68,7 +68,7 @@ module.exports=async({p,run,width,shot})=>{
   await p.keyboard.press('w');await p.keyboard.press('Space');await p.keyboard.press('e');
   await run(()=>{
     check(!observation && chart.selected===chartGoal && $('chartInfo').textContent.includes(chartGoal.name) &&
-      $('chartInfo').textContent.includes('二级望远镜') && !state.docked && autoNav && !cannonT,'select and lock');
+      !$('chartTip').hidden && $('chartTip').textContent.includes('2级望远镜') && !state.docked && autoNav && !cannonT,'select and lock');
     Object.assign(state.tech.researched,{telescope:true,telescope2:true});
     check(!startObservation(islands.indexOf(chartGoal)),'need low light');
     state.tech.researched.lowLight=true;

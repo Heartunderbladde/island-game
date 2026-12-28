@@ -200,6 +200,7 @@ function openBigMap(restore=false){
 }
 function closeBigMap(){
   clearChartTip();
+  chartTipReadyAt=0;
   hideChartBuildings();
   chart.drag=null;
   $('bigMap').close();
@@ -322,10 +323,10 @@ function drawBigMap(t=performance.now()/1000){
   $('chartOut').disabled=chart.zoom===1;
   $('chartIn').disabled=chart.zoom===4;
   if(canObserveIsland())clearChartTip();
-  const hint=canObserveIsland()?'点岛实时观测':'二级望远镜可观测';
+  const hint=canObserveIsland()?'点岛实时观测':'放大后可拖动';
   const o=chart.selected;
   const text=o?.known?o.name+' · X '+Math.round(o.x)+'  Y '+Math.round(o.y)+' · '+hint:
-    (next?'下一岛 · '+next.name+' · '+hint:'点岛查看坐标 · '+hint+' · 放大后可拖动');
+    (next?'下一岛 · '+next.name+' · '+hint:'点岛查看坐标 · '+hint);
   if($('chartInfo').textContent!==text)$('chartInfo').textContent=text;
   chart.lastDraw=t;
   if(chart.hover)showChartBuildings(chart.hover);
@@ -377,17 +378,20 @@ chartCanvas.addEventListener('wheel',e=>{
   e.preventDefault();e.stopPropagation();
   chartZoom(chart.zoom-Math.sign(e.deltaY),e.clientX,e.clientY);
 },{passive:false});
-let chartTipTimer;
+let chartTipTimer,chartTipReadyAt=0;
 function clearChartTip(){
+  if(!chartTipTimer)return;
   clearTimeout(chartTipTimer);
   chartTipTimer=null;
   $('chartTip').hidden=true;
+  chartTipReadyAt=performance.now()+3000;
 }
+$('chartTipClose').onclick=clearChartTip;
 function chartChoose(o){
   if(!o?.known||o===state.docked||canObserveIsland())clearChartTip();
-  else if(!chartTipTimer){
+  else if(!chartTipTimer&&performance.now()>=chartTipReadyAt){
     $('chartTip').hidden=false;
-    chartTipTimer=setTimeout(clearChartTip,2200);
+    chartTipTimer=setTimeout(clearChartTip,5000);
   }
   chart.selected=o?.known?o:null;
   if(!chart.selected||!startObservation(islands.indexOf(o)))drawBigMap();

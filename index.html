@@ -918,7 +918,14 @@ body.inCave #wrap{visibility:hidden}
 #centerTitle span{font-size:clamp(16px,1.85vw,28px);color:#edf6ff}
 .mobile-ui #announcementLayer:not([hidden])~#banner{top:32%}
 
-#chartTip{position:absolute;bottom:48px;left:50%;transform:translateX(-50%);pointer-events:none;background:#071626;color:#ffe5a0;border-left:2px solid #e8c979;padding:5px 8px;font-size:12px;width:max-content;max-width:90%;z-index:3}
+#chartTip{position:absolute;top:max(64px,12%);left:50%;transform:translateX(-50%);pointer-events:none;
+  width:min(23em,94%);padding:9px 14px;background:#071626f5;border:1px solid var(--ui-gold);
+  border-left-width:4px;box-shadow:3px 3px 0 #020a1266;font-size:clamp(16px,2.3vmin,20px);line-height:1.55;z-index:3}
+#chartTip .tutorialHead{font-size:1.15em}
+#chartTip .tutorialHead span{font-size:1.3em}
+#chartTip strong{color:#ffe5a0}
+#chartTipClose{margin-left:auto;min-height:36px;border-color:var(--ui-gold)}
+#chartTipClose:hover,#chartTipClose:focus-visible{background:#255776}
 
 .floatTxt.resourceFloat{background:none;border:none;padding:0;box-shadow:none;text-shadow:none;pointer-events:none;display:flex;flex-wrap:wrap;justify-content:center;gap:4px;width:max-content}
 .resourceFloat span{display:flex;align-items:center;white-space:nowrap}
@@ -1070,7 +1077,10 @@ body.observing #stage > :not(#game){visibility:hidden!important}
   <canvas id="chartCanvas" tabindex="0" aria-label="已开图岛屿，方向键选岛，回车确认"></canvas>
   <div id="chartBuildings" role="tooltip" hidden></div>
   <div id="chartLegend"><span>自动航行</span><span>货船航线</span><span id="chartScale" class="num"></span></div>
-  <div hidden id="chartTip" role="status">获得2级望远镜后可远程查看岛屿情况</div>
+  <div hidden id="chartTip" role="status">
+    <div class="tutorialHead"><span aria-hidden="true">🔭</span>远程观测<button type="button" id="chartTipClose" aria-label="关闭观测提示">知道了</button></div>
+    <div>获得<strong>2级望远镜</strong>后可远程查看岛屿情况</div>
+  </div>
   <div id="chartInfo" aria-live="polite"></div>
 </dialog>
 <dialog id="scopeView" aria-labelledby="scopeName">
@@ -20152,6 +20162,7 @@ function openBigMap(restore=false){
 }
 function closeBigMap(){
   clearChartTip();
+  chartTipReadyAt=0;
   hideChartBuildings();
   chart.drag=null;
   $('bigMap').close();
@@ -20274,10 +20285,10 @@ function drawBigMap(t=performance.now()/1000){
   $('chartOut').disabled=chart.zoom===1;
   $('chartIn').disabled=chart.zoom===4;
   if(canObserveIsland())clearChartTip();
-  const hint=canObserveIsland()?'点岛实时观测':'二级望远镜可观测';
+  const hint=canObserveIsland()?'点岛实时观测':'放大后可拖动';
   const o=chart.selected;
   const text=o?.known?o.name+' · X '+Math.round(o.x)+'  Y '+Math.round(o.y)+' · '+hint:
-    (next?'下一岛 · '+next.name+' · '+hint:'点岛查看坐标 · '+hint+' · 放大后可拖动');
+    (next?'下一岛 · '+next.name+' · '+hint:'点岛查看坐标 · '+hint);
   if($('chartInfo').textContent!==text)$('chartInfo').textContent=text;
   chart.lastDraw=t;
   if(chart.hover)showChartBuildings(chart.hover);
@@ -20329,17 +20340,20 @@ chartCanvas.addEventListener('wheel',e=>{
   e.preventDefault();e.stopPropagation();
   chartZoom(chart.zoom-Math.sign(e.deltaY),e.clientX,e.clientY);
 },{passive:false});
-let chartTipTimer;
+let chartTipTimer,chartTipReadyAt=0;
 function clearChartTip(){
+  if(!chartTipTimer)return;
   clearTimeout(chartTipTimer);
   chartTipTimer=null;
   $('chartTip').hidden=true;
+  chartTipReadyAt=performance.now()+3000;
 }
+$('chartTipClose').onclick=clearChartTip;
 function chartChoose(o){
   if(!o?.known||o===state.docked||canObserveIsland())clearChartTip();
-  else if(!chartTipTimer){
+  else if(!chartTipTimer&&performance.now()>=chartTipReadyAt){
     $('chartTip').hidden=false;
-    chartTipTimer=setTimeout(clearChartTip,2200);
+    chartTipTimer=setTimeout(clearChartTip,5000);
   }
   chart.selected=o?.known?o:null;
   if(!chart.selected||!startObservation(islands.indexOf(o)))drawBigMap();

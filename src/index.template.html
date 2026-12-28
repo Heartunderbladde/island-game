@@ -152,7 +152,10 @@ body.observing #stage > :not(#game){visibility:hidden!important}
   <canvas id="chartCanvas" tabindex="0" aria-label="已开图岛屿，方向键选岛，回车确认"></canvas>
   <div id="chartBuildings" role="tooltip" hidden></div>
   <div id="chartLegend"><span>自动航行</span><span>货船航线</span><span id="chartScale" class="num"></span></div>
-  <div hidden id="chartTip" role="status">获得2级望远镜后可远程查看岛屿情况</div>
+  <div hidden id="chartTip" role="status">
+    <div class="tutorialHead"><span aria-hidden="true">🔭</span>远程观测<button type="button" id="chartTipClose" aria-label="关闭观测提示">知道了</button></div>
+    <div>获得<strong>2级望远镜</strong>后可远程查看岛屿情况</div>
+  </div>
   <div id="chartInfo" aria-live="polite"></div>
 </dialog>
 <dialog id="scopeView" aria-labelledby="scopeName">
