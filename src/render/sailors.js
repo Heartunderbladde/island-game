@@ -427,7 +427,7 @@ function paintCampfireSailor(p,t,x,y){
 }
 function paintWorldSailor(person,t,x,y){
   if(sailorHurt(person))return paintHurtSailor(ctx,person,t,x,y,sailorMotion.get(person)?.face??1,1/PERSON_SCALE,person.isCaptain);
-  if(person.st==='wait' && person.campAge>0 && sailorAtlas.naturalWidth) return paintCampfireSailor(person,t,x,y);
+  if((person.st==='wait'||person.st==='rest') && person.campSeat && person.campAge>0 && sailorAtlas.naturalWidth) return paintCampfireSailor(person,t,x,y);
   const pose=sailorPose(person,t);
   const gun=person.st==='fight' && isRangedWeapon(crewWeapon(person)) &&
     musketPose(person,person.target?.hp>0 && person.atkT<.32 &&

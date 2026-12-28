@@ -161,6 +161,23 @@ function drawCaptainAshore(c, t){
   if(c.atkT > 0){ ctx.fillStyle = '#8fd3ff'; ctx.fillRect(x-8, barY + 3, Math.max(1, Math.round(16*(1 - c.atkT/1.45))), 1); }
   worldLabel(typeof captainDisplayName === 'function' ? captainDisplayName() : '船长', x, barY - 4, '#ffe08a', 6);
 }
+function drawRestMeal(c,t,x,y){
+  const beat=(t*1.25+(c.phase||0))%3, stage=Math.floor(beat);
+  const lift=stage<2 && beat-stage>.55;
+  ctx.save();
+  ctx.translate(x,y+(c.campAge?2:0));
+  ctx.scale(c.campSeat?.face||1,1);
+  ctx.translate(lift?1:3,lift?-8:-6);
+  ctx.fillStyle='#553323';ctx.fillRect(0,0,6,2);
+  ctx.fillStyle='#fff1cf';ctx.fillRect(0,0,6,1);ctx.fillRect(5,-.5,1,2);
+  if(stage<2){
+    ctx.fillStyle='#813c21';ctx.fillRect(0,-1,4,3);
+    ctx.fillStyle='#df792e';ctx.fillRect(stage,-2,3-stage,3);
+    ctx.fillStyle='#ffcb70';ctx.fillRect(stage,-2,2-stage,1);
+  }
+  ctx.restore();
+}
+
 function drawCrew(c, t){
   if(c.hidden || c.aboard || (c.buildJob && !sailorHurt(c))) return;
   const vx = c._visX ?? c.x, vy = c._visY ?? c.y;
@@ -272,12 +289,19 @@ function drawCrew(c, t){
   // 围坐时满血条会遮住后排的脸和琴，受伤仍立即显示。
   if(c.st==='wait' && c.campAge>0 && c.hp>=crewMaxHp(c)){ctx.restore();return}
   const maxHpCrew = crewMaxHp(c);
+  const healing=c.st==='rest' && !down && !c.caveRest && c.hp<maxHpCrew;
+  if(healing)drawRestMeal(c,t,x,y);
   const barY = y - (c.battleWound?19:c.carry?25:c.st==='fight'||c.st==='gather'?21:17);
   const ratio = Math.max(0, c.hp) / Math.max(1, maxHpCrew);
   ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(x-6, barY-1, 13, 3);
   ctx.fillStyle = '#4a1a1a'; ctx.fillRect(x-5, barY, 11, 1);
   ctx.fillStyle = ratio > 0.55 ? '#5ee05a' : ratio > 0.28 ? '#ffb04a' : '#ff4a4a';
-  ctx.fillRect(x-5, barY, Math.max(1, Math.round(11*ratio)), 1);
+  const width=healing?11*ratio:Math.max(1,Math.round(11*ratio));
+  ctx.fillRect(x-5,barY,width,1);
+  if(healing){
+    const tip=Math.min(width,1+.4*Math.sin(t*6));
+    ctx.fillStyle='#afff90';ctx.fillRect(x-5+width-tip,barY,tip,1);
+  }
   const combatLabel = c.battleWound?'战伤 '+Math.ceil(c.t)+'s':c.st === 'fight' && c.target && c.target.coverTarget === c ? '🛡 掩护' :
     c.st === 'fight' && ratio <= 0.45 ? '⚔ 死战' : c.st === 'flee' && c.coverBy ? '↩ 撤退' : '';
   if(combatLabel)worldLabel(combatLabel,x,barY-3,c.battleWound?'#ffc857':combatLabel.includes('死战')?'#ff8f8f':combatLabel.includes('掩护')?'#8fd3ff':'#9fe08a',6);

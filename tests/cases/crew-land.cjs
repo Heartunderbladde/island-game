@@ -159,7 +159,7 @@ module.exports = async (ctx) => {
     ai[0].st='explore';ai[0].hidden=true;
     ai[1].hp--;ai[2].buildJob={};
     tick(1);
-    check(ai.slice(0,3).every(c=>!c.campSeat && !c.ukulele),'busy or hurt');
+    check(ai[1].campSeat && [ai[0],ai[2]].every(c=>!c.campSeat && !c.ukulele),'busy excluded, low hp seated');
     o.res.wood=8;tick(1);
     check(!ai.some(c=>c.campSeat || c.ukulele) && ai[4].pick==='wood','resources return');
     o.res.wood=0;refreshGatherers();tick(2);

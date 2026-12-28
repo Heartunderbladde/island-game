@@ -7802,6 +7802,12 @@ function campfireRefill(o){
   const stock=Object.values(o.res).reduce((sum,n)=>sum+n,0);
   return stock>0 && stock<=carryAmt();
 }
+function approachCampSeat(c,o,dt){
+  const {x,y}=c.campSeat;
+  if(moveTo(c,x,y,crewSpd(),dt,o)){
+    c.x=x;c.y=y;c.campAge+=dt;
+  }
+}
 function syncCampfire(o,threats){
   const refill=campfireRefill(o);
   const quiet=o.shape && !o.pirateBase && o.firePos && !rally.active &&
@@ -7810,8 +7816,8 @@ function syncCampfire(o,threats){
     !crew.some(c=>c.st==='fight') && !o.garrisonCrew?.some(g=>g.st==='fight');
   const waiting=[],taken=new Set();
   for(const c of crew){
-    const idle=quiet && !c.isCaptain && c.st==='wait' && !c.aboard && !c.hidden && !(c.delay>0) &&
-      !c.battleWound && c.hp>=crewMaxHp(c) && !c.carry && !c.target && !c.buildJob &&
+    const idle=quiet && !c.isCaptain && (c.st==='wait' || c.st==='rest') && !c.caveRest && !c.aboard && !c.hidden && !(c.delay>0) &&
+      !c.battleWound && c.hp>0 && c.casualty!=='wounded' && !c.carry && !c.target && !c.buildJob &&
       !c.repair && !c.assignment && !c.post && !c.patrol && !nearestPickup(c,220);
     if(c.campSeat && (!idle || !o.campSeats?.includes(c.campSeat))){
       c.campSeat=null;c.campAge=0;c.ukulele=false;
@@ -7824,10 +7830,11 @@ function syncCampfire(o,threats){
   }
   if(!waiting.length) return;
   // 返船交货也占名额，途中再生的资源等下一趟。夜间缺木时留在原座。
-  if(refill && canWorkAshore() &&
+  const available=waiting.filter(c=>c.st==='wait');
+  if(refill && available.length && canWorkAshore() &&
      !crew.some(c=>!c.isCaptain && !c.aboard && !c.hidden && !c.battleWound && !c.buildJob &&
        ((c.st==='boat' && c.carry) || (c.pick && (c.st==='shore' || c.st==='gather'))))){
-    const worker=waiting.find(c=>!c.ukulele) || waiting[0];
+    const worker=available.find(c=>!c.ukulele) || available[0];
     newShoreTarget(worker,true);
     if(worker.st!=='wait'){
       waiting.splice(waiting.indexOf(worker),1);
@@ -7842,7 +7849,7 @@ function syncCampfire(o,threats){
       while(taken.has(seats[next])) next++;
       c.campSeat=seats[next++];c.campAge=0;
     }
-    c.ukulele=!!c.campSeat && players-->0;
+    c.ukulele=c.st==='wait' && !!c.campSeat && players-->0;
   }
 }
 // 临时记住被自卫打断的警报，不改变其他船员的协助与掩护目标。
@@ -7951,10 +7958,7 @@ function updateCrew(dt){
       }
     } else if(c.st === 'wait'){
       if(c.campSeat){
-        const {x,y}=c.campSeat;
-        if(moveTo(c,x,y,crewSpd(),dt,o)){
-          c.x=x;c.y=y;c.campAge+=dt;
-        }
+        approachCampSeat(c,o,dt);
         continue;
       }
       c.t -= dt;
@@ -7997,6 +8001,7 @@ function updateCrew(dt){
       c.t -= dt;
       if(c.t <= 0){ c.hp = Math.max(c.hp, Math.min(crewMaxHp(c), 10)); c.st = 'rest'; c.t = 2; } // 恢复不压低现有血量
     } else if(c.st === 'rest'){
+      if(c.campSeat)approachCampSeat(c,o,dt);
       c.hp = Math.min(crewMaxHp(c), c.hp + dt*2);
       c.t -= dt;
       if(c.t <= 0 && c.hp >= crewMaxHp(c)*0.62){ c.st = 'shore'; newShoreTarget(c); } // 回到六成血再出工
@@ -17051,7 +17056,7 @@ function paintCampfireSailor(p,t,x,y){
 }
 function paintWorldSailor(person,t,x,y){
   if(sailorHurt(person))return paintHurtSailor(ctx,person,t,x,y,sailorMotion.get(person)?.face??1,1/PERSON_SCALE,person.isCaptain);
-  if(person.st==='wait' && person.campAge>0 && sailorAtlas.naturalWidth) return paintCampfireSailor(person,t,x,y);
+  if((person.st==='wait'||person.st==='rest') && person.campSeat && person.campAge>0 && sailorAtlas.naturalWidth) return paintCampfireSailor(person,t,x,y);
   const pose=sailorPose(person,t);
   const gun=person.st==='fight' && isRangedWeapon(crewWeapon(person)) &&
     musketPose(person,person.target?.hp>0 && person.atkT<.32 &&
@@ -17241,6 +17246,23 @@ function drawCaptainAshore(c, t){
   if(c.atkT > 0){ ctx.fillStyle = '#8fd3ff'; ctx.fillRect(x-8, barY + 3, Math.max(1, Math.round(16*(1 - c.atkT/1.45))), 1); }
   worldLabel(typeof captainDisplayName === 'function' ? captainDisplayName() : '船长', x, barY - 4, '#ffe08a', 6);
 }
+function drawRestMeal(c,t,x,y){
+  const beat=(t*1.25+(c.phase||0))%3, stage=Math.floor(beat);
+  const lift=stage<2 && beat-stage>.55;
+  ctx.save();
+  ctx.translate(x,y+(c.campAge?2:0));
+  ctx.scale(c.campSeat?.face||1,1);
+  ctx.translate(lift?1:3,lift?-8:-6);
+  ctx.fillStyle='#553323';ctx.fillRect(0,0,6,2);
+  ctx.fillStyle='#fff1cf';ctx.fillRect(0,0,6,1);ctx.fillRect(5,-.5,1,2);
+  if(stage<2){
+    ctx.fillStyle='#813c21';ctx.fillRect(0,-1,4,3);
+    ctx.fillStyle='#df792e';ctx.fillRect(stage,-2,3-stage,3);
+    ctx.fillStyle='#ffcb70';ctx.fillRect(stage,-2,2-stage,1);
+  }
+  ctx.restore();
+}
+
 function drawCrew(c, t){
   if(c.hidden || c.aboard || (c.buildJob && !sailorHurt(c))) return;
   const vx = c._visX ?? c.x, vy = c._visY ?? c.y;
@@ -17352,12 +17374,19 @@ function drawCrew(c, t){
   // 围坐时满血条会遮住后排的脸和琴，受伤仍立即显示。
   if(c.st==='wait' && c.campAge>0 && c.hp>=crewMaxHp(c)){ctx.restore();return}
   const maxHpCrew = crewMaxHp(c);
+  const healing=c.st==='rest' && !down && !c.caveRest && c.hp<maxHpCrew;
+  if(healing)drawRestMeal(c,t,x,y);
   const barY = y - (c.battleWound?19:c.carry?25:c.st==='fight'||c.st==='gather'?21:17);
   const ratio = Math.max(0, c.hp) / Math.max(1, maxHpCrew);
   ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(x-6, barY-1, 13, 3);
   ctx.fillStyle = '#4a1a1a'; ctx.fillRect(x-5, barY, 11, 1);
   ctx.fillStyle = ratio > 0.55 ? '#5ee05a' : ratio > 0.28 ? '#ffb04a' : '#ff4a4a';
-  ctx.fillRect(x-5, barY, Math.max(1, Math.round(11*ratio)), 1);
+  const width=healing?11*ratio:Math.max(1,Math.round(11*ratio));
+  ctx.fillRect(x-5,barY,width,1);
+  if(healing){
+    const tip=Math.min(width,1+.4*Math.sin(t*6));
+    ctx.fillStyle='#afff90';ctx.fillRect(x-5+width-tip,barY,tip,1);
+  }
   const combatLabel = c.battleWound?'战伤 '+Math.ceil(c.t)+'s':c.st === 'fight' && c.target && c.target.coverTarget === c ? '🛡 掩护' :
     c.st === 'fight' && ratio <= 0.45 ? '⚔ 死战' : c.st === 'flee' && c.coverBy ? '↩ 撤退' : '';
   if(combatLabel)worldLabel(combatLabel,x,barY-3,c.battleWound?'#ffc857':combatLabel.includes('死战')?'#ff8f8f':combatLabel.includes('掩护')?'#8fd3ff':'#9fe08a',6);

@@ -290,6 +290,12 @@ function campfireRefill(o){
   const stock=Object.values(o.res).reduce((sum,n)=>sum+n,0);
   return stock>0 && stock<=carryAmt();
 }
+function approachCampSeat(c,o,dt){
+  const {x,y}=c.campSeat;
+  if(moveTo(c,x,y,crewSpd(),dt,o)){
+    c.x=x;c.y=y;c.campAge+=dt;
+  }
+}
 function syncCampfire(o,threats){
   const refill=campfireRefill(o);
   const quiet=o.shape && !o.pirateBase && o.firePos && !rally.active &&
@@ -298,8 +304,8 @@ function syncCampfire(o,threats){
     !crew.some(c=>c.st==='fight') && !o.garrisonCrew?.some(g=>g.st==='fight');
   const waiting=[],taken=new Set();
   for(const c of crew){
-    const idle=quiet && !c.isCaptain && c.st==='wait' && !c.aboard && !c.hidden && !(c.delay>0) &&
-      !c.battleWound && c.hp>=crewMaxHp(c) && !c.carry && !c.target && !c.buildJob &&
+    const idle=quiet && !c.isCaptain && (c.st==='wait' || c.st==='rest') && !c.caveRest && !c.aboard && !c.hidden && !(c.delay>0) &&
+      !c.battleWound && c.hp>0 && c.casualty!=='wounded' && !c.carry && !c.target && !c.buildJob &&
       !c.repair && !c.assignment && !c.post && !c.patrol && !nearestPickup(c,220);
     if(c.campSeat && (!idle || !o.campSeats?.includes(c.campSeat))){
       c.campSeat=null;c.campAge=0;c.ukulele=false;
@@ -312,10 +318,11 @@ function syncCampfire(o,threats){
   }
   if(!waiting.length) return;
   // 返船交货也占名额，途中再生的资源等下一趟。夜间缺木时留在原座。
-  if(refill && canWorkAshore() &&
+  const available=waiting.filter(c=>c.st==='wait');
+  if(refill && available.length && canWorkAshore() &&
      !crew.some(c=>!c.isCaptain && !c.aboard && !c.hidden && !c.battleWound && !c.buildJob &&
        ((c.st==='boat' && c.carry) || (c.pick && (c.st==='shore' || c.st==='gather'))))){
-    const worker=waiting.find(c=>!c.ukulele) || waiting[0];
+    const worker=available.find(c=>!c.ukulele) || available[0];
     newShoreTarget(worker,true);
     if(worker.st!=='wait'){
       waiting.splice(waiting.indexOf(worker),1);
@@ -330,7 +337,7 @@ function syncCampfire(o,threats){
       while(taken.has(seats[next])) next++;
       c.campSeat=seats[next++];c.campAge=0;
     }
-    c.ukulele=!!c.campSeat && players-->0;
+    c.ukulele=c.st==='wait' && !!c.campSeat && players-->0;
   }
 }
 // 临时记住被自卫打断的警报，不改变其他船员的协助与掩护目标。
@@ -439,10 +446,7 @@ function updateCrew(dt){
       }
     } else if(c.st === 'wait'){
       if(c.campSeat){
-        const {x,y}=c.campSeat;
-        if(moveTo(c,x,y,crewSpd(),dt,o)){
-          c.x=x;c.y=y;c.campAge+=dt;
-        }
+        approachCampSeat(c,o,dt);
         continue;
       }
       c.t -= dt;
@@ -485,6 +489,7 @@ function updateCrew(dt){
       c.t -= dt;
       if(c.t <= 0){ c.hp = Math.max(c.hp, Math.min(crewMaxHp(c), 10)); c.st = 'rest'; c.t = 2; } // 恢复不压低现有血量
     } else if(c.st === 'rest'){
+      if(c.campSeat)approachCampSeat(c,o,dt);
       c.hp = Math.min(crewMaxHp(c), c.hp + dt*2);
       c.t -= dt;
       if(c.t <= 0 && c.hp >= crewMaxHp(c)*0.62){ c.st = 'shore'; newShoreTarget(c); } // 回到六成血再出工
