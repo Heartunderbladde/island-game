@@ -12,6 +12,7 @@ const state = {
   shipGear: [], // 船用装备库（船载火炮/加强钢板/特制帆）
   shipEquip: {}, // 船体槽位 {shipcannon: id, plate: id, sails: id}
   relics: {},
+  seal: sealProgress(),
   trophies: {},
   up:  {hull: 1, sail: 1, crew: 2, tools: 1, cannon: 0},
   housing: {legacy: 0, growthT: 0},

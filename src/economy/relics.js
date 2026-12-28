@@ -1,5 +1,6 @@
 // ================= 遗物 =================
 const RELICS = {
+  seal: {name:'海豹的报恩',icon:'🦭',max:1,desc:'每天清晨或夕阳抚摸来访的小海豹，获得30食物'},
   pack:  {name: '挑夫扁担', icon: '🎽', max: 2, desc: '每件搬运量+1'},
   boots: {name: '风行之靴', icon: '👢', max: 2, desc: '每件船员移速+8%'},
   charm: {name: '龙骨护符', icon: '🐉', max: 3, desc: '每件船耐久+8'},
@@ -19,8 +20,11 @@ function relicEffectSummary(k, n){
 function relicGainText(id){
   return RELICS[id].icon + ' ' + RELICS[id].name + '（' + RELICS[id].desc + '，自动生效）';
 }
+function randomRelicAvailable(k){
+  return k!=='seal'&&(state.relics[k]||0)<RELICS[k].max;
+}
 function addRelic(){
-  const avail = Object.keys(RELICS).filter(k => (state.relics[k]||0) < RELICS[k].max);
+  const avail = Object.keys(RELICS).filter(randomRelicAvailable);
   if(!avail.length){ addItem('medkit'); return null; }
   const id = avail[ri(0, avail.length-1)];
   state.relics[id] = (state.relics[id]||0) + 1;

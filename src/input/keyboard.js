@@ -81,7 +81,7 @@ addEventListener('keydown', e => {
   }
   if(!e.repeat){
     if(e.code === 'KeyF') castLasso();
-    if(e.code === 'KeyE') toggleDock();
+    if(e.code === 'KeyE'&&!interactSeal()) toggleDock();
   }
   if(e.code === 'Escape'){ e.preventDefault(); if(!e.repeat) closeTopLayerByEsc(); }
   if(e.code === 'Space'){ if(!captainOnIsland()) fireCannon(); }

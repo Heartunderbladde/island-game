@@ -4732,6 +4732,7 @@ const state = {
   shipGear: [], // 船用装备库（船载火炮/加强钢板/特制帆）
   shipEquip: {}, // 船体槽位 {shipcannon: id, plate: id, sails: id}
   relics: {},
+  seal: sealProgress(),
   trophies: {},
   up:  {hull: 1, sail: 1, crew: 2, tools: 1, cannon: 0},
   housing: {legacy: 0, growthT: 0},
@@ -4780,7 +4781,7 @@ function save(){
       res: state.res, up: state.up, items: state.items, gear: state.gear,
       battleWounds: Object.keys(state.battleWounds).length?state.battleWounds:undefined,
       captainRestLeft: captainRestLeft || undefined,
-      equip: state.equip, gearSeq: gearSeq, relics: state.relics,
+      equip: state.equip, gearSeq: gearSeq, relics: state.relics, seal: state.seal,
       shipGear: state.shipGear, shipEquip: state.shipEquip,
       trophies: state.trophies, pos: [boat.x, boat.y], hp: boat.hp, leak: boat.leak,
       day: day, dayTime: dayTime, stats: state.stats,
@@ -4878,6 +4879,7 @@ function load(){
     }
     if(d.items) Object.keys(state.items).forEach(k => { if(typeof d.items[k] === 'number') state.items[k] = d.items[k]; });
     if(d.relics) state.relics = d.relics;
+    state.seal=sealProgress(d.seal,state.relics);
     if(d.trophies) state.trophies = d.trophies;
     if(Array.isArray(d.gear)) state.gear = d.gear;
     if(d.equip && typeof d.equip === 'object') state.equip = d.equip;
@@ -5091,6 +5093,7 @@ function setupTutorialBeastDelay(){
 
 // ================= 遗物 =================
 const RELICS = {
+  seal: {name:'海豹的报恩',icon:'🦭',max:1,desc:'每天清晨或夕阳抚摸来访的小海豹，获得30食物'},
   pack:  {name: '挑夫扁担', icon: '🎽', max: 2, desc: '每件搬运量+1'},
   boots: {name: '风行之靴', icon: '👢', max: 2, desc: '每件船员移速+8%'},
   charm: {name: '龙骨护符', icon: '🐉', max: 3, desc: '每件船耐久+8'},
@@ -5110,8 +5113,11 @@ function relicEffectSummary(k, n){
 function relicGainText(id){
   return RELICS[id].icon + ' ' + RELICS[id].name + '（' + RELICS[id].desc + '，自动生效）';
 }
+function randomRelicAvailable(k){
+  return k!=='seal'&&(state.relics[k]||0)<RELICS[k].max;
+}
 function addRelic(){
-  const avail = Object.keys(RELICS).filter(k => (state.relics[k]||0) < RELICS[k].max);
+  const avail = Object.keys(RELICS).filter(randomRelicAvailable);
   if(!avail.length){ addItem('medkit'); return null; }
   const id = avail[ri(0, avail.length-1)];
   state.relics[id] = (state.relics[id]||0) + 1;
@@ -5624,7 +5630,7 @@ addEventListener('keydown', e => {
   }
   if(!e.repeat){
     if(e.code === 'KeyF') castLasso();
-    if(e.code === 'KeyE') toggleDock();
+    if(e.code === 'KeyE'&&!interactSeal()) toggleDock();
   }
   if(e.code === 'Escape'){ e.preventDefault(); if(!e.repeat) closeTopLayerByEsc(); }
   if(e.code === 'Space'){ if(!captainOnIsland()) fireCannon(); }
@@ -10239,8 +10245,8 @@ function drawGuardianHall(c,snake,t){
 }
 function updatePirates(dt){
   if(tutorial.active) return;
-  pirateT -= dt;
-  if(pirateT <= 0){
+  if(!sealVisit) pirateT -= dt;
+  if(!sealVisit && pirateT <= 0){
     pirateT = rnd(90, 150);
     if(pirates.length < 2 && !pirateSpawnBlocked()){
       let center = null;
@@ -11281,7 +11287,7 @@ EVENTS.merchant = {
   make(){
     const gearFull = state.gear.length >= 12;
     const sgearFull = state.shipGear.length >= SHIP_GEAR_CAP;
-    const relicFull = !Object.keys(RELICS).some(k => (state.relics[k]||0) < RELICS[k].max);
+    const relicFull = !Object.keys(RELICS).some(randomRelicAvailable);
     return {
       desc: '打捞自旧世港口的货物在甲板上发亮。一艘吃水深、挂满彩旗的远洋商船靠近了你。',
       choices: [
@@ -11417,6 +11423,7 @@ function pickFamily(){
 
 // ---- 触发 ----
 function triggerEvent(){
+  if(sealVisit)return;
   // 首个事件必须是补给或人群
   let fam;
   if(!Object.keys(ev.seen).length && !ev.lastId){
@@ -11625,11 +11632,80 @@ function updateEvents(dt){
     if(evPanelT > 0.25){ evPanelT = 0; refreshEventPanel(false); }
     return;
   }
-  if(evPaused()) return;
+  if(evPaused()||sealVisit) return;
   ev.nextT -= dt;
   if(ev.nextT <= 0) triggerEvent();
 }
 
+// Only progress and remaining delay survive a reload. Rebuild the approach from the live camera.
+function sealProgress(saved={},relics={}){
+  const stage=n=>Number.isInteger(n)?Math.max(0,Math.min(3,n)):0;
+  const fed=relics.seal?3:stage(saved?.fed);
+  if(fed===3)relics.seal=1;
+  return {fed,earned:Math.max(fed,stage(saved?.earned)),delay:Number.isFinite(saved?.delay)?Math.max(0,saved.delay):null};
+}
+let sealVisit=null;
+function sealDanger(){
+  return over||boarding||caveRun||pirates.length||monster?.state==='active'||bossFight()||
+    crew.some(c=>c.st==='fight')||state.docked?.beasts.some(b=>b.hp>0&&(b.aggro||b.provokeT>0))||
+    EVENTS[ev.active?.id]?.family==='challenge';
+}
+function sealPlayer(){return captainOnIsland()?captainUnit():boat}
+function sealNear(){
+  const v=sealVisit,p=sealPlayer();
+  return v?.phase==='wait'&&Math.hypot(p.x-v.x,p.y-v.y)<46;
+}
+function updateSeal(dt){
+  const s=state.seal;
+  s.earned=Math.max(s.earned,[15,20,25].filter(n=>crewCount()>=n).length);
+  if(sealDanger()){
+    if(sealVisit)s.delay=null;
+    sealVisit=null;
+    return;
+  }
+  if(!sealVisit&&s.fed>=s.earned)return;
+  if(tutorial.active||!story.seen||observation||$('bigMap').open)return;
+  if(!sealVisit){
+    s.delay??=rnd(15,25);
+    s.delay=Math.max(0,s.delay-dt);
+    if(s.delay>0)return;
+    sealVisit={phase:'swim',x:cam.x-24,y:cam.y+viewH()*.65,age:0};
+    toast('小海豹游过来了！');
+    return;
+  }
+  const v=sealVisit,p=sealPlayer(),shore=p!==boat;
+  v.age+=dt;
+  if(v.phase==='leave'){
+    if(v.age>1)sealVisit=null;
+    return;
+  }
+  if(v.anchor!==p){
+    v.anchor=p;
+    v.target=shore?islandShorePoint(state.docked,p.x,p.y,8):null;
+    v.phase='swim';
+  }
+  const goal=v.target||{x:p.x+(p.x>WORLD_W-50?-32:32),y:p.y};
+  const dx=goal.x-v.x,dy=goal.y-v.y,d=Math.hypot(dx,dy);
+  const step=Math.min(1,dt*125/(d||1));
+  v.x+=dx*step;v.y+=dy*step;
+  if(d>50)v.phase='swim';
+  if(v.phase==='swim'&&d<3){v.phase='wait';v.age=0}
+}
+function interactSeal(){
+  if(!sealNear()||sealDanger())return false;
+  if(upOpen||gearOpen||techOpen||loreOpen||observation||tutorial.active)return true;
+  const s=state.seal,cost=(s.fed+1)*20;
+  if(state.res.food<cost){toast('食物不足，小海豹需要'+cost+'食物');return true}
+  state.res.food-=cost;
+  s.fed++;s.delay=null;
+  if(s.fed===3){
+    state.relics.seal=1;
+    banner(relicGainText('seal'));
+  }else toast('小海豹吃掉了'+cost+'食物');
+  Object.assign(sealVisit,{phase:'leave',age:0});
+  save();
+  return true;
+}
 // ================= 漂流补给箱 =================
 // 资源倍率随统一进度 threatGrowth() 平滑增长：g=0 为 1 倍，g=0.5 为 1.375 倍，g=1 封顶 2 倍（仅资源件数，不改装备/遗物/道具掉率）
 function crateResourceMul(){
@@ -17546,6 +17622,44 @@ function drawCrate(c, t){
     ctx.fillStyle = '#ffffff'; ctx.fillRect(x, y-8+bob, 1, 1);
   }
 }
+const sealButton=document.createElement('button');
+sealButton.className='btnMini';
+sealButton.id='sealAction';
+sealButton.style.cssText='position:fixed;left:50%;top:26%;transform:translateX(-50%);z-index:12;min-height:42px;background:#071626;color:#ffe5a0;border:1px solid #e8c979';
+sealButton.hidden=true;
+sealButton.style.display='none';
+sealButton.onclick=()=>interactSeal();
+document.body.append(sealButton);
+function drawSeal(t){
+  const v=sealVisit;
+  sealButton.hidden=!sealNear()||!!observation||upOpen||gearOpen||techOpen||loreOpen;
+  sealButton.style.display=sealButton.hidden?'none':'block';
+  if(!sealButton.hidden){
+    const label='E · 喂小海豹 '+(state.seal.fed+1)*20+' 食物';
+    if(sealButton.textContent!==label)sealButton.textContent=label;
+  }
+  if(!v)return;
+  const x=Math.round(v.x-cam.x),y=Math.round(v.y-cam.y);
+  ctx.save();ctx.translate(x,y);
+  const box=(color,x,y,w,h)=>{ctx.fillStyle=color;ctx.fillRect(x,y,w,h)};
+  box('#5482a5',-14,0,28,3);
+  box('#bceaff',-11,3,22,1);
+  const rise=v.phase==='leave'?1-v.age:v.phase==='swim'?.25:Math.min(1,v.age*3+.25);
+  ctx.beginPath();ctx.rect(-18,-25,36,27);ctx.clip();
+  ctx.translate(0,Math.round(14*(1-rise)+Math.sin(t*3)));
+  const snow='#f8fcff',shade='#c3d9ed',ink='#102035';
+  box(shade,-10,-9,20,12);box(snow,-8,-13,16,15);
+  box(snow,-5,-15,10,2);box(snow,-9,-10,18,9);
+  for(const side of [-1,1]){
+    ctx.save();ctx.scale(side,1);
+    box(ink,4,-9,2,3);box(snow,4,-9,1,1);
+    box(shade,7,-3,6,5);box(snow,8,-4,5,4);box(snow,12,-5,2,3);
+    ctx.restore();
+  }
+  box('#a3acba',-3,-6,6,4);box(ink,-1,-6,2,2);box(ink,0,-4,1,1);
+  ctx.restore();
+  if(v.phase==='wait'&&!sealNear())worldLabel('小海豹 · 靠近',x,y-20,'#ffe5a0',7);
+}
 let frameLight=null;
 // 同一投影中的像素条只填充一次，防止半透明颜色重复叠加。
 function castDayShadow(x,y,width,height){
@@ -17678,6 +17792,7 @@ function render(t){
   drawRallyDust(t);
   if(state.docked) for(const c of crew) drawCrew(c, t);
   drawRallyFlag(t);
+  drawSeal(t);
   drawCannonBursts();
   if(state.docked) drawCaptainLasso();
   // 移动瞄准/射击后短暂显示；面板打开或停止操作后完全隐藏
@@ -18052,6 +18167,7 @@ function hidePromptNow(){
   p.style.display = 'none';
 }
 function updatePrompt(){
+  if(sealNear()){hidePromptNow();return}
   if(captainReadyToLand()){hidePromptNow();return}
   if(rally.active){
     showPrompt('集结登船 ' + rally.boarded + '/' + Math.max(rally.boarded, rally.total) + ' · 船员小跑回船后自动起航');
@@ -21230,6 +21346,7 @@ function loop(ts){
   }
 
   scheduleGuides(dt);
+  if(over||caveRun||boarding){sealVisit=null;sealButton.hidden=true;sealButton.style.display="none"}
   if(over){
     SFX.bossMusic(false);
     SFX.updateBgm(0.05);
@@ -21308,6 +21425,7 @@ function loop(ts){
     if(lightningBolt.life <= 0) lightningBolt = null;
   }
   updateTime(dt);
+  updateSeal(dt);
   updateEvents(dt);
   updateTutorial(dt);
   updateGarrisonGuide(dt);

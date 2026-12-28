@@ -13,6 +13,7 @@ function loop(ts){
   }
 
   scheduleGuides(dt);
+  if(over||caveRun||boarding){sealVisit=null;sealButton.hidden=true;sealButton.style.display="none"}
   if(over){
     SFX.bossMusic(false);
     SFX.updateBgm(0.05);
@@ -91,6 +92,7 @@ function loop(ts){
     if(lightningBolt.life <= 0) lightningBolt = null;
   }
   updateTime(dt);
+  updateSeal(dt);
   updateEvents(dt);
   updateTutorial(dt);
   updateGarrisonGuide(dt);

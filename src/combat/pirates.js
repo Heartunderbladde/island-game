@@ -1,7 +1,7 @@
 function updatePirates(dt){
   if(tutorial.active) return;
-  pirateT -= dt;
-  if(pirateT <= 0){
+  if(!sealVisit) pirateT -= dt;
+  if(!sealVisit && pirateT <= 0){
     pirateT = rnd(90, 150);
     if(pirates.length < 2 && !pirateSpawnBlocked()){
       let center = null;

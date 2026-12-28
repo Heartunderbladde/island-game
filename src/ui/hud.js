@@ -98,6 +98,7 @@ function hidePromptNow(){
   p.style.display = 'none';
 }
 function updatePrompt(){
+  if(sealNear()){hidePromptNow();return}
   if(captainReadyToLand()){hidePromptNow();return}
   if(rally.active){
     showPrompt('集结登船 ' + rally.boarded + '/' + Math.max(rally.boarded, rally.total) + ' · 船员小跑回船后自动起航');

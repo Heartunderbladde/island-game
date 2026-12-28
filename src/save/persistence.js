@@ -9,7 +9,7 @@ function save(){
       res: state.res, up: state.up, items: state.items, gear: state.gear,
       battleWounds: Object.keys(state.battleWounds).length?state.battleWounds:undefined,
       captainRestLeft: captainRestLeft || undefined,
-      equip: state.equip, gearSeq: gearSeq, relics: state.relics,
+      equip: state.equip, gearSeq: gearSeq, relics: state.relics, seal: state.seal,
       shipGear: state.shipGear, shipEquip: state.shipEquip,
       trophies: state.trophies, pos: [boat.x, boat.y], hp: boat.hp, leak: boat.leak,
       day: day, dayTime: dayTime, stats: state.stats,
@@ -107,6 +107,7 @@ function load(){
     }
     if(d.items) Object.keys(state.items).forEach(k => { if(typeof d.items[k] === 'number') state.items[k] = d.items[k]; });
     if(d.relics) state.relics = d.relics;
+    state.seal=sealProgress(d.seal,state.relics);
     if(d.trophies) state.trophies = d.trophies;
     if(Array.isArray(d.gear)) state.gear = d.gear;
     if(d.equip && typeof d.equip === 'object') state.equip = d.equip;

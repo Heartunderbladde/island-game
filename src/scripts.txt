@@ -53,6 +53,7 @@ combat/pirates.js
 combat/monsters.js
 world/weather.js
 world/events.js
+world/seal.js
 economy/crates.js
 crew/maintenance.js
 crew/garrison.js
@@ -79,6 +80,7 @@ render/sailor-strips.js
 render/sailors.js
 render/crew.js
 render/pickups.js
+render/seal.js
 render/scene.js
 ui/cargo.js
 ui/cards.js

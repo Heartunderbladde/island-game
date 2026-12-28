@@ -346,7 +346,7 @@ EVENTS.merchant = {
   make(){
     const gearFull = state.gear.length >= 12;
     const sgearFull = state.shipGear.length >= SHIP_GEAR_CAP;
-    const relicFull = !Object.keys(RELICS).some(k => (state.relics[k]||0) < RELICS[k].max);
+    const relicFull = !Object.keys(RELICS).some(randomRelicAvailable);
     return {
       desc: '打捞自旧世港口的货物在甲板上发亮。一艘吃水深、挂满彩旗的远洋商船靠近了你。',
       choices: [
@@ -482,6 +482,7 @@ function pickFamily(){
 
 // ---- 触发 ----
 function triggerEvent(){
+  if(sealVisit)return;
   // 首个事件必须是补给或人群
   let fam;
   if(!Object.keys(ev.seen).length && !ev.lastId){
@@ -690,7 +691,7 @@ function updateEvents(dt){
     if(evPanelT > 0.25){ evPanelT = 0; refreshEventPanel(false); }
     return;
   }
-  if(evPaused()) return;
+  if(evPaused()||sealVisit) return;
   ev.nextT -= dt;
   if(ev.nextT <= 0) triggerEvent();
 }
