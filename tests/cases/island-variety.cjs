@@ -136,7 +136,7 @@ module.exports=async({run,p})=>{
       toggleDock();
       if(o===startingIsland){
         chooseCaveParty(o);
-        check(!$('btnCave')?.getClientRects().length && !$('partyDialog').open,'no exploration entry');
+        check(!$('worldCave')?.getClientRects().length && !$('partyDialog').open,'no exploration entry');
       }
       check(state.docked===o && crewLanding(o).x===p.x && crewLanding(o).y===p.y &&
         crew.every(c=>insideIsland(o,c.x,c.y)),'actual landing');

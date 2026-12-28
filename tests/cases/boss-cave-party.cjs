@@ -1,7 +1,7 @@
 module.exports=async({p,run,width,shot})=>{
-  const click=s=>width===390?p.locator(s).tap():p.locator(s).click();
+  const click = require('../cave-actions.cjs').caveClick(p,width);
   const guardian=async()=>{
-    await click('#btnGuardian');
+    await click('#worldGuardian');
     await run(()=>{
       const d=$('partyDialog'),rows=[...$('partyList').querySelectorAll('input')];
       check(d.open && d.dataset.mode==='guardian' && $('partyHeading').textContent.includes(state.docked.guardian.name)
@@ -20,7 +20,7 @@ module.exports=async({p,run,width,shot})=>{
       check(b.enemies.length===3&&b.enemies.filter(e=>e.guardian===id).length===1&&
         b.enemies.filter(e=>e.offspring===id).length===2,'guardian family');
       finishGuardianFight(false);
-      check(!$('btnGuardian').disabled,'retry');
+      check(!$('worldGuardian').disabled,'retry');
     });
   };
   for(const id of ['serpent','crab']){
@@ -38,21 +38,21 @@ module.exports=async({p,run,width,shot})=>{
     if(width===390)await click('#mDock');else await p.keyboard.press('e');
     await run(()=>{
       window.checkEntrances=()=>{
-        const g=$('btnGuardian'),e=$('btnCave'),r=$('dockPanel').getBoundingClientRect();
-        check(g.textContent==='挑战守卫'&&!g.disabled&&g.getBoundingClientRect().top>=r.top&&
-          e.getBoundingClientRect().bottom<=r.bottom,'both entrances in view');
+        const g=$('worldGuardian'),e=$('worldCave');
+        check(g.textContent==='挑战守卫'&&!g.disabled&&e&&!$('dockPanel').contains(g)&&
+          !$('dockPanel').contains(e),'both world entrances');
       };
       checkEntrances();
-      check(!$('btnCave').disabled,'unexplored');
+      check(!$('worldCave').disabled,'unexplored');
     });
     await shot('both-caves-'+id);
     await guardian();
     await click('#partyCancel');
-    await click('#btnCave');
+    await click('#worldCave');
     await run(()=>check($('partyDialog').dataset.mode==='explore'&&$('guardianBrief').hidden,'ordinary mode'));
     await click('#partyCancel');
     await fight();
-    await click('#btnCave');
+    await click('#worldCave');
     await click('#partyFight');
     await run(()=>{
       check(caveRun?.rooms.length===4&&!boarding,'ordinary route');
@@ -63,21 +63,21 @@ module.exports=async({p,run,width,shot})=>{
     await click('[data-cave=return]');
     await run(()=>{
       checkEntrances();
-      check(state.docked.caveCd>0&&$('btnCave').disabled,'ordinary cooldown');
+      check(state.docked.caveCd>0&&$('worldCave').disabled,'ordinary cooldown');
     });
     await fight();
     await run(()=>{
       Object.assign(state.docked,{caveExplored:true,caveCd:0});updateDockPanel(true);
-      check($('btnCave').disabled,'explored');
+      check($('worldCave').disabled,'explored');
     });
     await fight();
     await run(()=>{
-      $('btnGuardian').addEventListener('click',()=>{
+      $('worldGuardian').addEventListener('click',()=>{
         window.beforeParty=crew.map(c=>c.st);
         crew.forEach(c=>c.st='injured');
-      },{once:true});
+      },{once:true,capture:true});
     });
-    await click('#btnGuardian');
+    await click('#worldGuardian');
     await run(()=>{
       check($('partyList').textContent.includes('受伤')&&$('partyFight').disabled&&!boarding,'explained empty roster');
       crew.forEach((c,i)=>c.st=beforeParty[i]);

@@ -270,6 +270,19 @@ button:not(:disabled):hover{background:#3a86c8;border-color:var(--ui-gold);}
 
 /* ---------- DOM 浮字层（宝箱/掉落/摘要） ---------- */
 #floatLayer{position:absolute;inset:0;pointer-events:none;z-index:15;overflow:hidden;}
+#caveActionsLayer{position:absolute;inset:0;z-index:8;pointer-events:none;}
+#caveActionsLayer button{position:absolute;transform:translate(-50%,-100%);padding:0;border:0;background:transparent;
+  width:72px;height:50px;pointer-events:auto;line-height:16px;font-size:13px;font-weight:700;white-space:nowrap;
+  text-shadow:-1px -1px #071626,1px -1px #071626,-1px 1px #071626,1px 1px #071626,0 2px #071626;}
+#caveActionsLayer canvas{display:block;width:30px;height:30px;margin:auto;image-rendering:pixelated;}
+#caveActionsLayer button:hover:not(:disabled) canvas,#caveActionsLayer button:focus-visible canvas{transform:translateY(-2px)}
+#caveActionsLayer button:disabled{color:#bdd2e2;}
+#caveActionsLayer button:disabled canvas{filter:grayscale(1)}
+#worldGuardian::after{content:attr(data-stars);position:absolute;left:50%;top:-13px;transform:translateX(-50%);color:#ffe5a0;}
+.mobile-ui #caveActionsLayer button{width:46px;height:46px;font-size:12px;}
+.mobile-ui #caveActionsLayer button:enabled span{display:none;}
+.mobile-ui #caveActionsLayer button:disabled canvas{width:26px;height:26px;}
+.mobile-ui #worldGuardian::after{top:-7px}
 #worldPromptLayer{position:absolute;inset:0;pointer-events:none;z-index:8;overflow:hidden;}
 .worldRepairPrompt{position:absolute;min-width:54px;min-height:28px;padding:3px 10px;border:2px solid #263c4d;border-radius:7px;
   background:#f5e7bd;color:#172536;box-shadow:2px 2px 0 rgba(7,22,38,.35);font-family:inherit;font-size:clamp(13px,1.5vmin,16px);

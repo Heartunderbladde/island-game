@@ -162,8 +162,6 @@ $('dockPanel').addEventListener('click', e => {
   }
   if(btn.id === 'btnGarr') return leaveGarrison();
   if(btn.id === 'btnGarrOut') return withdrawGarrison();
-  if(btn.id === 'btnGuardian') return chooseGuardianParty(o);
-  if(btn.id === 'btnCave') return chooseCaveParty(o);
   if(btn.id === 'btnDock') return buildDock(o);
   if(btn.id === 'btnShip') return buildShip(o);
 });

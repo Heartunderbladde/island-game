@@ -29,7 +29,7 @@ module.exports = async (ctx) => {
     updateTutorialUI();
     state.up.crew = 8;
   }, test === "preview");
-  const click = (sel) => width === 390 ? p.locator(sel).tap() : p.locator(sel).click();
+  const click = require('../cave-actions.cjs').caveClick(p,width);
   for (const id of ["crab", "serpent"]) {
     const { x, y } = await p.evaluate((id) => {
       const o = islands.find((i) => i.guardian?.id === id);
@@ -58,7 +58,7 @@ module.exports = async (ctx) => {
   });
   if (width === 390) await click("#mDock");
   else await p.keyboard.press("e");
-  await click("#btnGuardian");
+  await click("#worldGuardian");
   await run(() => {
     check($("partyDialog").open, "select");
     window.pauseTime = state.stats.time;
@@ -119,7 +119,7 @@ module.exports = async (ctx) => {
     check(crew.filter(c=>c.battleWound).length===4 && availableFighters().length===4,"four survivors recovering");
     check(
       assets() === before && crewSlowT === 10 && !o.caveCd &&
-        !o.caveExplored && !$("btnGuardian").disabled && !$("wrap").inert &&
+        !o.caveExplored && !$("worldGuardian").disabled && !$("wrap").inert &&
         state.docked === o && $("dockPanel").style.display === "block",
       "wounds and temporary slowdown preserve assets",
     );
@@ -130,11 +130,11 @@ module.exports = async (ctx) => {
         armor: makeGear("armor", 4),
       };
     state.up.tools = 12;
-    $("btnGuardian").click();
+    chooseGuardianParty(state.docked);
     $("partyFight").click();
     drive();
     check(
-      state.trophies.serpent && $("btnGuardian").disabled &&
+      state.trophies.serpent && $("worldGuardian").disabled &&
         crates.length === 2 && crates.every((c) => c.tier === 2) &&
         state.journal.entries.some((e) => e.key === "trophy-serpent" && e.text.includes("海蛇毒牙")),
       "serpent win",
@@ -148,7 +148,7 @@ module.exports = async (ctx) => {
     boat.x = crab.x + crab.R + 30;
     boat.y = crab.y;
     toggleDock();
-    $("btnGuardian").click();
+    chooseGuardianParty(state.docked);
     const boxes = $("partyList").querySelectorAll("input");
     for (let i = 0; i < 5; i++) boxes[i].click();
     check($("partyFight").disabled, "empty team");
@@ -163,7 +163,7 @@ module.exports = async (ctx) => {
     boarding.enemies.forEach((e) => (e.hp = 1));
     drive();
     check(assets() === preTimeout && crewSlowT === 10, "timeout even when ahead");
-    $("btnGuardian").click();
+    chooseGuardianParty(state.docked);
     $("partyFight").click();
     drive();
     check(trophyCount() === 2 && crates.length === 4, "crab");

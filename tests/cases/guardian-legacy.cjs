@@ -31,7 +31,7 @@ module.exports = async (ctx) => {
     );
     nearIsl = islands.find((i) => i.guardian?.id === "serpent");
     toggleDock();
-    check($("btnGuardian").disabled, "old sea victory seals cave");
+    check($("worldGuardian").disabled, "old sea victory seals cave");
     chooseGuardianParty(state.docked);
     check(!$("partyDialog").open && !crates.length, "no replay or backpay");
     undock();
@@ -40,22 +40,22 @@ module.exports = async (ctx) => {
     state.equip[11] = { weapon: makeGear("musket", 4) };
     nearIsl = o;
     toggleDock();
-    check($("btnCave").disabled && !$("btnGuardian").disabled, "independent progress");
+    check($("worldCave").disabled && !$("worldGuardian").disabled, "independent progress");
     crew[1].st = "injured";
     crew[2].st = "down";
     crew[3].st = "explore";
     crew[4].hidden = true;
-    $("btnGuardian").click();
+    chooseGuardianParty(state.docked);
     const eligible = Array.from($("partyList").querySelectorAll("input"), (i) => +i.value);
     check(eligible.join() === "11,0,5,6,7,8,9,10", "rank available crew only");
     $("partyCancel").click();
     check(!boarding && !$("partyDialog").open, "cancel");
-    $("btnGuardian").click();
+    chooseGuardianParty(state.docked);
     $("partyFight").click();
     endBoarding(true);
     ships.length = 0;
     check(
-      o.caveExplored && $("btnCave").disabled && $("btnGuardian").disabled &&
+      o.caveExplored && $("worldCave").disabled && $("worldGuardian").disabled &&
         trophyCount() === 4 && state.questsDone === 7 &&
         islands.some((i) => i.boss?.isFinal) && crates.length === 2,
       "last cave key completes old voyage",

@@ -1,6 +1,6 @@
 // Seed 75 has a normal cave and the crab guardian on the same island.
 module.exports = async ({ p, run, width, pointAtEnemy, shot }) => {
-  const click = (s) => width === 390 ? p.locator(s).tap() : p.locator(s).click();
+  const click = require('../cave-actions.cjs').caveClick(p,width);
   const action = (name) => click('[data-cave="' + name + '"]');
   const dock = () => run(() => {
     nearIsl = islands.find((o) => o.guardian?.id === "crab");
@@ -8,10 +8,10 @@ module.exports = async ({ p, run, width, pointAtEnemy, shot }) => {
     boat.x = nearIsl.x + nearIsl.R + 30;
     boat.y = nearIsl.y;
     toggleDock();
-    check(state.docked.cave && !$("btnCave").disabled, "ordinary entrance");
+    check(state.docked.cave && !$("worldCave").disabled, "ordinary entrance");
   });
   const start = async (rooms, solo = false) => {
-    await click("#btnCave");
+    await click("#worldCave");
     await p.evaluate(({ rooms, solo }) => {
       const inputs = [...$("partyList").querySelectorAll("input")];
       check($("partyHeading").textContent.includes("洞穴探索") &&
@@ -90,7 +90,7 @@ module.exports = async ({ p, run, width, pointAtEnemy, shot }) => {
     excluded.forEach((c,i)=>Object.assign(c,restoreCrew[i]));
   });
   await click("#partyCancel");
-  await click("#btnCave");
+  await click("#worldCave");
   await shot("cave-party");
   await click("#partyCancel");
   await start(["chest", "merchant", "chest"], true);
@@ -190,7 +190,7 @@ module.exports = async ({ p, run, width, pointAtEnemy, shot }) => {
   await action("return");
   await run(() => {
     check(!caveRun && !$("wrap").inert && $("dockPanel").style.display === "block" &&
-      $("btnCave").disabled && !$("btnGuardian").disabled, "dock after loss");
+      $("worldCave").disabled && !$("worldGuardian").disabled, "dock after loss");
     updateCrew(8);
     check(!crew[6].caveRest, "rest expires");
     const o = state.docked;
@@ -310,9 +310,9 @@ module.exports = async ({ p, run, width, pointAtEnemy, shot }) => {
   });
   await shot("cave-done");
   await action("return");
-  await click("#btnGuardian");
+  await click("#worldGuardian");
   await run(() => {
-    check($("btnCave").disabled && $("btnCave").textContent === "已探索" &&
+    check($("worldCave").disabled && $("worldCave").textContent === "已探索" &&
       !$("guardianBrief").hidden && $("partyHeading").textContent.includes("巨蟹") &&
       $("partyFight").textContent.includes("进入洞穴"), "independent guardian party");
     $("partyFight").click();

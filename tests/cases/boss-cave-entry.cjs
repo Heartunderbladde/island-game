@@ -1,5 +1,5 @@
 module.exports=async ({p,run,width,shot})=>{
-  const click=sel=>width===390?p.locator(sel).tap():p.locator(sel).click();
+  const click = require('../cave-actions.cjs').caveClick(p,width);
   const land=async (id,n)=>p.evaluate(({id,n})=>{
     closePrologue();tutorial.active=false;tutorial.done=true;updateTutorialUI();
     const o=islands.find(i=>id ? i.guardian?.id===id : i.cave && !i.guardian && !i.pirateBase);
@@ -22,10 +22,10 @@ module.exports=async ({p,run,width,shot})=>{
     findNear();
     check(nearIsl===o,'reachable berth');
     toggleDock();
-    check(state.docked===o && !$('btnCave').disabled && (id?!$('btnGuardian').disabled:!$('btnGuardian')),'available entrances');
+    check(state.docked===o && !$('worldCave').disabled && (id?!$('worldGuardian').disabled:!$('worldGuardian')),'available entrances');
   },{id,n});
   const explore=async ()=>{
-    await click('#btnCave');
+    await click('#worldCave');
     await run(()=>{
       check($('partyDialog').open && !$('exploreBrief').hidden && $('guardianBrief').hidden &&
         $('partyFight').innerText.includes('开始探索'),'exploration party');
@@ -46,11 +46,11 @@ module.exports=async ({p,run,width,shot})=>{
       check(caveRun.phase==='result' && o.caveCd===120 && !o.caveExplored,'independent cooldown');
     });
     await click('[data-cave=return]');
-    await run(()=>check(!caveRun && !boarding && !$('wrap').inert && $('btnCave').disabled &&
-      (!state.docked.guardian || !$('btnGuardian').disabled),'return to dock'));
+    await run(()=>check(!caveRun && !boarding && !$('wrap').inert && $('worldCave').disabled &&
+      (!state.docked.guardian || !$('worldGuardian').disabled),'return to dock'));
   };
   const fight=async (id,n)=>{
-    await click('#btnGuardian');
+    await click('#worldGuardian');
     await run(()=>check($('partyDialog').open && $('exploreBrief').hidden && !$('guardianBrief').hidden &&
       $('partyFight').innerText.includes('进入洞穴'),'guardian party'));
     await click('#partyFight');
@@ -82,7 +82,7 @@ module.exports=async ({p,run,width,shot})=>{
       check(!boarding && b.t>18 && b.t<=45.1 && b.result===(n===5?'win':'lose'),
         id+' '+n+' '+b.result+' at '+b.t+' hp '+b.enemies[1].hp);
       check(!caveRun && !$('wrap').inert && $('dockPanel').style.display==='block' &&
-        $('btnGuardian').disabled===(n===5) && (n===4 ? !$('btnCave').disabled : $('btnCave').disabled),'independent results');
+        $('worldGuardian').disabled===(n===5) && (n===4 ? !$('worldCave').disabled : $('worldCave').disabled),'independent results');
     },{id,n});
   };
   const legacy=await run(()=>{
@@ -108,7 +108,7 @@ module.exports=async ({p,run,width,shot})=>{
       check(o.cave && o.caveCd>0 && !o.caveExplored && state.trophies[id],'cooldown and seal saved');
       updateCaveCooldowns(121);
       nearIsl=o;toggleDock();
-      check($('btnGuardian').disabled && !$('btnCave').disabled,'normal cave reopens after cooldown');
+      check($('worldGuardian').disabled && !$('worldCave').disabled,'normal cave reopens after cooldown');
     },id);
     await reset();
   }

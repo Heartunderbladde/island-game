@@ -1,4 +1,5 @@
 function drawIsland(o, t){
+  if(o===state.docked || o===caveActionIsland)updateCaveActions();
   const x = Math.round(o.x - cam.x), y = Math.round(o.y - cam.y);
   if(x < -o.R-60 || y < -o.R-60 || x > viewW()+o.R+60 || y > viewH()+o.R+60) return;
   if(o.fortScale){
@@ -117,7 +118,7 @@ function drawNaturalIsland(o,x,y,t){
   ctx.restore();
 }
 function drawIslandOccupants(o,t){
-  if(o.guardian){
+  if(o.guardian && (o!==caveActionIsland || $('worldGuardian').hidden)){
     const gx=Math.round(o.guardianGate.x-cam.x),gy=Math.round(o.guardianGate.y-cam.y);
     worldLabel(state.trophies[o.guardian.id]?'已封印':o.guardian.name+o.guardian.stars,gx,gy-Math.round(45*o.propScale)-5,'#8fd3ff',7);
   }

@@ -39,13 +39,83 @@ function pirateForgeHtml(o){
   return html+'</div>';
 }
 let dockSection='island';
+// 与岛屿使用同一视野坐标。保留按钮节点，缩放和冷却刷新不打断按压。
+let caveActionIsland=null;
+function makeCaveAction(o,guard){
+  const btn=document.createElement('button'),icon=document.createElement('canvas');
+  btn.id=guard?'worldGuardian':'worldCave';
+  icon.width=icon.height=16;
+  const c=icon.getContext('2d');
+  const colors={k:'#071626',s:'#8ba7c1',w:'#f0ffff',b:'#3673a1',g:'#ffc857',r:'#ed5933',h:'#a46a38'};
+  const rows=guard?[
+    'kkk','kwsk','kwwsk','.kswsk','..kswsk....kk','...kswsk.kkggkk','....kswkkggggggk',
+    '.....kkkgbbggbbk','.....kgkgbbggbbk','......kkgbggggbk','.....kgkgbbggbbk',
+    '....khkkkgbggbk','...khk..kkgbbgk','..kgk.....kggk','...k.......kk'
+  ]:[
+    '........k','.......krk','......krrk.k','....k.krgrkrk','...krkrgggrrk',
+    '...krrgggwgrk','...krggwwwgrk','....krgwwgrk','....kkkkkkkk','....kggggggk',
+    '.....khhhhk','.....kkkkkk','......khhk','......khhk','......khhk','......kkkk'
+  ];
+  rows.forEach((row,y)=>[...row].forEach((v,x)=>{
+    if(colors[v]){c.fillStyle=colors[v];c.fillRect(x,y,1,1)}
+  }));
+  btn.append(icon,document.createElement('span'));
+  btn.onclick=()=>{
+    if(o!==state.docked || btn.hidden || btn.disabled)return;
+    if(guard)chooseGuardianParty(o);else chooseCaveParty(o);
+  };
+  $('caveActionsLayer').append(btn);
+}
+function updateCaveActions(){
+  const o=state.docked?.cave || state.docked?.guardian ? state.docked:null;
+  if(o!==caveActionIsland){
+    caveActionIsland=o;
+    $('caveActionsLayer').replaceChildren();
+    if(o?.cave)makeCaveAction(o,false);
+    if(o?.guardian)makeCaveAction(o,true);
+  }
+  if(!o)return;
+  const blocked=boarding || caveRun || observation || buildingMove || $('bigMap').open || $('partyDialog').open ||
+    upOpen || gearOpen || techOpen || loreOpen || intelOpen || $('garrisonPanel').open;
+  const w=$('stage').clientWidth,h=$('stage').clientHeight;
+  const width=mobileMode?46:72,height=mobileMode?46:50;
+  function place(btn,point,guard){
+    const disabled=guard?!!state.trophies[o.guardian.id]:!!o.caveExplored || o.caveCd>0;
+    const label=guard?(disabled?'已封印':'挑战守卫'):(disabled?caveStatus(o):'探索洞穴');
+    if(btn.lastChild.textContent!==label){
+      btn.lastChild.textContent=label;
+      btn.disabled=disabled;
+      if(guard)btn.dataset.stars=o.guardian.stars;
+      btn.title=label+(guard?' · '+o.guardian.name+o.guardian.stars:'');
+      btn.setAttribute('aria-label',btn.title);
+    }
+    const x=(point.x-cam.x)*w/viewW(),y=(point.y-cam.y)*h/viewH();
+    btn.hidden=!!blocked || x<0 || x>w || y<0 || y>h;
+    if(btn.hidden)return;
+    const rise=o.shape?Math.ceil((guard?45:ISLAND_ART.sprites.landmark_cave_open.h*.86)*o.propScale):6;
+    return {btn,x:Math.max(width/2,Math.min(w-width/2,x)),y:Math.max(height+(guard?13:0),y-rise*h/viewH()-3)};
+  }
+  const a=o.cave && place($('worldCave'),o.cavePos,false);
+  const b=o.guardian && place($('worldGuardian'),o.guardianGate,true);
+  // 小屏或缩小时分开相邻命中区，避免一处入口盖住另一处。
+  if(a && b && Math.abs(a.x-b.x)<width+2 && Math.abs(a.y-b.y)<height+13){
+    const [l,r]=a.x<b.x?[a,b]:[b,a];
+    l.x=Math.max(width/2,Math.min(w-width*1.5-2,(a.x+b.x-width-2)/2));
+    r.x=l.x+width+2;
+  }
+  for(const p of [a,b])if(p){
+    p.btn.style.left=p.x+'px';
+    p.btn.style.top=p.y+'px';
+  }
+}
 function updateDockPanel(force){
+  updateCaveActions();
   if(!state.docked) return;
   if(!force && ($('dockPanel')._uiPointerDown || cargoEditing($('dockPanel')))) return;
   const o = state.docked;
   const duties=garrisonSummary(o);
   // 签名：内容没变就不重建 DOM（下拉选择/按钮操作不再被周期性重绘打断）
-  const sigNow = JSON.stringify([dockSection,o.name,o.guardian && state.trophies[o.guardian.id],o.res,o.max,prio,o.garrison,o.campBuildings?.map(b=>b.hp),o.campChestDone,o.capturedForge && state.gear.length,o.beasts.filter(b=>b.hp>0).length,aliveRaiders(o).length,caveStatus(o),
+  const sigNow = JSON.stringify([dockSection,o.name,o.res,o.max,prio,o.garrison,o.campBuildings?.map(b=>b.hp),o.campChestDone,o.capturedForge && state.gear.length,o.beasts.filter(b=>b.hp>0).length,aliveRaiders(o).length,
     duties.text,duties.job?.phase,o.buildings.indexOf(duties.job?.building),o.stock,
     o.buildings.map(b => [b.type,b.level||1,Math.ceil(b.hp||0),!!b.ruined,!!b.construction,b.pos]), o.dock, o.smithy, o.armory,
     cargoSignature(),
@@ -64,13 +134,6 @@ function updateDockPanel(force){
       cardInfoButton('garrison','驻守与生产')+'</div>';
     $('btnGarrison').onclick=openGarrisonPanel;
     return;
-  }
-  const caveButton=o.cave ? '<button id="btnCave" ' + (o.caveExplored || o.caveCd>0 ? 'disabled>'+caveStatus(o) : '>探索洞穴') + '</button>' : '';
-  if(o.guardian){
-    const sealed=state.trophies[o.guardian.id];
-    // 驻守引导会滚动面板。双洞入口随标题固定，返回后仍可直接选队。
-    html+='<span class="btnRow"><button id="btnGuardian" '+(sealed?'disabled>已封印':'>挑战守卫')+
-      '</button>'+caveButton+'<span>'+o.guardian.stars+'</span></span>';
   }
   html+='</h3>';
   if(o.pirateBase){
@@ -103,7 +166,6 @@ function updateDockPanel(force){
     const hint = goalBlockHint(target.cost);
     if(hint) html += '<div class="cardSub">'+hint+'</div>';
   }
-  if(!o.guardian)html+=caveButton;
   html += '<div class="secTitle">已建建筑　' + o.buildings.length + ' 座</div>' +
     (o.buildings.length && o.garrison <= 0 ? '<div class="tip">生产建筑需驻守；房屋除外</div>' : '');
   // 展示顺序与原数组解耦，所有操作仍按原索引寻址。

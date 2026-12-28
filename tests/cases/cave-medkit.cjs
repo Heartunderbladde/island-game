@@ -1,5 +1,5 @@
 module.exports=async ({p,run,width,shot})=>{
-  const click=s=>width===390?p.locator(s).tap():p.locator(s).click();
+  const click = require('../cave-actions.cjs').caveClick(p,width);
   await run(()=>{
     const plan=(...seq)=>caveRooms(()=>seq.shift()).join();
     check(plan(.499,.5,.75)==='beast,chest,merchant,boss' &&
@@ -17,7 +17,7 @@ module.exports=async ({p,run,width,shot})=>{
       toggleDock();
       caveRooms=()=>['beast','chest','merchant','boss'];
     });
-    await click(guardian?'#btnGuardian':'#btnCave');
+    await click(guardian?'#worldGuardian':'#worldCave');
     await p.keyboard.press('1');
     await click('#partyFight');
     if(!guardian)await click('[data-cave="skip"]');
