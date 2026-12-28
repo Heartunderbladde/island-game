@@ -10,7 +10,7 @@ function save(){
       res: state.res, up: state.up, items: state.items, gear: state.gear,
       battleWounds: Object.keys(state.battleWounds).length?state.battleWounds:undefined,
       captainRestLeft: captainRestLeft || undefined,
-      equip: state.equip, gearSeq: gearSeq, relics: state.relics, seal: state.seal,
+      equip: state.equip, gearSeq: gearSeq, relics: state.relics, seal: state.seal, sealVisit:savedSealVisit(),
       shipGear: state.shipGear, shipEquip: state.shipEquip,
       trophies: state.trophies, pos: [boat.x, boat.y], hp: boat.hp, leak: boat.leak,
       day: day, dayTime: dayTime, stats: state.stats,
@@ -303,6 +303,7 @@ function load(){
     restoreAnnouncements(d.announcements);
     restoreSectionGuides(d.sectionGuides);
     restoreSeaTrail(d.seaTrail);
+    restoreSealVisit(d.sealVisit);
   }catch(e){console.error('存档恢复中断',e)}
 }
 const ships = [];

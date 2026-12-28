@@ -1,4 +1,3 @@
-// Only progress and remaining delay survive a reload. Rebuild the approach from the live camera.
 function sealProgress(saved={},relics={}){
   const stage=n=>Number.isInteger(n)?Math.max(0,Math.min(3,n)):0;
   const fed=relics.seal?3:stage(saved?.fed);
@@ -6,6 +5,90 @@ function sealProgress(saved={},relics={}){
   return {fed,visitDay:saved?.visitDay??0,rewardDay:saved?.rewardDay??0,earned:Math.max(fed,stage(saved?.earned)),delay:Number.isFinite(saved?.delay)?Math.max(0,saved.delay):null};
 }
 let sealVisit=null;
+const sealMotion=matchMedia('(prefers-reduced-motion: reduce)');
+// Never serialize anchor (the captain/boat) or a completed transaction.
+function savedSealVisit(){
+  if(!sealVisit||sealVisit.phase==='leave')return;
+  const {phase,x,y,age}=sealVisit;
+  return {phase,x,y,age};
+}
+function restoreSealVisit(v){
+  const s=state.seal;
+  if(!['swim','wait','pet'].includes(v?.phase))return;
+  if(state.relics.seal ? !s.visitDay||s.rewardDay===day : s.fed>=s.earned||v.phase==='pet')return;
+  // Saves resume aboard, even if the captain was ashore.
+  const target=sealWaterTarget(boat);
+  const swimming=v.phase==='swim'&&Number.isFinite(v.x)&&Number.isFinite(v.y)&&
+    Math.hypot(v.x-boat.x,v.y-boat.y)<viewW()*2&&sealWater(v.x,v.y);
+  sealVisit={phase:v.phase,age:Number.isFinite(v.age)?Math.max(0,v.age):0,
+    x:swimming?v.x:target.x,y:swimming?v.y:target.y,anchor:boat,px:boat.x,py:boat.y,target};
+  if(v.phase==='pet')startSealPet(sealVisit.age);
+}
+function startSealPet(age=0){
+  const reduced=sealMotion.matches;
+  Object.assign(sealVisit,{phase:'pet',age,duration:reduced?.2:1.6,reduced});
+}
+// Check the whole sprite, including the raised head and the paddling flippers.
+// The sea mask also excludes inland holes that are outside the walkable land.
+function sealWater(x,y){
+  const pad=22;
+  if(!(x>=pad&&y>=pad&&x<=WORLD_W-pad&&y<=WORLD_H-pad))return false;
+  for(const o of islands){
+    if(Math.abs(o.x-x)>o.R*1.5+pad||Math.abs(o.y-y)>o.R*1.5+pad)continue;
+    if(insideIsland(o,x,y))return false;
+    const step=Math.floor(o.islandScale)||1;
+    for(let j=-pad;j<=pad;j+=step)for(let i=-pad;i<=pad;i+=step){
+      if(o.shape){
+        const k=islandPixel(o,x+i,y+j);
+        if(k>=0&&!o.shape.sea[k])return false;
+      }else if(insideIsland(o,x+i,y+j))return false;
+    }
+  }
+  return true;
+}
+function sealWaterTarget(p){
+  const shore=p!==boat&&state.docked&&islandShorePoint(state.docked,p.x,p.y,14);
+  const angle=shore?Math.atan2(shore.y-p.y,shore.x-p.x):0;
+  // Try within interaction range first. Inland captains can return to the nearest coast.
+  for(const r of [32,39,45]){
+    for(let i=0;i<24;i++){
+      const a=angle+(i%2?1:-1)*Math.ceil(i/2)*Math.PI/12;
+      const x=p.x+r*Math.cos(a),y=p.y+r*Math.sin(a);
+      if(sealWater(x,y))return {x,y};
+    }
+  }
+  return sealOpenWater(shore||p,angle);
+}
+function sealOpenWater(center,angle){
+  if(sealWater(center.x,center.y))return {x:center.x,y:center.y};
+  for(let r=12;r<WORLD_W;r+=12){
+    for(let i=0;i<16;i++){
+      const a=angle+i*Math.PI/8,x=center.x+r*Math.cos(a),y=center.y+r*Math.sin(a);
+      if(sealWater(x,y))return {x,y};
+    }
+  }
+}
+function moveSeal(v,p,dt){
+  if(v.anchor!==p||!v.target||Math.hypot(v.px-p.x,v.py-p.y)>=3){
+    v.anchor=p;v.px=p.x;v.py=p.y;
+    v.target=sealWaterTarget(p);
+  }
+  const dx=v.target.x-v.x,dy=v.target.y-v.y,d=Math.hypot(dx,dy);
+  if(d>50)v.phase='swim';
+  const step=Math.min(d,dt*125);
+  if(d){
+    // Dive past headlands instead of drawing a straight path across the beach.
+    for(let n=Math.min(6,step);;n=Math.min(n+6,step)){
+      const x=v.x+dx*n/d,y=v.y+dy*n/d;
+      if(!sealWater(x,y)){
+        Object.assign(v,v.target,{phase:'wait',age:0});
+        return;
+      }
+      if(n===step){v.x=x;v.y=y;break}
+    }
+  }
+  if(v.phase==='swim'&&d-step<3){v.phase='wait';v.age=0}
+}
 function sealDanger(){
   return over||boarding||caveRun||pirates.length||monster?.state==='active'||bossFight()||
     crew.some(c=>c.st==='fight')||state.docked?.beasts.some(b=>b.hp>0&&(b.aggro||b.provokeT>0))||
@@ -17,11 +100,13 @@ function sealNear(){
   return v?.phase==='wait'&&Math.hypot(p.x-v.x,p.y-v.y)<46;
 }
 function updateSeal(dt){
+  if(document.hidden)return;
   const s=state.seal;
   s.earned=Math.max(s.earned,[15,20,25].filter(n=>crewCount()>=n).length);
   const daily=!!state.relics.seal;
-  if(daily&&s.visitDay!==day&&sealVisit?.phase!=='leave'){
-    sealVisit=null;s.delay=null;
+  if(daily&&sealVisit&&sealVisit.phase!=='leave')s.visitDay=day;
+  if(daily&&!sealVisit&&s.visitDay!==day){
+    s.delay=null;
     const start=day%2?.05:.64;
     if(dayTime<start||dayTime>=start+.08)return;
     s.visitDay=day;
@@ -37,11 +122,17 @@ function updateSeal(dt){
     s.delay??=rnd(15,25);
     s.delay=Math.max(0,s.delay-dt);
     if(s.delay>0)return;
-    sealVisit={phase:'swim',x:cam.x-24,y:cam.y+viewH()*.65,age:0};
+    const x=cam.x-24,y=cam.y+viewH()*.65;
+    let entry;
+    for(let left=x;left>=22;left-=12){
+      if(sealWater(left,y)){entry={x:left,y};break}
+    }
+    entry??=sealOpenWater({x:cam.x+viewW()+24,y},0);
+    sealVisit={phase:'swim',...entry,age:0};
     toast('小海豹游过来了！');
     return;
   }
-  const v=sealVisit,p=sealPlayer(),shore=p!==boat;
+  const v=sealVisit;
   v.age+=dt;
   if(v.phase==='pet'){
     if(v.age>=v.duration){
@@ -59,17 +150,7 @@ function updateSeal(dt){
     if(v.age>1)sealVisit=null;
     return;
   }
-  if(v.anchor!==p){
-    v.anchor=p;
-    v.target=shore?islandShorePoint(state.docked,p.x,p.y,8):null;
-    v.phase='swim';
-  }
-  const goal=v.target||{x:p.x+(p.x>WORLD_W-50?-32:32),y:p.y};
-  const dx=goal.x-v.x,dy=goal.y-v.y,d=Math.hypot(dx,dy);
-  const step=Math.min(1,dt*125/(d||1));
-  v.x+=dx*step;v.y+=dy*step;
-  if(d>50)v.phase='swim';
-  if(v.phase==='swim'&&d<3){v.phase='wait';v.age=0}
+  moveSeal(v,sealPlayer(),dt);
 }
 function interactSeal(){
   if(sealVisit?.phase==='pet')return true;
@@ -78,8 +159,7 @@ function interactSeal(){
   const s=state.seal,cost=(s.fed+1)*20;
   if(state.relics.seal){
     if(s.visitDay===day&&s.rewardDay!==day){
-      const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-      Object.assign(sealVisit,{phase:'pet',age:0,duration:reduced?.2:1.6,reduced});
+      startSealPet();
     }
     return true;
   }
