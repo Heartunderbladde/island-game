@@ -99,7 +99,10 @@ function drawGWorker(w, t){
   else if(w.st==='fight'){
     ctx.fillStyle='#e8f0ff';ctx.fillRect(x+3,y-10,1,7);ctx.fillStyle='#d8b45a';ctx.fillRect(x+2,y-4,3,1);
     ctx.fillStyle='#401a1a';ctx.fillRect(x-5,y-15,10,2);ctx.fillStyle='#6fce62';ctx.fillRect(x-5,y-15,Math.max(0,10*w.hp/crewMaxHp(w)),1);
-  }else if(w.st==='rest')worldLabel('休整',x,y-13,'#ffc857',6);
+  }else if(w.st==='rest' && !sailorHurt(w) && !w.caveRest && w.hp<crewMaxHp(w)){
+    drawRestMeal(w,t,x,y);
+    drawSailorBar(w,t,x,y-17,crewMaxHp(w),true);
+  }
   ctx.restore();
 }
 
@@ -161,8 +164,21 @@ function drawCaptainAshore(c, t){
   if(c.atkT > 0){ ctx.fillStyle = '#8fd3ff'; ctx.fillRect(x-8, barY + 3, Math.max(1, Math.round(16*(1 - c.atkT/1.45))), 1); }
   worldLabel(typeof captainDisplayName === 'function' ? captainDisplayName() : '船长', x, barY - 4, '#ffe08a', 6);
 }
+function drawSailorBar(c,t,x,barY,maxHpCrew,healing){
+  const ratio = Math.max(0, c.hp) / Math.max(1, maxHpCrew);
+  ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(x-6, barY-1, 13, 3);
+  ctx.fillStyle = '#4a1a1a'; ctx.fillRect(x-5, barY, 11, 1);
+  ctx.fillStyle = ratio > 0.55 ? '#5ee05a' : ratio > 0.28 ? '#ffb04a' : '#ff4a4a';
+  const width=healing?11*ratio:Math.max(1,Math.round(11*ratio));
+  ctx.fillRect(x-5,barY,width,1);
+  if(healing){
+    const tip=Math.min(width,1+.4*Math.sin(t*6));
+    ctx.fillStyle='#afff90';ctx.fillRect(x-5+width-tip,barY,tip,1);
+  }
+  return ratio;
+}
 function drawRestMeal(c,t,x,y){
-  const beat=(t*1.25+(c.phase||0))%3, stage=Math.floor(beat);
+  const beat=(t*1.25+(c.phase??c.seed??0))%3, stage=Math.floor(beat);
   const lift=stage<2 && beat-stage>.55;
   ctx.save();
   ctx.translate(x,y+(c.campAge?2:0));
@@ -287,21 +303,12 @@ function drawCrew(c, t){
   }
   drawHandTorch(c,t,x,y,c.carry||c.st==='gather'||c.st==='explore'?-1:1);
   // 围坐时满血条会遮住后排的脸和琴，受伤仍立即显示。
-  if(c.st==='wait' && c.campAge>0 && c.hp>=crewMaxHp(c)){ctx.restore();return}
+  if(!c.battleWound && (c.st==='rest'||c.st==='wait' && c.campAge>0) && c.hp>=crewMaxHp(c)){ctx.restore();return}
   const maxHpCrew = crewMaxHp(c);
-  const healing=(c.st==='rest'||(c.st==='wait'&&c.campSeat&&c.campAge>0)) && !down && !c.caveRest && c.hp<maxHpCrew;
+  const healing=(c.st==='rest'||(c.st==='wait'&&c.campSeat&&c.campAge>0)) && !down && !c.battleWound && !c.caveRest && c.hp<maxHpCrew;
   if(healing)drawRestMeal(c,t,x,y);
   const barY = y - (c.battleWound?19:c.carry?25:c.st==='fight'||c.st==='gather'?21:17);
-  const ratio = Math.max(0, c.hp) / Math.max(1, maxHpCrew);
-  ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(x-6, barY-1, 13, 3);
-  ctx.fillStyle = '#4a1a1a'; ctx.fillRect(x-5, barY, 11, 1);
-  ctx.fillStyle = ratio > 0.55 ? '#5ee05a' : ratio > 0.28 ? '#ffb04a' : '#ff4a4a';
-  const width=healing?11*ratio:Math.max(1,Math.round(11*ratio));
-  ctx.fillRect(x-5,barY,width,1);
-  if(healing){
-    const tip=Math.min(width,1+.4*Math.sin(t*6));
-    ctx.fillStyle='#afff90';ctx.fillRect(x-5+width-tip,barY,tip,1);
-  }
+  const ratio=drawSailorBar(c,t,x,barY,maxHpCrew,healing);
   const combatLabel = c.battleWound?'战伤 '+Math.ceil(c.t)+'s':c.st === 'fight' && c.target && c.target.coverTarget === c ? '🛡 掩护' :
     c.st === 'fight' && ratio <= 0.45 ? '⚔ 死战' : c.st === 'flee' && c.coverBy ? '↩ 撤退' : '';
   if(combatLabel)worldLabel(combatLabel,x,barY-3,c.battleWound?'#ffc857':combatLabel.includes('死战')?'#ff8f8f':combatLabel.includes('掩护')?'#8fd3ff':'#9fe08a',6);
