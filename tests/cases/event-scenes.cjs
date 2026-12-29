@@ -49,7 +49,7 @@ module.exports=async({p,run,width,shot})=>{
         await run(()=>check(eventScene.focus>.8 && !eventCameraHome(),'second focus'));
       }else{
         await p.waitForFunction(()=>eventScene?.time>=.65);
-        await run(()=>check(Math.hypot(eventScene.x-sceneStart[0],eventScene.y-sceneStart[1])>2,'moving away'));
+        await run(()=>check(eventScene.x===sceneStart[0] && eventScene.y===sceneStart[1] && eventScene.travel>2,'actors leave fixed berth'));
       }
       await p.waitForFunction(()=>!eventScene && eventCameraHome());
     }

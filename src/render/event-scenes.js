@@ -8,20 +8,24 @@ const eventFamilyArt={people:'oldSalt',trade:'trader',challenge:'blackSail',supp
 
 function eventBerth(){
   // 整段划入/划出水道都要容得下双舟，优先选卡片左侧的空位。
+  const vessels=[...ships,...pirates];
   for(const d of [82,114,148,196,260,340,440]){
     for(const angle of [0,-1,1,-2,2,-3,3,-4,4,-5,5,6]){
       const dx=-Math.cos(angle*Math.PI/6),dy=Math.sin(angle*Math.PI/6);
       const x=boat.x+d*dx,y=boat.y+d*dy;
-      if(!dolphinLaneClear(x,y) || !dolphinLaneClear(x+dx*38,y+dy*38))continue;
-      return {dx,dy,d};
+      if(![-42,0,38].every(k=>{
+        const X=x+dx*k,Y=y+dy*k;
+        return dolphinLaneClear(X,Y) && !vessels.some(v=>Math.hypot(v.x-X,v.y-Y)<60);
+      }))continue;
+      return {x,y,dx,dy};
     }
   }
 }
 function startEventScene(id,e){
   const kind=eventSceneKinds[id] || eventFamilyArt[e.family] || 'bottle';
   const berth=eventBerth();
-  eventScene=berth ? {id,kind,berth,age:0,time:0,action:e.auto?'auto':'wait',focus:0,
-    x:boat.x+berth.dx*berth.d,y:boat.y+berth.dy*berth.d,scale:viewScale,manual:false}:null;
+  eventScene=berth ? {id,kind,...berth,travel:0,age:0,time:0,action:e.auto?'auto':'wait',focus:0,
+    scale:viewScale,manual:false}:null;
 }
 function resolveEventScene(card,choice){
   const s=eventScene;
@@ -55,19 +59,7 @@ function updateEventScene(dt){
   s.alpha=1-eventEase((s.time-length+.65)/.65);
   const approach=1-eventEase(s.age/1.25);
   const drift=leave?eventEase(s.time/length):progress;
-  const travel=s.kind==='stranded'?0:(s.kind==='drifter'?15:36)*Math.max(approach,drift);
-  // 船在抉择期间仍可航行。接近岸线时换到另一侧开阔水面。
-  let {d,dx,dy}=s.berth;
-  if(s.checkX==null || Math.hypot(boat.x-s.checkX,boat.y-s.checkY)>6){
-    s.checkX=boat.x;s.checkY=boat.y;
-    if(!dolphinLaneClear(boat.x+d*dx,boat.y+d*dy) ||
-       !dolphinLaneClear(boat.x+(d+38)*dx,boat.y+(d+38)*dy)){
-      s.berth=eventBerth();
-      if(!s.berth){eventScene=null;return}
-      ({d,dx,dy}=s.berth);
-    }
-  }
-  s.x=boat.x+(d+travel)*dx;s.y=boat.y+(d+travel)*dy;
+  s.travel=s.kind==='stranded'?0:(s.kind==='drifter'?15:36)*Math.max(approach,drift);
   // 主循环每帧先计算正常跟随镜头。只混合本帧的构图，不写平移、缩放和输入状态。
   if(pan.dragging || pinchState || s.scale!==viewScale)s.manual=true;
   if(s.manual || observation || buildingMove || boarding || $('bigMap').open || evPaused() ||
@@ -75,8 +67,8 @@ function updateEventScene(dt){
   const showChoice=wait || leave;
   const blend=showChoice?0:eventEase(s.time/.6);
   const centerX=showChoice && $('dockPanel').style.display==='block' ? .52 : .38;
-  const targetX=s.x+(boat.x-s.x)*(.15+.35*blend)-viewW()*(centerX+(.5-centerX)*blend);
-  const targetY=s.y+(boat.y-s.y)*(.15+.35*blend)-viewH()*.55;
+  const targetX=s.x-viewW()*(centerX+(.5-centerX)*blend);
+  const targetY=s.y-viewH()*.55;
   s.focus=eventEase(s.age/.7)*(1-progress);
   const frame=(base,target,max)=>Math.round(base+(Math.max(0,Math.min(max,target))-base)*s.focus);
   cam.x=frame(cam.x,targetX,WORLD_W-viewW());
@@ -88,10 +80,10 @@ function drawEventScene(){
   if(!s || observation || boarding || over)return;
   const {kind,age:t,time:u,action}=s;
   const leave=action==='leave',trade=action==='trade',rescue=action==='rescue';
-  const dir=s.berth.dx>0?-1:1;
-  const x=Math.round(s.x-cam.x),y=Math.round(s.y-cam.y);
-  const deckX=dir*(boat.x-cam.x-x)-boatHullDims(state.up.hull).L*.28;
-  const deckY=boat.y-cam.y-y-3;
+  const dir=s.dx>0?-1:1;
+  const x=Math.round(s.x+s.travel*s.dx-cam.x),y=Math.round(s.y+s.travel*s.dy-cam.y);
+  // 交接点固定在泊位内侧，绳索、货物和获救者不会追向已经远航的主船。
+  const deckX=-dir*s.dx*(42+s.travel),deckY=-s.dy*(42+s.travel)-3;
   const ink='#172336',shade='#593329',wood='#aa5d30',oak='#de9449',rim='#ffce7b';
   const surf='#94e7ee',white='#fff5ce',coral='#df4735',teal='#16847f';
   const px=(color,x,y,w=1,h=1)=>{
@@ -217,6 +209,7 @@ function drawEventScene(){
   }
   ctx.save();ctx.translate(x,y);ctx.scale(dir,1);
   ctx.globalAlpha*=s.alpha??1;
+  if(trade || rescue)hull(deckX,deckY,12);
   const bob=Math.round(Math.sin(t*2));
   switch(kind){
     case 'trader':canoe(10,-9);canoe(-8,10,true);break;
