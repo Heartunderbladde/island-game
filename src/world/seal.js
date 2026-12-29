@@ -5,6 +5,7 @@ function sealProgress(saved={},relics={}){
   return {fed,visitDay:saved?.visitDay??0,rewardDay:saved?.rewardDay??0,earned:Math.max(fed,stage(saved?.earned)),delay:Number.isFinite(saved?.delay)?Math.max(0,saved.delay):null};
 }
 let sealVisit=null;
+const SEAL_SWIM_SPEED=82;
 const sealMotion=matchMedia('(prefers-reduced-motion: reduce)');
 // Never serialize anchor (the captain/boat) or a completed transaction.
 function savedSealVisit(){
@@ -75,7 +76,7 @@ function moveSeal(v,p,dt){
   }
   const dx=v.target.x-v.x,dy=v.target.y-v.y,d=Math.hypot(dx,dy);
   if(d>50)v.phase='swim';
-  const step=Math.min(d,dt*125);
+  const step=Math.min(d,dt*SEAL_SWIM_SPEED);
   if(d){
     // Dive past headlands instead of drawing a straight path across the beach.
     for(let n=Math.min(6,step);;n=Math.min(n+6,step)){
