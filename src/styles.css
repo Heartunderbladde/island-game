@@ -533,6 +533,7 @@ body:not(.mobile-ui) #expandMap{grid-row:1;justify-self:center;width:80px;margin
 .loreEntry{border-left:2px solid var(--ui-line);padding:7px 10px;margin:5px 0;background:rgba(13,36,58,.4);}
 .loreEntry b{color:var(--ui-gold);}.loreEntry p{margin-top:3px;color:var(--ui-dim);font-size:.9em;}
 .journalDate{font-size:12px;color:#8fd3ff;margin-bottom:3px}.journalItem{border-left:3px solid #315472;padding-left:10px}.journalItem.latest{border-left-color:var(--ui-gold);background:rgba(232,201,121,.07)}.journalAppendix{opacity:.92}
+#lorePanel .loreEntry p{font-size:14px;line-height:1.55;white-space:pre-line;overflow-wrap:anywhere}
 /* 教程与航程提示共用 HUD 右边的一列，只让按钮接收指针。 */
 :is(#tutorialPanel,#labGuidePanel,#garrisonGuidePanel,#sectionGuidePanel,#caveGuidePanel,#nextIslandPanel){
   position:absolute;left:calc(var(--supplies) + 30px);top:10px;width:min(35%,456px);padding:11px 14px;

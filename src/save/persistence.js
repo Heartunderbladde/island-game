@@ -133,6 +133,7 @@ function load(){
     state.captainNamePrompted = !!d.captainNamePrompted || !!state.captainName;
     state.questsDone = Number.isInteger(d.questsDone) ? Math.min(9,Math.max(0,d.questsDone)) : 0;
     state.journal.seaCoordinates=!!d.journal?.seaCoordinates || crewCount()>=30;
+    state.journal.iceVisited=d.journal?.iceVisited===true;
     if(d.journal&&Array.isArray(d.journal.entries)){
       const seen=new Set();state.journal.entries=d.journal.entries.filter(e=>e&&typeof e.key==='string'&&!seen.has(e.key)&&seen.add(e.key)).map(e=>({key:e.key,day:Number(e.day)||1,seq:Number(e.seq)||1,type:String(e.type||'day'),title:String(e.title||''),text:String(e.text||'')})).slice(-JOURNAL_LIMIT);
       state.journal.seq=Math.max(Number(d.journal.seq)||1,...state.journal.entries.map(e=>e.seq+1),1);

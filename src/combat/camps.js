@@ -193,8 +193,11 @@ function beastDeath(o, b){
     for(let i=0;i<5;i++) dropPickup(o, b.x+rnd(-8,8), b.y+rnd(-8,8), 'item', 1);
     for(let i=0;i<8;i++) dropPickup(o, b.x+rnd(-10,10), b.y+rnd(-10,10), 'meat', ri(3, 6));
     state.finalWon = true;
-    addJournalEvent('final-boss','final','击败深渊之主','四枚潮汐密钥在方舟之心共鸣，旧世界灯塔已点亮，通往新岸的航路已经确认。');
-    banner('🏆 四枚潮汐密钥在方舟之心共鸣。深渊之主沉入海沟，旧世界最后的灯塔亮起，指向云顶高原上尚未被海水吞没的『新岸』。你把航迹分享给所有仍在漂流的人。海平面不会立刻退去，但人类终于有了下一个家。历时 ' + fmtTime(state.stats.time),3);
+    addJournalEvent('final-boss','final','击败深渊之主 · 今夜我们守灯',
+      '深渊之主退回海沟。方舟之心响起翻书声，四枚密钥接通了四座灯塔。移动图书馆和种子库重新启航，照亮通往新岸的路。历时 '+fmtTime(state.stats.time)+'。');
+    ensureLighthouseEnding();
+    if(loreOpen)renderLore();
+    banner('🏆 四座灯塔亮了！新岸来信「欢迎回家」。后日谈已写入航海日志 · 历时 '+fmtTime(state.stats.time),3);
     SFX.play('goal');
     save();
     return;

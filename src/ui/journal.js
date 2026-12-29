@@ -1,22 +1,69 @@
-// ================= 《大融冰》背景故事 =================
+// ================= 《冰海上的灯》 =================
 const PROLOGUE=[
-'大融冰之后，格陵兰与南极的冰盖在数十年间崩解，海平面上升了七十多米。旧世界的城市、平原与海岸，只剩零星露出水面的山脊。',
-'人们把这些山脊叫作岛。黑帆海盗在残骸间抢掠，而温暖的深海里，古老的潮汐守卫正在醒来。',
-'你有一艘捡来的旧汽船、两名愿意追随你的船员，还有半张指向『方舟港』的残图。先活下去，再找到那片最后的干地。'];
-const STORY_ACTS=[['第一幕·余潮','旧世界的山脊上，人们重新学会生活。'],['第二幕·黑帆','失去港口的人，也在寻找方舟。'],['第三幕·深潮','潮汐守卫守着旧世留下的密钥。'],['第四幕·旧世','灯塔的机械仍在海底等待。'],['第五幕·新岸','海没有退去，但人可以有新的家。']];
+'大融冰那年，海水漫过了图书馆二楼。最后一条船开走时，管理员还在往船上递书。有人喊：「够啦！」她说：「这本教人种土豆。」',
+'许多年后，你从旧汽船「拾潮号」的座椅底下，摸出半张借书卡。背面画着四座灯塔，一条虚线绕过冰海，尽头写着「方舟」。',
+'船上有人问：「借了这么久，书要还给谁呀？」你把卡片夹进航海日志。先找个小岛补给，再沿着灯塔的方向，去找另一半。'];
+const STORY_ACTS=[
+  ['第一幕·余潮','先把小船安顿好，再给后来的人留个座。'],
+  ['第二幕·黑帆','黑帆也在找一盏肯等他们的灯。'],
+  ['第三幕·深潮','守卫身后，藏着一座漂流的图书馆。'],
+  ['第四幕·旧世','四枚密钥，四座灯塔，还有半封信。'],
+  ['第五幕·新岸','灯往海上照，好让远处的船看见。']
+];
+const LIGHTHOUSE_NOTES={
+  serpent:'暗潮灯塔的值夜簿上，有人把「末班船」划掉了。旁边补了三个小字，等一等。',
+  kraken:'涡潮灯塔的看守者画了两条小船。沿着灯光往前描，两条航线在避风湾碰了头。',
+  crab:'甲潮灯塔的图纸折成了信封。里面夹着一张种植卡，教人把第一茬豆子留作种子。',
+  leviathan:'冰潮灯塔的灯罩上刻着一行字，「遇到大雾，记得把灯擦亮。有人在看。」'
+};
+const LIGHTHOUSE_END='lighthouse-epilogue';
 const TROPHY_KEYS={kraken:'涡潮之钥',leviathan:'冰潮之钥',serpent:'暗潮之钥',crab:'甲潮之钥'};
-const JOURNAL_TYPES={quest:'航海任务',day:'当天记录',trophy:'潮汐密钥',research:'科技研究',final:'最终胜利',milestone:'重要里程碑'};
-function trimJournal(){const entries=state.journal.entries.sort((a,b)=>a.seq-b.seq).slice(-JOURNAL_LIMIT);state.journal.entries=entries;state.journal.seq=Math.max(state.journal.seq,...entries.map(e=>e.seq+1),1)}
+const JOURNAL_TYPES={quest:'航海任务',day:'当天记录',trophy:'潮汐密钥',research:'科技研究',final:'最终胜利',milestone:'重要里程碑',epilogue:'结局手记'};
+function trimJournal(){
+  const entries=state.journal.entries.sort((a,b)=>a.seq-b.seq);
+  // 后日谈随存档保留，日常记录轮换时也不会因丢失去重键而重写。
+  while(entries.length>JOURNAL_LIMIT)entries.splice(entries[0].key===LIGHTHOUSE_END?1:0,1);
+  state.journal.seq=Math.max(state.journal.seq,...entries.map(e=>e.seq+1),1);
+}
 function addJournalEntry(key,type,title,text,dayValue=day){
   if(state.journal.entries.some(e=>e.key===key))return false;
   state.journal.entries.push({key,day:dayValue,seq:state.journal.seq++,type,title,text});trimJournal();return true;
 }
-function addJournalEvent(key,type,title,text){return addJournalEntry(key,type,title,text,day)}
+function addJournalEvent(key,type,title,text){
+  if(type==='trophy'){
+    const id=key.slice('trophy-'.length);
+    if(LIGHTHOUSE_NOTES[id]){
+      title=TROPHY_KEYS[id]+' · 灯塔的来信';
+      text+='\n'+LIGHTHOUSE_NOTES[id];
+    }
+  }
+  if(key==='research-arkAnalysis'){
+    title='方舟解析 · 借书卡的另一半';
+    text='拼好借书卡，背面的小字终于连成了一行。「书读完了，请借给下一艘船。种子发了芽，也请分给邻居。」四枚密钥能接通四座灯塔的灯路。\n'+text;
+  }
+  const added=addJournalEntry(key,type,title,text);
+  if(added&&type==='trophy'&&trophyCount()===4){
+    addJournalEntry('four-lights','milestone','四钥齐聚 · 守灯人的交班簿',
+      '四枚潮汐密钥拼成了一幅海图。四座灯塔的光圈刚好相接，漂流的人只要循着光走，就能找到彼此。'+
+      (hasTech('arkAnalysis')?'方舟解析已经完成，去方舟之心接班吧。':'人口达到 80 后，在实验室完成「方舟解析」，再去方舟之心。'));
+  }
+  return added;
+}
+function ensureLighthouseEnding(){
+  if(!state.finalWon||state.journal.entries.some(e=>e.key===LIGHTHOUSE_END))return false;
+  const penguin=state.journal.iceVisited||state.auroraCrystal||state.relics.penguin;
+  const soup=penguin?'红围巾企鹅挨着海豹坐好，阿潮和我把一锅热汤分了个干净。':'阿潮和我分着一锅热汤，海豹在一旁把湿漉漉的胡子翘得老高。';
+  return addJournalEntry(LIGHTHOUSE_END,'epilogue','后日谈 · 冰海上的灯',
+    '四座灯塔依次亮起。第一盏亮时我还在数，数到第四盏，眼前就有点模糊了。新岸很小，但灯很亮。\n'+soup+
+    '我借来那本教人种土豆的书，书页里掉出一封旧看守者的信。\n「你们总算到了。欢迎回家。临睡前，记得给晚到的人留一盏灯。」\n'+
+    '远处有船靠近，船头的小灯眨了两下。我赶紧去喊阿潮，再煮一锅！\n'+journalAuthor().signature);
+}
 // 航行途中只积累已发生的事实。跨日时才从仍在册的船员里选执笔人。
 function newJournalDay(d){
   return {day:d,visits:[],trades:[],gear:[],incoming:0,sunk:0,gathered:{},barter:{}};
 }
 function journalDay(){
+  if(state.docked?.antarctica)state.journal.iceVisited=true;
   if(state.journal.daily?.day!==day)state.journal.daily=newJournalDay(day);
   return state.journal.daily;
 }
@@ -72,6 +119,7 @@ function ensureDayLog(d){
 }
 function initializeJournal(){
   journalDay();
+  if(ensureLighthouseEnding())save();
   if(story.seen&&day===1&&!state.journal.entries.length)
     addJournalEvent('departure','milestone','起航','我在第一页留了点空白。以后有新伙伴上船，就请他们把名字也写在这里。');
 }
@@ -113,7 +161,15 @@ function seaCoordinatesHtml(){
 }
 function renderLore(){
  const top=$('lorePanel').scrollTop,progress=$('questProgress');
- const entries=[['大融冰','21世纪后期，气候变暖越过临界点。格陵兰与南极冰盖崩解，海平面上升七十余米。'],['岛与船','城市、平原与海岸沉入海中，旧山脊成为岛。幸存者住在聚落、打捞船和漂流筏上。你的旧汽船叫「拾潮号」。'],['黑帆','失去港口的幸存者、旧海岸警卫和难民组成劫掠者。他们与你冲突，也在寻找同一条方舟航路。'],['潮汐守卫','深海巨章和利维坦在海上出没，人口达到 30 后可在航海日志查阅巢穴坐标。幽灵海蛇和远古巨蟹藏身岛上洞穴，开图后点蓝色菱形前往，停靠后选择队伍挑战。'],['潮汐密钥与方舟','巨章吸盘=涡潮之钥；利维坦之牙=冰潮之钥；海蛇毒牙=暗潮之钥；巨蟹巨螯=甲潮之钥。方舟保存种子、淡水、资料与潮汐灯塔网络。'],['深渊之主与方舟之心','集齐四枚密钥并完成「方舟解析」后，旧灯塔看门者深渊之主在方舟之心苏醒。击败它，才能点亮灯塔。'],['最后的干地','灯塔指向云顶高原托住的「新岸」。你的目标不只是活下去，还要把航路分享给仍在漂流的人。']];
+ const entries=[
+   ['大融冰','冰盖崩解，海平面上升了七十多米。旧城沉入海里，露出水面的山脊成了岛。人们又从山顶的第一畦菜地开始，学着过日子。'],
+   ['拾潮号与黑帆','拾潮号是艘旧汽船。黑帆里有失去港口的水手，也有曾经的海岸警卫。他们会拦船索贡，也在打听那条传说中的航路。'],
+   ['方舟的借书卡','旧世界留下的方舟是一座移动图书馆，也是一座种子库。它从前沿岸停靠，送去书和种子，回程捎上读者的信。'],
+   ['潮汐守卫','深海的潮汐守卫一直守着方舟，守着书架和一袋袋还没发芽的春天。人口达到 30 后可查深海巨章和利维坦的巢穴坐标。幽灵海蛇、远古巨蟹藏在海图蓝菱形标出的洞穴里，停靠后可组队挑战。'],
+   ['四枚潮汐密钥','巨章吸盘藏着涡潮之钥，利维坦之牙藏着冰潮之钥，海蛇毒牙和巨蟹巨螯分别藏着暗潮之钥与甲潮之钥。每把钥匙都配一座灯塔。'],
+   ['深渊之主与方舟之心','集齐四枚密钥并在实验室完成「方舟解析」，最后的守卫深渊之主就会在方舟之心苏醒。击败它，便能接手旧看守者的灯。'],
+   ['新岸','云顶高原托着一小块干地。四座灯塔连成一条航路，让散落在海上的人能找到彼此。']
+ ];
  const sorted=state.journal.entries.slice().sort((a,b)=>b.day-a.day||b.seq-a.seq);
  const logs=sorted.map((e,i)=>{
    const row=document.createElement('div');
@@ -123,16 +179,25 @@ function renderLore(){
    row.firstChild.textContent='第'+e.day+'天 · '+(JOURNAL_TYPES[e.type]||'航海记录');
    row.children[1].textContent=e.title;
    row.lastChild.textContent=e.text;
-   row.lastChild.style.whiteSpace='pre-line';
-   row.lastChild.style.overflowWrap='anywhere';
    return row.outerHTML;
  }).join('');
- $('lorePanel').innerHTML='<button class="closeX" id="loreClose">×</button><h3>航海日志 · 大融冰</h3><div class="tip">最新记录在最上方；同日按发生先后倒序。世界设定与序章附在末尾。</div>'+questPanelHtml()+seaCoordinatesHtml()+'<div class="secTitle">航海记录</div><div id="journalList">'+(logs||'<div class="tip dim">序章结束后开始记录。</div>')+'</div>'+
+ $('lorePanel').innerHTML='<button class="closeX" id="loreClose">×</button><h3>航海日志 · 冰海上的灯</h3><div class="tip">每天收笔时，由一名船员写下手记。最新记录在最上方，世界设定与序章附在末尾。</div>'+questPanelHtml()+seaCoordinatesHtml()+'<div class="secTitle">航海记录</div><div id="journalList">'+(logs||'<div class="tip dim">序章结束后开始记录。</div>')+'</div>'+
   '<div class="secTitle">世界与幕 · 资料附录</div><div id="worldAppendix">'+STORY_ACTS.map(a=>'<div class="loreEntry journalAppendix"><b>'+a[0]+'</b><p>'+a[1]+'</p></div>').join('')+entries.map(e=>'<div class="loreEntry journalAppendix"><b>'+e[0]+'</b><p>'+e[1]+'</p></div>').join('')+'<div class="loreEntry journalAppendix"><b>音乐授权与署名 · CC BY 4.0</b><p>日常曲：Pippin the Hunchback；战斗曲：Five Armies · Kevin MacLeod（incompetech.com）· Licensed under Creative Commons: By Attribution 4.0 License · https://creativecommons.org/licenses/by/4.0/ · 音频原样使用，未修改。</p></div></div>'+
-  '<div id="prologueAppendix" class="loreEntry"><b>序章 · 大融冰</b>'+PROLOGUE.map(p=>'<p>'+p+'</p>').join('')+'</div>';
+  '<div id="prologueAppendix" class="loreEntry"><b>序章 · 冰海上的灯</b>'+PROLOGUE.map(p=>'<p>'+p+'</p>').join('')+'</div>';
  if(progress&&$('questProgress')){
    progress.textContent=$('questProgress').textContent;
    $('questProgress').replaceWith(progress);
+ }
+ const ending=$('journalList').querySelector('[data-journal-key="'+LIGHTHOUSE_END+'"]');
+ if(ending){
+   const link=document.createElement('button');
+   link.id='readEpilogue';link.className='btnMini';link.textContent='读结局手记 · 冰海上的灯';
+   link.onclick=()=>{
+     ending.tabIndex=-1;
+     ending.focus({preventScroll:true});
+     ending.scrollIntoView({block:'center'});
+   };
+   $('questBoard').before(link);
  }
  $('loreClose').onclick=toggleLore;$('lorePanel').scrollTop=top;
 }
