@@ -30,21 +30,22 @@ function positionIceActions(w,h,blocked){
   }
 }
 function renderIceRoom(){
-  const r=caveRun,[room,note,advance,risk,warning]=iceRooms[r.floor-1],done=r.phase==='result';
+  const r=caveRun,{name:room,note,paths,hint}=iceRooms[r.floor-1],done=r.phase==='result';
   $('battleView').dataset.roomPhase='ice';
   $('battleCanvas').setAttribute('aria-label','极光冰洞 · '+room);
   $('caveIsland').textContent='南极 · 极光冰洞';
-  $('caveDepth').innerHTML=iceRooms.map(([name],i)=>{
+  $('caveDepth').innerHTML=iceRooms.map(({name},i)=>{
     const past=done||i+1<r.floor,active=!past&&i+1===r.floor;
     return '<li class="'+(past?'past':active?'current':'')+'"><b>'+(past?'✓':i+1)+'</b>'+name+'</li>';
   }).join('');
   $('caveRoom').textContent=done?'极光冰晶已入手':room;
-  $('caveNote').textContent=done?'冰晶映出一抹红色。回到冰架，找戴红围巾的企鹅。':r.warning?warning:note;
+  $('caveNote').textContent=done?'冰晶映出一抹红色。回到冰架，找戴红围巾的企鹅。':note+(r.warning?' '+hint:'');
   $('caveClock').textContent=r.floor+' / '+iceRooms.length;
-  $('caveLoot').textContent='关键物品 · 极光冰晶 '+(done?'1/1':'0/1');
+  $('caveLoot').textContent=done?'关键物品 · 极光冰晶 1/1':
+    '体温 '+ '◆'.repeat(r.warmth)+'◇'.repeat(3-r.warmth)+' '+r.warmth+'/3 · 错选扣一格，耗尽安全撤回';
   $('caveRoster').hidden=true;
   $('caveMedkit').hidden=true;
-  const safe=caveAction('advance',advance),unsafe=risk?caveAction('retry',risk):'';
   $('caveActions').innerHTML=done?caveAction('return','返回南极'):
-    (r.floor===2?unsafe+safe:safe+unsafe)+caveAction('back','回到洞口');
+    paths.map((label,i)=>caveAction('ice'+r.floor+'-'+i,label)).join('')+caveAction('back','回到洞口');
+  $('caveActions').firstElementChild.focus({preventScroll:true});
 }

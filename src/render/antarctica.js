@@ -120,6 +120,7 @@ function drawIceRoom(t){
   p(0,79,270,63,'#164566');
   for(let i=0;i<88;i++)p(i*19%270,80+i*7%62,4+i%13,1,i%4?'#236086':'#468bb0');
   if(floor===1){
+    p(41,54,3,36,'#694743');p(37,49,11,12,'#274358');p(39,51,7,8,'#78ffcf');
     for(let x=0;x<270;x+=5){
       const y=82+Math.round(7*Math.cos(x*.024));
       p(x,y,5,16+x%11,'#3b93b7');p(x,y,5,12,'#85dbef');p(x,y,5,7,'#e9faff');
@@ -133,6 +134,17 @@ function drawIceRoom(t){
         const y=95+Math.round(4*Math.cos(x*.23)+x*.07);
         p(80+x,y,5,2,'#296687');if(x%5===0)p(80+x,y-5,2,5,'#5da1bd');
       }
+      for(const [x,color] of [[107,'#78ffcf'],[157,'#fff'],[207,'#ffe5a0']]){
+        iceSpire(c,x,97,12,39,true);p(x-2,67,4,27,color);
+      }
+    }else if(floor===3){
+      caveOval(c,136,94,60,13,'#327799');
+      for(const x of [96,156,177]){
+        p(x,86,3,15,'#83decf');p(x-3,92,10,2,'#c1f4f8');
+      }
+    }else if(floor===4){
+      for(let i=0;i<4;i++)for(const s of [-1,1])iceSpire(c,144+s*(32+20*i),91+i*6,10+i*2,52+i*9,true);
+      caveOval(c,144,59,13,12,'#ffe5a0');caveOval(c,144,54,13,12,'#164566');
     }else{
       caveOval(c,151,98,34,6,'#589bb8');caveOval(c,151,94,34,6,'#ebffff');
       if(!state.auroraCrystal){

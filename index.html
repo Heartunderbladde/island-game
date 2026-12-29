@@ -11220,14 +11220,21 @@ function visitPenguin(){
   banner(relicGainText('penguin'));
 }
 const iceRooms=[
-  ['冰桥','薄冰下水流湍急，桥边的积雪下露出一列脚印。','循脚印过桥','踏上薄冰','冰面裂开了！退回桥头，沿脚印再试一次。'],
-  ['冻湖','冰下的蓝光照出一条裂隙，右岸的冰脊一直通往洞口。','沿右岸绕行','横穿湖心','湖心传来碎裂声。折回岸边，另寻一条路。'],
-  ['极光厅','极光穿过冰穹，一颗冰晶悬在光束中央。','取下极光冰晶']
+  {name:'冰桥',note:'桥桩上刻着「走逆流，记灯色」。碎冰往右漂，桥尾亮着一盏青灯。',
+    paths:['向右走','向左走'],answer:1,hint:'差点滑走！脚步得跟碎冰反着来。'},
+  {name:'冰缝',note:'三条冰缝各有一道光。桥尾那盏灯的颜色，指着背风的路。',
+    paths:['青光','白光','金光'],answer:0,hint:'好冷！桥上的灯像刚冒头的嫩芽。'},
+  {name:'冻湖',note:'木牌写着「踏双影，记鼓声」。左岸一重倒影，右岸两重。冰下传来咚、咚——咚。',
+    paths:['走左岸','走右岸'],answer:1,hint:'冰面咔嚓一响。再数数岸边的倒影。'},
+  {name:'回声冰廊',note:'冰门上的小锤等着你敲回湖底的节奏。门楣刻着一弯月，月尖朝上。',
+    paths:['慢一快二','三下均匀','快二慢一'],answer:2,hint:'回声散了。湖底最后一声来得有点迟。'},
+  {name:'极光厅',note:'极光把冰晶映成了三颗。转动月盘，让月尖与冰门上的刻痕同向。',
+    paths:['月尖朝下','月尖朝上','月尖朝左'],answer:1,hint:'手里只剩雪花。门上的月牙像一只小船。'}
 ];
 function enterIceCave(){
   if(!atIceShelf()||iceCaveCleared())return;
   resetInputState();closePanels();
-  caveRun={ice:true,island:antarctica,phase:'ice',floor:1,purchases:[]};
+  caveRun={ice:true,island:antarctica,phase:'ice',floor:1,warmth:3};
   showCaveView(true);
   renderIceRoom();
 }
@@ -11237,8 +11244,18 @@ function iceChoice(action){
   if(action==='back'){
     r.phase='result';returnFromCave();return;
   }
-  if(action==='retry'){r.warning=true}
-  else if(action==='advance'){
+  const room=iceRooms[r.floor-1];
+  const choice=room.paths.findIndex((_,i)=>action==='ice'+r.floor+'-'+i);
+  if(choice<0)return;
+  if(choice!==room.answer){
+    r.warning=true;
+    if(--r.warmth===0){
+      r.phase='result';
+      returnFromCave();
+      banner('体温耗尽，已安全撤回冰架。物品都在，暖一暖就能再出发。');
+      return;
+    }
+  }else{
     r.warning=false;
     if(r.floor<iceRooms.length)r.floor++;
     else{
@@ -13644,23 +13661,24 @@ function positionIceActions(w,h,blocked){
   }
 }
 function renderIceRoom(){
-  const r=caveRun,[room,note,advance,risk,warning]=iceRooms[r.floor-1],done=r.phase==='result';
+  const r=caveRun,{name:room,note,paths,hint}=iceRooms[r.floor-1],done=r.phase==='result';
   $('battleView').dataset.roomPhase='ice';
   $('battleCanvas').setAttribute('aria-label','极光冰洞 · '+room);
   $('caveIsland').textContent='南极 · 极光冰洞';
-  $('caveDepth').innerHTML=iceRooms.map(([name],i)=>{
+  $('caveDepth').innerHTML=iceRooms.map(({name},i)=>{
     const past=done||i+1<r.floor,active=!past&&i+1===r.floor;
     return '<li class="'+(past?'past':active?'current':'')+'"><b>'+(past?'✓':i+1)+'</b>'+name+'</li>';
   }).join('');
   $('caveRoom').textContent=done?'极光冰晶已入手':room;
-  $('caveNote').textContent=done?'冰晶映出一抹红色。回到冰架，找戴红围巾的企鹅。':r.warning?warning:note;
+  $('caveNote').textContent=done?'冰晶映出一抹红色。回到冰架，找戴红围巾的企鹅。':note+(r.warning?' '+hint:'');
   $('caveClock').textContent=r.floor+' / '+iceRooms.length;
-  $('caveLoot').textContent='关键物品 · 极光冰晶 '+(done?'1/1':'0/1');
+  $('caveLoot').textContent=done?'关键物品 · 极光冰晶 1/1':
+    '体温 '+ '◆'.repeat(r.warmth)+'◇'.repeat(3-r.warmth)+' '+r.warmth+'/3 · 错选扣一格，耗尽安全撤回';
   $('caveRoster').hidden=true;
   $('caveMedkit').hidden=true;
-  const safe=caveAction('advance',advance),unsafe=risk?caveAction('retry',risk):'';
   $('caveActions').innerHTML=done?caveAction('return','返回南极'):
-    (r.floor===2?unsafe+safe:safe+unsafe)+caveAction('back','回到洞口');
+    paths.map((label,i)=>caveAction('ice'+r.floor+'-'+i,label)).join('')+caveAction('back','回到洞口');
+  $('caveActions').firstElementChild.focus({preventScroll:true});
 }
 // ================= 岛屿再生 / 消耗 =================
 // ---- 日历 / 昼夜 ----
@@ -16504,6 +16522,7 @@ function drawIceRoom(t){
   p(0,79,270,63,'#164566');
   for(let i=0;i<88;i++)p(i*19%270,80+i*7%62,4+i%13,1,i%4?'#236086':'#468bb0');
   if(floor===1){
+    p(41,54,3,36,'#694743');p(37,49,11,12,'#274358');p(39,51,7,8,'#78ffcf');
     for(let x=0;x<270;x+=5){
       const y=82+Math.round(7*Math.cos(x*.024));
       p(x,y,5,16+x%11,'#3b93b7');p(x,y,5,12,'#85dbef');p(x,y,5,7,'#e9faff');
@@ -16517,6 +16536,17 @@ function drawIceRoom(t){
         const y=95+Math.round(4*Math.cos(x*.23)+x*.07);
         p(80+x,y,5,2,'#296687');if(x%5===0)p(80+x,y-5,2,5,'#5da1bd');
       }
+      for(const [x,color] of [[107,'#78ffcf'],[157,'#fff'],[207,'#ffe5a0']]){
+        iceSpire(c,x,97,12,39,true);p(x-2,67,4,27,color);
+      }
+    }else if(floor===3){
+      caveOval(c,136,94,60,13,'#327799');
+      for(const x of [96,156,177]){
+        p(x,86,3,15,'#83decf');p(x-3,92,10,2,'#c1f4f8');
+      }
+    }else if(floor===4){
+      for(let i=0;i<4;i++)for(const s of [-1,1])iceSpire(c,144+s*(32+20*i),91+i*6,10+i*2,52+i*9,true);
+      caveOval(c,144,59,13,12,'#ffe5a0');caveOval(c,144,54,13,12,'#164566');
     }else{
       caveOval(c,151,98,34,6,'#589bb8');caveOval(c,151,94,34,6,'#ebffff');
       if(!state.auroraCrystal){
