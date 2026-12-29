@@ -203,4 +203,5 @@ try{
 }finally{
   Math.random = REAL_RANDOM;
 }
-
+// islands 只保存原版岛索引（旧档凭长度区分 16 / 17 岛）。巢穴校正后才追加特殊陆块。
+const landmasses=islands.slice();

@@ -268,7 +268,7 @@ function findTreasureSpot(){
     const a = rnd(0, Math.PI*2), d = rnd(500, 900);
     const x = boat.x + Math.cos(a)*d, y = boat.y + Math.sin(a)*d;
     if(x < 100 || y < 100 || x > WORLD_W-100 || y > WORLD_H-100) continue;
-    if(islands.some(o => Math.hypot(o.x-x, o.y-y) < o.R + 20)) continue;
+    if(landmasses.some(o => Math.hypot(o.x-x, o.y-y) < o.R + 20)) continue;
     return {x, y};
   }
   return null;
@@ -463,7 +463,7 @@ function pickFamily(){
 
 // ---- 触发 ----
 function triggerEvent(){
-  if(sealVisit || ev.active)return;
+  if(sealVisit || ev.active || state.docked?.antarctica)return;
   // 首个事件必须是补给或人群
   let fam;
   if(!Object.keys(ev.seen).length && !ev.lastId){
@@ -676,7 +676,7 @@ function updateEvents(dt){
     if(evPanelT > 0.25){ evPanelT = 0; refreshEventPanel(false); }
     return;
   }
-  if(paused||sealVisit) return;
+  if(paused||sealVisit||state.docked?.antarctica) return;
   ev.nextT -= dt;
   if(ev.nextT <= 0) triggerEvent();
 }

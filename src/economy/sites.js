@@ -123,7 +123,7 @@ function supplyIslandNodes(o,first=nearestExplorableIsland(startingIsland)){
   }
 }
 function ensureBuildSites(o){
-  if(o.sitesReady) return o.buildSites;
+  if(o.antarctica||o.sitesReady) return o.buildSites;
   o.sitesReady = true;
   if(o.shape){
     supplyIslandNodes(o);
@@ -232,6 +232,7 @@ function drawBuildSite(o, s, t){
   }
 }
 function build(o, type, slotOpt){
+  if(o.antarctica)return false;
   const def = BUILDINGS[type];
   if(!def) return false;
   if(type==='house'){
@@ -266,6 +267,7 @@ function build(o, type, slotOpt){
   return true;
 }
 function buildDock(o){
+  if(o.antarctica)return;
   if(crewCount() < 35){ banner('⚓ 需要 35 人口解锁船坞'); return; }
   if(o.dock || !canAfford(DOCK_COST)) return;
   pay(DOCK_COST,'build:dock');

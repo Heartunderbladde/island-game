@@ -109,6 +109,8 @@ function render(t){
   drawWind(t);
   drawNextIslandRoute();
   for(const o of islands){drawIsland(o,t);islandDaylight(o)}
+  updateCaveActions();
+  drawAntarctica(t);
   for(const c of crates) drawCrate(c, t);
   for(const p of wake)drawMainWake(p);
   for(const s of ships){castDayShadow(s.x-cam.x,s.y-cam.y,17,19);drawShip(s,t)}

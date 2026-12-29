@@ -12,7 +12,7 @@ function updatePirates(dt){
         toast('☠ 海盗船正在逼近 '+isl.name+' 的驻守队！');
       }else{
         if(ships.length && (state.docked || Math.random() < 0.65)) center = ships[ri(0, ships.length-1)];
-        else center = boat;
+        else if(!state.docked?.antarctica) center = boat;
         if(center) spawnPirate(center);
       }
     }
@@ -33,7 +33,7 @@ function updatePirates(dt){
       if(p.retreatT>16||Math.hypot(p.x-boat.x,p.y-boat.y)>700){pirates.splice(pi,1);continue}
       continue;
     }
-    if((p.raidIsland || state.docked) && !p.raided){
+    if((p.raidIsland || (state.docked&&!state.docked.antarctica)) && !p.raided){
       updateShoreRaid(p, dt);pirateSupportFire(p,dt);collideIslands(p,8);continue;
     }
     p.raidLanding=null;

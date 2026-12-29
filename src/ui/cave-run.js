@@ -119,6 +119,7 @@ function updateCaveInfo(){
 $('caveActions').addEventListener('click',e=>{
   const btn=e.target.closest('button');
   if(!caveRun || !btn || btn.disabled)return;
+  if(caveRun.ice&&btn.dataset.cave!=='return')return iceChoice(btn.dataset.cave);
   if(btn.dataset.target!==undefined && boarding?.caveRun){
     issueOrder(boarding,boarding.enemies[+btn.dataset.target]);return;
   }

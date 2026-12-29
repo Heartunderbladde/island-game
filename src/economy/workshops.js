@@ -52,6 +52,7 @@ function costTxtHtml(cost){
     RES_CN[rk] + cost[rk] + '</span>').join(' ');
 }
 function buildWorkshop(o, kind){
+  if(o.antarctica)return;
   const needCrew = kind === 'smithy' ? 30 : 40;
   if(crewCount() < needCrew){ banner('⚒ 需要 ' + needCrew + ' 人口解锁' + (kind === 'smithy' ? '铁匠铺' : '武器铺')); return; }
   if(!o || o[kind]) return;

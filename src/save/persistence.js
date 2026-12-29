@@ -30,6 +30,7 @@ function save(){
     localStorage.setItem(SAVE_KEY, JSON.stringify({
       profiles:saveProfiles(),
       mapVersion:savedMap.version,
+      auroraCrystal:state.auroraCrystal,
       seaTrail:btoa(String.fromCharCode(...seaTrail)),
       res: state.res, up: state.up, items: state.items, gear: state.gear,
       healFoodRemainder: state.healFoodRemainder || undefined,
@@ -137,6 +138,8 @@ function load(){
     }
     if(d.items) Object.keys(state.items).forEach(k => { if(typeof d.items[k] === 'number') state.items[k] = d.items[k]; });
     if(d.relics) state.relics = d.relics;
+    if(state.relics.penguin)state.relics.penguin=1;
+    state.auroraCrystal=d.auroraCrystal===true&&!state.relics.penguin;
     state.seal=sealProgress(d.seal,state.relics);
     if(d.trophies) state.trophies = d.trophies;
     if(Array.isArray(d.gear)) state.gear = d.gear;
@@ -338,7 +341,7 @@ function load(){
       const k=islandPixel(o,boat.x,boat.y);
       if(k>=0 && !o.shape.sea[k]) Object.assign(boat,maskShorePoint(o,boat.x,boat.y,20));
     }
-    if(islands.some(o => insideIsland(o, boat.x, boat.y))) collideIslands(boat, 20);
+    if(landmasses.some(o => insideIsland(o, boat.x, boat.y))) collideIslands(boat, 20);
     const next=d.nextIslandGuide;
     const validIndex=i=>Number.isInteger(i)&&!!islands[i];
     state.nextIslandGuide={

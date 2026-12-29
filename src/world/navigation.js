@@ -6,7 +6,7 @@ const NAV_CELL = 200, NAV_COLS = Math.ceil(WORLD_W / NAV_CELL), NAV_ROWS = Math.
 function pointBoatClear(x, y, margin){
   margin = margin === undefined ? 14 : margin;
   if(x < 16 || y < 16 || x > WORLD_W - 16 || y > WORLD_H - 16) return false;
-  for(const o of islands){
+  for(const o of landmasses){
     const dx = x - o.x, dy = y - o.y, d = Math.hypot(dx, dy);
     if(d > (o.R || 200) + margin + 2) continue;
     if(o.shape){if(maskContact(o,x,y,margin)) return false;continue}
@@ -119,7 +119,7 @@ function resolveAutoNavTarget(wx, wy, snapWorldPx, fixedIsland){
   let targetIsl = fixedIsland || null;
   if(!targetIsl && fixedIsland!==false){
     let bestD = Infinity;
-    for(const o of islands){
+    for(const o of landmasses){
       const d = Math.hypot(wx - o.x, wy - o.y), tol = Math.max(o.R || 100, snapWorldPx || 0);
       if(d <= tol && d < bestD){ bestD = d; targetIsl = o; }
     }
@@ -145,7 +145,7 @@ function resolveAutoNavTarget(wx, wy, snapWorldPx, fixedIsland){
       }
     }
     if(tx === null){ tx = targetIsl.x + (targetIsl.R || 120) + 40; ty = targetIsl.y; }
-    return {x: tx, y: ty, name: targetIsl.name, isIsland: true, arriveR: targetIsl.shape ? 12 : 30, islIdx: islands.indexOf(targetIsl)};
+    return {x: tx, y: ty, name: targetIsl.name, isIsland: true, arriveR: targetIsl.shape ? 12 : 30, islIdx: landmasses.indexOf(targetIsl)};
   }
   let tx = Math.max(24, Math.min(WORLD_W - 24, wx)), ty = Math.max(24, Math.min(WORLD_H - 24, wy));
   if(!pointBoatClear(tx, ty, 14)){
@@ -190,7 +190,7 @@ function setAutoNavDestination(wx, wy, snapWorldPx, fixedIsland, depart=false){
   return true;
 }
 function setAutoNavToIsland(idx){
-  const o = islands[idx];
+  const o = landmasses[idx];
   if(!o) return false;
   return setAutoNavDestination(o.x, o.y, 0, o);
 }
@@ -201,9 +201,9 @@ function cancelAutoNav(silent){
   if(!silent) banner('已取消自动航行');
 }
 function autoNavArrived(target,distance){
-  const o=islands[target.islIdx];
+  const o=landmasses[target.islIdx];
   // 天然岛的固定栈桥可能在背面。沿用 findNear 的真实海岸判定，停船后即可按 E。
-  const arrived=o?.shape ? nearIsl===o : distance<=target.arriveR;
+  const arrived=o?.shape||o?.antarctica ? nearIsl===o : distance<=target.arriveR;
   if(arrived && o)Object.assign(pan,{x:0,y:0,dragging:false,zoomHoldT:0});
   return arrived;
 }

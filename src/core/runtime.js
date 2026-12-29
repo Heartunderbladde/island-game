@@ -65,7 +65,7 @@ function angDiff(a,b){
 // 极坐标有机海岸精确碰撞：陆地是 rIn<d<rOut 的环带，外沿推出海面、内沿推回潟湖；
 // 湾口水道（rIn>=rOut 的扇区）无碰撞，船可以开进月牙湾/潟湖
 function collideIslands(ent, margin){
-  for(const o of islands){
+  for(const o of landmasses){
     const ddx = ent.x - o.x, ddy = ent.y - o.y;
     if(Math.hypot(ddx, ddy) > o.R + margin + 2) continue;
     if(o.shape){pushOffMask(o,ent,margin);continue}

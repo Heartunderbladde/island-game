@@ -164,7 +164,7 @@ function insideIsland(o, x, y){
     const d = Math.hypot(dx, dy);
     if(d > o.R) return false;
     const c = coastAt(o, Math.atan2(dy, dx));
-    return d <= c.rOut - 4 && d >= c.rIn + 4;
+    return d <= c.rOut - 4 && (o.antarctica || d >= c.rIn + 4);
   }
   // 建造期（海岸生成前）退回瓣叶判定
   let inLobe = false;

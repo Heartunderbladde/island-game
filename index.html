@@ -970,6 +970,13 @@ body.inCave #wrap{visibility:hidden}
 #sealChoices button{min-height:44px;background:#071626;color:#ffe5a0;border:1px solid #e8c979}
 #sealChoices #sealReject{color:#ff8f8f;border-color:#ff8f8f}
 #sealChoices button:is(:hover,:focus-visible){background:#12304a;outline:2px solid #ffe5a0}
+
+#caveActionsLayer button.iceAction{width:88px;display:flex;align-items:flex-start;justify-content:center;touch-action:manipulation}
+#caveActionsLayer button.iceAction[hidden]{display:none}
+.iceAction b{padding:3px 6px;border:1px solid #8fd3ff;background:#071626;color:#edf6ff;border-radius:2px}
+.iceAction:enabled:is(:hover,:focus-visible) b{border-color:#ffe5a0;color:#ffe5a0}
+.iceAction:disabled b{color:#bdd2e2;border-color:#5482a5}
+#battleView[data-room-phase="ice"] #caveActions{flex-wrap:wrap}
 body.observing #stage > :not(#game){visibility:hidden!important}
 #scopeView{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;
   margin:0;padding:0;border:none;background:transparent;color:#edf6ff;touch-action:none}
@@ -1082,7 +1089,7 @@ body.observing #stage > :not(#game){visibility:hidden!important}
     </div>
     <div id="banner"></div>
     <div id="floatLayer"></div>
-    <div id="caveActionsLayer" aria-label="洞穴入口"></div>
+    <div id="caveActionsLayer" aria-label="岛上互动"></div>
     <div id="worldPromptLayer" aria-label="场景交互提示"></div>
     <div id="aimHud" role="status"></div>
     <div id="mobileControls" aria-label="触屏操作区">
@@ -1233,7 +1240,7 @@ function angDiff(a,b){
 // 极坐标有机海岸精确碰撞：陆地是 rIn<d<rOut 的环带，外沿推出海面、内沿推回潟湖；
 // 湾口水道（rIn>=rOut 的扇区）无碰撞，船可以开进月牙湾/潟湖
 function collideIslands(ent, margin){
-  for(const o of islands){
+  for(const o of landmasses){
     const ddx = ent.x - o.x, ddy = ent.y - o.y;
     if(Math.hypot(ddx, ddy) > o.R + margin + 2) continue;
     if(o.shape){pushOffMask(o,ent,margin);continue}
@@ -3793,7 +3800,7 @@ function insideIsland(o, x, y){
     const d = Math.hypot(dx, dy);
     if(d > o.R) return false;
     const c = coastAt(o, Math.atan2(dy, dx));
-    return d <= c.rOut - 4 && d >= c.rIn + 4;
+    return d <= c.rOut - 4 && (o.antarctica || d >= c.rIn + 4);
   }
   // 建造期（海岸生成前）退回瓣叶判定
   let inLobe = false;
@@ -4778,7 +4785,8 @@ try{
 }finally{
   Math.random = REAL_RANDOM;
 }
-
+// islands 只保存原版岛索引（旧档凭长度区分 16 / 17 岛）。巢穴校正后才追加特殊陆块。
+const landmasses=islands.slice();
 // ================= 状态 =================
 const JOURNAL_LIMIT = 400;
 const boat = {x: WORLD_W/2, y: WORLD_H/2, vx: 0, vy: 0, angle: 0, hp: 40, leak: false};
@@ -4793,6 +4801,7 @@ const state = {
   shipGear: [], // 船用装备库（船载火炮/加强钢板/特制帆）
   shipEquip: {}, // 船体槽位 {shipcannon: id, plate: id, sails: id}
   relics: {},
+  auroraCrystal: false,
   seal: sealProgress(),
   trophies: {},
   up:  {hull: 1, sail: 1, crew: 2, tools: 1, cannon: 0},
@@ -4866,6 +4875,7 @@ function save(){
     localStorage.setItem(SAVE_KEY, JSON.stringify({
       profiles:saveProfiles(),
       mapVersion:savedMap.version,
+      auroraCrystal:state.auroraCrystal,
       seaTrail:btoa(String.fromCharCode(...seaTrail)),
       res: state.res, up: state.up, items: state.items, gear: state.gear,
       healFoodRemainder: state.healFoodRemainder || undefined,
@@ -4973,6 +4983,8 @@ function load(){
     }
     if(d.items) Object.keys(state.items).forEach(k => { if(typeof d.items[k] === 'number') state.items[k] = d.items[k]; });
     if(d.relics) state.relics = d.relics;
+    if(state.relics.penguin)state.relics.penguin=1;
+    state.auroraCrystal=d.auroraCrystal===true&&!state.relics.penguin;
     state.seal=sealProgress(d.seal,state.relics);
     if(d.trophies) state.trophies = d.trophies;
     if(Array.isArray(d.gear)) state.gear = d.gear;
@@ -5174,7 +5186,7 @@ function load(){
       const k=islandPixel(o,boat.x,boat.y);
       if(k>=0 && !o.shape.sea[k]) Object.assign(boat,maskShorePoint(o,boat.x,boat.y,20));
     }
-    if(islands.some(o => insideIsland(o, boat.x, boat.y))) collideIslands(boat, 20);
+    if(landmasses.some(o => insideIsland(o, boat.x, boat.y))) collideIslands(boat, 20);
     const next=d.nextIslandGuide;
     const validIndex=i=>Number.isInteger(i)&&!!islands[i];
     state.nextIslandGuide={
@@ -5210,6 +5222,7 @@ function setupTutorialBeastDelay(){
 
 // ================= 遗物 =================
 const RELICS = {
+  penguin: {name:'企鹅企鹅企鹅鹅鹅',icon:'🐧',max:1,desc:'来自南极卷毛企鹅的回礼'},
   seal: {name:'海豹的报恩',icon:'🦭',max:1,desc:'每天清晨或夕阳抚摸来访的小海豹，获得30食物'},
   pack:  {name: '挑夫扁担', icon: '🎽', max: 2, desc: '每件搬运量+1'},
   boots: {name: '风行之靴', icon: '👢', max: 2, desc: '每件船员移速+8%'},
@@ -5231,7 +5244,7 @@ function relicGainText(id){
   return RELICS[id].icon + ' ' + RELICS[id].name + '（' + RELICS[id].desc + '，自动生效）';
 }
 function randomRelicAvailable(k){
-  return k!=='seal'&&(state.relics[k]||0)<RELICS[k].max;
+  return k!=='seal'&&k!=='penguin'&&(state.relics[k]||0)<RELICS[k].max;
 }
 function addRelic(){
   const avail = Object.keys(RELICS).filter(randomRelicAvailable);
@@ -5865,7 +5878,7 @@ let nearIsl = null;
 function findNear(){
   nearIsl = null;
   let best = null, bd = Infinity;
-  for(const o of islands){
+  for(const o of landmasses){
     const distance=Math.hypot(o.x-boat.x,o.y-boat.y);
     if(distance<=o.R+180)o.known=true;
     if(distance>o.R+60)continue;
@@ -5929,7 +5942,7 @@ function dockMainBoat(o,sp,reviving=false){
   SFX.play('dock');
   if(!reviving)reclaimStock(o);
   spawnCrew();
-  $('dockPanel').style.display = 'block';
+  $('dockPanel').style.display = o.antarctica?'none':'block';
   updateDockPanel(true);
 }
 function revivalBerth(){
@@ -6760,7 +6773,7 @@ function supplyIslandNodes(o,first=nearestExplorableIsland(startingIsland)){
   }
 }
 function ensureBuildSites(o){
-  if(o.sitesReady) return o.buildSites;
+  if(o.antarctica||o.sitesReady) return o.buildSites;
   o.sitesReady = true;
   if(o.shape){
     supplyIslandNodes(o);
@@ -6869,6 +6882,7 @@ function drawBuildSite(o, s, t){
   }
 }
 function build(o, type, slotOpt){
+  if(o.antarctica)return false;
   const def = BUILDINGS[type];
   if(!def) return false;
   if(type==='house'){
@@ -6903,6 +6917,7 @@ function build(o, type, slotOpt){
   return true;
 }
 function buildDock(o){
+  if(o.antarctica)return;
   if(crewCount() < 35){ banner('⚓ 需要 35 人口解锁船坞'); return; }
   if(o.dock || !canAfford(DOCK_COST)) return;
   pay(DOCK_COST,'build:dock');
@@ -6987,6 +7002,7 @@ function costTxtHtml(cost){
     RES_CN[rk] + cost[rk] + '</span>').join(' ');
 }
 function buildWorkshop(o, kind){
+  if(o.antarctica)return;
   const needCrew = kind === 'smithy' ? 30 : 40;
   if(crewCount() < needCrew){ banner('⚒ 需要 ' + needCrew + ' 人口解锁' + (kind === 'smithy' ? '铁匠铺' : '武器铺')); return; }
   if(!o || o[kind]) return;
@@ -7432,6 +7448,10 @@ function captainControllable(){
   return c.st !== 'lasso' && c.st !== 'rally' && c.hp > 0 && !['down','injured','rest'].includes(c.st);
 }
 function camFocus(){
+  if(state.docked?.antarctica){
+    const p=captainOnIsland()?captainUnit():boat;
+    return {x:(p.x+antarctica.x)/2,y:(p.y+antarctica.y)/2};
+  }
   if(captainOnIsland()){ const c = captainUnit(); return {x: c.x, y: c.y}; }
   return {x: boat.x, y: boat.y};
 }
@@ -10540,7 +10560,7 @@ function updatePirates(dt){
         toast('☠ 海盗船正在逼近 '+isl.name+' 的驻守队！');
       }else{
         if(ships.length && (state.docked || Math.random() < 0.65)) center = ships[ri(0, ships.length-1)];
-        else center = boat;
+        else if(!state.docked?.antarctica) center = boat;
         if(center) spawnPirate(center);
       }
     }
@@ -10561,7 +10581,7 @@ function updatePirates(dt){
       if(p.retreatT>16||Math.hypot(p.x-boat.x,p.y-boat.y)>700){pirates.splice(pi,1);continue}
       continue;
     }
-    if((p.raidIsland || state.docked) && !p.raided){
+    if((p.raidIsland || (state.docked&&!state.docked.antarctica)) && !p.raided){
       updateShoreRaid(p, dt);pirateSupportFire(p,dt);collideIslands(p,8);continue;
     }
     p.raidLanding=null;
@@ -11141,6 +11161,81 @@ function awakenFinalBoss(){
   save();
 }
 
+// 只读已完成的地图。不调用 makeIsland、sampleOn 或任何游戏随机源。
+function antarcticaSite(land,lairs){
+  const y=WORLD_H-360,R=150;
+  for(let i=0;i*40<WORLD_W/2-320;i++){
+    for(const sign of [1,-1]){
+      const x=WORLD_W/2+sign*i*40;
+      if(land.some(o=>Math.hypot(x-o.x,y-o.y)<R+o.R+700))continue;
+      if(lairs.some(l=>Math.hypot(x-l.x,y-l.y)<R+1200))continue;
+      return {x,y,R};
+    }
+  }
+  throw Error('南极冰架缺少水道');
+}
+function makeAntarctica(){
+  const {x,y,R}=antarcticaSite(islands,bossLairs);
+  const rOut=Array.from({length:COAST_K},(_,i)=>{
+    const a=i*Math.PI*2/COAST_K;
+    return Math.round(118+18*Math.cos(2*a)+6*Math.sin(5*a)+5*Math.cos(9*a));
+  });
+  const empty={wood:0,stone:0,fiber:0,food:0,water:0};
+  return {x,y,R,name:'南极',antarctica:true,special:'ice',known:true,type:'ice',lobes:[],
+    coast:{rOut,rIn:Array(COAST_K).fill(0),hasInner:false},
+    iceCave:{x:x-54,y:y+9},penguin:{x:x+54,y:y+12},
+    res:{...empty},max:{...empty},stock:{...empty},nodes:[],trees:[],beasts:[],
+    buildings:[],buildSites:[],sitesReady:true,garrison:0,garrisonCrew:[],cave:false};
+}
+const antarctica=makeAntarctica();
+landmasses.push(antarctica);
+
+// 三种互斥进度：未取、携带、已赠。遗物本身也是永久的赠礼凭证。
+function iceCaveCleared(){return state.auroraCrystal||!!state.relics.penguin}
+function atIceShelf(){
+  return state.docked===antarctica&&!boarding&&!caveRun&&!rally.active&&!over&&!observation;
+}
+let penguinThanksUntil=0;
+function visitPenguin(){
+  if(!atIceShelf())return;
+  if(state.relics.penguin){banner('卷毛企鹅挥了挥翅膀，欢迎你回来！');return}
+  if(!state.auroraCrystal){banner('冰洞里似乎有发光的东西');return}
+  state.auroraCrystal=false;
+  state.relics.penguin=1;
+  penguinThanksUntil=performance.now()+1700;
+  save();updateDockPanel(true);
+  banner(relicGainText('penguin'));
+}
+const iceRooms=[
+  ['冰桥','薄冰下水流湍急，桥边的积雪下露出一列脚印。','循脚印过桥','踏上薄冰','冰面裂开了！退回桥头，沿脚印再试一次。'],
+  ['冻湖','冰下的蓝光照出一条裂隙，右岸的冰脊一直通往洞口。','沿右岸绕行','横穿湖心','湖心传来碎裂声。折回岸边，另寻一条路。'],
+  ['极光厅','极光穿过冰穹，一颗冰晶悬在光束中央。','取下极光冰晶']
+];
+function enterIceCave(){
+  if(!atIceShelf()||iceCaveCleared())return;
+  resetInputState();closePanels();
+  caveRun={ice:true,island:antarctica,phase:'ice',floor:1,purchases:[]};
+  showCaveView(true);
+  renderIceRoom();
+}
+function iceChoice(action){
+  const r=caveRun;
+  if(!r?.ice||r.phase!=='ice'||iceCaveCleared())return;
+  if(action==='back'){
+    r.phase='result';returnFromCave();return;
+  }
+  if(action==='retry'){r.warning=true}
+  else if(action==='advance'){
+    r.warning=false;
+    if(r.floor<iceRooms.length)r.floor++;
+    else{
+      state.auroraCrystal=true;
+      r.phase='result';
+      save();
+    }
+  }
+  renderIceRoom();
+}
 // ================= 天气 =================
 let weather = 'sunny'; // sunny|windN/windE/windS/windW|rain|storm
 let weatherT = 45, lightningT = 0;
@@ -11496,7 +11591,7 @@ function findTreasureSpot(){
     const a = rnd(0, Math.PI*2), d = rnd(500, 900);
     const x = boat.x + Math.cos(a)*d, y = boat.y + Math.sin(a)*d;
     if(x < 100 || y < 100 || x > WORLD_W-100 || y > WORLD_H-100) continue;
-    if(islands.some(o => Math.hypot(o.x-x, o.y-y) < o.R + 20)) continue;
+    if(landmasses.some(o => Math.hypot(o.x-x, o.y-y) < o.R + 20)) continue;
     return {x, y};
   }
   return null;
@@ -11691,7 +11786,7 @@ function pickFamily(){
 
 // ---- 触发 ----
 function triggerEvent(){
-  if(sealVisit || ev.active)return;
+  if(sealVisit || ev.active || state.docked?.antarctica)return;
   // 首个事件必须是补给或人群
   let fam;
   if(!Object.keys(ev.seen).length && !ev.lastId){
@@ -11904,7 +11999,7 @@ function updateEvents(dt){
     if(evPanelT > 0.25){ evPanelT = 0; refreshEventPanel(false); }
     return;
   }
-  if(paused||sealVisit) return;
+  if(paused||sealVisit||state.docked?.antarctica) return;
   ev.nextT -= dt;
   if(ev.nextT <= 0) triggerEvent();
 }
@@ -11947,7 +12042,7 @@ function startSealPet(age=0){
 function sealWater(x,y){
   const pad=22;
   if(!(x>=pad&&y>=pad&&x<=WORLD_W-pad&&y<=WORLD_H-pad))return false;
-  for(const o of islands){
+  for(const o of landmasses){
     if(Math.abs(o.x-x)>o.R*1.5+pad||Math.abs(o.y-y)>o.R*1.5+pad)continue;
     if(insideIsland(o,x,y))return false;
     const step=Math.floor(o.islandScale)||1;
@@ -12157,7 +12252,7 @@ function crateSeaMap(o){
 }
 function crateOpenWater(x,y){
   if(x<30 || y<30 || x>WORLD_W-30 || y>WORLD_H-30) return false;
-  for(const o of islands){
+  for(const o of landmasses){
     const dx=x-o.x,dy=y-o.y;
     if(dx*dx+dy*dy>(o.R+16)**2) continue;
     if(!crateClearance(o,x,y,10)) return false;
@@ -12778,7 +12873,7 @@ function spreadIslandPeopleVisuals(){
 }
 function leaveGarrison(){
   const o = state.docked;
-  if(!o) return;
+  if(!o || o.antarctica) return;
   if(activeCrew() < 2){ banner('⛺ 至少保留 1 名船员在船上'); return; }
   // 从离队船员所在位置出发，换岗时交接携带的物资。
   syncMainCrewRoster();
@@ -13022,10 +13117,11 @@ function settleCaveRun(win,reason){
 }
 function returnFromCave(){
   if(caveRun?.phase!=='result')return;
+  const ice=caveRun.ice;
   caveRun=null;
   showCaveView(false);
   resetInputState();
-  $('dockPanel').style.display='block';
+  $('dockPanel').style.display=ice?'none':'block';
   updateDockPanel(true);updateHUD();updateMobileHud();updatePrompt();
 }
 // 以脚下为锚点。只读战斗时钟，吐毒看远程冷却，扑咬看已有突进。
@@ -13338,6 +13434,7 @@ function drawCaveSailor(c,f,x,y,t,i,battle){
   c.restore();
 }
 function drawCaveRun(t){
+  if(caveRun.ice)return drawIceRoom(t);
   updateCaveInfo();
   if(boarding?.caveRun){drawBoarding(t);return}
   const r=caveRun,c=$('battleCanvas').getContext('2d');
@@ -13490,6 +13587,7 @@ function updateCaveInfo(){
 $('caveActions').addEventListener('click',e=>{
   const btn=e.target.closest('button');
   if(!caveRun || !btn || btn.disabled)return;
+  if(caveRun.ice&&btn.dataset.cave!=='return')return iceChoice(btn.dataset.cave);
   if(btn.dataset.target!==undefined && boarding?.caveRun){
     issueOrder(boarding,boarding.enemies[+btn.dataset.target]);return;
   }
@@ -13501,6 +13599,56 @@ $('caveActions').addEventListener('click',e=>{
     default:return tradeInCave(btn.dataset.cave);
   }
 });
+function makeIceActions(){
+  for(const [id,action] of [['worldIceCave',enterIceCave],['worldPenguin',visitPenguin]]){
+    const btn=document.createElement('button');
+    btn.id=id;btn.className='iceAction';btn.onclick=action;
+    btn.append(document.createElement('b'));
+    $('caveActionsLayer').append(btn);
+  }
+}
+function positionIceActions(w,h,blocked){
+  const sx=w/viewW(),sy=h/viewH();
+  const cave=$('worldIceCave'),bird=$('worldPenguin');
+  const message=state.auroraCrystal?'赠送极光冰晶':state.relics.penguin?'老朋友':'卷毛企鹅';
+  function place(btn,p,label,height){
+    const x=(p.x-cam.x)*sx,y=(p.y-cam.y)*sy;
+    btn.hidden=!!blocked||x<0||x>w||y<0||y>h;
+    if(btn.hidden)return;
+    if(btn.title!==label){
+      btn.title=label;btn.firstChild.textContent=label;
+    }
+    btn.style.left=x+'px';btn.style.top=(y+5)+'px';
+    btn.style.height=Math.max(46,Math.round(height*sy+28))+'px';
+  }
+  cave.disabled=iceCaveCleared();
+  place(cave,antarctica.iceCave,cave.disabled?'冰晶已取':'极光冰洞',32);
+  place(bird,antarctica.penguin,message,33);
+  if(!cave.hidden&&!bird.hidden){
+    const gap=(antarctica.penguin.x-antarctica.iceCave.x)*sx;
+    const push=Math.max(0,(92-gap)/2);
+    cave.style.marginLeft=-push+'px';bird.style.marginLeft=push+'px';
+  }
+}
+function renderIceRoom(){
+  const r=caveRun,[room,note,advance,risk,warning]=iceRooms[r.floor-1],done=r.phase==='result';
+  $('battleView').dataset.roomPhase='ice';
+  $('battleCanvas').setAttribute('aria-label','极光冰洞 · '+room);
+  $('caveIsland').textContent='南极 · 极光冰洞';
+  $('caveDepth').innerHTML=iceRooms.map(([name],i)=>{
+    const past=done||i+1<r.floor,active=!past&&i+1===r.floor;
+    return '<li class="'+(past?'past':active?'current':'')+'"><b>'+(past?'✓':i+1)+'</b>'+name+'</li>';
+  }).join('');
+  $('caveRoom').textContent=done?'极光冰晶已入手':room;
+  $('caveNote').textContent=done?'冰晶映出一抹红色。回到冰架，找戴红围巾的企鹅。':r.warning?warning:note;
+  $('caveClock').textContent=r.floor+' / '+iceRooms.length;
+  $('caveLoot').textContent='关键物品 · 极光冰晶 '+(done?'1/1':'0/1');
+  $('caveRoster').hidden=true;
+  $('caveMedkit').hidden=true;
+  const safe=caveAction('advance',advance),unsafe=risk?caveAction('retry',risk):'';
+  $('caveActions').innerHTML=done?caveAction('return','返回南极'):
+    (r.floor===2?unsafe+safe:safe+unsafe)+caveAction('back','回到洞口');
+}
 // ================= 岛屿再生 / 消耗 =================
 // ---- 日历 / 昼夜 ----
 // day / dayTime 已在上方提前声明（load() 会引用）
@@ -13623,7 +13771,7 @@ const NAV_CELL = 200, NAV_COLS = Math.ceil(WORLD_W / NAV_CELL), NAV_ROWS = Math.
 function pointBoatClear(x, y, margin){
   margin = margin === undefined ? 14 : margin;
   if(x < 16 || y < 16 || x > WORLD_W - 16 || y > WORLD_H - 16) return false;
-  for(const o of islands){
+  for(const o of landmasses){
     const dx = x - o.x, dy = y - o.y, d = Math.hypot(dx, dy);
     if(d > (o.R || 200) + margin + 2) continue;
     if(o.shape){if(maskContact(o,x,y,margin)) return false;continue}
@@ -13736,7 +13884,7 @@ function resolveAutoNavTarget(wx, wy, snapWorldPx, fixedIsland){
   let targetIsl = fixedIsland || null;
   if(!targetIsl && fixedIsland!==false){
     let bestD = Infinity;
-    for(const o of islands){
+    for(const o of landmasses){
       const d = Math.hypot(wx - o.x, wy - o.y), tol = Math.max(o.R || 100, snapWorldPx || 0);
       if(d <= tol && d < bestD){ bestD = d; targetIsl = o; }
     }
@@ -13762,7 +13910,7 @@ function resolveAutoNavTarget(wx, wy, snapWorldPx, fixedIsland){
       }
     }
     if(tx === null){ tx = targetIsl.x + (targetIsl.R || 120) + 40; ty = targetIsl.y; }
-    return {x: tx, y: ty, name: targetIsl.name, isIsland: true, arriveR: targetIsl.shape ? 12 : 30, islIdx: islands.indexOf(targetIsl)};
+    return {x: tx, y: ty, name: targetIsl.name, isIsland: true, arriveR: targetIsl.shape ? 12 : 30, islIdx: landmasses.indexOf(targetIsl)};
   }
   let tx = Math.max(24, Math.min(WORLD_W - 24, wx)), ty = Math.max(24, Math.min(WORLD_H - 24, wy));
   if(!pointBoatClear(tx, ty, 14)){
@@ -13807,7 +13955,7 @@ function setAutoNavDestination(wx, wy, snapWorldPx, fixedIsland, depart=false){
   return true;
 }
 function setAutoNavToIsland(idx){
-  const o = islands[idx];
+  const o = landmasses[idx];
   if(!o) return false;
   return setAutoNavDestination(o.x, o.y, 0, o);
 }
@@ -13818,9 +13966,9 @@ function cancelAutoNav(silent){
   if(!silent) banner('已取消自动航行');
 }
 function autoNavArrived(target,distance){
-  const o=islands[target.islIdx];
+  const o=landmasses[target.islIdx];
   // 天然岛的固定栈桥可能在背面。沿用 findNear 的真实海岸判定，停船后即可按 E。
-  const arrived=o?.shape ? nearIsl===o : distance<=target.arriveR;
+  const arrived=o?.shape||o?.antarctica ? nearIsl===o : distance<=target.arriveR;
   if(arrived && o)Object.assign(pan,{x:0,y:0,dragging:false,zoomHoldT:0});
   return arrived;
 }
@@ -14241,7 +14389,7 @@ function dolphinLaneClear(x,y){
   if(x<50||x>WORLD_W-50||y<40||y>WORLD_H-12)return false;
   const near=p=>p && Math.abs(p.x-x)<72 && p.y>y-60 && p.y<y+38;
   if(near(boat)||ships.some(near)||pirates.some(near))return false;
-  for(const o of islands){
+  for(const o of landmasses){
     if(near(o.jetty?.edge)||near(o.dockPos))return false;
     if(Math.hypot(x-o.x,y-o.y)>o.R+66)continue;
     if(!o.shape)return false;
@@ -14426,7 +14574,7 @@ function updateRainImpacts(t,random=rainRandom){
   const attempts=Math.floor(rainBudget);
   rainBudget-=attempts;
   if(!attempts||kept===limit)return;
-  const nearby=islands.filter(o=>Math.abs(o.x-cam.x-w/2)<w/2+o.R+90&&
+  const nearby=landmasses.filter(o=>Math.abs(o.x-cam.x-w/2)<w/2+o.R+90&&
     Math.abs(o.y-cam.y-h/2)<h/2+o.R+90);
   for(let i=0;i<attempts&&rainImpacts.length<limit;i++){
     const x=cam.x+random()*w,y=cam.y+random()*h;
@@ -15833,7 +15981,6 @@ function drawFortress(o,x,y,t){
   }
 }
 function drawIsland(o, t){
-  if(o===state.docked || o===caveActionIsland)updateCaveActions();
   const x = Math.round(o.x - cam.x), y = Math.round(o.y - cam.y);
   if(x < -o.R-60 || y < -o.R-60 || x > viewW()+o.R+60 || y > viewH()+o.R+60) return;
   if(o.fortScale){
@@ -16178,6 +16325,154 @@ function drawGuardianArch(o,snake){
     ctx.restore();
   }
   ctx.restore();
+}
+// 共用一个脚底锚点。卷毛、眼神光、围巾和脚蹼均按整数像素排布。
+function drawScarfPenguin(c,x,y,scale=1,cheer=false){
+  c.save();c.translate(Math.round(x),Math.round(y));c.scale(scale,scale);
+  const p=cavePen(c),oval=(x,y,w,h,color)=>caveOval(c,x,y,w,h,color);
+  const ink='#101b2b',down='#2a384b',ice='#c1dce9',white='#fffef5',orange='#ffab31';
+  for(const s of [-1,1]){
+    oval(s*5,-2,5,2,'#a34422');oval(s*5,-3,4,2,orange);
+    p(s*5-2,-4,4,1,'#ffdc67');
+    oval(s*10,cheer?-16:-11,3,5,ink);
+    oval(s*11,cheer?-17:-12,1,3,down);
+  }
+  oval(0,-11,10,10,ink);oval(0,-10,8,8,ice);oval(0,-11,7,7,white);
+  oval(0,-23,12,10,ink);
+  for(const [u,v] of [[-10,-27],[-8,-30],[-4,-32],[0,-33],[4,-32],[8,-30],[10,-26],[-11,-23],[11,-23]]){
+    oval(u,v,3,3,ink);p(u-1,v-2,3,1,down);p(u-2,v-1,1,1,down);p(u+1,v,1,1,'#4d5c6c');
+  }
+  oval(0,-22,10,8,ice);
+  for(const s of [-1,1]){
+    oval(s*4,-23,6,7,white);oval(s*6,-20,4,3,white);
+    oval(s*5,-23,3,4,ink);
+    p(s*5-2,-26,2,2,'white');p(s*5+1,-22,1,1,'#89d6fc');
+    p(s*8-1,-19,3,1,'#f8af9c');
+  }
+  p(-2,-21,5,3,'#bf5023');p(-3,-21,7,2,orange);p(-1,-21,3,1,'#ffde68');
+  p(-1,-18,3,1,'#eb8030');
+  p(-10,-16,20,5,'#922132');p(-10,-16,20,3,'#e92f3e');
+  p(-7,-16,11,1,'#ff8461');p(5,-13,5,8,'#a71b2f');
+  p(6,-14,4,8,'#f13b40');p(6,-8,4,1,'#ffaf60');
+  p(6,-6,1,2,'#c12134');p(9,-6,1,2,'#c12134');
+  c.restore();
+}
+function traceIceShelf(c){
+  c.beginPath();
+  antarctica.coast.rOut.forEach((r,i)=>{
+    const a=2*Math.PI*i/COAST_K;
+    c.lineTo(Math.round(Math.cos(a)*r),Math.round(Math.sin(a)*r));
+  });
+  c.closePath();
+}
+function iceSpire(c,x,y,w,h,shade){
+  const p=cavePen(c);
+  for(let j=0;j<h;j+=2){
+    const a=1+Math.round(w*(j/h)**.85),mid=x+Math.floor((h-j)*.18);
+    p(mid-a,y-h+j,a,2,shade?'#4e99bc':'#8ad2ec');
+    p(mid,y-h+j,a,2,shade?'#77c7df':'#d6faff');
+    p(mid+a-1,y-h+j,2,2,'#f0ffff');
+  }
+}
+function drawAurora(c,t,w,baseline){
+  const p=cavePen(c);
+  for(let x=0;x<w;x+=2){
+    const y=baseline+Math.round(7*Math.sin(x*.058+t)+4*Math.cos(x*.11-t));
+    const h=18+Math.round(8*Math.cos(x*.1)+3*Math.sin(x*.4+t));
+    for(let i=0;i<6;i++){
+      p(x,y-Math.round(h*(6-i)/6),2,Math.ceil(h/6),'rgba(87,252,199,'+(.05+i*.075)+')');
+    }
+    p(x,y,2,1,'#9bffe5');
+  }
+}
+function drawAntarctica(t){
+  const o=antarctica,x=o.x-cam.x,y=o.y-cam.y;
+  if(x<-180||y<-180||x>viewW()+180||y>viewH()+180)return;
+  ctx.save();ctx.translate(x,y);
+  const p=cavePen(ctx),oval=(x,y,w,h,color)=>caveOval(ctx,x,y,w,h,color);
+  for(const [dy,col] of [[9,'#255f89'],[6,'#54b0cd'],[3,'#92e1f4'],[0,'#edfaff']]){
+    ctx.save();ctx.translate(0,dy);traceIceShelf(ctx);
+    ctx.fillStyle=col;ctx.fill();ctx.restore();
+  }
+  ctx.save();traceIceShelf(ctx);ctx.clip();
+  oval(3,-25,130,52,'#c8e8f7');
+  oval(-10,9,117,46,'#e0f4fe');
+  for(let i=0;i<14;i++){
+    const x=-137+i*20,h=17+Math.round((1+Math.sin(i*5))*12);
+    iceSpire(ctx,x,-38+(i%4)*3,18,h,i%3===0);
+  }
+  for(let i=0;i<92;i++){
+    const u=i*67%278-139,v=i*43%197-95;
+    p(u,v,3+i%9,1,i%2?'#fff':'#b6ddec');p(u+3,v+2,2,1,'#fff');
+  }
+  for(let i=0;i<16;i++){
+    const u=i*7-53,v=25+Math.round(6*Math.cos(i*.4));
+    p(u,v+(i%2)*3,3,2,'#92bcd6');
+  }
+  oval(-54,8,33,6,'#b3d9ea');
+  for(let i=0;i<6;i++)iceSpire(ctx,-79+10*i,7,10,22+Math.round(13*Math.sin(i*.6)),i%2);
+  ctx.save();ctx.beginPath();ctx.rect(-80,-26,55,35);ctx.clip();
+  oval(-54,6,19,18,'#85c1df');oval(-54,8,16,17,'#29537c');oval(-54,9,12,14,'#122c50');
+  for(let i=0;i<6;i++)p(-65+i*4,-6+Math.abs(i-3),2,3+i%3,'#89efff');
+  if(!iceCaveCleared())iceSpire(ctx,-55,8,4,10,false);
+  ctx.restore();
+  p(-77,9,48,3,'#e5faff');
+  for(const u of [-96,-85,86,102])iceSpire(ctx,u,53-12*(u%3),9,17+Math.abs(u%10),false);
+  ctx.restore();
+  const still=sealMotion.matches;
+  ctx.save();ctx.translate(-78,-56);drawAurora(ctx,still?0:t*.55,156,0);ctx.restore();
+  const left=Math.max(0,(penguinThanksUntil-performance.now())/1700);
+  const hop=left&&!still?Math.abs(Math.sin(left*Math.PI*3))*11:0;
+  oval(54,12,15,3,'#9cc5df');
+  drawScarfPenguin(ctx,54,12-hop,1,!!left);
+  if(left)worldLabel('♥',54,-31-hop,'#ff535e',10);
+  if(state.docked!==o)worldLabel('南极',0,65,'#edfaff',8);
+  ctx.restore();
+}
+
+function drawIceRoom(t){
+  const c=$('battleCanvas').getContext('2d'),p=cavePen(c),r=caveRun;
+  const floor=r.floor,still=sealMotion.matches;
+  if(still)t=0;
+  c.setTransform(3,0,0,3,0,0);
+  p(0,0,270,142,'#0b223f');
+  for(let i=0;i<78;i++)p(i*47%270,i*23%76,1,1,i%3?'#49759a':'#cbf9ff');
+  drawAurora(c,t*.45,270,36);
+  for(let i=0;i<18;i++)iceSpire(c,i*16,79,14,17+(i*29%37),true);
+  p(0,79,270,63,'#164566');
+  for(let i=0;i<88;i++)p(i*19%270,80+i*7%62,4+i%13,1,i%4?'#236086':'#468bb0');
+  if(floor===1){
+    for(let x=0;x<270;x+=5){
+      const y=82+Math.round(7*Math.cos(x*.024));
+      p(x,y,5,16+x%11,'#3b93b7');p(x,y,5,12,'#85dbef');p(x,y,5,7,'#e9faff');
+      if(x%3===0)p(x,y+2+x%2,2,2,'#72acc6');
+    }
+  }else{
+    caveOval(c,135,99,150,20,'#8ed8ef');
+    caveOval(c,135,96,142,17,'#c1f4f8');
+    if(floor===2){
+      for(let x=0;x<160;x+=3){
+        const y=95+Math.round(4*Math.cos(x*.23)+x*.07);
+        p(80+x,y,5,2,'#296687');if(x%5===0)p(80+x,y-5,2,5,'#5da1bd');
+      }
+    }else{
+      caveOval(c,151,98,34,6,'#589bb8');caveOval(c,151,94,34,6,'#ebffff');
+      if(!state.auroraCrystal){
+        for(let i=0;i<7;i++)p(137+i*4,32,4,59,'rgba(172,255,243,.15)');
+        const y=Math.round(62+Math.sin(t*2)*3);
+        for(let j=-17;j<=17;j++){
+          const w=10-Math.floor(Math.abs(j)*.55);
+          p(151-w,y+j,w,1,'#53e4da');p(151,y+j,w,1,'#b5fff3');p(151-w,y+j,1,1,'#fff');
+        }
+      }
+    }
+  }
+  for(let i=0;i<24;i++){
+    const x=i*12,h=6+(i*13%18);
+    for(let j=0;j<h;j++)p(x+(j>>2),j,12-(j>>1),1,j<h/2?'#23648a':'#59a6c9');
+  }
+  for(const x of [0,16,32,244,262])iceSpire(c,x,142,17,32+x%29,true);
+  drawCaveSailor(c,{c:captainUnit()},floor===1?58:66,floor===1?86:98,t,0,false);
 }
 function drawGarrison(o){
   if(!o.campPos)o.campPos=fixedCampPoint(o);
@@ -18634,6 +18929,8 @@ function render(t){
   drawWind(t);
   drawNextIslandRoute();
   for(const o of islands){drawIsland(o,t);islandDaylight(o)}
+  updateCaveActions();
+  drawAntarctica(t);
   for(const c of crates) drawCrate(c, t);
   for(const p of wake)drawMainWake(p);
   for(const s of ships){castDayShadow(s.x-cam.x,s.y-cam.y,17,19);drawShip(s,t)}
@@ -18979,7 +19276,7 @@ function updateHUD(){
     navEl.textContent = '';
   } else {
     let nb = null, nd = 1e18;
-    for(const o of islands){
+    for(const o of landmasses){
       const d = Math.hypot(o.x-boat.x, o.y-boat.y) - o.R;
       if(d < nd){ nd = d; nb = o; }
     }
@@ -19286,10 +19583,11 @@ function makeCaveAction(o,guard){
   $('caveActionsLayer').append(btn);
 }
 function updateCaveActions(){
-  const o=state.docked?.cave || state.docked?.guardian ? state.docked:null;
+  const o=state.docked?.antarctica || state.docked?.cave || state.docked?.guardian ? state.docked:null;
   if(o!==caveActionIsland){
     caveActionIsland=o;
     $('caveActionsLayer').replaceChildren();
+    if(o?.antarctica)makeIceActions();
     if(o?.cave)makeCaveAction(o,false);
     if(o?.guardian)makeCaveAction(o,true);
   }
@@ -19297,6 +19595,7 @@ function updateCaveActions(){
   const blocked=boarding || caveRun || observation || buildingMove || $('bigMap').open || $('partyDialog').open ||
     upOpen || gearOpen || techOpen || loreOpen || intelOpen || $('garrisonPanel').open;
   const w=$('stage').clientWidth,h=$('stage').clientHeight;
+  if(o.antarctica)return positionIceActions(w,h,blocked||rally.active);
   const width=mobileMode?46:72,height=mobileMode?46:50;
   function place(btn,point,guard){
     const disabled=guard?!!state.trophies[o.guardian.id]:!!o.caveExplored || o.caveCd>0;
@@ -19332,6 +19631,16 @@ function updateDockPanel(force){
   if(!state.docked) return;
   if(!force && ($('dockPanel')._uiPointerDown || cargoEditing($('dockPanel')))) return;
   const o = state.docked;
+  if(o.antarctica){
+    const sig='ice:'+state.auroraCrystal+':'+!!state.relics.penguin;
+    if(force||dockSig!==sig){
+      dockSig=sig;
+      $('dockPanel').innerHTML='<button class="closeX" id="dockClose" aria-label="关闭">×</button>'+
+        '<h3>南极 · 冰架</h3><p>冰架上无法采集、建造或驻守。</p><p>'+
+        (state.relics.penguin?'已将极光冰晶送给卷毛企鹅。':state.auroraCrystal?'持有极光冰晶，点卷毛企鹅赠礼。':'点极光冰洞探寻冰晶，再回来找卷毛企鹅。')+'</p>';
+    }
+    return;
+  }
   const duties=garrisonSummary(o);
   // 签名：内容没变就不重建 DOM（下拉选择/按钮操作不再被周期性重绘打断）
   const sigNow = JSON.stringify([dockSection,o.name,o.res,o.max,prio,o.garrison,o.campBuildings?.map(b=>b.hp),o.campChestDone,o.capturedForge && state.gear.length,o.beasts.filter(b=>b.hp>0).length,aliveRaiders(o).length,
@@ -19469,7 +19778,7 @@ function updateHousingHud(){
   for(const k of ['food','water'])setTxt($('birth-'+k),String(cost[k]));
   setTxt($('birthTime'),Math.floor(state.housing.growthT)+'/'+GROWTH_PERIOD+' 秒');
   hud.querySelector('.bar i').style.width=Math.min(100,progress*100).toFixed(1)+'%';
-  hud.querySelector('[data-house-plan]').hidden=reason!=='住房已满'||crewCount()>=POPULATION_CAP;
+  hud.querySelector('[data-house-plan]').hidden=!!state.docked?.antarctica||reason!=='住房已满'||crewCount()>=POPULATION_CAP;
 }
 function housingRules(){
   const n=crewCount(),{cap,reason,cost}=populationStatus();
@@ -20759,7 +21068,7 @@ function markSeaTrail({x,y},radius=450){
     if(seaTrail[n>>3]&bit)continue;
     const wx=(i+.5)*TRAIL_CELL,wy=(j+.5)*TRAIL_CELL;
     if((wx-x)**2+(wy-y)**2>radius**2)continue;
-    if(islands.some(o=>insideIsland(o,wx,wy)))continue;
+    if(landmasses.some(o=>insideIsland(o,wx,wy)))continue;
     seaTrail[n>>3]|=bit;
     trailCtx.fillRect(i,j,1,1);
     changed=true;
@@ -20811,7 +21120,7 @@ function miniWorldFromEvent(e){
 function findMiniIslandAt(wx, wy, maxCssPx, rectW, spanW){
   const tolW = (maxCssPx / Math.max(1, rectW)) * spanW;
   let best = null, bestD = Infinity;
-  for(const o of islands){
+  for(const o of landmasses){
     if(!o.known)continue;
     const d = Math.hypot(o.x - wx, o.y - wy);
     if(d <= Math.max((o.R || 80)*1.1, tolW) && d < bestD){ bestD = d; best = o; }
@@ -20880,9 +21189,14 @@ function drawMini(){
   const crown=(x,y)=>{mctx.fillStyle='#fff';mctx.fillRect(x-4,y-4,8,8);mctx.fillStyle='#d83949';mctx.fillRect(x-3,y-2,6,5);mctx.fillRect(x-3,y-4,1,2);mctx.fillRect(x-1,y-4,1,2);mctx.fillRect(x+2,y-4,1,2);mctx.fillStyle='#fff';mctx.fillRect(x-2,y,1,1);mctx.fillRect(x+1,y,1,1)};
   mctx.fillStyle='#123c5e';mctx.fillRect(0,0,mw,mh);
   drawSeaTrail(mctx,-left*sx,-top*sy,sx,sy);
-  for(const o of islands){
+  for(const o of landmasses){
     if(!o.known)continue;
     const [x,y,inside]=P(o.x,o.y,!!o.boss);if(!inside&&!o.boss)continue;
+    if(o.antarctica){
+      mctx.save();mctx.font=canvasFont(7,700);mctx.textAlign='center';
+      mctx.fillStyle='#c6fbff';mctx.fillRect(x-2,y-2,4,4);
+      mctx.fillText('南极',Math.max(8,Math.min(mw-8,x)),y-4);mctx.restore();continue;
+    }
     if(o.guardian){diamond(x,y,'#8fd3ff',state.trophies[o.guardian.id]);continue}
     if(o.boss){crown(x,y);continue}
     if(o.pirateBase&&!o.campChestDone){mctx.fillStyle='#ff8f8f';mctx.fillRect(x-2,y-3,4,3);mctx.fillRect(x-2,y,1,3);continue}
@@ -20988,7 +21302,7 @@ function chartRoutes(){
     const dest=s.captain?(state.docked||boat):s.b;
     if(dest===boat||dest?.known)routes.push({cargo:true,points:[s.a,dest]});
   }
-  if(autoNav && (autoNav.islIdx===-1 || islands[autoNav.islIdx]?.known)){
+  if(autoNav && (autoNav.islIdx===-1 || landmasses[autoNav.islIdx]?.known)){
     routes.push({cargo:false,points:[boat,...autoNav.wps.slice(autoNav.wpIdx),autoNav]});
   }
   return routes;
@@ -21050,9 +21364,14 @@ function drawBigMap(t=performance.now()/1000){
   c.setLineDash([]);
   const known=islands.filter(o=>o.known);
   const visible=[];
-  for(const o of known){
+  for(const o of [...known,antarctica]){
     const x=X(o.x),y=Y(o.y),r=o.R*scale;
     if(x+r<0||x-r>w||y+r<0||y-r>h)continue;
+    if(o.antarctica){
+      c.save();c.translate(x,y);c.scale(scale,scale);traceIceShelf(c);
+      c.lineWidth=2/scale;c.strokeStyle='#b7f8ff';c.stroke();c.fillStyle='#73c7de';c.fill();c.restore();
+      visible.push({o,x,y,r});continue;
+    }
     const path=chartMask(o),k=scale*(o.islandScale||o.fortScale);
     c.save();c.translate(x,y);c.scale(k,k);
     c.lineWidth=2.5/k;c.strokeStyle=o===chart.selected?'#ffe5a0':'#a6dbc8';
@@ -21072,7 +21391,7 @@ function drawBigMap(t=performance.now()/1000){
   if(canObserveIsland())clearChartTip();
   const hint=(canObserveIsland()?'点岛实时观测':'放大后可拖动')+' · 点海面巡航';
   const o=chart.selected;
-  const text=o?.known?o.name+' · X '+Math.round(o.x)+'  Y '+Math.round(o.y)+' · '+hint:
+  const text=o?.antarctica?'南极 · 确认后自动前往':o?.known?o.name+' · X '+Math.round(o.x)+'  Y '+Math.round(o.y)+' · '+hint:
     (next?'下一岛 · '+next.name+' · '+hint:'点岛查看坐标 · '+hint);
   if($('chartInfo').textContent!==text)$('chartInfo').textContent=text;
   chart.lastDraw=t;
@@ -21135,6 +21454,11 @@ function clearChartTip(){
 }
 $('chartTipClose').onclick=clearChartTip;
 function chartChoose(o){
+  if(o?.antarctica){
+    closeBigMap();
+    setAutoNavDestination(o.x,o.y,0,o,true);
+    return;
+  }
   if(!o?.known||o===state.docked||canObserveIsland())clearChartTip();
   else if(!chartTipTimer&&performance.now()>=chartTipReadyAt){
     $('chartTip').hidden=false;
@@ -21144,7 +21468,7 @@ function chartChoose(o){
   if(!chart.selected||!startObservation(islands.indexOf(o)))drawBigMap();
 }
 function chartKey(e){
-  const list=islands.filter(o=>o.known);
+  const list=landmasses.filter(o=>o.known);
   if(e.code.startsWith('Arrow')){
     e.preventDefault();
     const step=['ArrowRight','ArrowDown'].includes(e.code)?1:-1;
@@ -21207,7 +21531,7 @@ function chartIslandAt(clientX,clientY){
   const rect=chartCanvas.getBoundingClientRect(),{X,Y,scale}=chartView();
   const x=clientX-rect.left,y=clientY-rect.top;
   let hit=null,best=Infinity;
-  for(const o of islands){
+  for(const o of landmasses){
     if(!o.known)continue;
     const distance=Math.hypot(X(o.x)-x,Y(o.y)-y);
     if(distance<best&&distance<=Math.max(14,o.R*scale)){hit=o;best=distance}
@@ -21927,7 +22251,7 @@ function updateNextIslandGuide(){
   // 已领到的航程先走完。途中解锁的教程不能在接舷结束后抢走面板。
   const ready=canUseMap()&&!tutorial.active&&!tutorialFadeT&&
     (g.target!==null||(!labGuidePending()&&!garrisonGuidePending()));
-  if(ready && here && !rally.active && g.target===null && !g.seen.includes(islands.indexOf(here)) &&
+  if(ready && here && !here.antarctica && !rally.active && g.target===null && !g.seen.includes(islands.indexOf(here)) &&
     ['wood','stone','fiber','food','water'].every(k=>(here.res[k]??0)===0)){
     const o=nearestExplorableIsland(here);
     if(o){
@@ -22057,7 +22381,7 @@ function guideTurn(){
   }
   if(garrisonGuidePending())return 'garrison';
   if(lab)return 'lab';
-  if(!state.caveGuideSeen && state.docked && state.docked===caveActionIsland && !rally.active &&
+  if(!state.caveGuideSeen && state.docked && !state.docked.antarctica && state.docked===caveActionIsland && !rally.active &&
      !menu && !garrisonView && !eventScene && !$('banner').offsetWidth && !(mobileMode && dockOpen) &&
      $('caveActionsLayer').querySelector('button:not([hidden])'))return 'cave';
   return null;

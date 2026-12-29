@@ -107,7 +107,7 @@ function dolphinLaneClear(x,y){
   if(x<50||x>WORLD_W-50||y<40||y>WORLD_H-12)return false;
   const near=p=>p && Math.abs(p.x-x)<72 && p.y>y-60 && p.y<y+38;
   if(near(boat)||ships.some(near)||pirates.some(near))return false;
-  for(const o of islands){
+  for(const o of landmasses){
     if(near(o.jetty?.edge)||near(o.dockPos))return false;
     if(Math.hypot(x-o.x,y-o.y)>o.R+66)continue;
     if(!o.shape)return false;
@@ -292,7 +292,7 @@ function updateRainImpacts(t,random=rainRandom){
   const attempts=Math.floor(rainBudget);
   rainBudget-=attempts;
   if(!attempts||kept===limit)return;
-  const nearby=islands.filter(o=>Math.abs(o.x-cam.x-w/2)<w/2+o.R+90&&
+  const nearby=landmasses.filter(o=>Math.abs(o.x-cam.x-w/2)<w/2+o.R+90&&
     Math.abs(o.y-cam.y-h/2)<h/2+o.R+90);
   for(let i=0;i<attempts&&rainImpacts.length<limit;i++){
     const x=cam.x+random()*w,y=cam.y+random()*h;

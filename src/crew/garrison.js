@@ -407,7 +407,7 @@ function spreadIslandPeopleVisuals(){
 }
 function leaveGarrison(){
   const o = state.docked;
-  if(!o) return;
+  if(!o || o.antarctica) return;
   if(activeCrew() < 2){ banner('⛺ 至少保留 1 名船员在船上'); return; }
   // 从离队船员所在位置出发，换岗时交接携带的物资。
   syncMainCrewRoster();

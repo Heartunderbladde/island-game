@@ -1,5 +1,6 @@
 // ================= 遗物 =================
 const RELICS = {
+  penguin: {name:'企鹅企鹅企鹅鹅鹅',icon:'🐧',max:1,desc:'来自南极卷毛企鹅的回礼'},
   seal: {name:'海豹的报恩',icon:'🦭',max:1,desc:'每天清晨或夕阳抚摸来访的小海豹，获得30食物'},
   pack:  {name: '挑夫扁担', icon: '🎽', max: 2, desc: '每件搬运量+1'},
   boots: {name: '风行之靴', icon: '👢', max: 2, desc: '每件船员移速+8%'},
@@ -21,7 +22,7 @@ function relicGainText(id){
   return RELICS[id].icon + ' ' + RELICS[id].name + '（' + RELICS[id].desc + '，自动生效）';
 }
 function randomRelicAvailable(k){
-  return k!=='seal'&&(state.relics[k]||0)<RELICS[k].max;
+  return k!=='seal'&&k!=='penguin'&&(state.relics[k]||0)<RELICS[k].max;
 }
 function addRelic(){
   const avail = Object.keys(RELICS).filter(randomRelicAvailable);

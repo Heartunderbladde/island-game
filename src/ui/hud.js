@@ -45,7 +45,7 @@ function updateHUD(){
     navEl.textContent = '';
   } else {
     let nb = null, nd = 1e18;
-    for(const o of islands){
+    for(const o of landmasses){
       const d = Math.hypot(o.x-boat.x, o.y-boat.y) - o.R;
       if(d < nd){ nd = d; nb = o; }
     }

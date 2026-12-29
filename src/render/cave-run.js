@@ -204,6 +204,7 @@ function drawCaveSailor(c,f,x,y,t,i,battle){
   c.restore();
 }
 function drawCaveRun(t){
+  if(caveRun.ice)return drawIceRoom(t);
   updateCaveInfo();
   if(boarding?.caveRun){drawBoarding(t);return}
   const r=caveRun,c=$('battleCanvas').getContext('2d');

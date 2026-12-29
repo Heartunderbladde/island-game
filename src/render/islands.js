@@ -1,5 +1,4 @@
 function drawIsland(o, t){
-  if(o===state.docked || o===caveActionIsland)updateCaveActions();
   const x = Math.round(o.x - cam.x), y = Math.round(o.y - cam.y);
   if(x < -o.R-60 || y < -o.R-60 || x > viewW()+o.R+60 || y > viewH()+o.R+60) return;
   if(o.fortScale){

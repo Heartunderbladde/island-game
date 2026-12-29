@@ -45,7 +45,7 @@ function crateSeaMap(o){
 }
 function crateOpenWater(x,y){
   if(x<30 || y<30 || x>WORLD_W-30 || y>WORLD_H-30) return false;
-  for(const o of islands){
+  for(const o of landmasses){
     const dx=x-o.x,dy=y-o.y;
     if(dx*dx+dy*dy>(o.R+16)**2) continue;
     if(!crateClearance(o,x,y,10)) return false;

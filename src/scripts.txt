@@ -52,6 +52,7 @@ combat/boarding.js
 render/boarding.js
 combat/pirates.js
 combat/monsters.js
+world/antarctica.js
 world/weather.js
 world/events.js
 world/seal.js
@@ -63,6 +64,7 @@ world/cave-run.js
 render/cave-beasts.js
 render/cave-run.js
 ui/cave-run.js
+ui/antarctica.js
 economy/calendar.js
 world/navigation.js
 render/effects.js
@@ -73,6 +75,7 @@ render/buildings.js
 render/production.js
 render/fortress.js
 render/islands.js
+render/antarctica.js
 render/defenders.js
 render/ship.js
 render/pirate-ship-assets.js

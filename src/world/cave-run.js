@@ -203,9 +203,10 @@ function settleCaveRun(win,reason){
 }
 function returnFromCave(){
   if(caveRun?.phase!=='result')return;
+  const ice=caveRun.ice;
   caveRun=null;
   showCaveView(false);
   resetInputState();
-  $('dockPanel').style.display='block';
+  $('dockPanel').style.display=ice?'none':'block';
   updateDockPanel(true);updateHUD();updateMobileHud();updatePrompt();
 }

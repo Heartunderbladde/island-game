@@ -3,7 +3,7 @@ let nearIsl = null;
 function findNear(){
   nearIsl = null;
   let best = null, bd = Infinity;
-  for(const o of islands){
+  for(const o of landmasses){
     const distance=Math.hypot(o.x-boat.x,o.y-boat.y);
     if(distance<=o.R+180)o.known=true;
     if(distance>o.R+60)continue;
@@ -67,7 +67,7 @@ function dockMainBoat(o,sp,reviving=false){
   SFX.play('dock');
   if(!reviving)reclaimStock(o);
   spawnCrew();
-  $('dockPanel').style.display = 'block';
+  $('dockPanel').style.display = o.antarctica?'none':'block';
   updateDockPanel(true);
 }
 function revivalBerth(){

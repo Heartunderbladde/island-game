@@ -34,6 +34,10 @@ function captainControllable(){
   return c.st !== 'lasso' && c.st !== 'rally' && c.hp > 0 && !['down','injured','rest'].includes(c.st);
 }
 function camFocus(){
+  if(state.docked?.antarctica){
+    const p=captainOnIsland()?captainUnit():boat;
+    return {x:(p.x+antarctica.x)/2,y:(p.y+antarctica.y)/2};
+  }
   if(captainOnIsland()){ const c = captainUnit(); return {x: c.x, y: c.y}; }
   return {x: boat.x, y: boat.y};
 }

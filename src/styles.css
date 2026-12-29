@@ -962,3 +962,10 @@ body.inCave #wrap{visibility:hidden}
 #sealChoices button{min-height:44px;background:#071626;color:#ffe5a0;border:1px solid #e8c979}
 #sealChoices #sealReject{color:#ff8f8f;border-color:#ff8f8f}
 #sealChoices button:is(:hover,:focus-visible){background:#12304a;outline:2px solid #ffe5a0}
+
+#caveActionsLayer button.iceAction{width:88px;display:flex;align-items:flex-start;justify-content:center;touch-action:manipulation}
+#caveActionsLayer button.iceAction[hidden]{display:none}
+.iceAction b{padding:3px 6px;border:1px solid #8fd3ff;background:#071626;color:#edf6ff;border-radius:2px}
+.iceAction:enabled:is(:hover,:focus-visible) b{border-color:#ffe5a0;color:#ffe5a0}
+.iceAction:disabled b{color:#bdd2e2;border-color:#5482a5}
+#battleView[data-room-phase="ice"] #caveActions{flex-wrap:wrap}

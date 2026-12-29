@@ -67,10 +67,11 @@ function makeCaveAction(o,guard){
   $('caveActionsLayer').append(btn);
 }
 function updateCaveActions(){
-  const o=state.docked?.cave || state.docked?.guardian ? state.docked:null;
+  const o=state.docked?.antarctica || state.docked?.cave || state.docked?.guardian ? state.docked:null;
   if(o!==caveActionIsland){
     caveActionIsland=o;
     $('caveActionsLayer').replaceChildren();
+    if(o?.antarctica)makeIceActions();
     if(o?.cave)makeCaveAction(o,false);
     if(o?.guardian)makeCaveAction(o,true);
   }
@@ -78,6 +79,7 @@ function updateCaveActions(){
   const blocked=boarding || caveRun || observation || buildingMove || $('bigMap').open || $('partyDialog').open ||
     upOpen || gearOpen || techOpen || loreOpen || intelOpen || $('garrisonPanel').open;
   const w=$('stage').clientWidth,h=$('stage').clientHeight;
+  if(o.antarctica)return positionIceActions(w,h,blocked||rally.active);
   const width=mobileMode?46:72,height=mobileMode?46:50;
   function place(btn,point,guard){
     const disabled=guard?!!state.trophies[o.guardian.id]:!!o.caveExplored || o.caveCd>0;
@@ -113,6 +115,16 @@ function updateDockPanel(force){
   if(!state.docked) return;
   if(!force && ($('dockPanel')._uiPointerDown || cargoEditing($('dockPanel')))) return;
   const o = state.docked;
+  if(o.antarctica){
+    const sig='ice:'+state.auroraCrystal+':'+!!state.relics.penguin;
+    if(force||dockSig!==sig){
+      dockSig=sig;
+      $('dockPanel').innerHTML='<button class="closeX" id="dockClose" aria-label="关闭">×</button>'+
+        '<h3>南极 · 冰架</h3><p>冰架上无法采集、建造或驻守。</p><p>'+
+        (state.relics.penguin?'已将极光冰晶送给卷毛企鹅。':state.auroraCrystal?'持有极光冰晶，点卷毛企鹅赠礼。':'点极光冰洞探寻冰晶，再回来找卷毛企鹅。')+'</p>';
+    }
+    return;
+  }
   const duties=garrisonSummary(o);
   // 签名：内容没变就不重建 DOM（下拉选择/按钮操作不再被周期性重绘打断）
   const sigNow = JSON.stringify([dockSection,o.name,o.res,o.max,prio,o.garrison,o.campBuildings?.map(b=>b.hp),o.campChestDone,o.capturedForge && state.gear.length,o.beasts.filter(b=>b.hp>0).length,aliveRaiders(o).length,
@@ -250,7 +262,7 @@ function updateHousingHud(){
   for(const k of ['food','water'])setTxt($('birth-'+k),String(cost[k]));
   setTxt($('birthTime'),Math.floor(state.housing.growthT)+'/'+GROWTH_PERIOD+' 秒');
   hud.querySelector('.bar i').style.width=Math.min(100,progress*100).toFixed(1)+'%';
-  hud.querySelector('[data-house-plan]').hidden=reason!=='住房已满'||crewCount()>=POPULATION_CAP;
+  hud.querySelector('[data-house-plan]').hidden=!!state.docked?.antarctica||reason!=='住房已满'||crewCount()>=POPULATION_CAP;
 }
 function housingRules(){
   const n=crewCount(),{cap,reason,cost}=populationStatus();

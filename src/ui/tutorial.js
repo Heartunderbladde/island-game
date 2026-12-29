@@ -446,7 +446,7 @@ function updateNextIslandGuide(){
   // 已领到的航程先走完。途中解锁的教程不能在接舷结束后抢走面板。
   const ready=canUseMap()&&!tutorial.active&&!tutorialFadeT&&
     (g.target!==null||(!labGuidePending()&&!garrisonGuidePending()));
-  if(ready && here && !rally.active && g.target===null && !g.seen.includes(islands.indexOf(here)) &&
+  if(ready && here && !here.antarctica && !rally.active && g.target===null && !g.seen.includes(islands.indexOf(here)) &&
     ['wood','stone','fiber','food','water'].every(k=>(here.res[k]??0)===0)){
     const o=nearestExplorableIsland(here);
     if(o){
@@ -576,7 +576,7 @@ function guideTurn(){
   }
   if(garrisonGuidePending())return 'garrison';
   if(lab)return 'lab';
-  if(!state.caveGuideSeen && state.docked && state.docked===caveActionIsland && !rally.active &&
+  if(!state.caveGuideSeen && state.docked && !state.docked.antarctica && state.docked===caveActionIsland && !rally.active &&
      !menu && !garrisonView && !eventScene && !$('banner').offsetWidth && !(mobileMode && dockOpen) &&
      $('caveActionsLayer').querySelector('button:not([hidden])'))return 'cave';
   return null;

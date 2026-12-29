@@ -36,7 +36,7 @@ function startSealPet(age=0){
 function sealWater(x,y){
   const pad=22;
   if(!(x>=pad&&y>=pad&&x<=WORLD_W-pad&&y<=WORLD_H-pad))return false;
-  for(const o of islands){
+  for(const o of landmasses){
     if(Math.abs(o.x-x)>o.R*1.5+pad||Math.abs(o.y-y)>o.R*1.5+pad)continue;
     if(insideIsland(o,x,y))return false;
     const step=Math.floor(o.islandScale)||1;
