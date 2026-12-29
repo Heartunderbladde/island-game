@@ -27,8 +27,8 @@ module.exports=async({p,run})=>{
     check(Math.abs(v.x-x-41)<.01,'resumed speed');
     updateSeal(4);
     const food=state.res.food;
-    check(sealNear() && interactSeal() && v.phase==='leave','feed after arrival');
-    updateSeal(1.1);
+    check(sealNear() && interactSeal() && v.phase==='feed','feed after arrival');
+    updateSeal(3.5);
     check(!sealVisit && state.seal.fed===1 && state.res.food===food-20,'one feeding');
   });
 };

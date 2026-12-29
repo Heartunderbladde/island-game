@@ -25,10 +25,10 @@ module.exports=async({p,run,width})=>{
     };
     measureFeed(window,'keydown');
   });
-  await p.keyboard.press('e');
+  await p.keyboard.press('r');
   await run(()=>{
-    check(paid===20&&state.seal.fed===1&&state.docked===beforeDock,'E priority');
-    state.res.food=130;updateSeal(2);
+    check(paid===20&&state.seal.fed===1&&state.docked===beforeDock,'R feeds');
+    state.res.food=130;updateSeal(4);
     state.up.crew=20;
     const o=startingIsland;
     o.beasts=[];o.boss=null;
@@ -40,7 +40,7 @@ module.exports=async({p,run,width})=>{
     check(sealVisit.anchor===c,'shore');
     Object.assign(c,{x:sealVisit.x,y:sealVisit.y});
     check(interactSeal()&&state.res.food===90,'second');
-    updateSeal(2);
+    updateSeal(4);
     state.up.crew=25;
     arrive();
     Object.assign(c,{x:sealVisit.x,y:sealVisit.y});

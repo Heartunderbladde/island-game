@@ -2,20 +2,22 @@ function sealProgress(saved={},relics={}){
   const stage=n=>Number.isInteger(n)?Math.max(0,Math.min(3,n)):0;
   const fed=relics.seal?3:stage(saved?.fed);
   if(fed===3)relics.seal=1;
-  return {fed,visitDay:saved?.visitDay??0,rewardDay:saved?.rewardDay??0,earned:Math.max(fed,stage(saved?.earned)),delay:Number.isFinite(saved?.delay)?Math.max(0,saved.delay):null};
+  const refusals=stage(saved?.refusals);
+  return {fed,refusals,gone:refusals===3||saved?.gone===true,refusedDay:saved?.refusedDay??0,
+    visitDay:saved?.visitDay??0,rewardDay:saved?.rewardDay??0,earned:Math.max(fed,stage(saved?.earned)),delay:Number.isFinite(saved?.delay)?Math.max(0,saved.delay):null};
 }
 let sealVisit=null;
 const SEAL_SWIM_SPEED=82;
 const sealMotion=matchMedia('(prefers-reduced-motion: reduce)');
 // Never serialize anchor (the captain/boat) or a completed transaction.
 function savedSealVisit(){
-  if(!sealVisit||sealVisit.phase==='leave')return;
+  if(!['swim','wait','pet'].includes(sealVisit?.phase))return;
   const {phase,x,y,age}=sealVisit;
   return {phase,x,y,age};
 }
 function restoreSealVisit(v){
   const s=state.seal;
-  if(!['swim','wait','pet'].includes(v?.phase))return;
+  if(s.gone||s.refusedDay===day||!['swim','wait','pet'].includes(v?.phase))return;
   if(state.relics.seal ? !s.visitDay||s.rewardDay===day : s.fed>=s.earned||v.phase==='pet')return;
   // Saves resume aboard, even if the captain was ashore.
   const target=sealWaterTarget(boat);
@@ -103,6 +105,7 @@ function sealNear(){
 function updateSeal(dt){
   if(document.hidden)return;
   const s=state.seal;
+  if(!sealVisit&&(s.gone||s.refusedDay===day))return;
   s.earned=Math.max(s.earned,[15,20,25].filter(n=>crewCount()>=n).length);
   const daily=!!state.relics.seal;
   if(daily&&sealVisit&&sealVisit.phase!=='leave')s.visitDay=day;
@@ -135,9 +138,15 @@ function updateSeal(dt){
   }
   const v=sealVisit;
   v.age+=dt;
+  if(v.phase==='feed'||v.phase==='reject'){
+    if(v.age<v.duration)return;
+    v.age-=v.duration;
+    v.phase='leave';
+  }
   if(v.phase==='pet'){
     if(v.age>=v.duration){
       if(s.rewardDay!==day){
+        s.refusals=0;
         s.rewardDay=day;
         state.res.food+=30;
         toast('海豹的报恩 · 食物 +30');
@@ -153,11 +162,24 @@ function updateSeal(dt){
   }
   moveSeal(v,sealPlayer(),dt);
 }
-function interactSeal(){
+function sealCanInteract(){
+  return sealNear()&&!state.seal.gone&&!sealDanger()&&!upOpen&&!gearOpen&&!techOpen&&!loreOpen&&
+    !observation&&!tutorial.active&&!$('bigMap').open;
+}
+function interactSeal(reject=false){
   if(sealVisit?.phase==='pet')return true;
-  if(!sealNear()||sealDanger())return false;
-  if(upOpen||gearOpen||techOpen||loreOpen||observation||tutorial.active)return true;
+  if(!sealCanInteract())return false;
   const s=state.seal,cost=(s.fed+1)*20;
+  if(reject){
+    s.refusals++;
+    s.gone=s.refusals>=3;
+    s.delay=null;
+    if(state.relics.seal)s.refusedDay=day;
+    Object.assign(sealVisit,{phase:'reject',age:0,duration:sealMotion.matches?.65:1.7});
+    toast(s.gone?'小海豹伤心地离开了，以后不会再来':'小海豹哭了 · 连续拒绝 '+s.refusals+'/3');
+    save();
+    return true;
+  }
   if(state.relics.seal){
     if(s.visitDay===day&&s.rewardDay!==day){
       startSealPet();
@@ -166,13 +188,14 @@ function interactSeal(){
   }
   if(state.res.food<cost){toast('食物不足，小海豹需要'+cost+'食物');return true}
   state.res.food-=cost;
-  s.fed++;s.delay=null;
+  s.fed++;s.delay=null;s.refusals=0;
   if(s.fed===3){
     state.relics.seal=1;
     s.visitDay=day;s.rewardDay=day; // First daily visit starts tomorrow.
     banner(relicGainText('seal'));
   }else toast('小海豹吃掉了'+cost+'食物');
-  Object.assign(sealVisit,{phase:'leave',age:0});
+  const {x,y}=sealPlayer();
+  Object.assign(sealVisit,{phase:'feed',age:0,duration:sealMotion.matches?.75:2.3,from:{x,y}});
   save();
   return true;
 }

@@ -957,3 +957,8 @@ body.inCave #wrap{visibility:hidden}
 .resourceFloat .portIcon{width:1.3em;height:1.3em}
 
 .sailorRename{color:#ffe5a0;background:#071626;border:1px solid var(--ui-line-soft);max-width:92vw;padding:16px}.sailorRename input{width:10em;font-size:16px}.sailorRename::backdrop{background:#020a1266}
+
+#sealChoices{position:fixed;left:50%;top:65%;transform:translateX(-50%);z-index:12;gap:6px;white-space:nowrap}
+#sealChoices button{min-height:44px;background:#071626;color:#ffe5a0;border:1px solid #e8c979}
+#sealChoices #sealReject{color:#ff8f8f;border-color:#ff8f8f}
+#sealChoices button:is(:hover,:focus-visible){background:#12304a;outline:2px solid #ffe5a0}
