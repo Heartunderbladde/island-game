@@ -400,6 +400,16 @@ function placeMovedBuilding(p){
   Object.assign(pos,p);
   save();endBuildingMove(true);
 }
+function houseLimit(o){
+  if(o.antarctica)return 0;
+  return o!==startingIsland&&o.ring>=3?4:3;
+}
+function houseQuota(o){
+  // 施工与废墟都保留原地块，只有拆除才腾出名额。
+  const count=o.buildings.filter(b=>b.type==='house').length,limit=houseLimit(o);
+  const label='房屋 '+count+'/'+limit;
+  return {label,reason:count>=limit?'本岛'+label+'，已达上限，请升级或换岛建造':''};
+}
 function buildingPlot(o){
   const occupied = o.buildings.filter(b => b.pos).map(b => b.pos);
   occupied.push(...(o.buildSites || []), ...(o.campBuildings || []));

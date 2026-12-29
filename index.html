@@ -6609,6 +6609,16 @@ function placeMovedBuilding(p){
   Object.assign(pos,p);
   save();endBuildingMove(true);
 }
+function houseLimit(o){
+  if(o.antarctica)return 0;
+  return o!==startingIsland&&o.ring>=3?4:3;
+}
+function houseQuota(o){
+  // 施工与废墟都保留原地块，只有拆除才腾出名额。
+  const count=o.buildings.filter(b=>b.type==='house').length,limit=houseLimit(o);
+  const label='房屋 '+count+'/'+limit;
+  return {label,reason:count>=limit?'本岛'+label+'，已达上限，请升级或换岛建造':''};
+}
 function buildingPlot(o){
   const occupied = o.buildings.filter(b => b.pos).map(b => b.pos);
   occupied.push(...(o.buildSites || []), ...(o.campBuildings || []));
@@ -6861,6 +6871,10 @@ function drawBuildSite(o, s, t){
 function build(o, type, slotOpt){
   const def = BUILDINGS[type];
   if(!def) return false;
+  if(type==='house'){
+    const {reason}=houseQuota(o);
+    if(reason){banner(reason);return false}
+  }
   if(crewCount() < def.unlock && !productionBlueprintKnown(def)){ banner('🏠 需要 ' + def.unlock + ' 人口解锁' + def.name); return false; }
   if(def.tech&&!hasTech(def.tech)){banner('⚗ 需要先研究：'+TECHS[def.tech].name);return false}
   let pos = null;
@@ -19385,7 +19399,7 @@ function updateDockPanel(force){
     if(!def) return '<div class="secTitle">未知建筑 ×'+rows.length+'</div>';
     rows.sort(({b:a},{b})=>(b.level||1)-(a.level||1) ||
       (a.pos?.x||0)-(b.pos?.x||0) || (a.pos?.y||0)-(b.pos?.y||0));
-    return '<div class="sectionTitle" data-group="'+type+'">'+buildingIcon(type)+' '+def.name+' ×'+rows.length+'</div>'+
+    return '<div class="sectionTitle" data-group="'+type+'">'+buildingIcon(type)+' '+def.name+' ×'+rows.length+(type==='house'?'/'+houseLimit(o):'')+'</div>'+
       rows.map(({bi})=>compactCard(builtCard(o,bi))).join('');
   }).join('') || '<div class="tip dim">还没有建筑。</div>';
   html += '<div class="secTitle">营地与生产建筑</div>';
@@ -19535,14 +19549,15 @@ function buildingPreviewCard(o,k){
   if(crewCount()<def.unlock&&!productionBlueprintKnown(def))return null;
   const needTech=def.tech&&!hasTech(def.tech),slotInfo=isSlotBuildType(k)?slotTypeCounts(o):null;
   const slotFull=slotInfo&&slotInfo.free[k]<=0,short=!canAfford(def.cost);
-  const reason=needTech?'需先研究：'+TECHS[def.tech].name:slotFull?'本岛'+def.name+'资源点已用完，可去其它岛寻找橙色光点':short?'建造材料不足':'';
+  const quota=k==='house'?houseQuota(o):null;
+  const reason=quota?.reason?quota.reason:needTech?'需先研究：'+TECHS[def.tech].name:slotFull?'本岛'+def.name+'资源点已用完，可去其它岛寻找橙色光点':short?'建造材料不足':'';
   const key='build:'+k;
   return {key,name:def.name,level:'Lv.1',art:buildingThumbnail(k),classes:'card'+(goal===key?' goalRow':''),
-    recipe:def.inputs?buildingRecipeLine(k):'',
-    status:needTech?'需研究':slotFull?'槽位已满':short?(def.tech?'已解锁 · 缺材料':'缺材料'):'可建造',tone:reason?'lock':'ok',
-    actions:goalButton(key)+'<button data-b="'+k+'" '+(reason?'disabled title="'+reason+'"':'')+'>建造</button>',
+    recipe:quota?quota.label:def.inputs?buildingRecipeLine(k):'',
+    status:quota?.reason?'已达上限':needTech?'需研究':slotFull?'槽位已满':short?(def.tech?'已解锁 · 缺材料':'缺材料'):'可建造',tone:reason?'lock':'ok',
+    actions:(quota?.reason?'':goalButton(key))+'<button data-b="'+k+'" '+(reason?'disabled title="'+reason+'"':'')+'>建造</button>',
     cost:def.cost,costLabel:'建造消耗',
-    details:()=>(k==='house'?housingRules():'')+'<p>'+buildingDesc(k)+'</p><p>人口 '+def.unlock+' 解锁'+(def.interval?' · 每座生产建筑需 1 人到岗':'')+'</p>'+
+    details:()=>(quota?'<p>'+(quota.reason||quota.label)+'</p>'+housingRules():'')+'<p>'+buildingDesc(k)+'</p><p>人口 '+def.unlock+' 解锁'+(def.interval?' · 每座生产建筑需 1 人到岗':'')+'</p>'+
       (def.tech?'<p class="infoWarn">'+(needTech?'需先研究':'已解锁')+'「'+TECHS[def.tech].name+'」 · 研究时间 '+TECHS[def.tech].time+' 秒</p>':'')+
       (slotInfo?'<p class="'+(slotFull?'infoBad':'infoWarn')+'">本岛资源点：'+slotInfo.free[k]+' / '+slotInfo.total[k]+' 空闲'+
         (slotFull?'（已用完，去其它岛找橙色光点）':'（橙色光点处可建）')+'</p>':'')+

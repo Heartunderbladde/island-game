@@ -234,6 +234,10 @@ function drawBuildSite(o, s, t){
 function build(o, type, slotOpt){
   const def = BUILDINGS[type];
   if(!def) return false;
+  if(type==='house'){
+    const {reason}=houseQuota(o);
+    if(reason){banner(reason);return false}
+  }
   if(crewCount() < def.unlock && !productionBlueprintKnown(def)){ banner('🏠 需要 ' + def.unlock + ' 人口解锁' + def.name); return false; }
   if(def.tech&&!hasTech(def.tech)){banner('⚗ 需要先研究：'+TECHS[def.tech].name);return false}
   let pos = null;

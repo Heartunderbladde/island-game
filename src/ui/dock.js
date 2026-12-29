@@ -180,7 +180,7 @@ function updateDockPanel(force){
     if(!def) return '<div class="secTitle">未知建筑 ×'+rows.length+'</div>';
     rows.sort(({b:a},{b})=>(b.level||1)-(a.level||1) ||
       (a.pos?.x||0)-(b.pos?.x||0) || (a.pos?.y||0)-(b.pos?.y||0));
-    return '<div class="sectionTitle" data-group="'+type+'">'+buildingIcon(type)+' '+def.name+' ×'+rows.length+'</div>'+
+    return '<div class="sectionTitle" data-group="'+type+'">'+buildingIcon(type)+' '+def.name+' ×'+rows.length+(type==='house'?'/'+houseLimit(o):'')+'</div>'+
       rows.map(({bi})=>compactCard(builtCard(o,bi))).join('');
   }).join('') || '<div class="tip dim">还没有建筑。</div>';
   html += '<div class="secTitle">营地与生产建筑</div>';
@@ -330,14 +330,15 @@ function buildingPreviewCard(o,k){
   if(crewCount()<def.unlock&&!productionBlueprintKnown(def))return null;
   const needTech=def.tech&&!hasTech(def.tech),slotInfo=isSlotBuildType(k)?slotTypeCounts(o):null;
   const slotFull=slotInfo&&slotInfo.free[k]<=0,short=!canAfford(def.cost);
-  const reason=needTech?'需先研究：'+TECHS[def.tech].name:slotFull?'本岛'+def.name+'资源点已用完，可去其它岛寻找橙色光点':short?'建造材料不足':'';
+  const quota=k==='house'?houseQuota(o):null;
+  const reason=quota?.reason?quota.reason:needTech?'需先研究：'+TECHS[def.tech].name:slotFull?'本岛'+def.name+'资源点已用完，可去其它岛寻找橙色光点':short?'建造材料不足':'';
   const key='build:'+k;
   return {key,name:def.name,level:'Lv.1',art:buildingThumbnail(k),classes:'card'+(goal===key?' goalRow':''),
-    recipe:def.inputs?buildingRecipeLine(k):'',
-    status:needTech?'需研究':slotFull?'槽位已满':short?(def.tech?'已解锁 · 缺材料':'缺材料'):'可建造',tone:reason?'lock':'ok',
-    actions:goalButton(key)+'<button data-b="'+k+'" '+(reason?'disabled title="'+reason+'"':'')+'>建造</button>',
+    recipe:quota?quota.label:def.inputs?buildingRecipeLine(k):'',
+    status:quota?.reason?'已达上限':needTech?'需研究':slotFull?'槽位已满':short?(def.tech?'已解锁 · 缺材料':'缺材料'):'可建造',tone:reason?'lock':'ok',
+    actions:(quota?.reason?'':goalButton(key))+'<button data-b="'+k+'" '+(reason?'disabled title="'+reason+'"':'')+'>建造</button>',
     cost:def.cost,costLabel:'建造消耗',
-    details:()=>(k==='house'?housingRules():'')+'<p>'+buildingDesc(k)+'</p><p>人口 '+def.unlock+' 解锁'+(def.interval?' · 每座生产建筑需 1 人到岗':'')+'</p>'+
+    details:()=>(quota?'<p>'+(quota.reason||quota.label)+'</p>'+housingRules():'')+'<p>'+buildingDesc(k)+'</p><p>人口 '+def.unlock+' 解锁'+(def.interval?' · 每座生产建筑需 1 人到岗':'')+'</p>'+
       (def.tech?'<p class="infoWarn">'+(needTech?'需先研究':'已解锁')+'「'+TECHS[def.tech].name+'」 · 研究时间 '+TECHS[def.tech].time+' 秒</p>':'')+
       (slotInfo?'<p class="'+(slotFull?'infoBad':'infoWarn')+'">本岛资源点：'+slotInfo.free[k]+' / '+slotInfo.total[k]+' 空闲'+
         (slotFull?'（已用完，去其它岛找橙色光点）':'（橙色光点处可建）')+'</p>':'')+
