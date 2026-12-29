@@ -80,9 +80,9 @@ function rollOmen(){
 function bossFight(){
   return !!(state.docked && state.docked.boss && state.docked.boss.hp > 0);
 }
-function evPaused(){
+function evPaused(cruising=false){
   return over || pirates.length > 0 || (monster && monster.state === 'active') ||
-         bossFight() || upOpen || gearOpen || loreOpen || techOpen;
+         bossFight() || (!cruising && (upOpen || gearOpen || loreOpen || techOpen));
 }
 function piratePeaceActive(){ return day < ev.piratePeaceUntil; }
 
@@ -684,8 +684,10 @@ function updateEvents(dt){
   if(over || tutorial.active) return;
   if(!ev.omenId) rollOmen(); // 开局补抽今日潮讯
   checkMilestones();
+  // 巡航中只放行事件时钟，面板对镜头和交互的限制不变。
+  const paused=evPaused(!!autoNav);
   if(ev.active){
-    if(!evPaused()){
+    if(!paused){
       ev.active.left -= dt;
       if(ev.active.left <= 0) evChoice(eventDefaultChoice(ev.active));
     }
@@ -693,7 +695,7 @@ function updateEvents(dt){
     if(evPanelT > 0.25){ evPanelT = 0; refreshEventPanel(false); }
     return;
   }
-  if(evPaused()||sealVisit) return;
+  if(paused||sealVisit) return;
   ev.nextT -= dt;
   if(ev.nextT <= 0) triggerEvent();
 }

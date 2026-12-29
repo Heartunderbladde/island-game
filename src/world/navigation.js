@@ -106,9 +106,9 @@ function computeNavWaypoints(sx, sy, tx, ty){
   }
   return wps;
 }
-// 只让管理界面冻结巡航世界。停靠、战斗和引导仍需推进各自的流程。
+// 巡航期间可浏览管理面板，只有命名弹窗在此阻断。选队和洞穴由主循环处理。
 function autoNavPanelPaused(){
-  return !!autoNav && (mobileModalOpen() || guideMenuOpen() || $('cardInfo').open || captainNameModalOpen);
+  return !!autoNav && captainNameModalOpen;
 }
 function autoNavPaused(){
   return !!(state.docked || boarding || over || !story.seen ||

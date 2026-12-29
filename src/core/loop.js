@@ -38,7 +38,7 @@ function loop(ts){
     requestAnimationFrame(loop); return;
   }
   // last 已逐帧更新，关闭最后一个面板时不会补算暂停时长。
-  if(cruisePaused || gearOpen || $('garrisonPanel').open){
+  if(cruisePaused || (!autoNav && (gearOpen || $('garrisonPanel').open))){
     if(cruisePaused)updateAutoNavHud();
     requestAnimationFrame(loop);
     return;

@@ -11248,9 +11248,9 @@ function rollOmen(){
 function bossFight(){
   return !!(state.docked && state.docked.boss && state.docked.boss.hp > 0);
 }
-function evPaused(){
+function evPaused(cruising=false){
   return over || pirates.length > 0 || (monster && monster.state === 'active') ||
-         bossFight() || upOpen || gearOpen || loreOpen || techOpen;
+         bossFight() || (!cruising && (upOpen || gearOpen || loreOpen || techOpen));
 }
 function piratePeaceActive(){ return day < ev.piratePeaceUntil; }
 
@@ -11852,8 +11852,10 @@ function updateEvents(dt){
   if(over || tutorial.active) return;
   if(!ev.omenId) rollOmen(); // 开局补抽今日潮讯
   checkMilestones();
+  // 巡航中只放行事件时钟，面板对镜头和交互的限制不变。
+  const paused=evPaused(!!autoNav);
   if(ev.active){
-    if(!evPaused()){
+    if(!paused){
       ev.active.left -= dt;
       if(ev.active.left <= 0) evChoice(eventDefaultChoice(ev.active));
     }
@@ -11861,7 +11863,7 @@ function updateEvents(dt){
     if(evPanelT > 0.25){ evPanelT = 0; refreshEventPanel(false); }
     return;
   }
-  if(evPaused()||sealVisit) return;
+  if(paused||sealVisit) return;
   ev.nextT -= dt;
   if(ev.nextT <= 0) triggerEvent();
 }
@@ -13605,9 +13607,9 @@ function computeNavWaypoints(sx, sy, tx, ty){
   }
   return wps;
 }
-// 只让管理界面冻结巡航世界。停靠、战斗和引导仍需推进各自的流程。
+// 巡航期间可浏览管理面板，只有命名弹窗在此阻断。选队和洞穴由主循环处理。
 function autoNavPanelPaused(){
-  return !!autoNav && (mobileModalOpen() || guideMenuOpen() || $('cardInfo').open || captainNameModalOpen);
+  return !!autoNav && captainNameModalOpen;
 }
 function autoNavPaused(){
   return !!(state.docked || boarding || over || !story.seen ||
@@ -22260,7 +22262,7 @@ function loop(ts){
     requestAnimationFrame(loop); return;
   }
   // last 已逐帧更新，关闭最后一个面板时不会补算暂停时长。
-  if(cruisePaused || gearOpen || $('garrisonPanel').open){
+  if(cruisePaused || (!autoNav && (gearOpen || $('garrisonPanel').open))){
     if(cruisePaused)updateAutoNavHud();
     requestAnimationFrame(loop);
     return;

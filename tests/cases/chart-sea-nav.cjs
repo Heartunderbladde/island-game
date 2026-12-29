@@ -39,9 +39,10 @@ module.exports=async({p,run,width,dock})=>{
     checkSea();check(autoNav!==firstRoute && autoNav.x!==firstRoute.x,'replace destination');
     openSection('tech');window.hold=[boat.x,boat.y,state.stats.time,autoNav];
   });
-  await p.waitForTimeout(150);
+  await p.waitForFunction(()=>state.stats.time>hold[2]+.1);
   await run(()=>{
-    check(autoNavPaused() && boat.x===hold[0] && boat.y===hold[1] && state.stats.time===hold[2] && hold[3]===autoNav,'panel freezes sea route');
+    check(techOpen && !autoNavPaused() && Math.hypot(boat.x-hold[0],boat.y-hold[1])>0 && hold[3]===autoNav,'blueprints keep sea route live');
+    hold[2]=state.stats.time;
     mobileCloseModals();
   });
   await p.waitForFunction(()=>!autoNavPaused() && state.stats.time>hold[2]);
