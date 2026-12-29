@@ -86,6 +86,8 @@ function deliverGathered(c){
   const {k,n} = c.carry;
   c.carry = null;
   gainRes(k,n);
+  const gathered=journalDay().gathered;
+  gathered[k]=(gathered[k]||0)+n;
   if(tutorial.active && k === tutorialGatherKey()){
     tutorial.gathered[k] = Math.min(TUTORIAL_GATHER,tutorial.gathered[k]+n);
   }

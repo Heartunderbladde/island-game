@@ -12,13 +12,70 @@ function addJournalEntry(key,type,title,text,dayValue=day){
   state.journal.entries.push({key,day:dayValue,seq:state.journal.seq++,type,title,text});trimJournal();return true;
 }
 function addJournalEvent(key,type,title,text){return addJournalEntry(key,type,title,text,day)}
-function ensureDayLog(d=day){
-  if(state.journal.entries.some(e=>e.key==='day-'+d))return false;
-  const act=STORY_ACTS[Math.max(0,evAct()-1)][0],text=`当前「${act}」；人口 ${crewCount()}/${housingCap()}，潮汐密钥 ${trophyCount()}/4。继续活下去，留意方舟与四海的动向。`;
-  return addJournalEntry('day-'+d,'day',d===1?'序章后 · 第1天':'第'+d+'天',text,d);
+// 航行途中只积累已发生的事实。跨日时才从仍在册的船员里选执笔人。
+function newJournalDay(d){
+  return {day:d,visits:[],trades:[],gear:[],incoming:0,sunk:0,gathered:{},barter:{}};
 }
-function initializeJournal(){if(story.seen)ensureDayLog(day)}
-function closePrologue(){const first=!story.seen;story.seen=true;$('prologuePanel').style.display='none';document.body.classList.remove('prologue-open');if(first)ensureDayLog(day);save();}
+function journalDay(){
+  if(state.journal.daily?.day!==day)state.journal.daily=newJournalDay(day);
+  return state.journal.daily;
+}
+function journalResources(goods){
+  return Object.keys(RES_CN).filter(k=>goods[k]>0).map(k=>goods[k]+'份'+RES_CN[k]).join('、');
+}
+function rememberTrade(cost,goods,item){
+  const log=journalDay();
+  if(goods)for(const [k,n] of Object.entries(goods))log.barter[k]=(log.barter[k]||0)+n;
+  const seller=goods?'岛民商队':'远洋商船';
+  log.trades.push('我们把'+journalResources(cost)+'交给了'+seller+'，换回了'+(goods?journalResources(goods):'「'+item+'」一件')+'。');
+}
+function rememberEquipment(idx,gear){
+  ensureProfiles();
+  const log=journalDay(),name=idx===0?'船长':crewProfiles()[idx]?.name||crewAssignments()[idx]+'的船员';
+  if(!log.gear.some(g=>g.name===name&&g.item===gear.name))log.gear.push({name,item:gear.name,captain:idx===0});
+}
+function journalAuthor(){
+  const names=crewProfiles().slice(1).map(p=>p?.name).filter(n=>n&&!fallenNames.has(n));
+  if(!names.length)return {captain:true,signature:state.captainName?'—— 船长·'+state.captainName:'—— 船长'};
+  const name=names[Math.floor(nameRandom()*names.length)];
+  return {name,signature:'—— 船员·'+name};
+}
+function ensureDayLog(d){
+  const log=state.journal.daily;
+  if(!log||log.day!==d||d>=day||state.journal.entries.some(e=>e.key==='day-'+d))return false;
+  const pick=lines=>lines[Math.floor(nameRandom()*lines.length)];
+  const lines=[],author=journalAuthor();
+  if(log.visits.length)lines.push('今天靠过「'+log.visits.join('」、「')+'」。'+pick(['我喜欢念这些地名，念着念着，海就没那么大了。','我把名字写得大大的，免得以后想家，翻半天找不着。']));
+  // 采回的物资和商队换来的货也在 dayGained 中，不能再算一遍。
+  const other={};
+  for(const [k,n] of Object.entries(dayGained))other[k]=n-(log.gathered[k]||0)-(log.barter[k]||0);
+  const gathered=journalResources(log.gathered),extra=journalResources(other);
+  if(gathered)lines.push('大伙儿采回来'+gathered+'。我最喜欢听货物落进舱里那声「咚」。');
+  if(extra)lines.push('今天船上还收了'+extra+'，我看着就踏实。');
+  if(log.trades.length)lines.push(...log.trades,pick(['我得把这笔账写清楚，省得梦里还在数。','要我说，讨价还价也挺费口粮的。']));
+  if(log.incoming)lines.push('有'+log.incoming+'艘海盗船来袭，我的心一下子提到了嗓子眼。');
+  if(log.sunk)lines.push('我们击退了'+log.sunk+'艘海盗船。我这才发觉，方才一直攥着拳头。');
+  if(log.defended)lines.push('登岛的海盗都被击退了。我总算能松口气了。');
+  for(const g of log.gear){
+    const mine=author.name===g.name;
+    const captain=author.captain?'我':'船长';
+    if(g.captain)lines.push(captain+'装备上了「'+g.item+'」。');
+    else lines.push(captain+'把「'+g.item+'」交给了'+(mine?'我。我得好好保管，连个磕碰都舍不得。':g.name+'。'));
+  }
+  if(log.gear.length&&!author.captain&&!log.gear.some(g=>g.name===author.name))lines.push('我也跟着高兴。');
+  if(!lines.length)lines.push(pick([
+    '我在想，海浪整夜拍着船舷，是不是也想听个睡前故事？明晚我来讲。',
+    '今晚我想念一碗热汤。要是能把暖意装进口袋，明早就给每个人分一点。',
+    '我喜欢船板轻轻响的声音。闭上眼，像有人踮着脚，怕吵醒一船的梦。'
+  ]));
+  return addJournalEntry('day-'+d,'day','第'+d+'天 · 船员手记',lines.join('')+'\n'+author.signature,d);
+}
+function initializeJournal(){
+  journalDay();
+  if(story.seen&&day===1&&!state.journal.entries.length)
+    addJournalEvent('departure','milestone','起航','我在第一页留了点空白。以后有新伙伴上船，就请他们把名字也写在这里。');
+}
+function closePrologue(){story.seen=true;$('prologuePanel').style.display='none';document.body.classList.remove('prologue-open');initializeJournal();save();}
 $('prologueNext').onclick=()=>{if(prologuePage<2){prologuePage++;renderPrologue()}else closePrologue()};
 $('prologueSkip').onclick=closePrologue;
 function renderPrologue(){if(story.seen){$('prologuePanel').style.display='none';document.body.classList.remove('prologue-open');return}$('prologuePanel').style.display='block';document.body.classList.add('prologue-open');$('prologueText').textContent=PROLOGUE[prologuePage];$('prologueNext').textContent=prologuePage===2?'起航':'继续'}
@@ -58,7 +115,18 @@ function renderLore(){
  const top=$('lorePanel').scrollTop,progress=$('questProgress');
  const entries=[['大融冰','21世纪后期，气候变暖越过临界点。格陵兰与南极冰盖崩解，海平面上升七十余米。'],['岛与船','城市、平原与海岸沉入海中，旧山脊成为岛。幸存者住在聚落、打捞船和漂流筏上。你的旧汽船叫「拾潮号」。'],['黑帆','失去港口的幸存者、旧海岸警卫和难民组成劫掠者。他们与你冲突，也在寻找同一条方舟航路。'],['潮汐守卫','深海巨章和利维坦在海上出没，人口达到 30 后可在航海日志查阅巢穴坐标。幽灵海蛇和远古巨蟹藏身岛上洞穴，开图后点蓝色菱形前往，停靠后选择队伍挑战。'],['潮汐密钥与方舟','巨章吸盘=涡潮之钥；利维坦之牙=冰潮之钥；海蛇毒牙=暗潮之钥；巨蟹巨螯=甲潮之钥。方舟保存种子、淡水、资料与潮汐灯塔网络。'],['深渊之主与方舟之心','集齐四枚密钥并完成「方舟解析」后，旧灯塔看门者深渊之主在方舟之心苏醒。击败它，才能点亮灯塔。'],['最后的干地','灯塔指向云顶高原托住的「新岸」。你的目标不只是活下去，还要把航路分享给仍在漂流的人。']];
  const sorted=state.journal.entries.slice().sort((a,b)=>b.day-a.day||b.seq-a.seq);
- const logs=sorted.map((e,i)=>'<div class="loreEntry journalItem'+(i===0?' latest':'')+'" data-journal-key="'+e.key+'"><div class="journalDate">第'+e.day+'天 · '+(JOURNAL_TYPES[e.type]||'航海记录')+'</div><b>'+e.title+'</b><p>'+e.text+'</p></div>').join('');
+ const logs=sorted.map((e,i)=>{
+   const row=document.createElement('div');
+   row.className='loreEntry journalItem'+(i===0?' latest':'');
+   row.dataset.journalKey=e.key;
+   row.innerHTML='<div class="journalDate"></div><b></b><p></p>';
+   row.firstChild.textContent='第'+e.day+'天 · '+(JOURNAL_TYPES[e.type]||'航海记录');
+   row.children[1].textContent=e.title;
+   row.lastChild.textContent=e.text;
+   row.lastChild.style.whiteSpace='pre-line';
+   row.lastChild.style.overflowWrap='anywhere';
+   return row.outerHTML;
+ }).join('');
  $('lorePanel').innerHTML='<button class="closeX" id="loreClose">×</button><h3>航海日志 · 大融冰</h3><div class="tip">最新记录在最上方；同日按发生先后倒序。世界设定与序章附在末尾。</div>'+questPanelHtml()+seaCoordinatesHtml()+'<div class="secTitle">航海记录</div><div id="journalList">'+(logs||'<div class="tip dim">序章结束后开始记录。</div>')+'</div>'+
   '<div class="secTitle">世界与幕 · 资料附录</div><div id="worldAppendix">'+STORY_ACTS.map(a=>'<div class="loreEntry journalAppendix"><b>'+a[0]+'</b><p>'+a[1]+'</p></div>').join('')+entries.map(e=>'<div class="loreEntry journalAppendix"><b>'+e[0]+'</b><p>'+e[1]+'</p></div>').join('')+'<div class="loreEntry journalAppendix"><b>音乐授权与署名 · CC BY 4.0</b><p>日常曲：Pippin the Hunchback；战斗曲：Five Armies · Kevin MacLeod（incompetech.com）· Licensed under Creative Commons: By Attribution 4.0 License · https://creativecommons.org/licenses/by/4.0/ · 音频原样使用，未修改。</p></div></div>'+
   '<div id="prologueAppendix" class="loreEntry"><b>序章 · 大融冰</b>'+PROLOGUE.map(p=>'<p>'+p+'</p>').join('')+'</div>';

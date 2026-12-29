@@ -178,7 +178,10 @@ function beastDeath(o, b){
     if(Math.random() < 0.4) dropPickup(o,b.x,b.y,'item',1);
     if(Math.random() < 0.25) dropGearPickup(o,b.x,b.y,1,0);
     const left = o.beasts.some(r => r.isRaider && r.home === b.home && r.hp > 0);
-    if(!left) banner('⚔ 登岛海盗已被全部击退！');
+    if(!left){
+      journalDay().defended=true;
+      banner('⚔ 登岛海盗已被全部击退！');
+    }
     return;
   }
   if(b.isFinal){

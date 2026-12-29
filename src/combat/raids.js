@@ -13,7 +13,10 @@ function pickPirateKind(){
 function sinkPirate(p){
   if(window.__dbgLog) window.__dbgLog('sink ' + (p.kind ? p.kind.id : '?'));
   const i = pirates.indexOf(p);
-  if(i >= 0) pirates.splice(i, 1);
+  if(i >= 0){
+    pirates.splice(i, 1);
+    journalDay().sunk++;
+  }
   const k = p.kind || PIRATE_KINDS[0];
   spawnCrate(p.x, p.y, k.tier);
   if(p.flagship){
@@ -36,6 +39,7 @@ function spawnPirate(center){
   const d = rnd(300, 420);
   const x = Math.max(40, Math.min(WORLD_W-40, center.x + Math.cos(a)*d));
   const y = Math.max(40, Math.min(WORLD_H-40, center.y + Math.sin(a)*d));
+  journalDay().incoming++;
   pirates.push({x, y, hp: ps.hp, maxHp: ps.hp, angle: 0, fireT: rnd(1.2, 2.6),
     seed: Math.random()*10, isPirate: true, kind: k, size: ps.size, dmg: ps.dmg,
     speed: ps.speed, growth: ps.g, armor: ps.armor, maxArmor: ps.armor, armorRegenT: 0, target: null, targetIsBoat: false,

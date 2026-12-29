@@ -59,6 +59,8 @@ function dockMainBoat(o,sp,reviving=false){
   boat.vx = boat.vy = 0;
   boat.angle = Math.atan2(sp.y-sp.cy, sp.x-sp.cx);
   state.docked = o;
+  const visits=journalDay().visits;
+  if(!visits.includes(o.name))visits.push(o.name);
   o.known=true;
   if(monster && (!monster.target || monster.target === boat)){
     monster = null; clearBossFx(); banner('🐙 海怪潜回了深海');

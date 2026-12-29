@@ -40,7 +40,7 @@ function save(){
       equip: state.equip, gearSeq: gearSeq, relics: state.relics, seal: state.seal, sealVisit:savedSealVisit(),
       shipGear: state.shipGear, shipEquip: state.shipEquip,
       trophies: state.trophies, pos: [boat.x, boat.y], hp: boat.hp, leak: boat.leak,
-      day: day, dayTime: dayTime, stats: state.stats,
+      day: day, dayTime: dayTime, dayGained, stats: state.stats,
       isl: islands.map(i => ({known:!!i.known, sites: i.buildSites, res: i.res, garrison: i.garrison, stock: i.stock, caveCd: i.caveCd, caveExplored: !!i.caveExplored,
         garrisonRest: i.garrison ? i.garrisonCrew?.map(naturalRestSnapshot) : undefined,
         healFoodRemainder: i.healFoodRemainder || undefined,
@@ -272,6 +272,19 @@ function load(){
     if(d.prio) Object.keys(prio).forEach(k => { if(d.prio[k]) prio[k] = d.prio[k]; });
     goal = goalInfo(d.goal) ? d.goal : null;
     if(typeof d.day === 'number') day = d.day;
+    const daily=state.journal.daily=newJournalDay(day),pending=d.journal?.daily;
+    const count=n=>Number.isFinite(n)&&n>0?n:0;
+    for(const k in dayGained)dayGained[k]=count(d.dayGained?.[k]);
+    if(pending?.day===day){
+      for(const k of ['visits','trades']){
+        if(Array.isArray(pending[k]))daily[k]=pending[k].filter(s=>typeof s==='string'&&s);
+      }
+      if(Array.isArray(pending.gear))daily.gear=pending.gear.filter(g=>typeof g?.name==='string'&&typeof g.item==='string');
+      for(const k of ['incoming','sunk'])daily[k]=count(pending[k]);
+      daily.defended=pending.defended===true;
+      for(const k in dayGained)for(const field of ['gathered','barter'])
+        daily[field][k]=count(pending[field]?.[k]);
+    }
     if(d.weather==='storm' && day<=2) weather='rain';
     weather=safeWeather(weather);
     if(typeof d.dayTime === 'number') dayTime = d.dayTime;

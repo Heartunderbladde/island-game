@@ -52,6 +52,7 @@ function equipGear(gear, crewIdx){
   const old = state.equip[crewIdx][gear.slot];
   if(old) state.gear.push(old);
   state.equip[crewIdx][gear.slot] = gear;
+  rememberEquipment(crewIdx,gear);
   if(gear.slot === 'armor'){
     const delta = gear.hp - (old ? old.hp : 0);
     for(const c of equippedPeople()){

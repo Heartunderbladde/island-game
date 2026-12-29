@@ -61,7 +61,9 @@ function gainRes(k, n){
   state.stats.gathered += n;
 }
 function dayRollover(){
-  ensureDayLog(day);
+  ensureDayLog(day-1);
+  journalDay();
+  if(loreOpen)renderLore();
   const parts = Object.keys(dayGained).filter(k => dayGained[k] > 0)
     .map(k => RES_CN[k] + '+' + dayGained[k]);
   let msg = '📅 第' + day + '天开始了';
@@ -84,6 +86,7 @@ function updateTime(dt){
   // 分帧累加可能使整天略小于 1（例如连续 180 次推进 1 秒）。
   if(dayTime >= 1-1e-12){
     dayTime = Math.max(0,dayTime-1);
+    journalDay();
     day++;
     dayRollover();
   }

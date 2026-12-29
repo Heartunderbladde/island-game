@@ -246,7 +246,12 @@ const EVENTS = {
           label: '以 ' + txt(of.give) + ' 换 ' + txt(of.get),
           cost: Object.keys(of.give).reduce((o,k) => (o[k] = Math.round(of.give[k]*mul), o), {}),
           apply(){
-            Object.keys(of.get).forEach(k => gainRes(k, Math.round(of.get[k]*mul)));
+            const goods={};
+            for(const k of Object.keys(of.get)){
+              goods[k]=Math.round(of.get[k]*mul);
+              gainRes(k,goods[k]);
+            }
+            rememberTrade(this.cost,goods);
             sparkBurst(boat.x, boat.y, '#ffd94a', 12);
             SFX.play('eventGood');
             toast('🛶 成交！' + txt(of.get) + ' 到手');
@@ -289,6 +294,7 @@ function spawnEventFleet(comp){
       life: 70, retreat: false, event: true, flagship: k === 'galleon'
     });
   });
+  journalDay().incoming+=comp.length;
   banner('🏴‍☠️ 黑帆海盗杀过来了！迎战！');
   SFX.play('eventBad');
 }
@@ -355,6 +361,7 @@ EVENTS.merchant = {
          apply(){
            const g = rollGear(2, undefined, 2);
            state.gear.push(g);
+           rememberTrade(this.cost,null,g.name);
            sparkBurst(boat.x, boat.y, '#d8b4fe', 14);
            SFX.play('eventGood');
            toast('🚢 购得装备：' + g.name);
@@ -364,6 +371,7 @@ EVENTS.merchant = {
          apply(){
            const sg = rollShipGear(2, null, 1);
            state.shipGear.push(sg);
+           rememberTrade(this.cost,null,sg.name);
            sparkBurst(boat.x, boat.y, '#6fb7ff', 14);
            SFX.play('eventGood');
            toast('🚢 购得船用装备：' + sg.name);
@@ -373,6 +381,7 @@ EVENTS.merchant = {
          apply(){
            const rid = addRelic();
            if(rid){
+             rememberTrade(this.cost,null,RELICS[rid].name);
              sparkBurst(boat.x, boat.y, '#d8b4fe', 14);
              SFX.play('eventGood');
              toast('🚢 购得遗物：' + relicGainText(rid));
