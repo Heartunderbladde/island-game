@@ -20038,10 +20038,13 @@ function repairMaterialText(items){
   return Object.entries(items).map(([k,n])=>RES_CN[k]+' '+n).join('、');
 }
 function garrisonInfoCard(o){
-  return {name:'驻守与生产',art:garrisonPortrait(0),status:'驻守 '+o.garrison+' 人 · '+garrisonSummary(o).text,
+  const guard=o.garrisonCrew?.[0];
+  const art=guard?rosterPortrait(guard.idx,o.profiles[0],guard.name):rosterPortrait(0,null,captainDisplayName());
+  return {name:'驻守与生产',art,status:'驻守 '+o.garrison+' 人 · '+garrisonSummary(o).text,
     details:()=> (o.pirateBase?'<p>海盗岛没有生产岗位，驻守者自动翻找宝藏，离岛后将找到的物资存入本岛。</p>':
       '<p>每座生产建筑需 1 人到岗，多余人手巡逻。在驻守管理中改派岗位时，原负责人回到自动分配。</p>')+
-      '<p>停靠时采集与生产直接入账。离岛后资源存入本岛，返回停靠时全部收取，也可派货船运输。药包与炸药始终存入主船道具栏，满仓暂停生产。</p>'+
+      '<p>停靠时采集与生产直接入账。离岛后物资存入本岛，返回停靠时全部收取，也可派货船运输。</p>'+
+      '<p>药包与炸药始终存入主船道具栏，满仓暂停生产。</p>'+
       '<p>战斗、休整和维修优先。维修优先用本岛库存，停靠时主船可补足缺额。</p>'};
 }
 function focusHousePlan(){

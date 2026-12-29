@@ -46,6 +46,7 @@ module.exports=async({dock,p,width,run})=>{
   await run(()=>{
     const body=$('cardInfoBody').textContent;
     check($('cardInfo').open&&['驻守 2 人','生产','巡逻','货船','维修','库存','停靠'].every(t=>body.includes(t)),'rules in detail');
+    window.detailPortrait=$('cardInfoArt').querySelector('.guardPortrait').src;
   });
   await tap('#cardInfoClose');
   await tap('#btnGarrison');
@@ -55,7 +56,9 @@ module.exports=async({dock,p,width,run})=>{
   await run(()=>{
     const g=state.docked.garrisonCrew[0];
     check(g.assignment===state.docked.buildings[0]&&crewWeapon(g),'post and weapon');
-    check(document.querySelectorAll('[data-guard].compactCard img').length===2,'guard cards');
+    const portraits=[...document.querySelectorAll('[data-guard].compactCard .guardPortrait')];
+    check(portraits.length===2&&portraits[0].src===detailPortrait&&
+      portraits.every((img,i)=>img.alt===state.docked.garrisonCrew[i].name+'的头像'),'guard cards');
   });
   await tap(guard+'[data-goff="weapon"]');
   await run(()=>check(!crewWeapon(state.docked.garrisonCrew[0]),'weapon removed'));
