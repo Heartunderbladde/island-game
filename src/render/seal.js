@@ -24,8 +24,6 @@ function drawSeal(t){
   if(!sealButton.hidden){
     const label=state.relics.seal?'R · 抚摸小海豹':'R · 喂食 '+(state.seal.fed+1)*20+' 食物';
     if($('sealAction').textContent!==label)$('sealAction').textContent=label;
-    const reject='Q · 拒绝 '+state.seal.refusals+'/3';
-    if($('sealReject').textContent!==reject)$('sealReject').textContent=reject;
   }
   if(!v)return;
   const x=Math.round(v.x-cam.x),y=Math.round(v.y-cam.y);

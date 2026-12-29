@@ -176,7 +176,7 @@ function interactSeal(reject=false){
     s.delay=null;
     if(state.relics.seal)s.refusedDay=day;
     Object.assign(sealVisit,{phase:'reject',age:0,duration:sealMotion.matches?.65:1.7});
-    toast(s.gone?'小海豹伤心地离开了，以后不会再来':'小海豹哭了 · 连续拒绝 '+s.refusals+'/3');
+    toast(s.gone?'小海豹伤心地离开了，以后不会再来':'小海豹哭了');
     save();
     return true;
   }
