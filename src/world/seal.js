@@ -164,7 +164,7 @@ function updateSeal(dt){
 }
 function sealCanInteract(){
   return sealNear()&&!state.seal.gone&&!sealDanger()&&!upOpen&&!gearOpen&&!techOpen&&!loreOpen&&
-    !observation&&!tutorial.active&&!$('bigMap').open;
+    !observation&&!intelOpen&&!tutorial.active&&!$('bigMap').open&&!$('partyDialog').open&&!$('garrisonPanel').open;
 }
 function interactSeal(reject=false){
   if(sealVisit?.phase==='pet')return true;

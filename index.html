@@ -970,6 +970,13 @@ body.inCave #wrap{visibility:hidden}
 .sailorRename{color:#ffe5a0;background:#071626;border:1px solid var(--ui-line-soft);max-width:92vw;padding:16px}.sailorRename input{width:10em;font-size:16px}.sailorRename::backdrop{background:#020a1266}
 
 #sealChoices{position:fixed;left:50%;top:65%;transform:translateX(-50%);z-index:12;gap:6px;white-space:nowrap}
+/* 竖屏停靠面板覆盖画面中段，互动条放在面板下方的留白。 */
+.mobile-ui:has(#dockPanel[style*="display: block"]) #sealChoices{
+  top:auto;bottom:max(8px,env(safe-area-inset-bottom));z-index:52;
+}
+@media (orientation:landscape){
+  .mobile-ui:has(#dockPanel[style*="display: block"]) #sealChoices{left:23%}
+}
 #sealChoices button{min-height:44px;background:#071626;color:#ffe5a0;border:1px solid #e8c979}
 #sealChoices #sealReject{color:#ff8f8f;border-color:#ff8f8f}
 #sealChoices button:is(:hover,:focus-visible){background:#12304a;outline:2px solid #ffe5a0}
@@ -12176,7 +12183,7 @@ function updateSeal(dt){
 }
 function sealCanInteract(){
   return sealNear()&&!state.seal.gone&&!sealDanger()&&!upOpen&&!gearOpen&&!techOpen&&!loreOpen&&
-    !observation&&!tutorial.active&&!$('bigMap').open;
+    !observation&&!intelOpen&&!tutorial.active&&!$('bigMap').open&&!$('partyDialog').open&&!$('garrisonPanel').open;
 }
 function interactSeal(reject=false){
   if(sealVisit?.phase==='pet')return true;
