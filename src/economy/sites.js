@@ -279,6 +279,10 @@ function buildDock(o){
   save(); updateDockPanel(); updateHUD();
   banner('⚓ 船坞建成！可以造货船跑航线了');
 }
+function buildingTimeScale(o){
+  const beastsAlive=o.beasts.some(b=>b.hp>0)||o.boss?.hp>0;
+  return (beastsAlive?2:1)*weatherWorkMul();
+}
 function updateBuildings(dt){
   for(const o of islands){
     for(const b of o.buildings){
@@ -286,12 +290,12 @@ function updateBuildings(dt){
       b.flashT = Math.max(0,b.flashT-dt);
     }
     if(!o.buildings.length || !o.garrison) continue;
-    const beastsAlive = o.beasts.some(b => b.hp > 0) || (o.boss && o.boss.hp > 0);
-    const slow = (beastsAlive ? 2 : 1) * weatherWorkMul();
+    const slow=buildingTimeScale(o);
     // 每人只操作已走到的工位。轮岗或缺料保留进度，不预扣原料。
     for(const w of o.garrisonCrew||[]){
       if(!atProductionPost(w) || !o.buildings.includes(w.post)) continue;
-      const b=w.post, iv=BUILDINGS[b.type].interval * slow / b.level;
+      const b=w.post, def=BUILDINGS[b.type], iv=def.interval * slow / b.level;
+      if(def.item && itemProductionBlock(o,b))continue;
       b.t+=dt;
       if(b.t>=iv) b.t=produceBuilding(o,b.type) ? 0 : iv;
     }

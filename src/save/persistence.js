@@ -50,7 +50,8 @@ function save(){
         armory: !!i.armory, armoryPos: i.armoryPos,
         bossFinal: !!(i.boss && i.boss.isFinal),
         buildings: i.buildings.map(b => ({type: b.type, level: b.level || 1, pos: b.pos,
-          hp: b.hp, maxHp: b.maxHp, ruined: !!b.ruined})),
+          hp: b.hp, maxHp: b.maxHp, ruined: !!b.ruined,
+          t: BUILDINGS[b.type]?.item ? b.t : undefined})),
         campLoot: i.pirateBase ? i.treasure.map(q=>q.loot) : undefined,
         campChestDone: !!i.campChestDone,
         capturedForge: i.capturedForge ? true : undefined,
@@ -185,7 +186,8 @@ function load(){
         if(r.smithy){ islands[i].smithy = true; islands[i].smithyPos = r.smithyPos || sampleOn(islands[i], 20); }
         if(r.armory){ islands[i].armory = true; islands[i].armoryPos = r.armoryPos || sampleOn(islands[i], 20); }
         if(r.buildings) islands[i].buildings = r.buildings.map(b => ensureBuildingState({
-          type: b.type, level: b.level || 1, t: 0, pos: b.pos, hp: b.hp, ruined: !!b.ruined
+          type: b.type, level: b.level || 1, pos: b.pos, hp: b.hp, ruined: !!b.ruined,
+          t: BUILDINGS[b.type]?.item && !b.ruined && Number.isFinite(b.t) ? Math.max(0,b.t) : 0
         }));
         // 旧港口与聚落不生成敌军，避免向旧存档中途投放袭击者。
         if(islands[i].pirateBase && !r.campB && (r.dock || r.armory || r.smithy || r.garrison || r.buildings?.length)){

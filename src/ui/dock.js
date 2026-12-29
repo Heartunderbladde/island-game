@@ -110,6 +110,31 @@ function updateCaveActions(){
     p.btn.style.top=p.y+'px';
   }
 }
+// 只更新进度和停工原因，避免每秒重建卡片打断触控或键盘焦点。
+function refreshItemProgress(o){
+  for(const row of $('dockPanel').querySelectorAll('[data-item-progress]')){
+    const b=o.buildings[row.dataset.itemProgress],def=BUILDINGS[b.type];
+    const seconds=def.interval*buildingTimeScale(o)/b.level;
+    const pct=Math.min(100,Math.floor(b.t/seconds*100));
+    const staffed=o.garrisonCrew?.some(w=>w.post===b && atProductionPost(w));
+    const block=itemProductionBlock(o,b)||(!staffed?'待到岗':'');
+    const meter=row.querySelector('[role=progressbar]'),status=row.lastElementChild;
+    const text=(block||'生产中')+' · '+pct+'%';
+    if(status.textContent===text)continue;
+    status.textContent=text;
+    status.className='tag '+(block?'lock':'ok');
+    meter.setAttribute('aria-valuenow',pct);
+    meter.firstElementChild.style.width=pct+'%';
+  }
+}
+function itemProductionRow(type,lv,bi){
+  const def=BUILDINGS[type];
+  if(!def.item)return '';
+  const output=buildingRecipeLine(type,lv);
+  return '<div class="cardHead tip" style="grid-column:1/-1;font-size:max(12px,.85em)"'+(bi==null?'':' data-item-progress="'+bi+'"')+'>'+
+    '<span>'+output+'</span>'+(bi==null?'<span>驻守 1 人</span>':
+      '<div class="bar" role="progressbar" aria-label="'+def.itemName+'生产进度"><i style="background:'+def.color+'"></i></div><span></span>')+'</div>';
+}
 function updateDockPanel(force){
   updateCaveActions();
   if(!state.docked) return;
@@ -132,7 +157,7 @@ function updateDockPanel(force){
     o.buildings.map(b => [b.type,b.level||1,Math.ceil(b.hp||0),!!b.ruined,!!b.construction,b.pos]), o.dock, o.smithy, o.armory,
     cargoSignature(),
     state.res, state.tech.researched, state.up.cannon, state.up.crew, forgeReqOk(1), forgeReqOk(2), goal]);
-  if(!force && sigNow === dockSig) return;
+  if(!force && sigNow === dockSig){refreshItemProgress(o);return}
   dockSig = sigNow;
   let html = '<button class="closeX" id="dockClose" title="关闭面板 (Esc)">×</button>' +
     '<h3><span class="panelHint">' + (dockSection==='guard'?'H 驻守':'B 建筑') + '　Esc 关闭</span>⚓ ' + o.name + (o.cave ? ' 🕳' : '') +
@@ -197,7 +222,7 @@ function updateDockPanel(force){
   }).join('') || '<div class="tip dim">还没有建筑。</div>';
   html += '<div class="secTitle">营地与生产建筑</div>';
   html += buildingDisplayOrder.map(k=>{
-    if(o.pirateBase && (isSlotBuildType(k)||BUILDINGS[k].interval))return '';
+    if(o.pirateBase && k!=='clinic' && (isSlotBuildType(k)||BUILDINGS[k].interval))return '';
     const card=buildingPreviewCard(o,k);
     return card?compactCard(card):'<div class="blueprintCard unknown">🔒 人口 '+BUILDINGS[k].unlock+' 解锁</div>';
   }).join('');
@@ -207,6 +232,7 @@ function updateDockPanel(force){
   const houseFocus=document.activeElement.matches('#dockPanel [data-card-info="build:house"],#dockPanel [data-b="house"]');
   const focusedResource=document.activeElement.closest('#dockPanel .pick')?.dataset.k;
   $('dockPanel').innerHTML = html;
+  refreshItemProgress(o);
   if(focusedResource)$('dockPanel').querySelector('.pick[data-k="'+focusedResource+'"]')?.focus({preventScroll:true});
   if(houseFocus)focusHousePlan();
   if($('captureForge')) $('captureForge').onclick=()=>captureCampForge(o);
@@ -223,7 +249,7 @@ function garrisonInfoCard(o){
   return {name:'驻守与生产',art:garrisonPortrait(0),status:'驻守 '+o.garrison+' 人 · '+garrisonSummary(o).text,
     details:()=> (o.pirateBase?'<p>海盗岛没有生产岗位，驻守者自动翻找宝藏，离岛后将找到的物资存入本岛。</p>':
       '<p>每座生产建筑需 1 人到岗，多余人手巡逻。在驻守管理中改派岗位时，原负责人回到自动分配。</p>')+
-      '<p>停靠时采集与生产直接入账。离岛后物资存入本岛，返回停靠时全部收取，也可派货船运输。</p>'+
+      '<p>停靠时采集与生产直接入账。离岛后资源存入本岛，返回停靠时全部收取，也可派货船运输。药包与炸药始终存入主船道具栏，满仓暂停生产。</p>'+
       '<p>战斗、休整和维修优先。维修优先用本岛库存，停靠时主船可补足缺额。</p>'};
 }
 function focusHousePlan(){
@@ -327,7 +353,8 @@ function builtCard(o,bi){
   const tech=TECHS.carpentry;
   const reason=locked?(crewCount()<tech.pop?'需先研究（人口 '+tech.pop+' 解锁）':'需先研究「'+tech.name+'」'):short?'升级材料不足':'';
   return {...card,status,tone:repairShort||missing||locked||short?'lock':maxed?'gold':'ok',cost,costLabel:'升级消耗',
-    recipe:converter?buildingRecipeLine(b.type,lv)+' · '+converter.text:'',
+    recipe:converter?buildingRecipeLine(b.type,lv)+' · '+converter.text:BUILDINGS[b.type].item?buildingRecipeLine(b.type,lv):'',
+    extra:itemProductionRow(b.type,lv,bi),
     classes:'card'+(goal===key?' goalRow':''),
     actions:(isSlotBuildType(b.type)?'':moveBuildingButton(bi,b.construction))+
       '<button class="btnMini" data-dem="'+bi+'" aria-label="拆除'+card.name+'" title="拆除只返还基础造价的一半（升级投入不返还）">拆除</button>'+
@@ -346,7 +373,8 @@ function buildingPreviewCard(o,k){
   const reason=quota?.reason?quota.reason:needTech?'需先研究：'+TECHS[def.tech].name:slotFull?'本岛'+def.name+'资源点已用完，可去其它岛寻找橙色光点':short?'建造材料不足':'';
   const key='build:'+k;
   return {key,name:def.name,level:'Lv.1',art:buildingThumbnail(k),classes:'card'+(goal===key?' goalRow':''),
-    recipe:quota?quota.label:def.inputs?buildingRecipeLine(k):'',
+    recipe:quota?quota.label:def.inputs||def.item?buildingRecipeLine(k):'',
+    extra:itemProductionRow(k,1),
     status:quota?.reason?'已达上限':needTech?'需研究':slotFull?'槽位已满':short?(def.tech?'已解锁 · 缺材料':'缺材料'):'可建造',tone:reason?'lock':'ok',
     actions:(quota?.reason?'':goalButton(key))+'<button data-b="'+k+'" '+(reason?'disabled title="'+reason+'"':'')+'>建造</button>',
     cost:def.cost,costLabel:'建造消耗',
