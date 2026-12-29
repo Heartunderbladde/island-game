@@ -206,12 +206,28 @@ function updateGWorkers(o, dt){
     if(w.post && walkGarrison(o,w,{x:w.tx,y:w.ty},26,dt)){w.working=true; w.t=12}
   }
 }
+function healGarrisonRest(o,g,dt){
+  if(state.docked===o)return healRestingCrew(g,dt,1);
+  // 驻守每秒恢复 1 HP。离岛后按岛累计不足一份的消耗，不借用主船的食物或余量。
+  const max=crewMaxHp(g),stock=productionInventory(o);
+  if(g.hp>=max)return dt;
+  if(!(stock.food>0))return 0;
+  const remainder=o.healFoodRemainder||0;
+  const wanted=Math.min(max-g.hp,dt);
+  const hp=Math.min(wanted,(stock.food-remainder)/HEAL_FOOD_PER_HP);
+  const total=remainder+hp*HEAL_FOOD_PER_HP;
+  const spent=Math.min(stock.food,Math.floor(total+1e-9));
+  stock.food-=spent;
+  o.healFoodRemainder=Math.max(0,total-spent);
+  g.hp=Math.min(max,g.hp+hp);
+  return hp<wanted?hp:dt;
+}
 function updateGarrisonCombat(o,dt){
   const foes=(o.boss?o.beasts.concat([o.boss]):o.beasts).filter(b=>b.hp>0);
   const raid=foes.some(b=>b.isRaider);
   for(const g of o.garrisonCrew){
     if(g.st==='rest'){
-      g.t-=healRestingCrew(g,dt,1);
+      g.t-=healGarrisonRest(o,g,dt);
       if(g.t>0 || g.hp<crewMaxHp(g)*.6) continue;
       g.st='work';g.target=null;
     }

@@ -42,6 +42,7 @@ function save(){
       day: day, dayTime: dayTime, stats: state.stats,
       isl: islands.map(i => ({known:!!i.known, sites: i.buildSites, res: i.res, garrison: i.garrison, stock: i.stock, caveCd: i.caveCd, caveExplored: !!i.caveExplored,
         garrisonRest: i.garrison ? i.garrisonCrew?.map(naturalRestSnapshot) : undefined,
+        healFoodRemainder: i.healFoodRemainder || undefined,
         garrisonPosts: i.garrison ? i.garrisonCrew?.map(g =>
           g.assignment==='patrol' ? 'patrol' : g.assignment ? i.buildings.indexOf(g.assignment) : null) : undefined,
         dock: i.dock, dockPos: i.dockPos, smithy: !!i.smithy, smithyPos: i.smithyPos,
@@ -169,6 +170,8 @@ function load(){
         if(r.res) islands[i].res = r.res;
         if(typeof r.garrison === 'number') islands[i].garrison = r.garrison;
         for(const k in RES_CN) islands[i].stock[k]=Math.max(0,Math.floor(Number(r.stock?.[k])||0));
+        o.healFoodRemainder=Number.isFinite(r.healFoodRemainder) && r.healFoodRemainder>=0 &&
+          r.healFoodRemainder<1 ? r.healFoodRemainder:0;
         if(islands[i]!==startingIsland){
           islands[i].caveExplored = !!r.caveExplored;
           if(Number.isFinite(r.caveCd)) islands[i].caveCd = r.caveExplored ? 0 : Math.max(0,r.caveCd);

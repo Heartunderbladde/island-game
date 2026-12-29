@@ -232,6 +232,14 @@ function drawRallyFlag(t){
 }
 function reclaimStock(o){
   if(state.docked!==o) return;
+  // 食物并入共享库存时一并结转零头，凑满整份只从待收取的岛粮中扣一次。
+  if(o.stock.food>=1 && o.healFoodRemainder){
+    const total=(state.healFoodRemainder||0)+o.healFoodRemainder;
+    const spent=Math.min(o.stock.food,Math.floor(total+1e-9));
+    o.stock.food-=spent;
+    state.healFoodRemainder=Math.max(0,total-spent);
+    o.healFoodRemainder=0;
+  }
   const got = Object.keys(o.stock).filter(k => o.stock[k] > 0);
   if(!got.length) return;
   const parts = got.map(k => RES_CN[k] + '+' + o.stock[k]);

@@ -4873,6 +4873,7 @@ function save(){
       day: day, dayTime: dayTime, stats: state.stats,
       isl: islands.map(i => ({known:!!i.known, sites: i.buildSites, res: i.res, garrison: i.garrison, stock: i.stock, caveCd: i.caveCd, caveExplored: !!i.caveExplored,
         garrisonRest: i.garrison ? i.garrisonCrew?.map(naturalRestSnapshot) : undefined,
+        healFoodRemainder: i.healFoodRemainder || undefined,
         garrisonPosts: i.garrison ? i.garrisonCrew?.map(g =>
           g.assignment==='patrol' ? 'patrol' : g.assignment ? i.buildings.indexOf(g.assignment) : null) : undefined,
         dock: i.dock, dockPos: i.dockPos, smithy: !!i.smithy, smithyPos: i.smithyPos,
@@ -5000,6 +5001,8 @@ function load(){
         if(r.res) islands[i].res = r.res;
         if(typeof r.garrison === 'number') islands[i].garrison = r.garrison;
         for(const k in RES_CN) islands[i].stock[k]=Math.max(0,Math.floor(Number(r.stock?.[k])||0));
+        o.healFoodRemainder=Number.isFinite(r.healFoodRemainder) && r.healFoodRemainder>=0 &&
+          r.healFoodRemainder<1 ? r.healFoodRemainder:0;
         if(islands[i]!==startingIsland){
           islands[i].caveExplored = !!r.caveExplored;
           if(Number.isFinite(r.caveCd)) islands[i].caveCd = r.caveExplored ? 0 : Math.max(0,r.caveCd);
@@ -6080,6 +6083,14 @@ function drawRallyFlag(t){
 }
 function reclaimStock(o){
   if(state.docked!==o) return;
+  // 食物并入共享库存时一并结转零头，凑满整份只从待收取的岛粮中扣一次。
+  if(o.stock.food>=1 && o.healFoodRemainder){
+    const total=(state.healFoodRemainder||0)+o.healFoodRemainder;
+    const spent=Math.min(o.stock.food,Math.floor(total+1e-9));
+    o.stock.food-=spent;
+    state.healFoodRemainder=Math.max(0,total-spent);
+    o.healFoodRemainder=0;
+  }
   const got = Object.keys(o.stock).filter(k => o.stock[k] > 0);
   if(!got.length) return;
   const parts = got.map(k => RES_CN[k] + '+' + o.stock[k]);
@@ -12537,12 +12548,28 @@ function updateGWorkers(o, dt){
     if(w.post && walkGarrison(o,w,{x:w.tx,y:w.ty},26,dt)){w.working=true; w.t=12}
   }
 }
+function healGarrisonRest(o,g,dt){
+  if(state.docked===o)return healRestingCrew(g,dt,1);
+  // 驻守每秒恢复 1 HP。离岛后按岛累计不足一份的消耗，不借用主船的食物或余量。
+  const max=crewMaxHp(g),stock=productionInventory(o);
+  if(g.hp>=max)return dt;
+  if(!(stock.food>0))return 0;
+  const remainder=o.healFoodRemainder||0;
+  const wanted=Math.min(max-g.hp,dt);
+  const hp=Math.min(wanted,(stock.food-remainder)/HEAL_FOOD_PER_HP);
+  const total=remainder+hp*HEAL_FOOD_PER_HP;
+  const spent=Math.min(stock.food,Math.floor(total+1e-9));
+  stock.food-=spent;
+  o.healFoodRemainder=Math.max(0,total-spent);
+  g.hp=Math.min(max,g.hp+hp);
+  return hp<wanted?hp:dt;
+}
 function updateGarrisonCombat(o,dt){
   const foes=(o.boss?o.beasts.concat([o.boss]):o.beasts).filter(b=>b.hp>0);
   const raid=foes.some(b=>b.isRaider);
   for(const g of o.garrisonCrew){
     if(g.st==='rest'){
-      g.t-=healRestingCrew(g,dt,1);
+      g.t-=healGarrisonRest(o,g,dt);
       if(g.t>0 || g.hp<crewMaxHp(g)*.6) continue;
       g.st='work';g.target=null;
     }
