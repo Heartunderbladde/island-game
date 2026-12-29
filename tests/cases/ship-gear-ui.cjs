@@ -21,13 +21,19 @@ module.exports=async({p,run,shot,width})=>{
       check(!panel.querySelector('[data-'+key+'="'+value+'"]'),'button removed');
       if(on)check(shipEquipOf(slot)===g&&panel.innerText.includes('已装备')&&
         panel.querySelector('[data-sunequip="'+slot+'"]').parentElement.textContent.includes(g.name),'equipped');
-      check($('shipStats').innerText.includes('耐久上限 '+maxHp()) && boat.hp<=maxHp(),'equipment durability');
+      const durability=$('shipStats').querySelector('[data-stat="heart"]');
+      check(durability.querySelector('img').alt==='耐久上限'&&durability.innerText===String(maxHp())&&
+        boat.hp<=maxHp(),'equipment durability');
       const [hp,speed,dmg,cd]=baseStats;
       const plate=shipEquipOf('plate'),sail=shipEquipOf('sails'),cannon=shipEquipOf('shipcannon');
       check(maxHp()===hp+(plate?.hp||0)&&shipPlateDef()===(plate?.def||0)&&
         maxSpeed()===speed*(sail?.spdMul||1)&&cannonDmg()===dmg+(cannon?.atk||0)&&
         cannonCd()===cd*(cannon?.cdMul||1),'live stats');
-      check([maxHp(),maxSpeed().toFixed(1),cannonDmg(),cannonCd().toFixed(2)].every(n=>$('shipStats').textContent.includes(n)),'summary');
+      const expected={shield:shipPlateDef(),sails:maxSpeed().toFixed(1),attack:cannonDmg(),clock:cannonCd().toFixed(2)+'s'};
+      for(const [stat,value] of Object.entries(expected)){
+        const metric=$('shipStats').querySelector('[data-stat="'+stat+'"]');
+        check(metric.innerText===String(value)&&metric.querySelector('img').alt,'summary '+stat);
+      }
     },{key,value});
   };
   for(const i of [0,1,0,2,3]){
