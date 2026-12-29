@@ -116,10 +116,12 @@ function autoNavPaused(){
     (!autoNav?.depart && (tutorial.active || state.labGuide?.active)));
 }
 function resolveAutoNavTarget(wx, wy, snapWorldPx, fixedIsland){
+  // 冰架只参与世界碰撞和绕行。落在冰上的点击不生成靠岸航线。
+  if(fixedIsland?.antarctica||(!fixedIsland&&insideIsland(antarctica,wx,wy)))return null;
   let targetIsl = fixedIsland || null;
   if(!targetIsl && fixedIsland!==false){
     let bestD = Infinity;
-    for(const o of landmasses){
+    for(const o of islands){
       const d = Math.hypot(wx - o.x, wy - o.y), tol = Math.max(o.R || 100, snapWorldPx || 0);
       if(d <= tol && d < bestD){ bestD = d; targetIsl = o; }
     }
@@ -161,6 +163,8 @@ function resolveAutoNavTarget(wx, wy, snapWorldPx, fixedIsland){
 }
 function setAutoNavDestination(wx, wy, snapWorldPx, fixedIsland, depart=false){
   if(!story.seen) return false;
+  const t = resolveAutoNavTarget(wx, wy, snapWorldPx, fixedIsland);
+  if(!t)return false;
   if(depart){
     if(!canUseMap())return false;
     if($('cardInfo').open)$('cardInfo').close();
@@ -170,7 +174,6 @@ function setAutoNavDestination(wx, wy, snapWorldPx, fixedIsland, depart=false){
     clearManualControls();
     if(fixedIsland && fixedIsland===state.docked){banner('已停靠在目的地');return false;}
   }else if(tutorial.active){ banner('🎓 新手教程期间请先用方向键/摇杆航行，完成教程后可点小地图自动航行'); return false; }
-  const t = resolveAutoNavTarget(wx, wy, snapWorldPx, fixedIsland);
   if(autoNavArrived(t,Math.hypot(t.x-boat.x,t.y-boat.y))){
     cancelAutoNav(true); banner('已在目的地附近'); return false;
   }
@@ -190,7 +193,7 @@ function setAutoNavDestination(wx, wy, snapWorldPx, fixedIsland, depart=false){
   return true;
 }
 function setAutoNavToIsland(idx){
-  const o = landmasses[idx];
+  const o = islands[idx];
   if(!o) return false;
   return setAutoNavDestination(o.x, o.y, 0, o);
 }

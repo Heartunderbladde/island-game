@@ -1,6 +1,5 @@
 module.exports=async({p,width,run,shot})=>{
   const click=s=>width===390?p.tap(s):p.click(s);
-  const point=([x,y])=>width===390?p.touchscreen.tap(x,y):p.mouse.click(x,y);
   // Chrome snapshots before P4 (4e6a55f). Include the positions after lair collision correction.
   const checkMap=expected=>{
     const data=JSON.stringify([mapSeed,savedMap.version,islands.map(o=>[o.x,o.y,o.R,o.name,o.ring,o.guardian?.id,!!o.pirateBase]),bossLairs.map(l=>[l.x,l.y])]);
@@ -14,16 +13,15 @@ module.exports=async({p,width,run,shot})=>{
       !Object.values(a.res).some(Boolean)&&!Object.values(a.max).some(Boolean),'no ordinary content');
   };
   await p.evaluate(checkMap,2487841430);
-  await p.keyboard.press('m');
-  await point(await run(()=>{
-    const r=chartCanvas.getBoundingClientRect(),v=chartView();
-    return [r.left+v.X(antarctica.x),r.top+v.Y(antarctica.y)];
-  }));
   await run(()=>{
-    check(autoNav?.name==='南极','chart selects Antarctica');
+    boat.x=antarctica.x;boat.y=antarctica.y-500;
+    check(setAutoNavDestination(boat.x,antarctica.y-220,0,false,true)&&autoNav.name==='目标海域','sail into southern waters');
     for(let i=0;i<6000&&autoNav;i++){findNear();updateAutoNav(.05);updateBoat(.05)}
-    findNear();
-    check(!autoNav&&nearIsl===antarctica&&!insideIsland(antarctica,boat.x,boat.y),'cruise reaches shore');
+    check(!autoNav,'sea cruise arrived');
+    keys.KeyS=true;
+    for(let i=0;i<100&&nearIsl!==antarctica;i++){updateBoat(.05);findNear()}
+    keys.KeyS=false;
+    check(nearIsl===antarctica&&!insideIsland(antarctica,boat.x,boat.y),'manual approach to shore');
     hideBanner();
   });
   await p.keyboard.press('e');

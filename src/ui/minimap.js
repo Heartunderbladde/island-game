@@ -12,7 +12,7 @@ function markSeaTrail({x,y},radius=450){
     if(seaTrail[n>>3]&bit)continue;
     const wx=(i+.5)*TRAIL_CELL,wy=(j+.5)*TRAIL_CELL;
     if((wx-x)**2+(wy-y)**2>radius**2)continue;
-    if(landmasses.some(o=>insideIsland(o,wx,wy)))continue;
+    if(islands.some(o=>insideIsland(o,wx,wy)))continue;
     seaTrail[n>>3]|=bit;
     trailCtx.fillRect(i,j,1,1);
     changed=true;
@@ -64,7 +64,7 @@ function miniWorldFromEvent(e){
 function findMiniIslandAt(wx, wy, maxCssPx, rectW, spanW){
   const tolW = (maxCssPx / Math.max(1, rectW)) * spanW;
   let best = null, bestD = Infinity;
-  for(const o of landmasses){
+  for(const o of islands){
     if(!o.known)continue;
     const d = Math.hypot(o.x - wx, o.y - wy);
     if(d <= Math.max((o.R || 80)*1.1, tolW) && d < bestD){ bestD = d; best = o; }
@@ -133,14 +133,9 @@ function drawMini(){
   const crown=(x,y)=>{mctx.fillStyle='#fff';mctx.fillRect(x-4,y-4,8,8);mctx.fillStyle='#d83949';mctx.fillRect(x-3,y-2,6,5);mctx.fillRect(x-3,y-4,1,2);mctx.fillRect(x-1,y-4,1,2);mctx.fillRect(x+2,y-4,1,2);mctx.fillStyle='#fff';mctx.fillRect(x-2,y,1,1);mctx.fillRect(x+1,y,1,1)};
   mctx.fillStyle='#123c5e';mctx.fillRect(0,0,mw,mh);
   drawSeaTrail(mctx,-left*sx,-top*sy,sx,sy);
-  for(const o of landmasses){
+  for(const o of islands){
     if(!o.known)continue;
     const [x,y,inside]=P(o.x,o.y,!!o.boss);if(!inside&&!o.boss)continue;
-    if(o.antarctica){
-      mctx.save();mctx.font=canvasFont(7,700);mctx.textAlign='center';
-      mctx.fillStyle='#c6fbff';mctx.fillRect(x-2,y-2,4,4);
-      mctx.fillText('南极',Math.max(8,Math.min(mw-8,x)),y-4);mctx.restore();continue;
-    }
     if(o.guardian){diamond(x,y,'#8fd3ff',state.trophies[o.guardian.id]);continue}
     if(o.boss){crown(x,y);continue}
     if(o.pirateBase&&!o.campChestDone){mctx.fillStyle='#ff8f8f';mctx.fillRect(x-2,y-3,4,3);mctx.fillRect(x-2,y,1,3);continue}
@@ -246,7 +241,7 @@ function chartRoutes(){
     const dest=s.captain?(state.docked||boat):s.b;
     if(dest===boat||dest?.known)routes.push({cargo:true,points:[s.a,dest]});
   }
-  if(autoNav && (autoNav.islIdx===-1 || landmasses[autoNav.islIdx]?.known)){
+  if(autoNav && (autoNav.islIdx===-1 || islands[autoNav.islIdx]?.known)){
     routes.push({cargo:false,points:[boat,...autoNav.wps.slice(autoNav.wpIdx),autoNav]});
   }
   return routes;
@@ -308,14 +303,9 @@ function drawBigMap(t=performance.now()/1000){
   c.setLineDash([]);
   const known=islands.filter(o=>o.known);
   const visible=[];
-  for(const o of [...known,antarctica]){
+  for(const o of known){
     const x=X(o.x),y=Y(o.y),r=o.R*scale;
     if(x+r<0||x-r>w||y+r<0||y-r>h)continue;
-    if(o.antarctica){
-      c.save();c.translate(x,y);c.scale(scale,scale);traceIceShelf(c);
-      c.lineWidth=2/scale;c.strokeStyle='#b7f8ff';c.stroke();c.fillStyle='#73c7de';c.fill();c.restore();
-      visible.push({o,x,y,r});continue;
-    }
     const path=chartMask(o),k=scale*(o.islandScale||o.fortScale);
     c.save();c.translate(x,y);c.scale(k,k);
     c.lineWidth=2.5/k;c.strokeStyle=o===chart.selected?'#ffe5a0':'#a6dbc8';
@@ -335,7 +325,7 @@ function drawBigMap(t=performance.now()/1000){
   if(canObserveIsland())clearChartTip();
   const hint=(canObserveIsland()?'点岛实时观测':'放大后可拖动')+' · 点海面巡航';
   const o=chart.selected;
-  const text=o?.antarctica?'南极 · 确认后自动前往':o?.known?o.name+' · X '+Math.round(o.x)+'  Y '+Math.round(o.y)+' · '+hint:
+  const text=o?.known?o.name+' · X '+Math.round(o.x)+'  Y '+Math.round(o.y)+' · '+hint:
     (next?'下一岛 · '+next.name+' · '+hint:'点岛查看坐标 · '+hint);
   if($('chartInfo').textContent!==text)$('chartInfo').textContent=text;
   chart.lastDraw=t;
@@ -398,11 +388,7 @@ function clearChartTip(){
 }
 $('chartTipClose').onclick=clearChartTip;
 function chartChoose(o){
-  if(o?.antarctica){
-    closeBigMap();
-    setAutoNavDestination(o.x,o.y,0,o,true);
-    return;
-  }
+  if(!islands.includes(o))o=null;
   if(!o?.known||o===state.docked||canObserveIsland())clearChartTip();
   else if(!chartTipTimer&&performance.now()>=chartTipReadyAt){
     $('chartTip').hidden=false;
@@ -412,7 +398,7 @@ function chartChoose(o){
   if(!chart.selected||!startObservation(islands.indexOf(o)))drawBigMap();
 }
 function chartKey(e){
-  const list=landmasses.filter(o=>o.known);
+  const list=islands.filter(o=>o.known);
   if(e.code.startsWith('Arrow')){
     e.preventDefault();
     const step=['ArrowRight','ArrowDown'].includes(e.code)?1:-1;
@@ -475,7 +461,7 @@ function chartIslandAt(clientX,clientY){
   const rect=chartCanvas.getBoundingClientRect(),{X,Y,scale}=chartView();
   const x=clientX-rect.left,y=clientY-rect.top;
   let hit=null,best=Infinity;
-  for(const o of landmasses){
+  for(const o of islands){
     if(!o.known)continue;
     const distance=Math.hypot(X(o.x)-x,Y(o.y)-y);
     if(distance<best&&distance<=Math.max(14,o.R*scale)){hit=o;best=distance}
