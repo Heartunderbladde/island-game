@@ -416,26 +416,6 @@ EVENTS.fleet = {
     };
   }
 };
-EVENTS.monsterTracks = {
-  family: 'opportunity', icon: '🐙', name: '海怪踪迹', minDay: 5, minAct: 3,
-  cool: 5, timeLimit: 40, baseWeight: 30,
-  avail(){ return crewCount() >= 15 && seaGuardians.some(t=>!state.trophies[t.id]) && !monster && !state.docked; },
-  make(){
-    return {
-      desc: '岛民说，附近海域有海怪出没，还没拿到的战利品可能就在前面。',
-      choices: [
-        {label: '追踪', hint: '引来一只未击败的近场 Boss',
-         apply(){
-           if(spawnRoamingBoss(true)) toast('☠ 海域 Boss 被引出来了！迎战拿战利品');
-           else toast('🐙 海怪没有现身');
-           SFX.play('monster');
-         }},
-        {label: '不追', hint: '无事发生', apply(){}}
-      ],
-      defaultChoice: 1
-    };
-  }
-};
 function familyHasEvents(fam){
   return Object.keys(EVENTS).some(id => {
     const e = EVENTS[id];
@@ -445,6 +425,7 @@ function familyHasEvents(fam){
 }
 function eventReady(id){
   const e = EVENTS[id];
+  if(!e) return false;
   if(ev.cool[id] && day < ev.cool[id]) return false;
   if(e.avail && !e.avail()) return false;
   return true;
@@ -585,7 +566,7 @@ function refreshEventPanel(force){
 const MILESTONES = [
   {id:'ranchDistillery', crew: 5,  name: '捕鱼场与蒸馏厂', types: ['ranch','distillery'], flag: '#55a6e8', events: '岛民商队、老水手'},
   {id:'lumber', crew: 10, name: '伐木场', type: 'lumber', flag: '#47c7b0', events: '漂流瓶海图'},
-  {id:'quarry', crew: 15, name: '石材厂', type: 'quarry', flag: '#61d463', events: '海怪踪迹'},
+  {id:'quarry', crew: 15, name: '石材厂', type: 'quarry', flag: '#61d463', events: ''},
   {id:'fiberworks', crew: 20, name: '纤维厂', type: 'fiberworks', flag: '#e9a63b', events: '远洋商船（v3.0）'},
   // 黑帆舰队事件仍按人口 25 / 第4幕开放；这里只把开埠礼前移到 20。
   {id:'rainCapture', crew: 20, name: '凝水集雨', tech: 'rainCapture', flag: '#e45a4d'},

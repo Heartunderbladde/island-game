@@ -277,6 +277,11 @@ function load(){
     if(d.ev){ const de = defaultEv(); Object.keys(de).forEach(k => { if(d.ev[k] !== undefined) de[k] = d.ev[k]; }); ev = de; }
     ev.nextT = rnd(30, 55); // 读档后首次事件延后
     ev.active = null;
+    // 退役事件不再参与冷却、统计或连续抽取。
+    for(const table of [ev.cool, ev.seen]){
+      for(const id of Object.keys(table)) if(!EVENTS[id]) delete table[id];
+    }
+    if(!EVENTS[ev.lastId]) ev.lastId = null;
     eventScene = null;
     rescueCaptain(); // 旧档保底：船上不能没人
     state.pendingRest={};

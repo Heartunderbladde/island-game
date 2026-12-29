@@ -2,7 +2,7 @@
 let eventScene=null;
 const eventSceneKinds={
   trader:'trader',drifter:'drifter',oldSalt:'oldSalt',merchant:'merchant',stranded:'stranded',
-  bottle:'bottle',fishing:'fishing',tribute:'blackSail',fleet:'blackSail',monsterTracks:'tracks'
+  bottle:'bottle',fishing:'fishing',tribute:'blackSail',fleet:'blackSail'
 };
 const eventFamilyArt={people:'oldSalt',trade:'trader',challenge:'blackSail',supply:'stranded',opportunity:'bottle'};
 
@@ -31,7 +31,7 @@ function resolveEventScene(card,choice){
   const s=eventScene;
   if(!s)return;
   if(!card || card.id!==s.id || choice==null ||
-     (choice===0 && (s.kind==='blackSail'||s.kind==='tracks'))){
+     (choice===0 && s.kind==='blackSail')){
     eventScene=null;
     return;
   }
@@ -229,15 +229,6 @@ function drawEventScene(){
         const a=(t*.94+i*.39)%1,X=-24+i*8+a*12,Y=(i%2)*9-15*Math.sin(a*Math.PI);
         px(surf,X-4,(i%2)*9+1,9);px(ink,X,Y,8,4);px('#55cdce',X+1,Y,6,3);
         px(white,X+2,Y+2,4);px(ink,X+5,Y+1);px(rim,X-2,Y-1,2,5);
-      }
-      break;
-    case 'tracks':
-      wake(0,4,21);
-      for(const side of [-1,1])for(let i=0;i<17;i++){
-        const X=side*(11+5*Math.sin(t*2+i*.3)),Y=3-i*(side>0?1:1.5);
-        const w=9-Math.floor(i/2);
-        px('#392c4b',X,Y,w+2,3);px('#995483',X+1,Y,w,2);
-        if(i%3===0)px('#ffd391',X+1,Y,2,2);
       }
       break;
     default:

@@ -58,7 +58,7 @@ module.exports=async({p,run,width,shot})=>{
     startEncounter('trader');ev.active.left=.01;updateEvents(.05);
     check(!ev.active && eventScene.action==='leave','timeout departs');
     updateEventScene(2);check(!eventScene,'timeout cleared');
-    for(const id of ['oldSalt','stranded','merchant','bottle','monsterTracks','fleet']){
+    for(const id of ['oldSalt','stranded','merchant','bottle','fleet']){
       startEncounter(id);updateEventScene(.3);drawEventScene();closeEventCard();
       check(!eventScene && !ev.active,'closed '+id);
     }

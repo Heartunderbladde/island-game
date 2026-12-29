@@ -26,7 +26,7 @@ module.exports = async (ctx) => {
     );
     check(
       trophyCount() === 3 && !islands.some((i) => i.boss?.isFinal) &&
-        state.questsDone === 5 && !spawnRoamingBoss(true) && !EVENTS.monsterTracks.avail(),
+        state.questsDone === 5 && !spawnRoamingBoss(true),
       "missing cave key cannot be obtained at sea or counted toward final",
     );
     nearIsl = islands.find((i) => i.guardian?.id === "serpent");

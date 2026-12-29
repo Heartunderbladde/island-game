@@ -5108,6 +5108,11 @@ function load(){
     if(d.ev){ const de = defaultEv(); Object.keys(de).forEach(k => { if(d.ev[k] !== undefined) de[k] = d.ev[k]; }); ev = de; }
     ev.nextT = rnd(30, 55); // 读档后首次事件延后
     ev.active = null;
+    // 退役事件不再参与冷却、统计或连续抽取。
+    for(const table of [ev.cool, ev.seen]){
+      for(const id of Object.keys(table)) if(!EVENTS[id]) delete table[id];
+    }
+    if(!EVENTS[ev.lastId]) ev.lastId = null;
     eventScene = null;
     rescueCaptain(); // 旧档保底：船上不能没人
     state.pendingRest={};
@@ -11619,26 +11624,6 @@ EVENTS.fleet = {
     };
   }
 };
-EVENTS.monsterTracks = {
-  family: 'opportunity', icon: '🐙', name: '海怪踪迹', minDay: 5, minAct: 3,
-  cool: 5, timeLimit: 40, baseWeight: 30,
-  avail(){ return crewCount() >= 15 && seaGuardians.some(t=>!state.trophies[t.id]) && !monster && !state.docked; },
-  make(){
-    return {
-      desc: '岛民说，附近海域有海怪出没，还没拿到的战利品可能就在前面。',
-      choices: [
-        {label: '追踪', hint: '引来一只未击败的近场 Boss',
-         apply(){
-           if(spawnRoamingBoss(true)) toast('☠ 海域 Boss 被引出来了！迎战拿战利品');
-           else toast('🐙 海怪没有现身');
-           SFX.play('monster');
-         }},
-        {label: '不追', hint: '无事发生', apply(){}}
-      ],
-      defaultChoice: 1
-    };
-  }
-};
 function familyHasEvents(fam){
   return Object.keys(EVENTS).some(id => {
     const e = EVENTS[id];
@@ -11648,6 +11633,7 @@ function familyHasEvents(fam){
 }
 function eventReady(id){
   const e = EVENTS[id];
+  if(!e) return false;
   if(ev.cool[id] && day < ev.cool[id]) return false;
   if(e.avail && !e.avail()) return false;
   return true;
@@ -11788,7 +11774,7 @@ function refreshEventPanel(force){
 const MILESTONES = [
   {id:'ranchDistillery', crew: 5,  name: '捕鱼场与蒸馏厂', types: ['ranch','distillery'], flag: '#55a6e8', events: '岛民商队、老水手'},
   {id:'lumber', crew: 10, name: '伐木场', type: 'lumber', flag: '#47c7b0', events: '漂流瓶海图'},
-  {id:'quarry', crew: 15, name: '石材厂', type: 'quarry', flag: '#61d463', events: '海怪踪迹'},
+  {id:'quarry', crew: 15, name: '石材厂', type: 'quarry', flag: '#61d463', events: ''},
   {id:'fiberworks', crew: 20, name: '纤维厂', type: 'fiberworks', flag: '#e9a63b', events: '远洋商船（v3.0）'},
   // 黑帆舰队事件仍按人口 25 / 第4幕开放；这里只把开埠礼前移到 20。
   {id:'rainCapture', crew: 20, name: '凝水集雨', tech: 'rainCapture', flag: '#e45a4d'},
@@ -18203,7 +18189,7 @@ function focusSeal(){
 let eventScene=null;
 const eventSceneKinds={
   trader:'trader',drifter:'drifter',oldSalt:'oldSalt',merchant:'merchant',stranded:'stranded',
-  bottle:'bottle',fishing:'fishing',tribute:'blackSail',fleet:'blackSail',monsterTracks:'tracks'
+  bottle:'bottle',fishing:'fishing',tribute:'blackSail',fleet:'blackSail'
 };
 const eventFamilyArt={people:'oldSalt',trade:'trader',challenge:'blackSail',supply:'stranded',opportunity:'bottle'};
 
@@ -18232,7 +18218,7 @@ function resolveEventScene(card,choice){
   const s=eventScene;
   if(!s)return;
   if(!card || card.id!==s.id || choice==null ||
-     (choice===0 && (s.kind==='blackSail'||s.kind==='tracks'))){
+     (choice===0 && s.kind==='blackSail')){
     eventScene=null;
     return;
   }
@@ -18430,15 +18416,6 @@ function drawEventScene(){
         const a=(t*.94+i*.39)%1,X=-24+i*8+a*12,Y=(i%2)*9-15*Math.sin(a*Math.PI);
         px(surf,X-4,(i%2)*9+1,9);px(ink,X,Y,8,4);px('#55cdce',X+1,Y,6,3);
         px(white,X+2,Y+2,4);px(ink,X+5,Y+1);px(rim,X-2,Y-1,2,5);
-      }
-      break;
-    case 'tracks':
-      wake(0,4,21);
-      for(const side of [-1,1])for(let i=0;i<17;i++){
-        const X=side*(11+5*Math.sin(t*2+i*.3)),Y=3-i*(side>0?1:1.5);
-        const w=9-Math.floor(i/2);
-        px('#392c4b',X,Y,w+2,3);px('#995483',X+1,Y,w,2);
-        if(i%3===0)px('#ffd391',X+1,Y,2,2);
       }
       break;
     default:
