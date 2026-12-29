@@ -1,54 +1,142 @@
-function renameSailorButton(i){
-  return '<button class="btnMini" data-sailor="'+i+'">改名</button>';
+// 名册与配装共用世界小人的首帧，按外观缓存，不把图像写入存档。
+const rosterPortraits=new WeakMap();
+function rosterPortrait(idx,profile,name){
+  const look=sailorLookFor({idx,look:profile?.look},idx===0);
+  if(!rosterPortraits.has(look)){
+    const {w,h}=sailorStrips.idle;
+    const canvas=document.createElement('canvas');
+    canvas.width=w;canvas.height=h;
+    const {image}=sailorStripImage({look},'idle',idx===0);
+    canvas.getContext('2d').drawImage(image,0,0,w,h,0,0,w,h);
+    rosterPortraits.set(look,canvas.toDataURL());
+  }
+  return '<img class="guardPortrait" alt="'+escapeCaptainHtml(name)+'的头像" src="'+rosterPortraits.get(look)+'">';
+}
+
+const gearPixels={
+  attack:[
+    'WW          WW','WSW        WSW',' WSW      WSW ','  WSW    WSW  ',
+    '   WSW  WSW   ','    WSWWWW    ','     WWSW     ','    WSWWSW    ',
+    ' G WSW  WSW G ','  GSW    WSG  ','  GG      GG  ',' B  G    G  B ',
+    'G            G'
+  ],
+  heart:[
+    '  RR    RR  ',' RRRR  RRRR ','RPPRRRRRRRRD','RPRRRRRRRRRD',
+    'RRRRRRRRRRRD','RRRRRRRRRRDD',' RRRRRRRRDD ','  RRRRRRDD  ',
+    '   RRRRDD   ','    RRDD    ','     DD     '
+  ],
+  shield:[
+    '     GG     ','   GGWWGG   ','GGGWWWWWWGGG','GWCCCCTTTTWG',
+    'GWCCCCTTTTWG','GWCCCCTTTTWG','GWCCCCTTTTWG',' GWCCCTTTWG ',
+    ' GWCCCTTTWG ','  GWCCTTWG  ','   GWCTWG   ','    GWWG    ','     GG     '
+  ],
+  edit:[
+    '          GG  ','         GWWG ','        GWWWWG','       B GWWG ',
+    '      GGB GG  ','     GGGGB    ','    GGGGB     ','   GGGGB      ',
+    '  GGGGB       ',' WWGGB        ',' WWWB         ',' WWB          ',
+    ' B    SSSSSSSS'
+  ]
+};
+const gearPixelCache=new Map();
+function gearIcon(key,label){
+  if(!gearPixelCache.has(key)){
+    const canvas=document.createElement('canvas');
+    canvas.width=canvas.height=16;
+    const ctx=canvas.getContext('2d'),rows=gearPixels[key];
+    const colors={W:'#edf6ff',S:'#8bb6d9',G:'#ffda78',B:'#c28544',R:'#ff515f',D:'#c22e49',P:'#ffbdad',C:'#70bae9',T:'#3975ad'};
+    rows.forEach((row,y)=>[...row].forEach((p,x)=>{
+      if(p===' ')return;
+      ctx.fillStyle=colors[p];
+      ctx.fillRect(x+Math.floor((16-row.length)/2),y+Math.floor((16-rows.length)/2),1,1);
+    }));
+    gearPixelCache.set(key,canvas.toDataURL());
+  }
+  return '<img class="gearIcon" alt="'+label+'" title="'+label+'" src="'+gearPixelCache.get(key)+'">';
+}
+function gearMetric(key,label,value){
+  return '<span class="gearMetric" data-stat="'+key+'">'+gearIcon(key,label)+value+'</span>';
+}
+function rosterStats(c){
+  const hp=(c.hp==null?'':Math.ceil(c.hp)+'/')+crewMaxHp(c);
+  return '<div class="rosterStats">'+gearMetric('attack','攻击',crewAtk(c))+
+    gearMetric('heart','生命',hp)+gearMetric('shield','护甲',crewDefense(c))+'</div>';
+}
+function rosterSlot(slot,item){
+  return '<span class="rosterSlot">'+(slot==='weapon'?gearIcon('attack','武器'):gearIcon('shield','护甲'))+
+    (item?'<span style="color:'+RARITIES[item.rarity].color+'" title="'+RARITIES[item.rarity].name+'">'+escapeCaptainHtml(item.name)+'</span>':'空')+'</span>';
+}
+
+// 驻守名册本身在浏览器顶层，遮罩必须挂在它内部，才能接收触屏和键盘事件。
+function openRosterOverlay(panel,restoreFocus){
+  const host=$('garrisonPanel').open?$('garrisonPanel'):document.body;
+  const backdrop=document.createElement('div');
+  backdrop.className='rosterBackdrop';
+  const siblings=[...host.children].filter(el=>!el.inert && el.tagName!=='SCRIPT');
+  siblings.forEach(el=>el.inert=true);
+  host.append(backdrop);
+  backdrop.append(panel);
+  panel.setAttribute('role','dialog');
+  panel.setAttribute('aria-modal','true');
+  function close(){
+    backdrop.remove();
+    siblings.forEach(el=>el.inert=false);
+    restoreFocus()?.focus({preventScroll:true});
+  }
+  backdrop.onclick=e=>{if(e.target===backdrop)close()};
+  backdrop.onkeydown=e=>{
+    e.stopPropagation();
+    if(e.isComposing)return;
+    if(e.key==='Escape'){e.preventDefault();close()}
+    if(e.key==='Tab'){
+      const controls=panel.querySelectorAll('input,button:enabled');
+      const first=controls[0],last=controls[controls.length-1];
+      if(document.activeElement===(e.shiftKey?first:last)){
+        e.preventDefault();(e.shiftKey?last:first).focus();
+      }
+    }
+  };
+  return close;
+}
+function renameSailorButton(i,name){
+  const label='给'+escapeCaptainHtml(name)+'改名';
+  return '<button class="btnMini editName" '+(i===0?'data-renamecap="1"':'data-sailor="'+i+'"')+
+    ' aria-label="'+label+'" title="'+label+'">'+gearIcon('edit','改名')+'</button>';
 }
 function bindSailorRename(root){
   root.querySelectorAll('[data-sailor]').forEach(b=>b.onclick=()=>{
-    const profile=crewProfiles()[+b.dataset.sailor];
+    const idx=+b.dataset.sailor,profile=crewProfiles()[idx];
     if(!profile)return;
-    const dialog=document.createElement('dialog');
-    dialog.className='sailorRename';
-    dialog.innerHTML='<form method="dialog"><label>船员姓名 <input maxlength="12" required></label> <button>确定</button> <button type="button">取消</button></form>';
-    const input=dialog.querySelector('input');
+    const panel=document.createElement('form');
+    panel.className='sailorRename';
+    panel.setAttribute('aria-labelledby','sailorNameTitle');
+    panel.setAttribute('aria-describedby','sailorNameTip');
+    panel.innerHTML='<h3 id="sailorNameTitle">给船员改名</h3>'+
+      '<div class="capNameTip" id="sailorNameTip">输入 1–12 字的新名字，不能与船长或其他船员重名。</div>'+
+      '<input aria-label="船员姓名" maxlength="12" autocomplete="off" enterkeyhint="done" aria-describedby="sailorNameError">'+
+      '<div role="alert" id="sailorNameError"></div>'+
+      '<div class="capNameBtns"><button type="submit">确认名字</button><button class="btnMini" type="button">取消</button></div>';
+    const close=openRosterOverlay(panel,()=>root.querySelector('[data-sailor="'+idx+'"]'));
+    const input=panel.querySelector('input');
     input.value=profile.name;
-    input.oninput=()=>input.setCustomValidity('');
-    dialog.querySelector('[type=button]').onclick=()=>dialog.close();
-    dialog.onclose=()=>dialog.remove();
-    dialog.firstChild.onsubmit=e=>{
+    input.oninput=()=>{input.removeAttribute('aria-invalid');$('sailorNameError').textContent=''};
+    panel.querySelector('[type=button]').onclick=close;
+    panel.onsubmit=e=>{
+      e.preventDefault();
       const name=sanitizeCaptainName(input.value);
-      if(!name||name===state.captainName||crewProfiles().some(p=>p&&p!==profile&&p.name===name)){
-        e.preventDefault();
-        input.setCustomValidity('请输入未被使用的姓名');
-        input.reportValidity();
+      if(!name||name===captainDisplayName()||crewProfiles().some(p=>p&&p!==profile&&p.name===name)){
+        $('sailorNameError').textContent=name?'这个名字已有人使用。':'请输入船员姓名。';
+        input.setAttribute('aria-invalid','true');
+        input.focus();
         return;
       }
       profile.name=name;
       save();
       renderGearPanel(true);
       if(root!==$('gearPanel'))renderGarrisonPanel();
+      close();
     };
-    document.body.append(dialog);
-    dialog.showModal();
-    input.select();
+    input.focus();input.select();
   });
-}
-const garrisonPortraits=new Map();
-function garrisonPortrait(idx){
-  const scarves=['#e8b75f','#f08464','#70cabe','#88bafa'];
-  const accent=scarves[idx%scarves.length];
-  if(!garrisonPortraits.has(accent)){
-    const c=document.createElement('canvas');
-    c.width=c.height=18;
-    const g=c.getContext('2d');
-    const box=(x,y,w,h,color)=>{g.fillStyle=color;g.fillRect(x,y,w,h)};
-    box(1,1,16,16,'#12304a');
-    box(4,5,10,7,'#503629');box(5,6,8,6,'#e8a569');box(5,6,7,5,'#ffd49a');
-    for(const x of [6,10])box(x,8,1,2,'#071626');
-    box(5,2,8,1,'#bdd2e2');box(4,3,10,2,'#edf6ff');box(3,5,11,2,'#275776');
-    box(8,4,2,2,'#e8b75f');box(5,12,8,2,accent);box(3,14,12,3,'#5482a5');
-    box(6,14,6,1,'#edf6ff');box(8,14,2,2,accent);
-    garrisonPortraits.set(accent,c.toDataURL());
-  }
-  return '<img class="guardPortrait" alt="" src="'+garrisonPortraits.get(accent)+'">';
 }
 function openGarrisonPanel(){
   if(!state.docked) return;
@@ -65,6 +153,7 @@ function openGarrisonPanel(){
 function renderGarrisonPanel(){
   const o=state.docked, list=$('garrisonRoster');
   const posts=o.buildings.map((b,i)=>isProductionPost(b) ? '#'+(i+1)+' '+BUILDINGS[b.type].name+' Lv.'+(b.level||1) : '');
+  const profiles=crewProfiles();
   const full=state.gear.length>=GEAR_CAP;
   const gearOptions={};
   for(const slot of ['weapon','armor']){
@@ -73,9 +162,9 @@ function renderGarrisonPanel(){
   }
   function slotRow(g,slot,label){
     const item=equipOf(g,slot);
-    return '<div class="garrisonSlot"><span>'+label+' · '+(item?escapeCaptainHtml(item.name):'空')+'</span>'+
+    return '<div class="garrisonSlot">'+rosterSlot(slot,item)+
       '<select aria-label="'+label+'" data-gslot="'+slot+'" '+(gearOptions[slot]?'':'disabled')+'>'+
-      '<option value="">'+(gearOptions[slot]?'选择'+label:'库中暂无'+label)+'</option>'+gearOptions[slot]+'</select>'+
+      '<option value="">'+(gearOptions[slot]?'选择装备':'库中暂无')+'</option>'+gearOptions[slot]+'</select>'+
       (item?'<button class="btnMini" data-goff="'+slot+'" '+(full?'disabled':'')+'>卸下</button>':'')+'</div>';
   }
   list.innerHTML='<div class="sectionTitle">'+escapeCaptainHtml(o.name)+' · '+o.garrison+' 人驻守</div>'+
@@ -85,10 +174,10 @@ function renderGarrisonPanel(){
     o.garrisonCrew.map((g,i)=>{
       const post=g.repair?.building || g.post || g.assignment;
       const duty=o.pirateBase?"":posts[o.buildings.indexOf(post)] || (g.patrol?'巡逻':'');
-      return '<div class="card compactCard" data-guard="'+i+'"><div class="cardArt">'+garrisonPortrait(g.idx)+'</div>'+
-        '<div class="compactSummary"><strong class="cardTitle">'+escapeCaptainHtml(g.name)+'</strong>'+renameSailorButton(g.idx)+'<span class="tag ok">'+garrisonDuty(g)+'</span>'+
+      return '<div class="card compactCard" data-guard="'+i+'"><div class="cardArt">'+rosterPortrait(g.idx,profiles[g.idx],g.name)+'</div>'+
+        '<div class="compactSummary"><strong class="cardTitle">'+escapeCaptainHtml(g.name)+'</strong>'+renameSailorButton(g.idx,g.name)+'<span class="tag ok">'+garrisonDuty(g)+'</span>'+
         (duty && duty!==garrisonDuty(g)?'<span class="lvTag">'+duty+'</span>':'')+
-        '<div class="chips"><span class="chip">攻击 '+crewAtk(g)+'</span><span class="chip">生命 '+Math.ceil(g.hp)+' / '+crewMaxHp(g)+'</span><span class="chip">护甲 '+crewDefense(g)+'</span></div></div>'+
+        rosterStats(g)+'</div>'+
         '<div class="guardControls">'+
         (o.pirateBase?"":'<label>岗位 <select data-gpost><option value="auto">自动</option>'+
         '<option value="patrol" '+(g.assignment==='patrol'?'selected':'')+'>巡逻</option>'+
@@ -135,7 +224,7 @@ function defaultGearTarget(g){
 function renderGearPanel(force){
   ensureProfiles();
   const profiles=crewProfiles();
-  const sailorLabel=i=>profiles[i]?escapeCaptainHtml(profiles[i].name):'船员 '+(i+1);
+  const sailorLabel=i=>i===0?captainDisplayName():profiles[i]?.name||'船员 '+(i+1);
   const posts=crewAssignments();
   const sig = JSON.stringify(state.items) + itemSlots() + JSON.stringify(state.gear) + JSON.stringify(state.equip) +
     JSON.stringify(state.shipGear) + JSON.stringify(state.shipEquip) +
@@ -145,23 +234,24 @@ function renderGearPanel(force){
   gearSig = sig;
   const n = crewCount();
   const top=availableFighters().slice(0,5).map(f=>f.idx);
-  const powerLabel=i=>escapeCaptainHtml(posts[i]||'随船')+' · 战力 '+combatPower(i);
-  const gearName = g => g ? '<span style="color:' + RARITIES[g.rarity].color + '">' +
-    g.icon + ' ' + g.name + '</span>' : '<span style="color:#5a6a7a">无</span>';
   let crewRows = '';
   for(let i=0;i<n;i++){
-    const e = state.equip[i] || {};
-    const w = e.weapon, a = e.armor;
-    crewRows += '<div class="crewRow">' +
-      '<div class="crewLine1"><b>' + (i === 0 ? escapeCaptainHtml(captainDisplayName()) : sailorLabel(i)) + '</b> · '+powerLabel(i)+(top.includes(i)?' · 接舷':'')+
-        ' · 攻击 ' + crewAtk({idx:i}) +
-        ' · 生命 ' + crewMaxHp({idx:i}) +
-        ' · 护甲 ' + crewDefense({idx:i}) + (w ? ' · ⚔战斗型' : '') + (i === 0 ? ' <button class="btnMini" data-renamecap="1" title="给船长改名字">改名</button>' : profiles[i]?renameSailorButton(i):'') + '</div>' +
-      '<div class="crewLine2">武器：' + gearName(w) + ' · 护甲：' + gearName(a) +
-        (w ? ' <button class="btnMini" data-unequip="' + i + ':weapon">卸下武器</button>' : '') +
-        (a ? ' <button class="btnMini" data-unequip="' + i + ':armor">卸下护甲</button>' : '') +
-      '</div>' + (hasTech('tactics')?'<div class="crewLine2">战术分工：<select data-role="'+i+'">'+
-        [['balanced','均衡'],['guard','🛡 抗伤（生命/防御，吸引敌人）'],['damage','⚔ 输出（攻击+20%）']].map(r=>'<option value="'+r[0]+'"'+(crewRole({idx:i})===r[0]?' selected':'')+'>'+r[1]+'</option>').join('')+'</select></div>':'')+'</div>';
+    const name=sailorLabel(i);
+    const slots=['weapon','armor'].map(slot=>{
+      const item=state.equip[i]?.[slot];
+      return '<span class="rosterEquipment">'+rosterSlot(slot,item)+
+        (item?'<button class="btnMini" data-unequip="'+i+':'+slot+'" aria-label="卸下'+escapeCaptainHtml(item.name)+'">卸下</button>':'')+'</span>';
+    }).join('');
+    crewRows+='<div class="crewRow">'+rosterPortrait(i,profiles[i],name)+
+      '<div class="rosterDetails"><div class="crewLine1"><b>'+escapeCaptainHtml(name)+'</b>'+
+      (i===0||profiles[i]?renameSailorButton(i,name):'')+
+      '<span class="rosterPost">'+escapeCaptainHtml(posts[i]||'随船')+'</span>'+
+      (top.includes(i)?'<span class="tag ok">接舷</span>':'')+rosterStats({idx:i})+'</div>'+
+      '<div class="crewLine2">'+slots+
+      (hasTech('tactics')?'<select aria-label="战术分工" data-role="'+i+'">'+
+        [['balanced','均衡'],['guard','抗伤'],['damage','输出']].map(([key,text])=>
+          '<option value="'+key+'"'+(crewRole({idx:i})===key?' selected':'')+'>'+text+'</option>').join('')+'</select>':'')+
+      '</div></div></div>';
   }
   // 同一次打开面板期间只保留手动改过的选项。
   const manual=new Map();
@@ -169,7 +259,7 @@ function renderGearPanel(force){
     if(+sel.value<n)manual.set(sel.dataset.eqsel,sel.value);
   }
   const crewOptions = Array.from({length: n}, (_, i) =>
-    '<option value="' + i + '">' + (i === 0 ? escapeCaptainHtml(captainDisplayName()) : sailorLabel(i)) + ' · '+powerLabel(i)+'</option>').join('');
+    '<option value="' + i + '">' + escapeCaptainHtml(sailorLabel(i)) + ' · '+escapeCaptainHtml(posts[i]||'随船')+'</option>').join('');
   const discardButton=(kind,id)=>'<button class="btnMini" data-'+kind+'-discard="'+id+'" title="永久丢弃，不返还资源" '+
     'style="min-width:6em;min-height:40px;color:#ff8f8f;border-color:#ff8f8f">丢弃</button>';
   const cards = state.gear.map(g => {
@@ -220,7 +310,7 @@ function renderGearPanel(force){
     Object.entries({medkit:'药包',keg:'火药桶',fixkit:'修理包'}).map(([k,label])=>
       '<div class="cardHead"><span>'+label+' × '+state.items[k]+'</span><button style="min-height:40px" data-discard="'+k+'" '+(state.items[k]?'':'disabled')+'>丢弃1个</button></div>'
     ).join('') +
-    '<div class="sectionTitle">全员配装 · '+n+' 人</div><div class="tip">接舷自动选择随船战力最高的 5 人。驻守与货船岗位随调配更新。</div>' +
+    '<div class="sectionTitle">全员配装 · '+n+' 人</div><div class="tip">接舷时自动从随船人员中选出最多 5 人。</div>' +
     '<div id="crewRoster" tabindex="0" aria-label="全员配装">'+crewRows+'</div>' +
     '<div class="sectionTitle">🚢 船体装备</div>' +
     '<div class="tip" id="shipStats">耐久上限 '+maxHp()+' · 减伤 '+shipPlateDef()+

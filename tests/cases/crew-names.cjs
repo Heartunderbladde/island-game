@@ -14,8 +14,8 @@ module.exports=async ({p})=>{
     leaveGarrison();check(o.garrisonCrew.at(-1).name===name,'transfer');
     renderGarrisonPanel();
     document.querySelector('#garrisonRoster [data-sailor]').click();
-    document.querySelector('.sailorRename[open] input').value='卫兵';
-    document.querySelector('.sailorRename[open] button').click();
+    document.querySelector('.sailorRename input').value='卫兵';
+    document.querySelector('.sailorRename button').click();
     withdrawGarrison();spawnCrew();check(crew.at(-1).name==='卫兵','renamed guard returns');
     state.up.crew++;appendAboardCrew();
     check(crew.at(-1).name&&crew.length===7,'new resident');
@@ -24,8 +24,8 @@ module.exports=async ({p})=>{
     check(fallenNames.has(lost)&&mainProfiles[2].name===next,'casualty compression');
     renderGearPanel(true);
     document.querySelector('[data-sailor="1"]').click();
-    document.querySelector('.sailorRename[open] input').value='新名字';
-    document.querySelector('.sailorRename[open] button').click();
+    document.querySelector('.sailorRename input').value='新名字';
+    document.querySelector('.sailorRename button').click();
     check(crew[1].name==='新名字','rename');
     save();
   });
