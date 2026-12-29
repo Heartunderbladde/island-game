@@ -32,7 +32,8 @@ module.exports=async({p,run,width,shot})=>{
     await click(0);await label(0,'确认丢弃');
   }
   await click(1);await label(0,'丢弃');await label(1,'确认丢弃');
-  await p.locator('[data-eqsel]').first().selectOption('1');await label(1,'丢弃');
+  await p.locator('[data-target-for]').first().click();
+  await p.click('[data-target-idx="1"]');await label(1,'丢弃');
   await click(0);await p.keyboard.press('Escape');
   await run(()=>{check(!gearOpen,'escape');toggleGearPanel()});
   await label(0,'丢弃');

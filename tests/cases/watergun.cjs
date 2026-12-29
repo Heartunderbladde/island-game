@@ -22,8 +22,8 @@ module.exports=async({p,run,dock,shot})=>{
   });
   const button=id=>p.locator('[data-equip="'+id+'"]');
   const sailor=p.locator('[data-eqsel="'+ids[1]+'"]');
-  await sailor.selectOption('1');
-  await sailor.scrollIntoViewIfNeeded();
+  await p.click('[data-target-for="'+ids[1]+'"]');
+  await p.click('[data-target-idx="1"]');
   await shot('watergun');
   await button(ids[0]).click({timeout:3000});
   if(await sailor.inputValue()!=='1')throw Error('manual lost');

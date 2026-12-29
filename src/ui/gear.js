@@ -30,6 +30,49 @@ const gearPixels={
     'GWCCCCTTTTWG','GWCCCCTTTTWG','GWCCCCTTTTWG',' GWCCCTTTWG ',
     ' GWCCCTTTWG ','  GWCCTTWG  ','   GWCTWG   ','    GWWG    ','     GG     '
   ],
+  range:[
+    '    W      W    ','   WW      WW   ','  WWW      WWW  ',' WWWWWWWWWWWWWW ',
+    ' WWWWWWWWWWWWWW ','  WWW      WWW  ','   WW      WW   ','    W      W    ',
+    '                ',' CCCCCCCCCCCCCC ',' C  C  CC  C  C ',' C     CC     C '
+  ],
+  clock:[
+    '    GGGGGG    ','  GGWWWWWWGG  ',' GWWWWTWWWWWG ',' GWWWWTWWWWWG ',
+    'GWWWWWTWWWWWWG','GWWWWWTWWWWWWG','GWWWWWTTWWWWWG','GWWWWWWTTWWWWG',
+    'GWWWWWWWTTWWWG','GWWWWWWWWTWWWG',' GWWWWWWWWWWG ',' GWWWWWWWWWWG ',
+    '  GGWWWWWWGG  ','    GGGGGG    '
+  ],
+  sword:[
+    '           WWW','          WCWW','         WCWW ','        WCWW  ',
+    '       WCWW   ','      WCWW    ','  G  WCWW     ','  GGWCWW      ',
+    '   GGGW       ','   BGGG       ','  BB GG       ',' GBB          ',' GG           '
+  ],
+  musket:[
+    '         G    ','      SSSSSSSW','     WWWWWWWWW','    GBBBBB    ',
+    '   GGB  S     ','  GGB SS      ',' GGB          ',' GB           ',' B            '
+  ],
+  watergun:[
+    '    CCC       ','   WWWWC      ',' CCCCCCCCCCCCG','CTTTTTTTCCCCCG',
+    ' CTCCC  C     ',' CTCCCCCC     ',' CTCC         ',' CTC          ',' GGG          '
+  ],
+  armor:[
+    '   GG    GG   ','  GWWG  GWWG  ',' GWWWWGGWWWWG ','WWWSWSSSSWSWWW',
+    'SSSWWWWWWWSSSS','  SWWWWWWSSS  ','  SWWWWWSSSS  ','  SWWWWSSSSS  ',
+    '  SWWWSSSSSS  ','  SSWSSSSSTS  ','  BBBBGGBBBB  ','  SSSSTTTTTT  '
+  ],
+  plate:[
+    '    WWWWWWWWW ','   WSSSSSSSWG ','  WSSSSSSSWGT ',' WSSSSSSSWGT  ',
+    'WWWWWWWWWGT W ','TTTTTTTTTT WS ',' WSSSSSSSSWS  ','WWWWWWWWWWS   ','TTTTTTTTTT    '
+  ],
+  shipcannon:[
+    '           WW ','          WSSW','        WSSSTW','      WWSSSTT ','    WWSSSTT   ',
+    '  WWSSSTT     ',' WSSSSST      ',' SSSSTT       ','  TTTBBBB     ',' GBGGGGBBGGGG ',
+    '  GBBBG       ','  GBWBG       ','  GBBBG       ','   GGG        '
+  ],
+  sails:[
+    '      G       ','      GRRR    ','     WG       ','    WWGW      ','   WWWGWW     ',
+    '   WWWGWWW    ','  WWWWGWSSW   ',' WWWWWGWSSSW  ','WWWWWWGWWWWWW ',
+    '      G       ',' GGGGGGGGGGGGG','  BBBBBBBBBB  ','   CCTTCCTTC  '
+  ],
   edit:[
     '          GG  ','         GWWG ','        GWWWWG','       B GWWG ',
     '      GGB GG  ','     GGGGB    ','    GGGGB     ','   GGGGB      ',
@@ -221,6 +264,54 @@ function defaultGearTarget(g){
   }
   return best;
 }
+function gearStats(g){
+  const metric=gearMetric;
+  switch(g.slot){
+    case 'weapon':
+      return (g.type==='watergun'?metric('attack','固定伤害','固定 1 伤害'):metric('attack','攻击','+'+g.atk))+
+        metric('range','攻击距离（射程）',g.range)+metric('clock','冷却',g.cd.toFixed(2)+'s');
+    case 'armor':return metric('heart','生命','+'+g.hp)+metric('shield','护甲','+'+g.def);
+    case 'shipcannon':return metric('attack','炮击伤害','+'+g.atk)+metric('clock','冷却倍率','×'+g.cdMul.toFixed(2));
+    case 'plate':return metric('heart','耐久上限','+'+g.hp)+metric('shield','受击减伤',g.def);
+    case 'sails':return metric('sails','航速','×'+g.spdMul.toFixed(2));
+  }
+}
+function gearCard(g,actions){
+  const rarity=RARITIES[g.rarity];
+  return '<div class="gearCard" style="--rar:'+rarity.color+'">'+
+    '<span class="gico">'+gearIcon(gearPixels[g.type]?g.type:g.slot==='weapon'?'sword':g.slot,escapeCaptainHtml(g.name))+'</span>'+
+    '<div class="gearInfo"><strong class="gname">'+escapeCaptainHtml(g.name)+'</strong>'+
+    '<span class="gearRarity">'+rarity.name+'</span><div class="gstat">'+gearStats(g)+'</div></div>'+
+    '<div class="gearAssign">'+actions+'</div></div>';
+}
+function openGearTargets(button,select,people,posts){
+  const panel=document.createElement('section');
+  panel.className='gearTargets panel';
+  panel.setAttribute('aria-labelledby','gearTargetsTitle');
+  const selected=+select.value;
+  panel.innerHTML='<button class="closeX" aria-label="取消选择">×</button><h3 id="gearTargetsTitle">选择装备对象</h3>'+
+    '<div class="targetGrid">'+people.map((person,i)=>
+      '<button data-target-idx="'+i+'" aria-pressed="'+(selected===i)+'">'+person+
+      '<small>'+escapeCaptainHtml(posts[i]||'随船')+'</small></button>').join('')+'</div>';
+  const close=openRosterOverlay(panel,()=>button);
+  panel.querySelector('.closeX').onclick=close;
+  const choices=panel.querySelectorAll('[data-target-idx]');
+  choices.forEach((option,i)=>{
+    option.onclick=()=>{
+      select.value=String(i);
+      select.dispatchEvent(new Event('change',{bubbles:true}));
+      close();
+    };
+    option.onkeydown=e=>{
+      const step={ArrowRight:1,ArrowLeft:-1,Home:-i,End:choices.length-1-i}[e.key];
+      if(step==null)return;
+      e.preventDefault();
+      choices[(i+step+choices.length)%choices.length].focus();
+    };
+  });
+  choices[selected].focus();
+}
+
 function renderGearPanel(force){
   ensureProfiles();
   const profiles=crewProfiles();
@@ -248,7 +339,7 @@ function renderGearPanel(force){
       '<span class="rosterPost">'+escapeCaptainHtml(posts[i]||'随船')+'</span>'+
       (top.includes(i)?'<span class="tag ok">接舷</span>':'')+rosterStats({idx:i})+'</div>'+
       '<div class="crewLine2">'+slots+
-      (hasTech('tactics')?'<select aria-label="战术分工" data-role="'+i+'">'+
+      (hasTech('tactics')?'<select aria-label="战术分工" title="抗伤提高生命和防御，吸引敌人。输出提高攻击 20%。" data-role="'+i+'">'+
         [['balanced','均衡'],['guard','抗伤'],['damage','输出']].map(([key,text])=>
           '<option value="'+key+'"'+(crewRole({idx:i})===key?' selected':'')+'>'+text+'</option>').join('')+'</select>':'')+
       '</div></div></div>';
@@ -258,47 +349,26 @@ function renderGearPanel(force){
   for(const sel of $('gearPanel').querySelectorAll('[data-eqsel][data-manual]')){
     if(+sel.value<n)manual.set(sel.dataset.eqsel,sel.value);
   }
-  const crewOptions = Array.from({length: n}, (_, i) =>
-    '<option value="' + i + '">' + escapeCaptainHtml(sailorLabel(i)) + ' · '+escapeCaptainHtml(posts[i]||'随船')+'</option>').join('');
-  const discardButton=(kind,id)=>'<button class="btnMini" data-'+kind+'-discard="'+id+'" title="永久丢弃，不返还资源" '+
-    'style="min-width:6em;min-height:40px;color:#ff8f8f;border-color:#ff8f8f">丢弃</button>';
-  const cards = state.gear.map(g => {
-    const r = RARITIES[g.rarity];
-    return '<div class="gearCard' + (r.glow ? ' glow' : '') + '" style="--rar:' + r.color + '">' +
-      '<span class="gico">' + g.icon + '</span>' +
-      '<span><span class="gname">' + g.name + '</span> ' +
-      '<span style="color:' + r.color + ';font-size:.8em">[' + r.name + ']</span><br>' +
-      '<span class="gstat">' + gearStatText(g) + '</span></span>' +
-      '<span class="gearAssign">' +
-      (n > 0 ? ('<select data-eqsel="' + g.id + '">' + crewOptions + '</select>' +
-        '<button class="btnMini" data-equip="' + g.id + '">装备</button>') :
-        '<span class="tip">无空闲船员</span>') +
-      discardButton('gear',g.id)+
-      '</span></div>';
-  }).join('');
+  const people=Array.from({length:n},(_,i)=>rosterPortrait(i,profiles[i],sailorLabel(i))+
+    '<span>'+escapeCaptainHtml(sailorLabel(i))+'</span>');
+  const crewOptions=people.map((_,i)=>'<option value="'+i+'">'+escapeCaptainHtml(sailorLabel(i))+'</option>').join('');
+  const discardButton=(kind,id)=>'<button class="btnMini gearDiscard" data-'+kind+'-discard="'+id+'" title="永久丢弃，不返还资源">丢弃</button>';
+  const cards=state.gear.map(g=>gearCard(g,
+    (n>0?'<select hidden aria-label="装备对象" data-eqsel="'+g.id+'">'+crewOptions+'</select>'+
+      '<button class="gearTarget" data-target-for="'+g.id+'" aria-haspopup="dialog"></button>'+
+      '<button class="btnMini" data-equip="'+g.id+'">装备</button>':'<span class="tip">无空闲船员</span>')+
+    discardButton('gear',g.id))).join('');
   // 船体装备槽与船用装备库
-  const sgName = g => g ? '<span style="color:' + RARITIES[g.rarity].color + '">' +
-    g.icon + ' ' + g.name + '</span>' : '<span style="color:#5a6a7a">空</span>';
-  const slotRows = [['shipcannon', '💣 火炮位'], ['plate', '⛨ 钢板位'], ['sails', '⛵ 帆位']].map(([slot, label]) => {
-    const g = shipEquipOf(slot);
-    return '<div class="crewRow"><div class="crewLine1"><b>' + label + '</b> · ' + SHIP_GEAR_TYPES[slot].name + '</div>' +
-      '<div class="crewLine2">' + sgName(g) +
-      (g ? ' <span class="gstat">' + shipGearStatText(g) + '</span> <button class="btnMini" data-sunequip="' + slot + '">卸下</button>' : '') +
-      '</div></div>';
+  const slotRows = ['shipcannon','plate','sails'].map(slot=>{
+    const g=shipEquipOf(slot);
+    return '<div class="crewRow shipSlot">'+gearIcon(slot,SHIP_GEAR_TYPES[slot].name)+
+      '<b>'+SHIP_GEAR_TYPES[slot].name+'</b>'+
+      (g?'<span style="color:'+RARITIES[g.rarity].color+'">'+escapeCaptainHtml(g.name)+'</span>'+
+        '<span class="gstat">'+gearStats(g)+'</span><button class="btnMini" data-sunequip="'+slot+'">卸下</button>':'空')+'</div>';
   }).join('');
-  const sgCards = state.shipGear.map(g => {
-    const r = RARITIES[g.rarity];
-    const equipped = state.shipEquip[g.slot] === g.id;
-    return '<div class="gearCard' + (r.glow ? ' glow' : '') + '" style="--rar:' + r.color + '">' +
-      '<span class="gico">' + g.icon + '</span>' +
-      '<span><span class="gname">' + g.name + '</span> ' +
-      '<span style="color:' + r.color + ';font-size:.8em">[' + r.name + ']</span><br>' +
-      '<span class="gstat">' + SHIP_GEAR_TYPES[g.slot].name + ' · ' + shipGearStatText(g) + '</span></span>' +
-      '<span class="gearAssign">' +
-      (equipped ? '<span class="tag ok">已装备</span>' : '<button class="btnMini" data-sequip="' + g.id + '">装备</button>') +
-      discardButton('ship-gear',g.id)+
-      '</span></div>';
-  }).join('');
+  const sgCards=state.shipGear.map(g=>gearCard(g,
+    (state.shipEquip[g.slot]===g.id?'<span class="tag ok">已装备</span>':'<button class="btnMini" data-sequip="'+g.id+'">装备</button>')+
+    discardButton('ship-gear',g.id))).join('');
   const rosterScroll=$('crewRoster')?.scrollTop||0;
   $('gearPanel').innerHTML =
     '<button class="closeX" id="gearClose">×</button>' +
@@ -313,8 +383,9 @@ function renderGearPanel(force){
     '<div class="sectionTitle">全员配装 · '+n+' 人</div><div class="tip">接舷时自动从随船人员中选出最多 5 人。</div>' +
     '<div id="crewRoster" tabindex="0" aria-label="全员配装">'+crewRows+'</div>' +
     '<div class="sectionTitle">🚢 船体装备</div>' +
-    '<div class="tip" id="shipStats">耐久上限 '+maxHp()+' · 减伤 '+shipPlateDef()+
-      ' · 航速 '+maxSpeed().toFixed(1)+' · '+(state.up.cannon?'炮击 '+cannonDmg()+' · 冷却 '+cannonCd().toFixed(2)+' 秒':'未安装船炮')+'</div>'+
+    '<div class="tip gstat" id="shipStats">'+gearMetric('heart','耐久上限',maxHp())+gearMetric('shield','减伤',shipPlateDef())+
+      gearMetric('sails','航速',maxSpeed().toFixed(1))+(state.up.cannon?gearMetric('attack','炮击伤害',cannonDmg())+
+        gearMetric('clock','冷却',cannonCd().toFixed(2)+'s'):'未安装船炮')+'</div>'+
     slotRows +
     '<div class="sectionTitle">船用装备库（' + state.shipGear.length + '/' + SHIP_GEAR_CAP + '）</div>' +
     (sgCards || '<div class="tip">暂无船用装备。打开宝箱、探索洞穴、远洋商船购买可获得。</div>') +
@@ -376,7 +447,14 @@ function renderGearPanel(force){
     const id=sel.dataset.eqsel;
     sel.value=manual.get(id)??defaultGearTarget(state.gear[i]);
     if(manual.has(id))sel.dataset.manual='1';
-    sel.onchange=()=>{cancelDiscard();sel.dataset.manual='1'};
+    const button=sel.nextElementSibling;
+    const syncTarget=()=>{
+      button.innerHTML=people[+sel.value];
+      button.setAttribute('aria-label','更改装备对象，当前为'+sailorLabel(+sel.value));
+    };
+    syncTarget();
+    button.onclick=()=>{cancelDiscard();openGearTargets(button,sel,people,posts)};
+    sel.onchange=()=>{cancelDiscard();sel.dataset.manual='1';syncTarget()};
   });
   $('gearPanel').querySelectorAll('button[data-equip]').forEach(b => b.onclick = () => {
     const g = state.gear.find(x => x.id === b.dataset.equip);

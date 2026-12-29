@@ -289,8 +289,6 @@ button:not(:disabled):hover{background:#3a86c8;border-color:var(--ui-gold);}
 #dockPanel .compactCard:has([data-b="house"]):focus-within{border-left-color:var(--ui-gold);background:#203952}
 .gearCard{display:flex;align-items:center;gap:10px;background:var(--ui-card);
   border:1px solid var(--rar,#365f85);border-radius:6px;padding:7px 10px;margin:5px 0;}
-.gearCard.glow{box-shadow:0 0 10px var(--rar);}
-.gearCard .gico{font-size:1.3em;}
 .gearCard .gname{font-weight:600;}
 .gearCard .gstat{color:var(--ui-dim);font-size:.8em;}
 .workshopCol{margin-top:8px;}
@@ -433,8 +431,34 @@ button:disabled{background:#152737;border-color:#364c5b;color:#9fb2c0;}
   border-radius:0;background:rgba(13,36,58,.45);}
 .gearCard{border:0;border-left:3px solid var(--rar,#5482a5);border-bottom:1px solid var(--ui-line-soft);
   border-radius:0;background:rgba(13,36,58,.5);flex-wrap:wrap;}
-.gearCard.glow{box-shadow:none;}
-.gearAssign{margin-left:auto;display:flex;gap:5px;align-items:center;flex-wrap:wrap;}
+.gearInfo{flex:1 1 200px;color:var(--rar);overflow-wrap:anywhere}
+.gearRarity{font-size:13px;margin-left:8px}
+.gearCard .gico{display:grid;place-items:center;width:46px;height:46px;background:var(--ui-card-2);border-bottom:2px solid var(--rar)}
+.gico .gearIcon{width:36px;height:36px}
+.gearAssign,.shipSlot,.gstat{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.shipSlot{font-size:clamp(13px,.94em,16px);color:var(--ui-dim)}
+.shipSlot .btnMini{margin-left:auto}
+.gearCard .gstat,.gstat{font-size:clamp(13px,.9em,16px);gap:3px 12px}
+#gearPanel .gearAssign button,#gearPanel .shipSlot button{min-height:40px;font-size:14px;padding:3px 8px}
+#gearPanel .gearAssign .gearDiscard{min-width:6em;color:var(--ui-bad);border-color:#b86565}
+#gearPanel .gearAssign [data-equip],#gearPanel [data-sequip]{color:var(--ui-brass);border-color:var(--ui-gold)}
+.gearTarget,.targetGrid button{display:flex;align-items:center;gap:6px;text-align:left;overflow-wrap:anywhere}
+.gearTarget{width:166px}
+.gearTarget::after{content:"▾";margin-left:auto;color:var(--ui-gold)}
+.gearTarget .guardPortrait{width:29px;height:31px}
+.gearTargets.panel{position:relative;width:min(94vw,620px);max-height:80dvh;overflow:auto;overscroll-behavior:contain}
+.targetGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,148px),1fr));gap:6px;padding:4px}
+.targetGrid button{display:grid;grid-template-columns:auto 1fr;gap:1px 7px;font-size:14px;padding:6px}
+.targetGrid .guardPortrait{grid-row:span 2;width:36px;height:38px}
+.targetGrid small{color:var(--ui-dim);font-size:12px}
+.targetGrid [aria-pressed=true]{border-color:var(--ui-gold);background:#324041;color:var(--ui-brass)}
+@media(max-width:700px){
+  #gearPanel .gearCard{gap:6px 9px;padding:9px 7px}
+  .gearAssign{width:100%}
+  .gearTarget{flex:1;min-width:106px}
+  #gearPanel .gearCard .gstat{font-size:13px;gap:4px 7px}
+  #gearPanel .gearAssign button{font-size:13px;padding:3px 6px}
+}
 select{appearance:auto;background:#0d243a;color:var(--ui-text);border:1px solid #52738b;border-radius:1px;
   font:inherit;font-size:.84em;min-height:30px;padding:3px 7px;max-width:100%;}
 select option{background:#0d243a;color:var(--ui-text);}
@@ -735,7 +759,7 @@ body.mobile-ui :is(.panel,#cardInfo,#captainNamePanel,.sailorRename,#partyDialog
 
 #crewRoster{max-height:min(38vh,370px);overflow:auto;scrollbar-gutter:stable}
 #crewRoster:focus-visible{outline:1px solid #e8c979}
-#gearPanel .gearAssign select{min-width:0;max-width:min(240px,50vw)}
+
 
 #battleView{position:fixed;left:50%;top:54%;transform:translate(-50%,-50%);z-index:84;
   width:min(720px,94vw,135dvh);background:#071626;color:#bdd2e2}

@@ -22,8 +22,10 @@ module.exports=async({p,run,width})=>{
   await expect(1,0);await expect(5,1);
   await equip(1);
   await expect(2,1);await expect(3,1);await expect(4,0);await expect(5,1);
-  await sel(2).selectOption('3');
-  await sel(5).selectOption('0');
+  for(const [i,target] of [[2,3],[5,0]]){
+    await p.click('[data-target-for="'+ids[i]+'"]');
+    await p.click('[data-target-idx="'+target+'"]');
+  }
   await equip(3);
   await expect(2,3);await expect(5,0);await expect(6,2);
   await equip(2);
