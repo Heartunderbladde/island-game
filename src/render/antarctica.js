@@ -4,28 +4,34 @@ function drawScarfPenguin(c,x,y,scale=1,cheer=false,flutter=0){
   const p=cavePen(c),oval=(x,y,w,h,color)=>caveOval(c,x,y,w,h,color);
   const ink='#101b2b',down='#2a384b',ice='#c1dce9',white='#fffef5',orange='#ffab31';
   for(const s of [-1,1]){
-    oval(s*5,-2,5,2,'#a34422');oval(s*5,-3,4,2,orange);
-    p(s*5-2,-4,4,1,'#ffdc67');
-    oval(s*10,cheer?-16:-11,3,5,ink);
-    oval(s*11,cheer?-17:-12,1,3,down);
+    oval(s*6,-2,5,2,'#a34422');oval(s*6,-3,5,2,orange);
+    p(s*6-3,-4,3,1,'#ffdc67');p(s*6+1,-4,1,2,'#ed842b');
+    oval(s*12,cheer?-18:-11,4,6,ink);
+    oval(s*13,cheer?-19:-12,2,4,down);
   }
-  oval(0,-11,10,10,ink);oval(0,-10,8,8,ice);oval(0,-11,7,7,white);
-  oval(0,-23,12,10,ink);
-  for(const [u,v] of [[-10,-27],[-8,-30],[-4,-32],[0,-33],[4,-32],[8,-30],[10,-26],[-11,-23],[11,-23]]){
-    oval(u,v,3,3,ink);p(u-1,v-2,3,1,down);p(u-2,v-1,1,1,down);p(u+1,v,1,1,'#4d5c6c');
+  oval(0,-12,12,11,ink);oval(0,-11,10,9,ice);oval(0,-12,9,9,white);
+  oval(0,-25,14,12,ink);
+  // 深色绒球叠出轮廓，高光沿毛梢向内打卷。
+  for(const [u,v] of [[-12,-24],[12,-24],[-11,-29],[11,-29],[-8,-33],[8,-33],[-4,-35],[4,-35],[0,-36]]){
+    oval(u,v,4,4,ink);oval(u,v-1,3,2,down);
+    p(u-1,v-3,3,1,'#607588');p(u-2,v-2,1,2,'#485c74');
+    p(u-1,v,3,1,'#485c74');p(u+1,v-1,1,1,'#8da7bb');
   }
-  oval(0,-22,10,8,ice);
+  oval(0,-23,12,9,ice);
   for(const s of [-1,1]){
-    oval(s*4,-23,6,7,white);oval(s*6,-20,4,3,white);
-    oval(s*5,-23,3,4,ink);
-    p(s*5-2,-26,2,2,'white');p(s*5+1,-22,1,1,'#89d6fc');
-    p(s*8-1,-19,3,1,'#f8af9c');
+    oval(s*5,-24,6,8,white);oval(s*6,-22,6,5,white);
+    oval(s*5,-25,3,4,ink);
+    p(s*5-2,-28,2,2,'#ffffff');p(s*5,-23,2,1,'#79c5e8');
+    oval(s*9,-21,2,1,'#ff9a99');p(s*9-1,-22,2,1,'#ffccbe');
   }
-  p(-2,-21,5,3,'#bf5023');p(-3,-21,7,2,orange);p(-1,-21,3,1,'#ffde68');
-  p(-1,-18,3,1,'#eb8030');
-  p(-10,-16,20,5,'#922132');p(-10,-16,20,3,'#e92f3e');
-  p(-7,-16,11,1,'#ff8461');p(5,-13,5,8,'#a71b2f');
-  p(6,-14,4,8,'#f13b40');p(6,-8,4,1,'#ffaf60');
+  p(-2,-23,5,4,'#bf5023');p(-3,-23,7,2,orange);p(-1,-23,3,1,'#ffde68');
+  p(-1,-20,3,1,'#eb8030');
+  for(let i=-11;i<=11;i++){
+    const y=-17-Math.floor(i*i/55);
+    p(i,y,1,5,'#922132');p(i,y,1,3,'#e92f3e');p(i,y,1,1,'#ff8461');
+  }
+  p(6,-14,5,9,'#a71b2f');p(7,-14,4,8,'#f13b40');p(7,-8,4,1,'#ffcf78');
+  oval(8,-15,4,3,'#a71b2f');oval(8,-16,3,2,'#ff4847');p(7,-17,2,1,'#ffad80');
   if(flutter){
     for(let i=0;i<13;i++){
       const y=-14+Math.round(2*Math.sin(flutter+i*.42));
@@ -103,7 +109,7 @@ function drawAntarctica(t){
   const hop=left&&!still?Math.abs(Math.sin(left*Math.PI*3))*11:0;
   oval(54,12,15,3,'#9cc5df');
   drawScarfPenguin(ctx,54,12-hop,1,!!left);
-  if(left)worldLabel('♥',54,-31-hop,'#ff535e',10);
+  if(left)worldLabel('♥',54,-35-hop,'#ff535e',10);
   if(state.docked!==o)worldLabel('南极',0,65,'#edfaff',8);
   ctx.restore();
 }

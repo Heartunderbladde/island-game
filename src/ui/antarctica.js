@@ -2,27 +2,28 @@ function makeIceActions(){
   for(const [id,action] of [['worldIceCave',enterIceCave],['worldPenguin',visitPenguin]]){
     const btn=document.createElement('button');
     btn.id=id;btn.className='iceAction';btn.onclick=action;
-    btn.append(document.createElement('b'));
+    if(id==='worldIceCave')btn.append(document.createElement('b'));
     $('caveActionsLayer').append(btn);
   }
 }
 function positionIceActions(w,h,blocked){
   const sx=w/viewW(),sy=h/viewH();
   const cave=$('worldIceCave'),bird=$('worldPenguin');
-  const message=state.auroraCrystal?'赠送极光冰晶':state.relics.penguin?'老朋友':'卷毛企鹅';
+  const message=state.auroraCrystal?'赠送极光冰晶给卷毛企鹅':'和卷毛企鹅打招呼';
   function place(btn,p,label,height){
     const x=(p.x-cam.x)*sx,y=(p.y-cam.y)*sy;
     btn.hidden=!!blocked||x<0||x>w||y<0||y>h;
     if(btn.hidden)return;
-    if(btn.title!==label){
-      btn.title=label;btn.firstChild.textContent=label;
+    if(btn.getAttribute('aria-label')!==label){
+      btn.setAttribute('aria-label',label);
+      if(btn.firstChild)btn.firstChild.textContent=label;
     }
     btn.style.left=x+'px';btn.style.top=(y+5)+'px';
-    btn.style.height=Math.max(46,Math.round(height*sy+28))+'px';
+    btn.style.height=Math.max(46,Math.round(height*sy+(btn===bird?10:28)))+'px';
   }
   cave.disabled=iceCaveCleared();
   place(cave,antarctica.iceCave,cave.disabled?'冰晶已取':'极光冰洞',32);
-  place(bird,antarctica.penguin,message,33);
+  place(bird,antarctica.penguin,message,40);
   if(!cave.hidden&&!bird.hidden){
     const gap=(antarctica.penguin.x-antarctica.iceCave.x)*sx;
     const push=Math.max(0,(92-gap)/2);

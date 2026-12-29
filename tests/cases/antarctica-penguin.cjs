@@ -56,7 +56,7 @@ module.exports=async({p,width,run,shot})=>{
     enterIceCave();check(!caveRun,'cannot farm');
   });
   await redock();
-  await run(()=>check(state.auroraCrystal&&$('worldPenguin').textContent==='赠送极光冰晶','gift ready'));
+  await run(()=>check(state.auroraCrystal&&$('worldPenguin').getAttribute('aria-label').includes('赠送极光冰晶'),'gift ready'));
   await click('#worldPenguin');
   await click('#worldPenguin');
   await p.reload();
