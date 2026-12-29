@@ -9,10 +9,15 @@ function dropGearPickup(isl, x, y, tier, minRarity){
   dropPickup(isl, x+rnd(-7,7), y+rnd(-7,7), 'gear', 1, g);
   return g;
 }
-function collectPickup(pk){
+function collectPickup(pk,patrolHome=null){
+  if(patrolHome && (pk.kind!=='meat' || pk.isl!==patrolHome))return;
   const i = pickups.indexOf(pk);
   if(i < 0) return;
   pickups.splice(i, 1);
+  if(patrolHome && state.docked!==patrolHome){
+    creditIsland(patrolHome,'food',pk.amount);
+    return;
+  }
   SFX.play('pickup');
   if(pk.kind === 'meat'){
     gainRes('food', pk.amount);
