@@ -80,6 +80,7 @@ function save(){
   }catch(e){}
 }
 function load(){
+  resetPenguinSail();
   try{
     const d = JSON.parse(localStorage.getItem(SAVE_KEY));
     if(!d){restoreSeaTrail();return}

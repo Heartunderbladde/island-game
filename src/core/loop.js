@@ -14,7 +14,7 @@ function loop(ts){
 
   const cruisePaused=autoNavPanelPaused();
   scheduleGuides(cruisePaused?0:dt);
-  if(over||caveRun||boarding){sealVisit=null;sealButton.hidden=true;sealButton.style.display="none"}
+  if(over||caveRun||boarding){resetPenguinSail();sealVisit=null;sealButton.hidden=true;sealButton.style.display="none"}
   if(over){
     eventScene=null;
     document.body.classList.remove('event-scene');

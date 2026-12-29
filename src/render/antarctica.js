@@ -1,5 +1,5 @@
 // 共用一个脚底锚点。卷毛、眼神光、围巾和脚蹼均按整数像素排布。
-function drawScarfPenguin(c,x,y,scale=1,cheer=false){
+function drawScarfPenguin(c,x,y,scale=1,cheer=false,flutter=0){
   c.save();c.translate(Math.round(x),Math.round(y));c.scale(scale,scale);
   const p=cavePen(c),oval=(x,y,w,h,color)=>caveOval(c,x,y,w,h,color);
   const ink='#101b2b',down='#2a384b',ice='#c1dce9',white='#fffef5',orange='#ffab31';
@@ -26,6 +26,12 @@ function drawScarfPenguin(c,x,y,scale=1,cheer=false){
   p(-10,-16,20,5,'#922132');p(-10,-16,20,3,'#e92f3e');
   p(-7,-16,11,1,'#ff8461');p(5,-13,5,8,'#a71b2f');
   p(6,-14,4,8,'#f13b40');p(6,-8,4,1,'#ffaf60');
+  if(flutter){
+    for(let i=0;i<13;i++){
+      const y=-14+Math.round(2*Math.sin(flutter+i*.42));
+      p(8+i,y,1,4,'#ac2538');p(8+i,y,1,3,'#ff4c43');
+    }
+  }
   p(6,-6,1,2,'#c12134');p(9,-6,1,2,'#c12134');
   c.restore();
 }
@@ -145,4 +151,37 @@ function drawIceRoom(t){
   }
   for(const x of [0,16,32,244,262])iceSpire(c,x,142,17,32+x%29,true);
   drawCaveSailor(c,{c:captainUnit()},floor===1?58:66,floor===1?86:98,t,0,false);
+}
+
+// 临时演出以主船为参考系，所有粒子由同一时间参数重绘。
+function drawPenguinLeap(){
+  const jump=penguinLeap;
+  if(!jump||sealMotion.matches)return;
+  const u=Math.min(1,jump.age),along=32*(u-.5);
+  const x=boat.x+jump.dx+Math.cos(jump.a)*along,y=boat.y+jump.dy+Math.sin(jump.a)*along;
+  if(!pointBoatClear(x,y,18))return;
+  const height=4*u*(1-u)*56;
+  ctx.save();ctx.translate(Math.round(x-cam.x),Math.round(y-cam.y));
+  const p=cavePen(ctx),splash=jump.age<.5?jump.age:jump.age-.88;
+  if(u<1){
+    caveOval(ctx,0,0,9,2,'rgba(5,47,74,.38)');
+    ctx.save();ctx.beginPath();ctx.rect(-22,-80,44,81);ctx.clip();
+    ctx.translate(0,Math.round(29-height));
+    ctx.rotate((u-.5)*.95);
+    drawScarfPenguin(ctx,0,0,.8,true,1+u*16);
+    ctx.restore();
+  }
+  if(splash>=0&&splash<.32){
+    const v=splash/.32;
+    ctx.globalAlpha=1-v*v;
+    for(const side of [-1,1]){
+      p(side*(7+v*11)-6,1,12,1,'#ddffff');
+      p(side*(5+v*9)-4,3,8,1,'#72d4f9');
+      for(let i=0;i<5;i++){
+        const h=(6+i%3*5)*4*v*(1-v);
+        p(side*(4+v*(6+i*5)),-h,2,2+i%2,i%2?'#76e0ff':'#edffff');
+      }
+    }
+  }
+  ctx.restore();
 }

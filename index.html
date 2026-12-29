@@ -75,6 +75,9 @@ body.captain-control #game{cursor:crosshair;}
 .item.zero{color:#5a6a7a;border-color:#2a3a4a;cursor:default;}
 #weather{grid-column:1/-1;text-align:right;margin-top:4px;font-weight:600;line-height:1.5;font-size:clamp(14px,1.1vw,18px)}
 #navInfo{color:var(--ui-info);}
+#penguinSpeed{grid-column:1/-1;text-align:right;color:#8fd3ff;font-weight:700;white-space:nowrap;text-shadow:1px 1px #071626}
+#penguinSpeed:empty{display:none}
+.mobile-ui #penguinSpeed{font-size:12px}
 #omenInfo{color:var(--ui-warn);}
 #hungerWarn{color:var(--ui-bad);font-weight:600;}
 
@@ -1066,6 +1069,7 @@ body.observing #stage > :not(#game){visibility:hidden!important}
       <button id="mapMode" title="切换全图 / 跟随">跟随</button>
       <button id="expandMap" type="button" title="展开地图 (M)" aria-keyshortcuts="M" aria-haspopup="dialog" aria-controls="bigMap">展开地图</button>
       <div id="weather"></div>
+      <div id="penguinSpeed"></div>
       <div id="mapLegend"><span>◆ 守卫洞穴</span><span>✓ 已封印</span><span>♛ 方舟之心</span><span>▲ 你</span><span>● 海盗</span><span>□ 宝箱</span></div>
     </div>
     <div id="prompt"></div>
@@ -4925,6 +4929,7 @@ function save(){
   }catch(e){}
 }
 function load(){
+  resetPenguinSail();
   try{
     const d = JSON.parse(localStorage.getItem(SAVE_KEY));
     if(!d){restoreSeaTrail();return}
@@ -5222,7 +5227,7 @@ function setupTutorialBeastDelay(){
 
 // ================= 遗物 =================
 const RELICS = {
-  penguin: {name:'企鹅企鹅企鹅鹅鹅',icon:'🐧',max:1,desc:'来自南极卷毛企鹅的回礼'},
+  penguin: {name:'企鹅企鹅企鹅鹅鹅',icon:'🐧',max:1,desc:'主船持续航行 10 秒，航速逐渐升至 130%，停船、靠岸或战斗后重置'},
   seal: {name:'海豹的报恩',icon:'🦭',max:1,desc:'每天清晨或夕阳抚摸来访的小海豹，获得30食物'},
   pack:  {name: '挑夫扁担', icon: '🎽', max: 2, desc: '每件搬运量+1'},
   boots: {name: '风行之靴', icon: '👢', max: 2, desc: '每件船员移速+8%'},
@@ -5924,6 +5929,7 @@ function toggleDock(allowCaptainLanding=true){
   dockMainBoat(o,sp);
 }
 function dockMainBoat(o,sp,reviving=false){
+  resetPenguinSail();
   resetRallyFx();
   dockRepairT=0;
   nearIsl=o;
@@ -14074,9 +14080,49 @@ function emitMainWake(speed,dt){
     angle,width:W,strength,life:.7
   });
 }
+// 仅用于主船的驱动速度。货船、炮弹和追击者仍读取原巡航速度。
+let penguinSailTime=0,penguinLeap=null;
+function resetPenguinSail(){
+  penguinSailTime=0;
+  penguinLeap=null;
+}
+function penguinSpeedMul(){
+  const u=Math.min(1,penguinSailTime/10);
+  return 1+.3*u*u*(3-2*u);
+}
+function penguinInCombat(){
+  return boarding||boatStatus.tether||boatStatus.rootT>0||
+    (monster?.state==='active'&&(!monster.target||monster.target===boat))||
+    pirates.some(p=>!p.retreat&&(p.target===boat||p.targetIsBoat||Math.hypot(p.x-boat.x,p.y-boat.y)<250));
+}
+function updatePenguinSail(dt,driving){
+  if(!state.relics.penguin||over||state.docked||caveRun||penguinInCombat()||
+     Math.hypot(boat.vx,boat.vy)<.5){
+    resetPenguinSail();
+    return;
+  }
+  if(penguinLeap){
+    penguinLeap.age+=dt;
+    if(penguinLeap.age>=1.2)penguinLeap=null;
+  }
+  if(!driving)return;
+  const before=penguinSailTime;
+  penguinSailTime+=dt;
+  if(penguinSailTime<10||sealMotion.matches)return;
+  // 首次满速和每四秒只触发一次。岸边没有足够水面时跳过。
+  const beat=Math.floor((penguinSailTime-10)/4);
+  if(before>=10+beat*4)return;
+  const a=Math.atan2(boat.vy,boat.vx);
+  for(const side of (beat%2?[1,-1]:[-1,1])){
+    const dx=side*64,dy=Math.cos(a)*side*24;
+    if(!pointBoatClear(boat.x+dx,boat.y+dy,26))continue;
+    penguinLeap={age:0,dx,dy,a};
+    break;
+  }
+}
 function updateBoat(dt){
   updateDockRepair(dt);
-  if(state.docked || boarding) return;
+  if(state.docked||boarding){resetPenguinSail();return}
   let ix = 0, iy = 0;
   if(keys.KeyW || keys.ArrowUp)    iy -= 1;
   if(keys.KeyS || keys.ArrowDown)  iy += 1;
@@ -14093,7 +14139,9 @@ function updateBoat(dt){
   const l = Math.hypot(ix, iy) || 1;
   if(l > 1){ ix /= l; iy /= l; }
   const hasHeadingInput = Math.abs(ix) > 0.01 || Math.abs(iy) > 0.01;
-  const sp = maxSpeed() * windSpeedMul(hasHeadingInput ? ix : boat.vx, hasHeadingInput ? iy : boat.vy);
+  updatePenguinSail(dt,hasHeadingInput);
+  const startX=boat.x,startY=boat.y;
+  const sp = maxSpeed() * penguinSpeedMul() * windSpeedMul(hasHeadingInput ? ix : boat.vx, hasHeadingInput ? iy : boat.vy);
   const k = Math.min(1, dt*2.5);
   boat.vx += (ix*sp - boat.vx) * k;
   boat.vy += (iy*sp - boat.vy) * k;
@@ -14103,6 +14151,7 @@ function updateBoat(dt){
   boat.y = Math.max(14, Math.min(WORLD_H-14, boat.y));
   // 岛屿碰撞：不能开上陆地
   collideIslands(boat, 10);
+  if(penguinSailTime && Math.hypot(boat.x-startX,boat.y-startY)<dt*.5)resetPenguinSail();
   const s = Math.hypot(boat.vx, boat.vy);
   const heading = hasHeadingInput ? Math.atan2(iy, ix) : (s > 4 ? Math.atan2(boat.vy, boat.vx) : null);
   if(!Number.isFinite(boat.angle)) boat.angle = heading === null ? 0 : heading;
@@ -16327,7 +16376,7 @@ function drawGuardianArch(o,snake){
   ctx.restore();
 }
 // 共用一个脚底锚点。卷毛、眼神光、围巾和脚蹼均按整数像素排布。
-function drawScarfPenguin(c,x,y,scale=1,cheer=false){
+function drawScarfPenguin(c,x,y,scale=1,cheer=false,flutter=0){
   c.save();c.translate(Math.round(x),Math.round(y));c.scale(scale,scale);
   const p=cavePen(c),oval=(x,y,w,h,color)=>caveOval(c,x,y,w,h,color);
   const ink='#101b2b',down='#2a384b',ice='#c1dce9',white='#fffef5',orange='#ffab31';
@@ -16354,6 +16403,12 @@ function drawScarfPenguin(c,x,y,scale=1,cheer=false){
   p(-10,-16,20,5,'#922132');p(-10,-16,20,3,'#e92f3e');
   p(-7,-16,11,1,'#ff8461');p(5,-13,5,8,'#a71b2f');
   p(6,-14,4,8,'#f13b40');p(6,-8,4,1,'#ffaf60');
+  if(flutter){
+    for(let i=0;i<13;i++){
+      const y=-14+Math.round(2*Math.sin(flutter+i*.42));
+      p(8+i,y,1,4,'#ac2538');p(8+i,y,1,3,'#ff4c43');
+    }
+  }
   p(6,-6,1,2,'#c12134');p(9,-6,1,2,'#c12134');
   c.restore();
 }
@@ -16473,6 +16528,39 @@ function drawIceRoom(t){
   }
   for(const x of [0,16,32,244,262])iceSpire(c,x,142,17,32+x%29,true);
   drawCaveSailor(c,{c:captainUnit()},floor===1?58:66,floor===1?86:98,t,0,false);
+}
+
+// 临时演出以主船为参考系，所有粒子由同一时间参数重绘。
+function drawPenguinLeap(){
+  const jump=penguinLeap;
+  if(!jump||sealMotion.matches)return;
+  const u=Math.min(1,jump.age),along=32*(u-.5);
+  const x=boat.x+jump.dx+Math.cos(jump.a)*along,y=boat.y+jump.dy+Math.sin(jump.a)*along;
+  if(!pointBoatClear(x,y,18))return;
+  const height=4*u*(1-u)*56;
+  ctx.save();ctx.translate(Math.round(x-cam.x),Math.round(y-cam.y));
+  const p=cavePen(ctx),splash=jump.age<.5?jump.age:jump.age-.88;
+  if(u<1){
+    caveOval(ctx,0,0,9,2,'rgba(5,47,74,.38)');
+    ctx.save();ctx.beginPath();ctx.rect(-22,-80,44,81);ctx.clip();
+    ctx.translate(0,Math.round(29-height));
+    ctx.rotate((u-.5)*.95);
+    drawScarfPenguin(ctx,0,0,.8,true,1+u*16);
+    ctx.restore();
+  }
+  if(splash>=0&&splash<.32){
+    const v=splash/.32;
+    ctx.globalAlpha=1-v*v;
+    for(const side of [-1,1]){
+      p(side*(7+v*11)-6,1,12,1,'#ddffff');
+      p(side*(5+v*9)-4,3,8,1,'#72d4f9');
+      for(let i=0;i<5;i++){
+        const h=(6+i%3*5)*4*v*(1-v);
+        p(side*(4+v*(6+i*5)),-h,2,2+i%2,i%2?'#76e0ff':'#edffff');
+      }
+    }
+  }
+  ctx.restore();
 }
 function drawGarrison(o){
   if(!o.campPos)o.campPos=fixedCampPoint(o);
@@ -18940,6 +19028,7 @@ function render(t){
   if(monster) drawMonster(monster, t);
   castDayShadow(boat.x-cam.x,boat.y-cam.y,16,21);
   drawBoat(t);
+  drawPenguinLeap();
   drawEventScene();
   if(frameLight.cloud)drawWetHull(t,frameLight);
   drawAutoNavWorld(t);
@@ -19270,6 +19359,7 @@ function updateHUD(){
     (boatStatus.slowT > 0 ? ' 🌊减速' + Math.ceil(boatStatus.slowT) + 's' : '') +
     (boatStatus.rootT > 0 ? ' 🪝缠绕' + Math.ceil(boatStatus.rootT) + 's' : '') +
     (state.finalWon ? ' 🏆' : '');
+  setTxt($('penguinSpeed'),state.relics.penguin&&!state.docked?'企鹅加速 '+Math.floor(penguinSpeedMul()*100)+'%':'');
   // 最近岛屿方向+距离指示
   const navEl = $('navInfo');
   if(state.docked){
@@ -22746,7 +22836,7 @@ function loop(ts){
 
   const cruisePaused=autoNavPanelPaused();
   scheduleGuides(cruisePaused?0:dt);
-  if(over||caveRun||boarding){sealVisit=null;sealButton.hidden=true;sealButton.style.display="none"}
+  if(over||caveRun||boarding){resetPenguinSail();sealVisit=null;sealButton.hidden=true;sealButton.style.display="none"}
   if(over){
     eventScene=null;
     document.body.classList.remove('event-scene');

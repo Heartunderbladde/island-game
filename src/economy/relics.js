@@ -1,6 +1,6 @@
 // ================= 遗物 =================
 const RELICS = {
-  penguin: {name:'企鹅企鹅企鹅鹅鹅',icon:'🐧',max:1,desc:'来自南极卷毛企鹅的回礼'},
+  penguin: {name:'企鹅企鹅企鹅鹅鹅',icon:'🐧',max:1,desc:'主船持续航行 10 秒，航速逐渐升至 130%，停船、靠岸或战斗后重置'},
   seal: {name:'海豹的报恩',icon:'🦭',max:1,desc:'每天清晨或夕阳抚摸来访的小海豹，获得30食物'},
   pack:  {name: '挑夫扁担', icon: '🎽', max: 2, desc: '每件搬运量+1'},
   boots: {name: '风行之靴', icon: '👢', max: 2, desc: '每件船员移速+8%'},

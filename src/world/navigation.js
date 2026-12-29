@@ -309,9 +309,49 @@ function emitMainWake(speed,dt){
     angle,width:W,strength,life:.7
   });
 }
+// 仅用于主船的驱动速度。货船、炮弹和追击者仍读取原巡航速度。
+let penguinSailTime=0,penguinLeap=null;
+function resetPenguinSail(){
+  penguinSailTime=0;
+  penguinLeap=null;
+}
+function penguinSpeedMul(){
+  const u=Math.min(1,penguinSailTime/10);
+  return 1+.3*u*u*(3-2*u);
+}
+function penguinInCombat(){
+  return boarding||boatStatus.tether||boatStatus.rootT>0||
+    (monster?.state==='active'&&(!monster.target||monster.target===boat))||
+    pirates.some(p=>!p.retreat&&(p.target===boat||p.targetIsBoat||Math.hypot(p.x-boat.x,p.y-boat.y)<250));
+}
+function updatePenguinSail(dt,driving){
+  if(!state.relics.penguin||over||state.docked||caveRun||penguinInCombat()||
+     Math.hypot(boat.vx,boat.vy)<.5){
+    resetPenguinSail();
+    return;
+  }
+  if(penguinLeap){
+    penguinLeap.age+=dt;
+    if(penguinLeap.age>=1.2)penguinLeap=null;
+  }
+  if(!driving)return;
+  const before=penguinSailTime;
+  penguinSailTime+=dt;
+  if(penguinSailTime<10||sealMotion.matches)return;
+  // 首次满速和每四秒只触发一次。岸边没有足够水面时跳过。
+  const beat=Math.floor((penguinSailTime-10)/4);
+  if(before>=10+beat*4)return;
+  const a=Math.atan2(boat.vy,boat.vx);
+  for(const side of (beat%2?[1,-1]:[-1,1])){
+    const dx=side*64,dy=Math.cos(a)*side*24;
+    if(!pointBoatClear(boat.x+dx,boat.y+dy,26))continue;
+    penguinLeap={age:0,dx,dy,a};
+    break;
+  }
+}
 function updateBoat(dt){
   updateDockRepair(dt);
-  if(state.docked || boarding) return;
+  if(state.docked||boarding){resetPenguinSail();return}
   let ix = 0, iy = 0;
   if(keys.KeyW || keys.ArrowUp)    iy -= 1;
   if(keys.KeyS || keys.ArrowDown)  iy += 1;
@@ -328,7 +368,9 @@ function updateBoat(dt){
   const l = Math.hypot(ix, iy) || 1;
   if(l > 1){ ix /= l; iy /= l; }
   const hasHeadingInput = Math.abs(ix) > 0.01 || Math.abs(iy) > 0.01;
-  const sp = maxSpeed() * windSpeedMul(hasHeadingInput ? ix : boat.vx, hasHeadingInput ? iy : boat.vy);
+  updatePenguinSail(dt,hasHeadingInput);
+  const startX=boat.x,startY=boat.y;
+  const sp = maxSpeed() * penguinSpeedMul() * windSpeedMul(hasHeadingInput ? ix : boat.vx, hasHeadingInput ? iy : boat.vy);
   const k = Math.min(1, dt*2.5);
   boat.vx += (ix*sp - boat.vx) * k;
   boat.vy += (iy*sp - boat.vy) * k;
@@ -338,6 +380,7 @@ function updateBoat(dt){
   boat.y = Math.max(14, Math.min(WORLD_H-14, boat.y));
   // 岛屿碰撞：不能开上陆地
   collideIslands(boat, 10);
+  if(penguinSailTime && Math.hypot(boat.x-startX,boat.y-startY)<dt*.5)resetPenguinSail();
   const s = Math.hypot(boat.vx, boat.vy);
   const heading = hasHeadingInput ? Math.atan2(iy, ix) : (s > 4 ? Math.atan2(boat.vy, boat.vx) : null);
   if(!Number.isFinite(boat.angle)) boat.angle = heading === null ? 0 : heading;

@@ -67,6 +67,9 @@ body.captain-control #game{cursor:crosshair;}
 .item.zero{color:#5a6a7a;border-color:#2a3a4a;cursor:default;}
 #weather{grid-column:1/-1;text-align:right;margin-top:4px;font-weight:600;line-height:1.5;font-size:clamp(14px,1.1vw,18px)}
 #navInfo{color:var(--ui-info);}
+#penguinSpeed{grid-column:1/-1;text-align:right;color:#8fd3ff;font-weight:700;white-space:nowrap;text-shadow:1px 1px #071626}
+#penguinSpeed:empty{display:none}
+.mobile-ui #penguinSpeed{font-size:12px}
 #omenInfo{color:var(--ui-warn);}
 #hungerWarn{color:var(--ui-bad);font-weight:600;}
 

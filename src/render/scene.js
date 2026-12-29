@@ -120,6 +120,7 @@ function render(t){
   if(monster) drawMonster(monster, t);
   castDayShadow(boat.x-cam.x,boat.y-cam.y,16,21);
   drawBoat(t);
+  drawPenguinLeap();
   drawEventScene();
   if(frameLight.cloud)drawWetHull(t,frameLight);
   drawAutoNavWorld(t);

@@ -49,6 +49,7 @@ function toggleDock(allowCaptainLanding=true){
   dockMainBoat(o,sp);
 }
 function dockMainBoat(o,sp,reviving=false){
+  resetPenguinSail();
   resetRallyFx();
   dockRepairT=0;
   nearIsl=o;

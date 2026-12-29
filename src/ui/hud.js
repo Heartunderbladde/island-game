@@ -39,6 +39,7 @@ function updateHUD(){
     (boatStatus.slowT > 0 ? ' 🌊减速' + Math.ceil(boatStatus.slowT) + 's' : '') +
     (boatStatus.rootT > 0 ? ' 🪝缠绕' + Math.ceil(boatStatus.rootT) + 's' : '') +
     (state.finalWon ? ' 🏆' : '');
+  setTxt($('penguinSpeed'),state.relics.penguin&&!state.docked?'企鹅加速 '+Math.floor(penguinSpeedMul()*100)+'%':'');
   // 最近岛屿方向+距离指示
   const navEl = $('navInfo');
   if(state.docked){
