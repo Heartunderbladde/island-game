@@ -539,17 +539,17 @@ body:not(.mobile-ui) #expandMap{grid-row:1;justify-self:center;width:80px;margin
 .loreEntry b{color:var(--ui-gold);}.loreEntry p{margin-top:3px;color:var(--ui-dim);font-size:.9em;}
 .journalDate{font-size:12px;color:#8fd3ff;margin-bottom:3px}.journalItem{border-left:3px solid #315472;padding-left:10px}.journalItem.latest{border-left-color:var(--ui-gold);background:rgba(232,201,121,.07)}.journalAppendix{opacity:.92}
 /* 教程与航程提示共用 HUD 右边的一列，只让按钮接收指针。 */
-:is(#tutorialPanel,#labGuidePanel,#garrisonGuidePanel,#sectionGuidePanel,#nextIslandPanel){
+:is(#tutorialPanel,#labGuidePanel,#garrisonGuidePanel,#sectionGuidePanel,#caveGuidePanel,#nextIslandPanel){
   position:absolute;left:calc(var(--supplies) + 30px);top:10px;width:min(35%,456px);padding:11px 14px;
   background:rgba(7,22,38,.96);border:1px solid var(--ui-line);border-left:4px solid var(--ui-gold);
   color:var(--ui-text);font-size:clamp(15px,1.86vmin,19px);line-height:1.55;pointer-events:none;
   box-shadow:3px 3px 0 rgba(2,10,18,.4);z-index:18}
 .tutorialHead{display:flex;align-items:center;flex-wrap:wrap;gap:4px 7px;color:var(--ui-brass);font-size:1.08em;font-weight:700;margin-bottom:5px}
-#tutorialStep,#garrisonGuideStep,#labGuideStep,#sectionGuideClose{margin-left:auto;font-variant-numeric:tabular-nums}
+#tutorialStep,#garrisonGuideStep,#labGuideStep,#sectionGuideClose,#caveGuideClose{margin-left:auto;font-variant-numeric:tabular-nums}
 .tutorialHead button,#nextIslandPanel button{pointer-events:auto;min-height:32px;padding:2px 9px;font-size:14px}
 #tutorialProgress,#labGuideProgress{color:var(--ui-brass);font-size:.93em;margin-top:4px;font-variant-numeric:tabular-nums}
 .garrison-view #dockPanel,.garrison-view #mBackdrop{visibility:hidden}
-.mobile-ui :is(#tutorialPanel,#labGuidePanel,#garrisonGuidePanel,#sectionGuidePanel,#nextIslandPanel){
+.mobile-ui :is(#tutorialPanel,#labGuidePanel,#garrisonGuidePanel,#sectionGuidePanel,#caveGuidePanel,#nextIslandPanel){
   position:fixed;left:calc(max(6px,env(safe-area-inset-left)) + var(--supplies) + 8px);top:max(5px,env(safe-area-inset-top));
   width:min(400px,100vw - var(--supplies) - 110px - env(safe-area-inset-left) - env(safe-area-inset-right));
   font-size:14px;line-height:1.4;z-index:65;padding:7px 8px}
@@ -557,6 +557,15 @@ body:not(.mobile-ui) #expandMap{grid-row:1;justify-self:center;width:80px;margin
 .mobile-ui .tutorialHead button,.mobile-ui #nextIslandPanel button{font-size:13px;min-height:32px;padding:2px 5px}
 .mobile-ui #nextIslandPanel button{flex:1 0 100%}
 .mobile-ui #nextIslandPanel .btnRow{flex-wrap:wrap}
+#caveGuidePanel{left:auto;right:20%}
+#caveGuidePanel b{color:var(--ui-brass)}
+#caveGuidePanel.lower{top:auto;bottom:60px}
+.mobile-ui #caveGuidePanel{left:auto;right:100px;width:min(390px,100vw - 250px)}
+.mobile-ui #caveGuideClose{min-height:44px;padding-inline:10px}
+@media (orientation:portrait){
+  .mobile-ui #caveGuidePanel{right:6px;width:min(410px,100vw - var(--supplies) - 20px);top:calc(158px + env(safe-area-inset-top))}
+  .mobile-ui #caveGuidePanel.lower{top:auto;bottom:128px;width:min(410px,100vw - 12px)}
+}
 /* 只移动轮廓，按钮尺寸和触屏命中区域保持不变。 */
 :is(.tutorialFocus,.garrisonFocus){
   outline:3px solid #ffd45c;outline-offset:1px;
@@ -1023,6 +1032,12 @@ body.observing #stage > :not(#game){visibility:hidden!important}
     <aside id="sectionGuidePanel" hidden>
       <div class="tutorialHead"><span id="sectionGuideHeading"></span><button id="sectionGuideClose">知道了</button></div>
       <div id="sectionGuideText" aria-live="polite"></div>
+    </aside>
+    <aside id="caveGuidePanel" hidden aria-labelledby="caveGuideHeading">
+      <div class="tutorialHead"><span id="caveGuideHeading"></span><button id="caveGuideClose">知道了</button></div>
+      <div>点洞口上方的图标，选择队伍。</div>
+      <div><b>火把</b> · 探索洞穴，通关获奖励并标为已探索。失败后需等冷却。</div>
+      <div><b>刀盾</b> · 挑战守卫，星级表示难度。击败后封印，不能再挑战。</div>
     </aside>
     <div id="garrisonGuidePanel" style="display:none">
       <div class="tutorialHead">驻守引导 <span id="garrisonGuideStep"></span><button id="garrisonGuideSkip">跳过</button></div>
@@ -4779,6 +4794,7 @@ const state = {
   housing: {legacy: 0, growthT: 0},
   tech: {researched: {}, active: null, progress: 0},
   sectionGuides: {seen:[], pending:[]},
+  caveGuideSeen: false,
   announcements: {acts:[], omenDay:0, pending:[]},
   garrisonGuide: {started:false, productionSeen:false, done:false, skipped:false},
   nextIslandGuide: {target:null, seen:[]},
@@ -4880,6 +4896,7 @@ function save(){
       tutorial: {version: 5, step: tutorial.step, done: tutorial.done, skipped: tutorial.skipped,
         target: tutorial.target, gathered: tutorial.gathered}, storySeen: story.seen,
       sectionGuides: state.sectionGuides,
+      caveGuideSeen: state.caveGuideSeen,
       announcements: trimAnnouncements(),
       garrisonGuide: state.garrisonGuide,
       nextIslandGuide: state.nextIslandGuide,
@@ -5154,6 +5171,8 @@ function load(){
     if(state.nextIslandGuide.target!==null)islands[next.target].known=true;
     restoreAnnouncements(d.announcements);
     restoreSectionGuides(d.sectionGuides);
+    state.caveGuideSeen=d.caveGuideSeen===true;
+    $('caveGuidePanel').hidden=true;
     restoreSeaTrail(d.seaTrail);
     restoreSealVisit(d.sealVisit);
   }catch(e){console.error('存档恢复中断',e)}
@@ -21843,6 +21862,32 @@ function dismissSectionGuide(){
   $('sectionGuidePanel').hidden=true;
 }
 $('sectionGuideClose').onclick=dismissSectionGuide;
+$('caveGuideClose').onclick=()=>{
+  $('caveGuidePanel').hidden=true;
+  state.caveGuideSeen=true;
+  save();
+};
+function showCaveGuide(){
+  const panel=$('caveGuidePanel'),o=state.docked;
+  const heading='本岛 · '+[o.cave && '火把',o.guardian && '刀盾'].filter(Boolean).join('与');
+  if($('caveGuideHeading').textContent!==heading)$('caveGuideHeading').textContent=heading;
+  panel.hidden=false;
+  // 镜头平移或缩放后也要留出洞口、星级和船身的位置。
+  const stage=$('game').getBoundingClientRect();
+  const x=stage.left+(boat.x-cam.x)*stage.width/viewW(),y=stage.top+(boat.y-cam.y)*stage.height/viewH();
+  const icons=Array.from($('caveActionsLayer').children).filter(b=>!b.hidden).map(b=>b.getBoundingClientRect());
+  const dock=$('dockPanel').getBoundingClientRect();
+  if(icons.every(i=>i.right<=dock.right && i.top>=dock.top && i.bottom<=dock.bottom)){
+    panel.hidden=true;
+    return;
+  }
+  const intersects=r=>icons.some(i=>i.right>r.left && i.left<r.right && i.bottom>r.top && i.top-14<r.bottom) ||
+    (x>r.left-40 && x<r.right+40 && y>r.top-40 && y<r.bottom+40);
+  if(intersects(panel.getBoundingClientRect())){
+    panel.classList.toggle('lower');
+    if(intersects(panel.getBoundingClientRect()))panel.hidden=true;
+  }
+}
 function guideBlocked(){
   return !story.seen || over || boarding || caveRun || observation || buildingMove || captainNameModalOpen ||
     ev.active || pirates.some(p=>!p.retreat) || monster?.state==='active' || bossFight() ||
@@ -21872,6 +21917,9 @@ function guideTurn(){
   }
   if(garrisonGuidePending())return 'garrison';
   if(lab)return 'lab';
+  if(!state.caveGuideSeen && state.docked && state.docked===caveActionIsland && !rally.active &&
+     !menu && !garrisonView && !eventScene && !$('banner').offsetWidth && !(mobileMode && dockOpen) &&
+     $('caveActionsLayer').querySelector('button:not([hidden])'))return 'cave';
   return null;
 }
 function scheduleGuides(dt){
@@ -21890,6 +21938,8 @@ function scheduleGuides(dt){
   if(turn!=='garrison' && $('garrisonGuidePanel').style.display==='block')hideGarrisonGuide();
   if(turn!=='lab')$('labGuidePanel').style.display='none';
   if(turn!=='next')nextIslandPanel.hidden=true;
+  if(turn==='cave')showCaveGuide();
+  else $('caveGuidePanel').hidden=true;
   $('help').hidden=turn!=='tutorial'||mobileMode||mobileModalOpen()||guideMenuOpen();
   if(turn==='title')updateCenterTitle(dt);
   else titleLayer.hidden=true;

@@ -20,7 +20,8 @@ module.exports=async({p,width,run,shot})=>{
       await focusEntrance(p,'#'+id,scale);
       await p.waitForFunction(id=>{
         // 刚收起停靠面板时首幕报幕可能还没显示，等它真正结束再检查命中区。
-        if(!state.announcements.acts.includes(evAct()) || showingTitle)return false;
+        if(!state.announcements.acts.includes(evAct()) || state.announcements.pending.length ||
+           showingTitle || !$('announcementLayer').hidden)return false;
         const b=$(id),r=b.getBoundingClientRect();
         return b.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
       },id);

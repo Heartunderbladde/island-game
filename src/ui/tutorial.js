@@ -521,6 +521,32 @@ function dismissSectionGuide(){
   $('sectionGuidePanel').hidden=true;
 }
 $('sectionGuideClose').onclick=dismissSectionGuide;
+$('caveGuideClose').onclick=()=>{
+  $('caveGuidePanel').hidden=true;
+  state.caveGuideSeen=true;
+  save();
+};
+function showCaveGuide(){
+  const panel=$('caveGuidePanel'),o=state.docked;
+  const heading='本岛 · '+[o.cave && '火把',o.guardian && '刀盾'].filter(Boolean).join('与');
+  if($('caveGuideHeading').textContent!==heading)$('caveGuideHeading').textContent=heading;
+  panel.hidden=false;
+  // 镜头平移或缩放后也要留出洞口、星级和船身的位置。
+  const stage=$('game').getBoundingClientRect();
+  const x=stage.left+(boat.x-cam.x)*stage.width/viewW(),y=stage.top+(boat.y-cam.y)*stage.height/viewH();
+  const icons=Array.from($('caveActionsLayer').children).filter(b=>!b.hidden).map(b=>b.getBoundingClientRect());
+  const dock=$('dockPanel').getBoundingClientRect();
+  if(icons.every(i=>i.right<=dock.right && i.top>=dock.top && i.bottom<=dock.bottom)){
+    panel.hidden=true;
+    return;
+  }
+  const intersects=r=>icons.some(i=>i.right>r.left && i.left<r.right && i.bottom>r.top && i.top-14<r.bottom) ||
+    (x>r.left-40 && x<r.right+40 && y>r.top-40 && y<r.bottom+40);
+  if(intersects(panel.getBoundingClientRect())){
+    panel.classList.toggle('lower');
+    if(intersects(panel.getBoundingClientRect()))panel.hidden=true;
+  }
+}
 function guideBlocked(){
   return !story.seen || over || boarding || caveRun || observation || buildingMove || captainNameModalOpen ||
     ev.active || pirates.some(p=>!p.retreat) || monster?.state==='active' || bossFight() ||
@@ -550,6 +576,9 @@ function guideTurn(){
   }
   if(garrisonGuidePending())return 'garrison';
   if(lab)return 'lab';
+  if(!state.caveGuideSeen && state.docked && state.docked===caveActionIsland && !rally.active &&
+     !menu && !garrisonView && !eventScene && !$('banner').offsetWidth && !(mobileMode && dockOpen) &&
+     $('caveActionsLayer').querySelector('button:not([hidden])'))return 'cave';
   return null;
 }
 function scheduleGuides(dt){
@@ -568,6 +597,8 @@ function scheduleGuides(dt){
   if(turn!=='garrison' && $('garrisonGuidePanel').style.display==='block')hideGarrisonGuide();
   if(turn!=='lab')$('labGuidePanel').style.display='none';
   if(turn!=='next')nextIslandPanel.hidden=true;
+  if(turn==='cave')showCaveGuide();
+  else $('caveGuidePanel').hidden=true;
   $('help').hidden=turn!=='tutorial'||mobileMode||mobileModalOpen()||guideMenuOpen();
   if(turn==='title')updateCenterTitle(dt);
   else titleLayer.hidden=true;

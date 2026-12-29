@@ -65,6 +65,7 @@ function save(){
       tutorial: {version: 5, step: tutorial.step, done: tutorial.done, skipped: tutorial.skipped,
         target: tutorial.target, gathered: tutorial.gathered}, storySeen: story.seen,
       sectionGuides: state.sectionGuides,
+      caveGuideSeen: state.caveGuideSeen,
       announcements: trimAnnouncements(),
       garrisonGuide: state.garrisonGuide,
       nextIslandGuide: state.nextIslandGuide,
@@ -339,6 +340,8 @@ function load(){
     if(state.nextIslandGuide.target!==null)islands[next.target].known=true;
     restoreAnnouncements(d.announcements);
     restoreSectionGuides(d.sectionGuides);
+    state.caveGuideSeen=d.caveGuideSeen===true;
+    $('caveGuidePanel').hidden=true;
     restoreSeaTrail(d.seaTrail);
     restoreSealVisit(d.sealVisit);
   }catch(e){console.error('存档恢复中断',e)}

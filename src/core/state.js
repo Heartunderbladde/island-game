@@ -18,6 +18,7 @@ const state = {
   housing: {legacy: 0, growthT: 0},
   tech: {researched: {}, active: null, progress: 0},
   sectionGuides: {seen:[], pending:[]},
+  caveGuideSeen: false,
   announcements: {acts:[], omenDay:0, pending:[]},
   garrisonGuide: {started:false, productionSeen:false, done:false, skipped:false},
   nextIslandGuide: {target:null, seen:[]},
