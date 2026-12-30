@@ -360,12 +360,16 @@ function load(){
     }
     if(landmasses.some(o => insideIsland(o, boat.x, boat.y))) collideIslands(boat, 20);
     const next=d.nextIslandGuide;
-    const validIndex=i=>Number.isInteger(i)&&!!islands[i];
-    state.nextIslandGuide={
-      target:validIndex(next?.target)?next.target:null,
-      seen:Array.isArray(next?.seen)?[...new Set(next.seen.filter(validIndex))]:[]
-    };
-    if(state.nextIslandGuide.target!==null)islands[next.target].known=true;
+    const validIndex=i=>Number.isInteger(i)&&safeGuideIsland(islands[i]);
+    const target=validIndex(next?.target)?next.target:null;
+    const seen=Array.isArray(next?.seen)?[...new Set(next.seen.filter(validIndex))]:[];
+    // 旧版 seen 只记出发地，恢复时也补记已指引但尚未停靠的目标。
+    const from=validIndex(next?.from)?next.from:next?.from===undefined?seen.at(-1)??null:null;
+    state.nextIslandGuide={target,from,seen};
+    if(target!==null){
+      rememberGuideIsland(islands[target]);
+      islands[target].known=true;
+    }
     restoreAnnouncements(d.announcements);
     restoreSectionGuides(d.sectionGuides);
     // 旧档已有的道具视为已了解。新档在战斗中入库的道具仍按原顺序等候展示。

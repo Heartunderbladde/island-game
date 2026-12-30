@@ -408,11 +408,32 @@ $('tutorialSkip').onclick=()=>finishTutorial(true);
 function nextIslandTarget(){
   return islands[state.nextIslandGuide.target] || null;
 }
-function nearestExplorableIsland(from){
-  const others=islands.filter(o=>o!==from);
+function safeGuideIsland(o){
+  return !!o && !o.antarctica && !o.pirateBase && !o.guardian && !o.boss && !o.fort;
+}
+function rememberGuideIsland(o){
+  const g=state.nextIslandGuide,i=islands.indexOf(o);
+  if(i>=0 && safeGuideIsland(o) && !g.seen.includes(i))g.seen.push(i);
+}
+// 资源生成也调用此函数，不传排除表时不读取玩家的航程。
+function nearestExplorableIsland(from,exclude=[]){
+  const others=islands.filter((o,i)=>o!==from && safeGuideIsland(o) && !exclude.includes(i));
   const dist=o=>Math.hypot(o.x-from.x,o.y-from.y);
   others.sort((a,b)=>dist(a)-dist(b));
-  return others.find(o=>!o.pirateBase&&!o.guardian&&!o.boss&&!o.fort)||others[0];
+  return others[0];
+}
+function chooseGuideIsland(here){
+  const g=state.nextIslandGuide;
+  const next=nearestExplorableIsland(here,g.seen);
+  if(next)return next;
+  // 走完全轮才清空，首段避开刚驶来的岛和手动改道前最后指过的岛。
+  const last=g.seen.findLast(i=>islands[i]!==here);
+  const first=nearestExplorableIsland(here,[g.from,last]) || nearestExplorableIsland(here,[last]);
+  if(first){
+    g.seen=[];
+    rememberGuideIsland(here);
+  }
+  return first;
 }
 const nextIslandPanel=document.createElement('aside');
 nextIslandPanel.id='nextIslandPanel';
@@ -438,6 +459,7 @@ $('nextIslandClose').onclick=()=>{
 };
 function updateNextIslandGuide(){
   const g=state.nextIslandGuide,here=state.docked;
+  if(here)rememberGuideIsland(here);
   if(here && here===nextIslandTarget()){
     g.target=null;
     save();
@@ -446,12 +468,13 @@ function updateNextIslandGuide(){
   // 已领到的航程先走完。途中解锁的教程不能在接舷结束后抢走面板。
   const ready=canUseMap()&&!tutorial.active&&!tutorialFadeT&&
     (g.target!==null||(!labGuidePending()&&!garrisonGuidePending()));
-  if(ready && here && !here.antarctica && !rally.active && g.target===null && !g.seen.includes(islands.indexOf(here)) &&
+  if(ready && here && !here.antarctica && !rally.active && g.target===null && g.from!==islands.indexOf(here) &&
     ['wood','stone','fiber','food','water'].every(k=>(here.res[k]??0)===0)){
-    const o=nearestExplorableIsland(here);
+    const o=chooseGuideIsland(here);
     if(o){
-      g.seen.push(islands.indexOf(here));
+      g.from=islands.indexOf(here);
       g.target=islands.indexOf(o);
+      rememberGuideIsland(o);
       o.known=true;
       save();
     }

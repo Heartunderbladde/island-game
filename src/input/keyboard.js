@@ -49,6 +49,11 @@ addEventListener('keydown', e => {
     return;
   }
   if(caveRun || boarding){
+    // 保留手动接管意图，接舷期间航路本身仍保持冻结。
+    if(autoNav && boarding && !boarding.cave && !caveRun &&
+       ['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)){
+      boarding.cancelRoute=true;
+    }
     if(e.code==='Digit1'){e.preventDefault();if(!e.repeat && (caveRun || boarding.cave))useMedkit()}
     if(e.code==='Escape') e.preventDefault();
     return;

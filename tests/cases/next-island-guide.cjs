@@ -79,7 +79,7 @@ module.exports=async({p,width,dock,run,shot})=>{
   await tap('#nextIslandClose');
   await run(()=>{
     updateNextIslandGuide();
-    check(!nextIslandTarget()&&state.nextIslandGuide.seen.length===2,'no repeat after dismiss');
+    check(!nextIslandTarget()&&state.nextIslandGuide.seen.length===3,'two legs include the dismissed destination');
     save();
     const data=JSON.parse(localStorage.getItem(SAVE_KEY));
     delete data.nextIslandGuide;suppressSave=true;localStorage.setItem(SAVE_KEY,JSON.stringify(data));

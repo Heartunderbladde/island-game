@@ -193,6 +193,7 @@ function endBoarding(win){
     p.retreat = true;
   }
   p.boarding = false;
+  if(boarding.cancelRoute)cancelAutoNav(true);
   boarding = null;
   save();
 }

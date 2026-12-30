@@ -22,7 +22,7 @@ const state = {
   caveGuideSeen: false,
   announcements: {acts:[], omenDay:0, pending:[]},
   garrisonGuide: {started:false, productionSeen:false, done:false, skipped:false},
-  nextIslandGuide: {target:null, seen:[]},
+  nextIslandGuide: {target:null, from:null, seen:[]},
   labGuide: {unlocked: false, active: false, done: false, skipped: false, step: 0, houseUpgraded: false},
   roles: {},
   healFoodRemainder: 0, // 已回血、尚不足一份的食物用量
