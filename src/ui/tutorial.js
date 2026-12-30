@@ -490,6 +490,13 @@ function drawNextIslandRoute(){
 // 教程、场景讲解和一次性通知共用显示位置。长任务仍按原条件推进，
 // 只在实际展示时标记一次性提示，面板和战斗不消耗等待时间。
 let sectionGuide=null;
+const sectionHints={
+  tech:['蓝图 · T','新科技已揭示。按 T 或点「功能栏 → 蓝图」，查看研究条件和所需材料。'],
+  gear:['装备 · G','获得了装备。按 G 或点「功能栏 → 装备」，选择船员或船只，为其配装。'],
+  medkit:['💊 药包 · 1','按 1 或点「功能栏 → 药包」，消耗 1 个，立即治疗全员。洞穴中只治疗存活的队员。'],
+  keg:['💣 炸药 · 2','按 2 或点「功能栏 → 炸药」，消耗 1 个，对船附近的敌人各造成 3 点伤害。'],
+  fixkit:['🔧 修理包 · 3','船体漏水时按 3 或点「功能栏 → 堵漏」。优先消耗 1 个修理包，没有修理包时才用木材。']
+};
 function sectionUnlocked(kind){
   if(kind==='tech')return Object.keys(TECHS).some(technologyVisible);
   return state.gear.length>0 || state.shipGear.length>0 ||
@@ -499,8 +506,9 @@ function sectionUnlocked(kind){
 function restoreSectionGuides(data){
   sectionGuide=null;
   $('sectionGuidePanel').hidden=true;
-  const kinds=['tech','gear'];
-  const seen=kinds.filter(k=>data ? Array.isArray(data.seen)&&data.seen.includes(k) : sectionUnlocked(k));
+  const kinds=Object.keys(sectionHints);
+  const seen=kinds.filter(k=>data ? Array.isArray(data.seen)&&data.seen.includes(k) :
+    !(k in state.items) && sectionUnlocked(k));
   const pending=Array.isArray(data?.pending)?[...new Set(data.pending.filter(k=>kinds.includes(k)&&!seen.includes(k)))]:[];
   state.sectionGuides={seen,pending};
   $('help').hidden=!tutorial.active;
@@ -583,6 +591,10 @@ function guideTurn(){
 }
 function scheduleGuides(dt){
   const q=state.sectionGuides;
+  // 等候期间用完或丢弃的道具不弹提示，下次实际入库仍可引导。
+  if(!boarding && !caveRun && q.pending.length){
+    for(let i=q.pending.length-1;i>=0;i--)if(state.items[q.pending[i]]===0)q.pending.splice(i,1);
+  }
   if(!boarding && !caveRun)for(const kind of ['tech','gear']){
     if(!q.seen.includes(kind)&&!q.pending.includes(kind)&&sectionUnlocked(kind))queueSectionGuide(kind);
     if(kind==='gear'?gearOpen:techOpen){
@@ -608,10 +620,9 @@ function scheduleGuides(dt){
   if(!sectionGuide){
     const kind=q.pending[0];
     sectionGuide={kind,left:9};
-    $('sectionGuideHeading').textContent=kind==='tech'?'蓝图 · T':'装备 · G';
-    $('sectionGuideText').textContent=kind==='tech'?
-      '新科技已揭示。按 T 或点「功能栏 → 蓝图」，查看研究条件和所需材料。':
-      '获得了装备。按 G 或点「功能栏 → 装备」，选择船员或船只，为其配装。';
+    const [heading,description]=sectionHints[kind];
+    $('sectionGuideHeading').textContent=heading;
+    $('sectionGuideText').textContent=description;
     markSectionSeen(kind);
   }
   sectionGuide.left-=dt;

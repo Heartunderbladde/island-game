@@ -115,8 +115,10 @@ function produceBuilding(o,type){
     const stock=productionInventory(o);
     for(const k in d.inputs) stock[k]-=d.inputs[k];
   }
-  if(d.item)state.items[d.item]+=amount;
-  else creditIsland(o,d.res,amount);
+  if(d.item){
+    state.items[d.item]+=amount;
+    queueSectionGuide(d.item);
+  }else creditIsland(o,d.res,amount);
   return true;
 }
 function buildingDesc(type,level=1){

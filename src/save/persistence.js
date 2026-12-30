@@ -368,6 +368,11 @@ function load(){
     if(state.nextIslandGuide.target!==null)islands[next.target].known=true;
     restoreAnnouncements(d.announcements);
     restoreSectionGuides(d.sectionGuides);
+    // 旧档已有的道具视为已了解。新档在战斗中入库的道具仍按原顺序等候展示。
+    const guides=state.sectionGuides;
+    for(const k of Object.keys(state.items)){
+      if(state.items[k]>0 && !guides.pending.includes(k) && !guides.seen.includes(k))guides.seen.push(k);
+    }
     state.caveGuideSeen=d.caveGuideSeen===true;
     $('caveGuidePanel').hidden=true;
     restoreSeaTrail(d.seaTrail);

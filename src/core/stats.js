@@ -155,6 +155,7 @@ function addItem(kind){
     return false;
   }
   state.items[kind]++;
+  queueSectionGuide(kind);
   return true;
 }
 
