@@ -17,6 +17,7 @@ function loop(ts){
   if(over){resetPenguinSail();sealVisit=null}
   if(over||caveRun||boarding){sealButton.hidden=true;sealButton.style.display="none"}
   if(over){
+    if(monster?.submergeT) monster.submergeT=0;
     eventScene=null;
     document.body.classList.remove('event-scene');
     SFX.bossMusic(false);

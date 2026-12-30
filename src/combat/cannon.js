@@ -1,4 +1,5 @@
 function monsterInSight(m,x,y){
+  if(m.submergeT)return false;
   const body=monsterBody(m);
   return Math.hypot(m.x-x,m.y+body.cy-y)<body.r;
 }
@@ -15,7 +16,7 @@ function updateCannonballs(dt){
     if(hitTutorialBuoy(ball.x,ball.y)){ cannonballs.splice(i,1); continue; }
     let hit = null, hitIsland = null;
     for(const p of pirates){if(p.hp>0&&Math.hypot(p.x-ball.x,p.y-ball.y)<8){hit=p;break}}
-    if(!hit&&monster&&monster.state==='active'&&monsterInSight(monster,ball.x,ball.y))hit=monster;
+    if(!hit&&seaMonsterTargetable(monster)&&monsterInSight(monster,ball.x,ball.y))hit=monster;
     if(!hit){
       for(const o of islands){
         for(const b of o.beasts){if(b.hp>0&&Math.hypot(b.x-ball.x,b.y-ball.y)<6){hit=b;hitIsland=o;break}}

@@ -53,7 +53,7 @@ function useKeg(){
     if(Math.hypot(p.x-boat.x, p.y-boat.y) < 70){ strike(p,'hull');
       if(p.hp <= 0) sinkPirate(p); }
   }
-  if(monster && monster.state === 'active' && Math.hypot(monster.x-boat.x, monster.y-boat.y) < 80){
+  if(seaMonsterTargetable(monster) && Math.hypot(monster.x-boat.x, monster.y-boat.y) < 80){
     strike(monster,'sea');
     if(monster.hp <= 0) killMonster();
   }

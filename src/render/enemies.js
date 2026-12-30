@@ -94,6 +94,7 @@ function drawPirate(p, t){
 // 预警和释放使用战斗时钟。近战可与范围技重合，单独保留咬合帧。
 const monsterActions=new WeakMap();
 const monsterWarnTime={
+  submerge:LEVIATHAN_SUBMERGE.warn,
   tentacleGrab:1.5,charge:1.25,shockRings:1.2,vortex:1,waveLine:1.5,waterJets:1.2,
   dash:.8,coil:1,undertow:1.1,slamGround:1.3,abyssRing:1.4,abyssJets:1.4
 };
@@ -289,8 +290,53 @@ function monsterHealth(m,x,y,color,label){
 function seaMonsterFacing(m){
   return (m.charge?.dx??((m.state==='leash'?m.homeX:m.dash?.x??m.target?.x??boat.x)-m.x))<0?-1:1;
 }
+function drawSubmergeShadow(m,x,y){
+  const warning=m.submergeT<=LEVIATHAN_SUBMERGE.warn;
+  const px=tideBrush(ctx,false);
+  ctx.save();
+  ctx.fillStyle='rgba(4,26,48,.64)';ell(x,y,19,13);
+  ctx.fillStyle=warning?'rgba(255,143,143,.26)':'rgba(143,211,255,.18)';
+  ell(x,y,13,8);
+  const color=warning?'#ffc857':'#8fd3ff';
+  ctx.strokeStyle=color;ctx.lineWidth=1.5;
+  ctx.beginPath();ctx.ellipse(x,y,19,13,0,0,Math.PI*2);ctx.stroke();
+  const a=Math.atan2(boat.y-m.y,boat.x-m.x);
+  const drift=sealMotion.matches?0:Math.round(2*Math.sin(m.submergeT*6));
+  for(const side of [-1,1]){
+    px(color,x+side*14-3,y+side*(6+drift),6);
+    px('#edf6ff',x+side*17-1,y+side*(4+drift),3);
+    if(!warning){
+      const u=x-22*Math.cos(a)+side*5*Math.sin(a),v=y-16*Math.sin(a)-side*5*Math.cos(a);
+      px(color,u-2,v+drift,4);
+      px('#edf6ff',u-4*Math.cos(a),v-4*Math.sin(a)+drift,2);
+    }
+  }
+  ctx.restore();
+}
+// 船会盖住正下方的阴影，危险圈和提示始终画在船上方。
+function drawSubmergeWarning(m){
+  const x=Math.round(m.x-cam.x),y=Math.round(m.y-cam.y);
+  const {radius,warn}=LEVIATHAN_SUBMERGE;
+  const gap=radius+3+(sealMotion.matches?0:Math.round(10*m.submergeT/warn));
+  const px=tideBrush(ctx,false);
+  ctx.save();
+  ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);
+  ctx.fillStyle='rgba(255,91,76,.32)';ctx.fill();
+  ctx.lineWidth=3;ctx.strokeStyle='#071626';ctx.stroke();
+  ctx.lineWidth=1.5;ctx.strokeStyle='#ff8f8f';ctx.stroke();
+  for(const side of [-1,1])for(let i=-3;i<=3;i++){
+    const dx=side*(gap+Math.abs(i));
+    px('#071626',x+dx-2,y+i,5);
+    px('#ffc857',x+dx-1,y+i,3);
+  }
+  // 竖屏时画布按宽度缩小，在船长名牌下方保留可读的警告。
+  const narrow=mobileMode && innerWidth<VW;
+  worldLabel('！快躲开',x,narrow?y+39:y-17,'#ffc857',narrow?15:8);
+  ctx.restore();
+}
 function drawMonster(m,t){
   const body=monsterBody(m),x=Math.round(m.x-cam.x),y=Math.round(m.y-cam.y);
+  if(m.submergeT){ drawSubmergeShadow(m,x,y); return; }
   const p=monsterPose(m,t),warn=m.state==='warn',home=m.state==='leash';
   ctx.save();ctx.translate(x,y);ctx.scale(seaMonsterFacing(m),1);ctx.imageSmoothingEnabled=false;
   ctx.fillStyle='rgba(4,26,48,.48)';ell(0,4,body.w/2,body.r*.47);

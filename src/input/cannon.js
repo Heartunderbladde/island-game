@@ -78,7 +78,7 @@ function fireCannon(){
       if(o.boss&&o.boss.hp>0)cands.push(o.boss);
     }
     for(const p of pirates) if(p.hp > 0) cands.push(p);
-    if(monster && monster.state === 'active') cands.push(monster);
+    if(seaMonsterTargetable(monster)) cands.push(monster);
     for(const f of cands){
       const d = Math.hypot(f.x-boat.x, f.y-boat.y);
       if(d < best){ best = d; foe = f; }

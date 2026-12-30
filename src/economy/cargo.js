@@ -177,13 +177,14 @@ function nearestShipTarget(s){
     const d = Math.hypot(p.x-s.x, p.y-s.y);
     if(d < bd){ bd = d; best = p; }
   }
-  if(monster && monster.state === 'active'){
+  if(seaMonsterTargetable(monster)){
     const d = Math.hypot(monster.x-s.x, monster.y-s.y);
     if(d < bd){ best = monster; }
   }
   return best;
 }
 function fireShipShell(s, t){
+  if(t.submergeT) return;
   s.fireT = 1.8;
   const a = Math.atan2(t.y-s.y, t.x-s.x);
   shipballs.push({x: s.x + Math.cos(a)*8, y: s.y + Math.sin(a)*8,
@@ -195,7 +196,7 @@ function fireShipShell(s, t){
 function updateShipBalls(dt){
   for(let i=shipballs.length-1; i>=0; i--){
     const b = shipballs[i], t = b.target;
-    if(!t || t.hp <= 0 || (t.isPirate && pirates.indexOf(t) < 0) || (t.isMonster && monster !== t)){
+    if(!t || t.hp <= 0 || (t.isPirate && pirates.indexOf(t) < 0) || (t.isMonster && (monster !== t || t.submergeT))){
       shipballs.splice(i, 1); continue;
     }
     const dx = t.x-b.x, dy = t.y-b.y, d = Math.hypot(dx, dy);

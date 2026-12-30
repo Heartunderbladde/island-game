@@ -25,7 +25,12 @@ let roamingBossReadyDay = 4;
 // 巢穴位置固定；若某张旧地图恰好在这里生成了岛，只沿最近岸线向外推，不消耗随机数
 for(const l of bossLairs) collideIslands(l, 90);
 function trophyCount(){ return MONSTER_TYPES.filter(m => state.trophies[m.id]).length; }
+// 潜入仍算交战，导航、事件和领地判定继续使用 active。
+function seaMonsterTargetable(m){
+  return m?.state === 'active' && !m.submergeT;
+}
 function monsterHitDamage(m, dmg, fromCargo){
+  if(m.submergeT) return 0;
   let dealt = dmg;
   if(m.boss && fromCargo) dealt *= 0.45;
   if(m.boss && m.shellT > 0) dealt *= hasTech('ballistics')?0.75:0.45;
@@ -96,15 +101,55 @@ function spawnRoamingBoss(onlyUncollected){
   return true;
 }
 // ================= 海怪技能（v3.5） =================
+const LEVIATHAN_SUBMERGE = {chase:4, warn:.5, speed:1.15, radius:8, damage:10, cd:22};
 const MONSTER_SKILLS = {
   kraken:    ['tentacleGrab', 'shockRings', 'vortex', 'inkFan'],
-  leviathan: ['charge', 'storm', 'waveLine', 'waterJets'],
+  leviathan: ['charge', 'storm', 'waveLine', 'waterJets', 'submerge'],
   serpent:   ['charge', 'dash', 'coil', 'venom'],
   crab:      ['charge', 'shell', 'shockRings', 'undertow']
 };
 function monsterSkillCd(id){
+  if(id === 'submerge') return LEVIATHAN_SUBMERGE.cd;
   return {tentacleGrab: 17, charge: 10, shockRings: 9, vortex: 13, inkFan: 8, storm: 18, waveLine: 10, waterJets: 9,
     dash: 8, coil: 14, venom: 9, shell: 16, undertow: 13}[id] || 10;
+}
+function initialMonsterSkills(m){
+  return MONSTER_SKILLS[m.type.id].map((id,i) => ({id, ready:2.5+i*2}));
+}
+function submergeTargetValid(m){
+  return m.state === 'active' && m.target === boat && monsterTargetValid(boat) &&
+    boat.hp > 0 && !over && m.hp > 0 && !bossLeftTerritory(m, boat);
+}
+function updateSubmerge(m,dt){
+  const {warn,speed,radius,damage} = LEVIATHAN_SUBMERGE;
+  const left = m.submergeT;
+  m.submergeT = Math.max(0, left-dt);
+  // 跨过预警边界的帧只移动到追踪结束的时刻。最后半秒定点，给船留出驶离时间。
+  if(left > warn){
+    const dx = boat.x-m.x, dy = boat.y-m.y, d = Math.hypot(dx,dy);
+    const step = Math.min(d, m.type.speed*speed*Math.min(dt,left-warn));
+    if(d > 0){
+      m.x += dx/d*step;
+      m.y += dy/d*step;
+    }
+    const r = monsterBody(m).r;
+    collideIslands(m,r);
+    m.x = Math.max(r,Math.min(WORLD_W-r,m.x));
+    m.y = Math.max(r,Math.min(WORLD_H-r,m.y));
+    if(bossLeftTerritory(m,boat)){ startBossLeash(m); return; }
+    if(m.submergeT <= warn+1e-9){
+      m.submergeT = Math.min(m.submergeT,warn);
+      SFX.play('monster');
+    }
+  }
+  if(m.submergeT > 1e-9) return;
+  m.submergeT = 0;
+  m.atkT = Math.max(m.atkT,1);
+  if(!sealMotion.matches) cannonBurst('water',m.x,m.y,{strong:true});
+  SFX.play('splash');
+  if(Math.hypot(boat.x-m.x,boat.y-m.y) <= radius){
+    damageBoat(damage,m.type.name+'·破水',0);
+  }
 }
 function monsterAim(m){
   // 技能瞄准点：锁定的目标（船或货船）
@@ -112,6 +157,20 @@ function monsterAim(m){
   return {x: boat.x, y: boat.y};
 }
 function fireMonsterSkill(m, id){
+  if(m.submergeT) return;
+  if(id === 'submerge'){
+    if(!m.boss || m.type.id !== 'leviathan' || !submergeTargetValid(m) ||
+       m.charge || bossStormT > 0 || bossZones.some(z=>z.owner===m)) return;
+    const skills = m.skills || initialMonsterSkills(m);
+    const skill = skills.find(s=>s.id===id);
+    if(!skill || (m.skills && skill.ready > 0)) return;
+    m.skills = skills;
+    skill.ready = monsterSkillCd(id);
+    m.submergeT = LEVIATHAN_SUBMERGE.chase + LEVIATHAN_SUBMERGE.warn;
+    monsterActions.delete(m);
+    SFX.play('splash');
+    return;
+  }
   if(id==='charge' && m.type.id!=='leviathan' || id==='tentacleGrab' && m.type.id!=='kraken')return;
   const src = m.type.name;
   const enraged = m.hp <= m.maxHp/2;
@@ -179,7 +238,7 @@ function fireMonsterSkill(m, id){
     SFX.play('monster');
   } else if(id === 'waveLine'){
     const ang = Math.atan2(a.y - m.y, a.x - m.x);
-    addZone({type: 'line', x: m.x, y: m.y, a: ang, len: 500, w: 90,
+    addZone({type: 'line', owner:m, x: m.x, y: m.y, a: ang, len: 500, w: 90,
       warn: monsterWarnTime[id], activeT: 0.3, dmg: 14, leak: 0.35,
       src: src + '·巨浪冲撞', color: '140,220,255'});
     floatText(m.x, m.y - monsterBody(m).h/2 - 20, '巨浪冲撞', '#8fd3ff');
@@ -187,13 +246,13 @@ function fireMonsterSkill(m, id){
     const n = enraged ? 4 : 3;
     for(let i = 0; i < n; i++){
       const ang = rnd(0, Math.PI*2), d = i === 0 ? 0 : rnd(20, 70);
-      addZone({type: 'circle', x: a.x + Math.cos(ang)*d, y: a.y + Math.sin(ang)*d,
+      addZone({type: 'circle', owner:m, x: a.x + Math.cos(ang)*d, y: a.y + Math.sin(ang)*d,
         r: 36, warn: monsterWarnTime[id], activeT: 0.25, dmg: 10, leak: 0,
         src: src + '·水柱喷发', color: '140,220,255'});
     }
   } else if(id === 'charge'){
     const ang = Math.atan2(a.y - m.y, a.x - m.x);
-    addZone({type: 'line', x: m.x, y: m.y, a: ang, len: 340, w: 48,
+    addZone({type: 'line', owner:m, x: m.x, y: m.y, a: ang, len: 340, w: 48,
       warn: monsterWarnTime[id], activeT: 0.1, dmg: 0, src: src + '·蓄势冲撞', color: '255,190,90',
       onFire: z => {
         m.charge = {dx: Math.cos(z.a), dy: Math.sin(z.a), t: 1.05, hitBoat: false, hitShips: []};
@@ -241,7 +300,11 @@ function fireMonsterSkill(m, id){
 }
 let coilDpsT = 0, coilAcc = 0;
 function monsterSkills(m, dt){
-  if(m.state !== 'active' || !m.boss) return;
+  if(m.state !== 'active' || !m.boss || m.submergeT) return;
+  if(!m.skills) m.skills = initialMonsterSkills(m);
+  // 独立冷却从出水开始，冲撞时照常计时，狂暴不缩短。
+  const dive = m.skills.find(s=>s.id==='submerge');
+  if(dive) dive.ready = Math.max(0,dive.ready-dt);
   // 通用蓄势冲撞：预警只画路线，生效后才移动与判定；每艘船每次冲撞最多命中一次
   if(m.charge){
     const c = m.charge;
@@ -287,14 +350,11 @@ function monsterSkills(m, dt){
     if(m.dash.t <= 0) m.dash = null;
   }
   if(m.shellT) m.shellT = Math.max(0, m.shellT - dt);
-  if(!m.skills){
-    m.skills = MONSTER_SKILLS[m.type.id].map((id, i) => ({id, ready: 2.5 + i*2}));
-  }
   const enraged = m.hp <= m.maxHp/2;
   for(const sk of m.skills){
-    sk.ready -= dt;
+    if(sk !== dive) sk.ready -= dt;
     if(sk.ready <= 0){
-      sk.ready = monsterSkillCd(sk.id) * (enraged ? 0.8 : 1);
+      if(sk !== dive) sk.ready = monsterSkillCd(sk.id) * (enraged ? 0.8 : 1);
       fireMonsterSkill(m, sk.id);
       break;
     }
@@ -308,6 +368,7 @@ function startBossLeash(m){
   m.target = null;
   m.targetIsBoat = false;
   m.charge = null;
+  m.submergeT = 0;
   m.dash = null;
   m.skills = null;
   m.shellT = 0;
@@ -340,6 +401,8 @@ function updateMonster(dt){
   }
   if(!monster) return;
   const m = monster;
+  const cancelledDive = m.submergeT && !submergeTargetValid(m);
+  if(cancelledDive) m.submergeT = 0;
   tickMonsterAction(m,dt);
   if(m.boss){
     if(m.state === 'leash'){
@@ -393,6 +456,7 @@ function updateMonster(dt){
     return;
   }
   if(bossLeftTerritory(m, t)){ startBossLeash(m); return; }
+  if(cancelledDive) return;
   const dx = t.x-m.x, dy = t.y-m.y, d = Math.hypot(dx, dy);
   if(m.state === 'warn'){
     m.t -= dt;
@@ -410,11 +474,13 @@ function updateMonster(dt){
   m.life -= dt;
   if(m.life <= 0){
     clearBossFx();
-    sinkMonster(m);
+    if(!m.submergeT) sinkMonster(m);
+    m.submergeT = 0;
     monster = null;
     banner('🐙 ' + m.type.name + '放弃了，潜回深海');
     return;
   }
+  if(m.submergeT){ updateSubmerge(m,dt); return; }
   const des = Math.atan2(dy, dx) + 0.5;
   const td = 26;
   const tx = t.x - Math.cos(des)*td, ty = t.y - Math.sin(des)*td;
@@ -434,7 +500,7 @@ function updateMonster(dt){
   }
   collideIslands(m, monsterBody(m).r); // 海怪也不能上岸
   monsterSkills(m, dt);
-  if(!monster)return;
+  if(!monster || m.submergeT)return;
   m.atkT -= dt;
   if(!m.charge && d < 36 && m.atkT <= 0){
     m.atkT = m.boss && m.hp <= m.maxHp/2 ? 1.7 : 2.2;

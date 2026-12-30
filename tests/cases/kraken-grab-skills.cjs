@@ -12,7 +12,7 @@ module.exports=async({run,p,shot})=>{
       return monster;
     };
     const levi=summon('leviathan');
-    check(levi.skills.map(s=>s.id).join()==='charge,storm,waveLine,waterJets','water skills');
+    check(levi.skills.map(s=>s.id).join()==='charge,storm,waveLine,waterJets,submerge','water skills');
     updateZones(1.3);
     check(levi.charge,'leviathan still charges');
     clearBossFx();
