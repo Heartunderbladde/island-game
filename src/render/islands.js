@@ -180,7 +180,7 @@ function drawIslandOccupants(o,t){
     if(px < -20 || px > viewW()+20 || py < -20 || py > viewH()+20) continue;
     const bob = Math.round(Math.sin(t*2.5 + (pk.phase || 0)) * 1);
     ctx.fillStyle = 'rgba(0,0,0,0.18)'; ell(px, py+3, 5, 2);
-    if(pk.kind === 'meat'){
+    if(animalFoodPickup(pk)){
       ctx.fillStyle = '#e05a4a'; ctx.fillRect(px-2, py-2+bob, 5, 3);
       ctx.fillStyle = '#ff8a6a'; ctx.fillRect(px-1, py-2+bob, 2, 1);
       ctx.fillStyle = '#f0e0c8'; ctx.fillRect(px+2, py-3+bob, 1, 1);

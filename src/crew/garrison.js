@@ -130,14 +130,15 @@ function patrolIsland(o,g,dt){
   }
 }
 // 每帧先为主船员保留目标，再按巡逻员顺序分配。掉落被取走或岗位改变即释放。
-function patrolMeat(o,g,meat,dt){
+function patrolMeat(o,g,meat,dt,claimed){
+  g.patrolTime=(g.patrolTime||0)+dt;
   if(!meat.length && !g.meatTarget)return false;
   let pk=g.meatTarget;
   if(!meat.includes(pk)){
     pk=null;
     let best=Infinity;
     for(const p of meat){
-      if(g.unreachableMeat?.has(p) || !insideIsland(o,p.x,p.y))continue;
+      if(claimed?.has(p) || g.meatRetry?.get(p)>g.patrolTime || !insideIsland(o,p.x,p.y))continue;
       const d=Math.hypot(p.x-g.x,p.y-g.y);
       if(d<best){pk=p;best=d}
     }
@@ -151,7 +152,8 @@ function patrolMeat(o,g,meat,dt){
   const arrived=walkGarrison(o,g,pk,26,dt);
   if(g.crossing || !insideIsland(o,g.x,g.y) || g.stuckT>.5){
     g.x=x;g.y=y;
-    (g.unreachableMeat??=new WeakSet()).add(pk);
+    // 先去捡其它掉落或巡逻，换个起点再试。掉落被人捡走后不保留引用。
+    (g.meatRetry??=new WeakMap()).set(pk,g.patrolTime+3);
   }else if(arrived)collectPickup(pk,o);
   else return true;
   g.meatTarget=null;g.route=null;g.crossing=false;g.stuckT=0;
@@ -180,16 +182,22 @@ function updateGWorkers(o, dt){
     if(isGarrisonWorker(w) && (w.post===w.assignment || free.delete(w.post))) continue;
     w.post=null; w.working=false;
   }
-  const meat=pickups.filter(p=>p.isl===o && p.kind==='meat' &&
+  const meat=pickups.filter(p=>p.isl===o && animalFoodPickup(p) &&
     !(state.docked===o && crew.some(c=>c.st==='toPickup' && c.pk===p)));
+  // 先保留仍在赶路的巡逻员的目标，避免刚空闲的前排队员抢走后排的目标。
+  const claimed=new Set();
   for(const w of o.garrisonCrew){
-    if(w.st!=='work'||w.hp<=0||w.repair){w.meatTarget=null;continue}
+    if(!w.patrol || w.st!=='work' || w.hp<=0 || w.repair || w.hidden || w.aboard || w.battleWound || w.buildJob){
+      w.meatTarget=null;
+    }else if(w.meatTarget)claimed.add(w.meatTarget);
+  }
+  for(const w of o.garrisonCrew){
+    if(w.st!=='work'||w.hp<=0||w.repair)continue;
     if(w.patrol){
-      if(w.hidden || w.aboard || w.battleWound || w.buildJob){w.meatTarget=null;continue}
-      if(dt && !patrolMeat(o,w,meat,dt))patrolIsland(o,w,dt);
+      if(w.hidden || w.aboard || w.battleWound || w.buildJob)continue;
+      if(dt && !patrolMeat(o,w,meat,dt,claimed))patrolIsland(o,w,dt);
       continue;
     }
-    w.meatTarget=null;
     if(!w.assignment && free.size && (!w.post || (w.working && w.t<=0))){
       const start=o.nextPost||0;
       for(let n=0;n<posts.length;n++){

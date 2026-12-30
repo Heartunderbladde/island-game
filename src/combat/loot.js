@@ -9,8 +9,12 @@ function dropGearPickup(isl, x, y, tier, minRarity){
   dropPickup(isl, x+rnd(-7,7), y+rnd(-7,7), 'gear', 1, g);
   return g;
 }
+// 普通野兽、岛上巨兽和深渊之主都掉 meat。资源点和货物的 food 不属于战利品。
+function animalFoodPickup(pk){
+  return pk.kind==='meat';
+}
 function collectPickup(pk,patrolHome=null){
-  if(patrolHome && (pk.kind!=='meat' || pk.isl!==patrolHome))return;
+  if(patrolHome && (!animalFoodPickup(pk) || pk.isl!==patrolHome))return;
   const i = pickups.indexOf(pk);
   if(i < 0) return;
   pickups.splice(i, 1);
@@ -19,7 +23,7 @@ function collectPickup(pk,patrolHome=null){
     return;
   }
   SFX.play('pickup');
-  if(pk.kind === 'meat'){
+  if(animalFoodPickup(pk)){
     gainRes('food', pk.amount);
     floatResources(pk.x, pk.y, {food:pk.amount}, '#e05a4a');
   } else if(pk.kind === 'relic'){
