@@ -77,6 +77,7 @@ function loop(ts){
   updateCampBases(dt);
   updateCannonballs(dt);
   updateShotFeedback(dt);
+  tickKegBursts(dt);
   updatePirates(dt);
   updateMonster(dt);
   updateZones(dt);

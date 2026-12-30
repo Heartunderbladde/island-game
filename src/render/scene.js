@@ -101,6 +101,8 @@ function drawAmbientLight(light,t){
 function render(t){
   ctx.save();
   ctx.scale(RENDER_SCALE*viewScale, RENDER_SCALE*viewScale);
+  const impact=kegImpact();
+  if(impact)ctx.translate(Math.round(1.6*impact*Math.cos(impact*19)),Math.round(impact*Math.sin(impact*25)));
   focusSeal();
   frameLight=sceneDaylight();
   frameLight.flash=Math.min(1,Math.max(0,lightningFlash)/.35)**2;
@@ -138,6 +140,7 @@ function render(t){
   drawRallyFlag(t);
   drawSeal(t);
   drawCannonBursts();
+  drawKegBursts();
   if(state.docked) drawCaptainLasso();
   // 移动瞄准/射击后短暂显示；面板打开或停止操作后完全隐藏
   const touchAiming=mobileMode&&touchPts.size===1;
@@ -212,6 +215,10 @@ function render(t){
   if(frameLight.flash)drawStormFlash(frameLight.flash);
   frameLight=null;
   drawLightning();
+  if(impact>.45){
+    ctx.fillStyle='rgba(255,250,220,'+((impact-.45)*.32)+')';
+    ctx.fillRect(-2,-2,viewW()+4,viewH()+4);
+  }
   ctx.restore();
   drawBoarding(t);
 }

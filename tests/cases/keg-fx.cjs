@@ -1,0 +1,51 @@
+module.exports=async({p,run,shot})=>{
+  await run(()=>{
+    const sounds=[],play=SFX.play;
+    SFX.play=id=>sounds.push(id);
+    const hp=boat.hp;
+    useKeg();
+    check(!sounds.length && !kegBursts.length,'empty inventory');
+    state.items.keg=3;
+    spawnMonster(boat);
+    Object.assign(monster,{state:'active',x:boat.x+79,y:boat.y,hp:15});
+    const enemy=d=>({x:boat.x+d,y:boat.y,hp:10});
+    const near=enemy(69),far=enemy(70),cargo=enemy(4);
+    pirates.push(near,far);ships.push(cargo);
+    useKeg();
+    check(near.hp===7 && far.hp===10 && monster.hp===12 && cargo.hp===10 && boat.hp===hp,'original radii and targets');
+    check(near.flashT && monster.flashT && floaters.filter(f=>f.text==='炸药 -3').length===2,'hit feedback');
+    check(kegBursts.length===1 && !kegImpact() && state.items.keg===2,'fuse');
+    drawKegBursts();
+    tickKegBursts(.13);
+    check(kegImpact()>0 && sounds.includes('cannon'),'blast');
+    drawKegBursts();
+    tickKegBursts(.18);
+    check(!kegImpact() && sounds.includes('splash') && near.hp===7 && monster.hp===12,'no damage on echo');
+    pirates.length=ships.length=0;
+    monster.x=boat.x+80;
+    useKeg();
+    check(monster.hp===12 && floaters.some(f=>f.text.includes('没有炸到')),'miss feedback');
+    const land={beasts:[enemy(69),enemy(70)],boss:enemy(5)};
+    state.docked=land;
+    suppressSave=true;
+    useKeg();
+    state.docked=null;
+    check(!state.items.keg && kegBursts.length===3 && land.beasts[0].hp===7 && land.beasts[1].hp===10 &&
+      land.boss.hp===7 && land.boss.flashT,'land and overlap');
+    tickKegBursts(.3);
+    check(sounds.includes('demolish'),'land echo');
+    tickKegBursts(1);
+    check(!kegBursts.length && !kegImpact() && !state.items.keg,'cleanup');
+    SFX.play=play;monster=null;
+    state.items.keg=1;
+  });
+  await p.emulateMedia({reducedMotion:'reduce'});
+  await p.keyboard.press('2');
+  await run(()=>{
+    check(!state.items.keg && kegBursts.length===1,'keyboard');
+    tickKegBursts(.11);
+    check(sealMotion.matches && !kegImpact(),'no shake or screen flash');
+    render(2);
+  });
+  await shot('keg-burst');
+};

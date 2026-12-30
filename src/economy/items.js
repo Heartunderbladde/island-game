@@ -32,25 +32,32 @@ function useMedkit(){
 function useKeg(){
   if(boarding || caveRun || state.items.keg <= 0) return;
   state.items.keg--;
-  flashes.push({x: boat.x, y: boat.y, r: 6, life: 0.5, color: '255,200,80'});
+  startKegBurst(boat.x,boat.y,!!state.docked);
   let hit = 0;
+  function strike(target,kind){
+    target.hp-=3;
+    hit++;
+    target.flashT=.25;
+    cannonBurst(kind,target.x,target.y,{strong:true,lethal:target.hp<=0});
+    floatText(target.x,target.y-22-((hit-1)%3)*(mobileMode?30:12),'炸药 -3','#ffe5a0');
+  }
   if(state.docked){
     const foes = state.docked.boss && state.docked.boss.hp > 0
       ? state.docked.beasts.concat([state.docked.boss]) : state.docked.beasts;
     for(const b of foes){
-      if(b.hp > 0 && Math.hypot(b.x-boat.x, b.y-boat.y) < 70){ b.hp -= 3; hit++;
+      if(b.hp > 0 && Math.hypot(b.x-boat.x, b.y-boat.y) < 70){ strike(b,'hide');
         if(b.hp <= 0) beastDeath(state.docked, b); }
     }
   }
   for(const p of pirates.slice()){
-    if(Math.hypot(p.x-boat.x, p.y-boat.y) < 70){ p.hp -= 3; hit++;
+    if(Math.hypot(p.x-boat.x, p.y-boat.y) < 70){ strike(p,'hull');
       if(p.hp <= 0) sinkPirate(p); }
   }
   if(monster && monster.state === 'active' && Math.hypot(monster.x-boat.x, monster.y-boat.y) < 80){
-    monster.hp -= 3; hit++;
+    strike(monster,'sea');
     if(monster.hp <= 0) killMonster();
   }
-  if(!hit) floatText(boat.x, boat.y - 10, '轰！（没有炸到目标）', '#ffd94a');
+  if(!hit) floatText(boat.x, boat.y - (mobileMode?49:30), '轰！（没有炸到目标）', '#ffd94a');
   save(); updateHUD();
 }
 function hullLeakHint(source){

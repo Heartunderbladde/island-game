@@ -59,6 +59,75 @@ function buildBurst(x, y){
   SFX.play('buildup');
 }
 
+// 炸药已在使用时结算。动画只保存爆点，不引用敌人，连用时镜头强度取最大值。
+const kegBursts=[];
+function startKegBurst(x,y,land){
+  if(kegBursts.length>=8)kegBursts.shift();
+  kegBursts.push({x,y,land,age:0});
+  SFX.play('punchMiss');
+}
+function tickKegBursts(dt){
+  for(let i=kegBursts.length-1;i>=0;i--){
+    const e=kegBursts[i],before=e.age;
+    e.age+=dt;
+    if(before<.1 && e.age>=.1)SFX.play('cannon');
+    if(before<.27 && e.age>=.27)SFX.play(e.land?'demolish':'splash');
+    if(e.age>=.95)kegBursts.splice(i,1);
+  }
+}
+function kegImpact(){
+  if(!kegBursts.length || sealMotion.matches)return 0;
+  let peak=0;
+  for(const e of kegBursts)if(e.age>=.1)peak=Math.max(peak,1-(e.age-.1)/.18);
+  return peak;
+}
+function drawKegBursts(){
+  if(!kegBursts.length)return;
+  const px=tideBrush(ctx,false),still=sealMotion.matches;
+  for(const e of kegBursts){
+    const t=e.age-.1;
+    ctx.save();
+    ctx.translate(Math.round(e.x-cam.x),Math.round(e.y-cam.y));
+    if(t<0){
+      const x=Math.round(-t*70);
+      px('#ff903e',0,-5,x+2,2);
+      px('#fff1b2',x-3,-5,8,2);px('#fff1b2',x,-8,2,8);
+    }else{
+      const fade=1-t/.85,r=70*Math.sqrt(Math.min(1,t/.47));
+      ctx.globalAlpha=fade*.9;
+      ctx.strokeStyle=e.land?'#ffe5a0':'#cbfaff';
+      ctx.lineWidth=still?1:2;
+      ctx.beginPath();ctx.arc(0,0,r,0,2*Math.PI);ctx.stroke();
+      // 碎木、火星和水柱随抛物线回落，不消耗游戏随机数。
+      for(let i=0;i<(still?8:28);i++){
+        const a=i*2.4,d=r*(.45+i%6*.09);
+        const x=Math.cos(a)*d,y=Math.sin(a)*d-64*t+115*t*t;
+        px(i%2?'#ffc857':'#da7840',x,y,2+i%3,2);
+        if(!e.land && i%2===0){
+          const h=Math.round((12+i%5*5)*Math.max(0,Math.sin(Math.min(1,t*2)*Math.PI)));
+          px('#6abcf0',x,y-h,3,h);px('#edf6ff',x,y-h,2,4);
+        }
+      }
+      for(let i=0;i<(still?3:8);i++){
+        const x=Math.cos(i*2.4)*(7+t*24),y=Math.sin(i*2.4)*8-t*28;
+        const w=Math.round(5+t*8);
+        ctx.globalAlpha=fade*(e.land?.7:.4);
+        px(i%2?'#615c5d':'#b5afa0',x-w,y-w+2,w*2,w*2-4);
+        px('#d4c7b3',x-w+2,y-w,w*2-4,3);
+      }
+      if(t<.35){
+        ctx.globalAlpha=still?.7:1;
+        const size=4+15*Math.sin(Math.PI*Math.sqrt(t/.35));
+        for(const [scale,color] of [[1,'#d85321'],[.8,'#ff963f'],[.57,'#ffd561'],[.32,'#fff9db']]){
+          const w=Math.ceil(size*scale),h=Math.ceil(w*.65);
+          px(color,-w,-h,w*2,h*2);px(color,-h,-w,h*2,w*2);
+        }
+      }
+    }
+    ctx.restore();
+  }
+}
+
 // 一次爆炸只存一个起点。碎片按序号和寿命推算轨迹，不占用掉落/战斗的随机流。
 const cannonBursts=[];
 const cannonDebris={
