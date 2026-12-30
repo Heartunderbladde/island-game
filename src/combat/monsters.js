@@ -97,13 +97,13 @@ function spawnRoamingBoss(onlyUncollected){
 }
 // ================= 海怪技能（v3.5） =================
 const MONSTER_SKILLS = {
-  kraken:    ['charge', 'shockRings', 'vortex', 'inkFan'],
+  kraken:    ['tentacleGrab', 'shockRings', 'vortex', 'inkFan'],
   leviathan: ['charge', 'storm', 'waveLine', 'waterJets'],
   serpent:   ['charge', 'dash', 'coil', 'venom'],
   crab:      ['charge', 'shell', 'shockRings', 'undertow']
 };
 function monsterSkillCd(id){
-  return {charge: 10, shockRings: 9, vortex: 13, inkFan: 8, storm: 18, waveLine: 10, waterJets: 9,
+  return {tentacleGrab: 17, charge: 10, shockRings: 9, vortex: 13, inkFan: 8, storm: 18, waveLine: 10, waterJets: 9,
     dash: 8, coil: 14, venom: 9, shell: 16, undertow: 13}[id] || 10;
 }
 function monsterAim(m){
@@ -112,12 +112,38 @@ function monsterAim(m){
   return {x: boat.x, y: boat.y};
 }
 function fireMonsterSkill(m, id){
+  if(id==='charge' && m.type.id!=='leviathan' || id==='tentacleGrab' && m.type.id!=='kraken')return;
   const src = m.type.name;
   const enraged = m.hp <= m.maxHp/2;
   const a = monsterAim(m);
   if(id==='coil' && Math.hypot(a.x-m.x,a.y-m.y)>80)return;
   cueMonsterAction(m,id);
-  if(id === 'shockRings'){
+  if(id === 'tentacleGrab'){
+    // 只判定起手时的目标，预警圈不追踪。收招前不叠加近身拍击。
+    const warn=monsterWarnTime[id],hold=.95;
+    m.atkT=Math.max(m.atkT,warn+hold+.3);
+    addZone({type:'circle',x:a.x,y:a.y,r:30,warn,activeT:hold,grabTarget:m.target,owner:m,
+      color:'255,143,143',src:src+'·触须擒抱',onFire:z=>{
+        const target=z.grabTarget;
+        SFX.play('splash');
+        if(!monsterTargetValid(target) || Math.hypot(target.x-z.x,target.y-z.y)>z.r ||
+            (target===boat && boatStatus.rootImmT>0)){
+          z.life=.32;
+          floatText(z.x,z.y-12,'擒抱落空','#8fd3ff');
+          return;
+        }
+        z.caught=true;
+        floatText(target.x,target.y-12,'触须擒抱！','#ff8f8f');
+        SFX.play('hit');
+        if(target===boat){
+          boat.vx=boat.vy=0;
+          boatStatus.rootT=hold;
+          boatStatus.rootImmT=hold+3;
+          damageBoat(5,z.src,0);
+        }else damageShip(target,4,z.src);
+      }});
+    SFX.play('monster');
+  } else if(id === 'shockRings'){
     const n = m.type.id === 'crab' ? (enraged ? 3 : 2) : (enraged ? 4 : 3);
     const dmg = m.type.id === 'crab' ? 9 : 8;
     for(let i = 0; i < n; i++){
@@ -393,7 +419,13 @@ function updateMonster(dt){
   const td = 26;
   const tx = t.x - Math.cos(des)*td, ty = t.y - Math.sin(des)*td;
   const tdx = tx-m.x, tdy = ty-m.y, tdd = Math.hypot(tdx, tdy);
-  if(!m.charge && tdd > 2){
+  // 巨章伸展触须时向后收身，替代原来冲过船身后拉开的距离。
+  const grab=m.type.id==='kraken' && bossZones.find(z=>z.owner===m && z.grabTarget && !z.fired);
+  if(grab){
+    const a=Math.atan2(m.y-grab.y,m.x-grab.x);
+    const step=Math.min(130*dt,Math.max(0,205-Math.hypot(m.x-grab.x,m.y-grab.y)));
+    m.x+=Math.cos(a)*step; m.y+=Math.sin(a)*step;
+  }else if(!m.charge && tdd > 2){
     let chase = m.type.speed || 20;
     if(m.boss && m.hp <= m.maxHp/2) chase *= 1.15;
     if(m.boss && m.type.id === 'leviathan' && bossStormT > 0) chase *= 1.25;

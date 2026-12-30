@@ -66,7 +66,7 @@ module.exports=async({p,width})=>{
         if(boat.hp<=0||boat.hp>min||m.state==='leash')break;
       }
       check(m.hp<=0&&min>0&&hits>0&&!monster,id+' outcome '+m.hp+' '+min+' '+hits);
-      if(boss)check(state.trophies[id]&&skills>0&&hits>20&&n*dt>14,'real boss pressure');
+      if(boss)check(state.trophies[id]&&skills>0&&hits>20&&n*dt>14,'real boss pressure '+[id,skills,min,hits,n*dt]);
       return [id,type.hp,type.dmg,min,fired,hits,+(n*dt).toFixed(3)];
     };
     return [sea('shark',1),sea('eel',1),sea('kraken',10),sea('leviathan',10)];

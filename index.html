@@ -9487,13 +9487,36 @@ function drawZone(z, t){
   }
   ctx.setLineDash([]);
 }
+// 在船体上层绘制触须。落空时只在原预警圈内短暂破水。
+function drawGrabArms(z){
+  const ship=z.caught && monsterTargetValid(z.grabTarget) ? z.grabTarget : null;
+  const pos=ship||z,angle=ship?.angle||0;
+  const bow=ship===boat?boatHullDims(state.up.hull).L*.32:ship?7:0;
+  const lift=z.fired?Math.min(1,-z.t*6,z.life*5):.18+.15*(1-z.t/z.warn);
+  const px=tideBrush(ctx,false);
+  ctx.save();
+  if(!z.fired)worldLabel('触须擒抱 · 驶出红圈',z.x-cam.x,z.y-cam.y-36,'#ff8f8f',7);
+  ctx.translate(Math.round(pos.x-cam.x+Math.cos(angle)*bow),Math.round(pos.y-cam.y+Math.sin(angle)*bow));
+  for(const side of [-1,1])for(const row of [-1,1]){
+    const radius=z.fired?12:22;
+    const x=side*radius,y=row*radius*.65+4;
+    px('#8fd3ff',x-6,y,12,2);px('#edf6ff',x-3,y-2,7,2);
+    for(let j=0;j<=14;j++){
+      const u=j/14*lift;
+      const dx=x*(1-u)+side*5*Math.sin(5*u),dy=y*(1-u)-12*Math.sin(3*u);
+      tideSpine(px,dx,dy,j>10?2:3,'#853a70','#e37995');
+      if(j%3===1)px('#ffe5a0',dx-side*2,dy,2,2);
+    }
+  }
+  ctx.restore();
+}
 function drawBossFx(t){
   if(visibleColossus?.hp<=0){
     sinkMonster(visibleColossus,true);
     visibleColossus=null;
   }
   drawMonsterFalls(t);
-  for(const z of bossZones) drawZone(z, t);
+  for(const z of bossZones)if(!z.grabTarget || !z.fired)drawZone(z, t);
   for(const r of bossRings){
     const x = Math.round(r.x - cam.x), y = Math.round(r.y - cam.y);
     ctx.strokeStyle = 'rgba(' + (r.color || '255,240,160') + ',0.85)';
@@ -10903,13 +10926,13 @@ function spawnRoamingBoss(onlyUncollected){
 }
 // ================= 海怪技能（v3.5） =================
 const MONSTER_SKILLS = {
-  kraken:    ['charge', 'shockRings', 'vortex', 'inkFan'],
+  kraken:    ['tentacleGrab', 'shockRings', 'vortex', 'inkFan'],
   leviathan: ['charge', 'storm', 'waveLine', 'waterJets'],
   serpent:   ['charge', 'dash', 'coil', 'venom'],
   crab:      ['charge', 'shell', 'shockRings', 'undertow']
 };
 function monsterSkillCd(id){
-  return {charge: 10, shockRings: 9, vortex: 13, inkFan: 8, storm: 18, waveLine: 10, waterJets: 9,
+  return {tentacleGrab: 17, charge: 10, shockRings: 9, vortex: 13, inkFan: 8, storm: 18, waveLine: 10, waterJets: 9,
     dash: 8, coil: 14, venom: 9, shell: 16, undertow: 13}[id] || 10;
 }
 function monsterAim(m){
@@ -10918,12 +10941,38 @@ function monsterAim(m){
   return {x: boat.x, y: boat.y};
 }
 function fireMonsterSkill(m, id){
+  if(id==='charge' && m.type.id!=='leviathan' || id==='tentacleGrab' && m.type.id!=='kraken')return;
   const src = m.type.name;
   const enraged = m.hp <= m.maxHp/2;
   const a = monsterAim(m);
   if(id==='coil' && Math.hypot(a.x-m.x,a.y-m.y)>80)return;
   cueMonsterAction(m,id);
-  if(id === 'shockRings'){
+  if(id === 'tentacleGrab'){
+    // 只判定起手时的目标，预警圈不追踪。收招前不叠加近身拍击。
+    const warn=monsterWarnTime[id],hold=.95;
+    m.atkT=Math.max(m.atkT,warn+hold+.3);
+    addZone({type:'circle',x:a.x,y:a.y,r:30,warn,activeT:hold,grabTarget:m.target,owner:m,
+      color:'255,143,143',src:src+'·触须擒抱',onFire:z=>{
+        const target=z.grabTarget;
+        SFX.play('splash');
+        if(!monsterTargetValid(target) || Math.hypot(target.x-z.x,target.y-z.y)>z.r ||
+            (target===boat && boatStatus.rootImmT>0)){
+          z.life=.32;
+          floatText(z.x,z.y-12,'擒抱落空','#8fd3ff');
+          return;
+        }
+        z.caught=true;
+        floatText(target.x,target.y-12,'触须擒抱！','#ff8f8f');
+        SFX.play('hit');
+        if(target===boat){
+          boat.vx=boat.vy=0;
+          boatStatus.rootT=hold;
+          boatStatus.rootImmT=hold+3;
+          damageBoat(5,z.src,0);
+        }else damageShip(target,4,z.src);
+      }});
+    SFX.play('monster');
+  } else if(id === 'shockRings'){
     const n = m.type.id === 'crab' ? (enraged ? 3 : 2) : (enraged ? 4 : 3);
     const dmg = m.type.id === 'crab' ? 9 : 8;
     for(let i = 0; i < n; i++){
@@ -11199,7 +11248,13 @@ function updateMonster(dt){
   const td = 26;
   const tx = t.x - Math.cos(des)*td, ty = t.y - Math.sin(des)*td;
   const tdx = tx-m.x, tdy = ty-m.y, tdd = Math.hypot(tdx, tdy);
-  if(!m.charge && tdd > 2){
+  // 巨章伸展触须时向后收身，替代原来冲过船身后拉开的距离。
+  const grab=m.type.id==='kraken' && bossZones.find(z=>z.owner===m && z.grabTarget && !z.fired);
+  if(grab){
+    const a=Math.atan2(m.y-grab.y,m.x-grab.x);
+    const step=Math.min(130*dt,Math.max(0,205-Math.hypot(m.x-grab.x,m.y-grab.y)));
+    m.x+=Math.cos(a)*step; m.y+=Math.sin(a)*step;
+  }else if(!m.charge && tdd > 2){
     let chase = m.type.speed || 20;
     if(m.boss && m.hp <= m.maxHp/2) chase *= 1.15;
     if(m.boss && m.type.id === 'leviathan' && bossStormT > 0) chase *= 1.25;
@@ -17537,7 +17592,7 @@ function drawPirate(p, t){
 // 预警和释放使用战斗时钟。近战可与范围技重合，单独保留咬合帧。
 const monsterActions=new WeakMap();
 const monsterWarnTime={
-  charge:1.25,shockRings:1.2,vortex:1,waveLine:1.5,waterJets:1.2,
+  tentacleGrab:1.5,charge:1.25,shockRings:1.2,vortex:1,waveLine:1.5,waterJets:1.2,
   dash:.8,coil:1,undertow:1.1,slamGround:1.3,abyssRing:1.4,abyssJets:1.4
 };
 function cueMonsterAction(m,id){
@@ -19214,6 +19269,7 @@ function render(t){
   if(monster) drawMonster(monster, t);
   castDayShadow(boat.x-cam.x,boat.y-cam.y,16,21);
   drawBoat(t);
+  for(const z of bossZones)if(z.grabTarget)drawGrabArms(z);
   drawPenguinLeap();
   drawEventScene();
   if(frameLight.cloud)drawWetHull(t,frameLight);

@@ -94,7 +94,7 @@ function drawPirate(p, t){
 // 预警和释放使用战斗时钟。近战可与范围技重合，单独保留咬合帧。
 const monsterActions=new WeakMap();
 const monsterWarnTime={
-  charge:1.25,shockRings:1.2,vortex:1,waveLine:1.5,waterJets:1.2,
+  tentacleGrab:1.5,charge:1.25,shockRings:1.2,vortex:1,waveLine:1.5,waterJets:1.2,
   dash:.8,coil:1,undertow:1.1,slamGround:1.3,abyssRing:1.4,abyssJets:1.4
 };
 function cueMonsterAction(m,id){
