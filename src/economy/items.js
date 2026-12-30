@@ -18,7 +18,7 @@ function useMedkit(){
     else updateCaveMedkit();
     return;
   }
-  if(state.items.medkit <= 0) return;
+  if(boarding || state.items.medkit <= 0) return;
   state.items.medkit--;
   state.pendingRest={};
   for(const c of crew){
@@ -30,7 +30,7 @@ function useMedkit(){
   save(); updateHUD();
 }
 function useKeg(){
-  if(state.items.keg <= 0) return;
+  if(boarding || caveRun || state.items.keg <= 0) return;
   state.items.keg--;
   flashes.push({x: boat.x, y: boat.y, r: 6, life: 0.5, color: '255,200,80'});
   let hit = 0;
@@ -67,7 +67,7 @@ function hullRepairQuote(){
 }
 function repairHull(){
   const q=hullRepairQuote();
-  if(!q.needed || over) return false;
+  if(!q.needed || over || boarding || caveRun) return false;
   if(!q.canPatch){floatText(boat.x,boat.y-10,'堵漏至少需要 1 木材','#ff8f8f');return false}
   if(q.kit)state.items.fixkit--;
   else state.res.wood-=q.wood;

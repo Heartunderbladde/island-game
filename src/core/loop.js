@@ -13,8 +13,9 @@ function loop(ts){
   }
 
   const cruisePaused=autoNavPanelPaused();
-  scheduleGuides(cruisePaused?0:dt);
-  if(over||caveRun||boarding){resetPenguinSail();sealVisit=null;sealButton.hidden=true;sealButton.style.display="none"}
+  scheduleGuides(cruisePaused||boarding||caveRun?0:dt);
+  if(over){resetPenguinSail();sealVisit=null}
+  if(over||caveRun||boarding){sealButton.hidden=true;sealButton.style.display="none"}
   if(over){
     eventScene=null;
     document.body.classList.remove('event-scene');
@@ -25,14 +26,14 @@ function loop(ts){
     return;
   }
 
-  // Pause the outside world during selection and run only the cave combat clock in battle.
+  // 接舷只刷新独立战斗画布。洞穴探险由 updateCaveRun 驱动同一个战斗时钟。
   if($('partyDialog').open){ requestAnimationFrame(loop); return; }
   if(caveRun){
     SFX.updateBgm(dt);
     updateCaveRun(dt);drawCaveRun(t);
     requestAnimationFrame(loop);return;
   }
-  if(boarding?.cave){
+  if(boarding){
     SFX.updateBgm(dt);
     updateBoarding(dt); drawBoarding(t);
     requestAnimationFrame(loop); return;
@@ -77,13 +78,17 @@ function loop(ts){
   updateCannonballs(dt);
   updateShotFeedback(dt);
   updatePirates(dt);
-  updateBoarding(dt);
   updateMonster(dt);
   updateZones(dt);
   updateRings(dt);
   updateVortexes(dt);
   updateShots(dt);
   updateBoatStatus(dt);
+  // 拖钩可能刚搭上跳板，本帧剩余世界逻辑也要停下。
+  if(boarding){
+    drawBoarding(t);
+    requestAnimationFrame(loop); return;
+  }
   crewSlowT = Math.max(0, crewSlowT - dt);
   fractureCd = Math.max(0, fractureCd - dt);
   updateCrates(dt);

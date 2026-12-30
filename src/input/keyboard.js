@@ -48,8 +48,8 @@ addEventListener('keydown', e => {
     e.preventDefault();if(!e.repeat)endBuildingMove(true);
     return;
   }
-  if(caveRun || boarding?.cave){
-    if(e.code==='Digit1'){e.preventDefault();if(!e.repeat)useMedkit()}
+  if(caveRun || boarding){
+    if(e.code==='Digit1'){e.preventDefault();if(!e.repeat && (caveRun || boarding.cave))useMedkit()}
     if(e.code==='Escape') e.preventDefault();
     return;
   }

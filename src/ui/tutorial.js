@@ -583,7 +583,7 @@ function guideTurn(){
 }
 function scheduleGuides(dt){
   const q=state.sectionGuides;
-  for(const kind of ['tech','gear']){
+  if(!boarding && !caveRun)for(const kind of ['tech','gear']){
     if(!q.seen.includes(kind)&&!q.pending.includes(kind)&&sectionUnlocked(kind))queueSectionGuide(kind);
     if(kind==='gear'?gearOpen:techOpen){
       if(q.pending.includes(kind))markSectionSeen(kind);

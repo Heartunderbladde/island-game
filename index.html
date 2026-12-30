@@ -5828,8 +5828,8 @@ addEventListener('keydown', e => {
     e.preventDefault();if(!e.repeat)endBuildingMove(true);
     return;
   }
-  if(caveRun || boarding?.cave){
-    if(e.code==='Digit1'){e.preventDefault();if(!e.repeat)useMedkit()}
+  if(caveRun || boarding){
+    if(e.code==='Digit1'){e.preventDefault();if(!e.repeat && (caveRun || boarding.cave))useMedkit()}
     if(e.code==='Escape') e.preventDefault();
     return;
   }
@@ -6227,7 +6227,7 @@ function useMedkit(){
     else updateCaveMedkit();
     return;
   }
-  if(state.items.medkit <= 0) return;
+  if(boarding || state.items.medkit <= 0) return;
   state.items.medkit--;
   state.pendingRest={};
   for(const c of crew){
@@ -6239,7 +6239,7 @@ function useMedkit(){
   save(); updateHUD();
 }
 function useKeg(){
-  if(state.items.keg <= 0) return;
+  if(boarding || caveRun || state.items.keg <= 0) return;
   state.items.keg--;
   flashes.push({x: boat.x, y: boat.y, r: 6, life: 0.5, color: '255,200,80'});
   let hit = 0;
@@ -6276,7 +6276,7 @@ function hullRepairQuote(){
 }
 function repairHull(){
   const q=hullRepairQuote();
-  if(!q.needed || over) return false;
+  if(!q.needed || over || boarding || caveRun) return false;
   if(!q.canPatch){floatText(boat.x,boat.y-10,'堵漏至少需要 1 木材','#ff8f8f');return false}
   if(q.kit)state.items.fixkit--;
   else state.res.wood-=q.wood;
@@ -22982,7 +22982,7 @@ function guideTurn(){
 }
 function scheduleGuides(dt){
   const q=state.sectionGuides;
-  for(const kind of ['tech','gear']){
+  if(!boarding && !caveRun)for(const kind of ['tech','gear']){
     if(!q.seen.includes(kind)&&!q.pending.includes(kind)&&sectionUnlocked(kind))queueSectionGuide(kind);
     if(kind==='gear'?gearOpen:techOpen){
       if(q.pending.includes(kind))markSectionSeen(kind);
@@ -23339,8 +23339,9 @@ function loop(ts){
   }
 
   const cruisePaused=autoNavPanelPaused();
-  scheduleGuides(cruisePaused?0:dt);
-  if(over||caveRun||boarding){resetPenguinSail();sealVisit=null;sealButton.hidden=true;sealButton.style.display="none"}
+  scheduleGuides(cruisePaused||boarding||caveRun?0:dt);
+  if(over){resetPenguinSail();sealVisit=null}
+  if(over||caveRun||boarding){sealButton.hidden=true;sealButton.style.display="none"}
   if(over){
     eventScene=null;
     document.body.classList.remove('event-scene');
@@ -23351,14 +23352,14 @@ function loop(ts){
     return;
   }
 
-  // Pause the outside world during selection and run only the cave combat clock in battle.
+  // 接舷只刷新独立战斗画布。洞穴探险由 updateCaveRun 驱动同一个战斗时钟。
   if($('partyDialog').open){ requestAnimationFrame(loop); return; }
   if(caveRun){
     SFX.updateBgm(dt);
     updateCaveRun(dt);drawCaveRun(t);
     requestAnimationFrame(loop);return;
   }
-  if(boarding?.cave){
+  if(boarding){
     SFX.updateBgm(dt);
     updateBoarding(dt); drawBoarding(t);
     requestAnimationFrame(loop); return;
@@ -23403,13 +23404,17 @@ function loop(ts){
   updateCannonballs(dt);
   updateShotFeedback(dt);
   updatePirates(dt);
-  updateBoarding(dt);
   updateMonster(dt);
   updateZones(dt);
   updateRings(dt);
   updateVortexes(dt);
   updateShots(dt);
   updateBoatStatus(dt);
+  // 拖钩可能刚搭上跳板，本帧剩余世界逻辑也要停下。
+  if(boarding){
+    drawBoarding(t);
+    requestAnimationFrame(loop); return;
+  }
   crewSlowT = Math.max(0, crewSlowT - dt);
   fractureCd = Math.max(0, fractureCd - dt);
   updateCrates(dt);
